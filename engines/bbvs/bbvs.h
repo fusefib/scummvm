@@ -69,7 +69,8 @@ enum BBVSAction {
 	kActionTalk,
 	kActionUse,
 	kActionWalk,
-	kActionEscape
+	kActionEscape,
+	kActionRestart
 };
 
 enum {
@@ -261,6 +262,8 @@ public:
 	bool isDemo() const;
 	bool isLoogieDemo() const;
 	bool isLoogieAltDemo() const;
+	bool isLittleThingies() const;
+	int getStandaloneMinigame() const;
 
 	/**
 	 * Disable support for ScummVM autosaves.
@@ -285,6 +288,7 @@ public:
 	Screen *_screen;
 
 	int _bootSaveSlot;
+	bool _restartMinigame;
 
 	int _mouseX, _mouseY;
 	uint _mouseButtons;

@@ -47,6 +47,15 @@ bool BbvsEngine::isLoogieAltDemo() const {
 	return _gameDescription->flags & GF_LOOGIE_ALT_DEMO;
 }
 
+bool BbvsEngine::isLittleThingies() const {
+	return _gameDescription->flags & GF_LITTLE_THINGIES;
+}
+
+int BbvsEngine::getStandaloneMinigame() const {
+	return isLittleThingies() ?
+		(_gameDescription->flags & kMinigameMask) >> kMinigameShift : -1;
+}
+
 } // End of namespace Bbvs
 
 class BbvsMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
@@ -93,6 +102,8 @@ Common::KeymapArray BbvsMetaEngine::initKeymaps(const char *target) const {
 	Keymap *gameKeyMap = new Keymap(Keymap::kKeymapTypeGame, "game-shortcuts", _("Game keymappings"));
 	// I18N: Escape is a key
 	Keymap *escapeKeyMap = new Keymap(Keymap::kKeymapTypeGame, "escape-shortcuts", _("Escape keymappings"));
+	Keymap *minigameKeyMap = new Keymap(Keymap::kKeymapTypeGame, "minigame-shortcuts", _("Minigame keymappings"));
+	minigameKeyMap->setEnabled(false);
 
 	Common::Action *act;
 
@@ -113,6 +124,11 @@ Common::KeymapArray BbvsMetaEngine::initKeymaps(const char *target) const {
 	act->addDefaultInputMapping("JOY_X");
 	act->addDefaultInputMapping("ESCAPE");
 	escapeKeyMap->addAction(act);
+
+	act = new Common::Action("RESTART", _("Restart minigame"));
+	act->setCustomEngineActionEvent(kActionRestart);
+	act->addDefaultInputMapping("n");
+	minigameKeyMap->addAction(act);
 
 	act = new Common::Action("INVENTORY", _("Open inventory"));
 	act->setCustomEngineActionEvent(kActionInventory);
@@ -145,10 +161,11 @@ Common::KeymapArray BbvsMetaEngine::initKeymaps(const char *target) const {
 	act->addDefaultInputMapping("JOY_UP");
 	gameKeyMap->addAction(act);
 
-	KeymapArray keymaps(3);
+	KeymapArray keymaps(4);
 	keymaps[0] = engineKeyMap;
 	keymaps[1] = gameKeyMap;
 	keymaps[2] = escapeKeyMap;
+	keymaps[3] = minigameKeyMap;
 
 	return keymaps;
 }

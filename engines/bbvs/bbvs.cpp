@@ -30,7 +30,6 @@
 #include "bbvs/minigames/bbant.h"
 #include "bbvs/minigames/bbloogie.h"
 #include "bbvs/minigames/bbtennis.h"
-#include "bbvs/minigames/minigame.h"
 
 #include "audio/audiostream.h"
 #include "audio/decoders/aiff.h"
@@ -173,9 +172,24 @@ Common::Error BbvsEngine::run() {
 	initGraphics(320, 240);
 
 	_screen = new Screen(_system);
+	_sound = new SoundMan();
+
+	if (isLittleThingies()) {
+		newGame();
+		_keyCode = Common::KEYCODE_INVALID;
+		do {
+			_restartMinigame = false;
+			_customAction = kActionNone;
+			_mouseButtons = 0;
+			runMinigame(getStandaloneMinigame());
+		} while (_restartMinigame && !shouldQuit());
+		delete _sound;
+		delete _screen;
+		return Common::kNoError;
+	}
+
 	_gameModule = new GameModule();
 	_spriteModule = new SpriteModule();
-	_sound = new SoundMan();
 
 	if (isLoogieDemo() || isLoogieAltDemo()) {
 		Minigame *minigame = new MinigameBbLoogie(this);
@@ -231,6 +245,8 @@ Common::Error BbvsEngine::run() {
 }
 
 bool BbvsEngine::hasFeature(EngineFeature f) const {
+	if (isLittleThingies())
+		return f == kSupportsReturnToLauncher;
 	return
 		(f == kSupportsReturnToLauncher) ||
 		(f == kSupportsLoadingDuringRuntime) ||
@@ -239,19 +255,25 @@ bool BbvsEngine::hasFeature(EngineFeature f) const {
 
 void BbvsEngine::updateEvents() {
 	Common::Event event;
+	bool escapePressed = false;
+	if (isLittleThingies() && _customAction == kActionEscape)
+		_customAction = kActionNone;
 
-	if (_currSceneNum == kCredits) {
-		Common::Keymapper *keymapper = _eventMan->getKeymapper();
-		keymapper->getKeymap("game-shortcuts")->setEnabled(false);
-	} else {
-		Common::Keymapper *keymapper = _eventMan->getKeymapper();
-		keymapper->getKeymap("game-shortcuts")->setEnabled(true);
-	}
+	Common::Keymap *gameKeymap = _eventMan->getKeymapper()->getKeymap("game-shortcuts");
+	if (gameKeymap)
+		gameKeymap->setEnabled(_currSceneNum != kCredits && !isLittleThingies());
+	Common::Keymap *minigameKeymap = _eventMan->getKeymapper()->getKeymap("minigame-shortcuts");
+	if (minigameKeymap)
+		minigameKeymap->setEnabled(isLittleThingies());
 
 	while (_eventMan->pollEvent(event)) {
 		switch (event.type) {
 		case Common::EVENT_CUSTOM_ENGINE_ACTION_START:
-			_customAction = event.customType;
+			escapePressed |= event.customType == kActionEscape;
+			if (event.customType == kActionRestart && isLittleThingies())
+				_restartMinigame = true;
+			else
+				_customAction = event.customType;
 			break;
 		case Common::EVENT_CUSTOM_ENGINE_ACTION_END:
 			_customAction = kActionNone;
@@ -288,6 +310,9 @@ void BbvsEngine::updateEvents() {
 			break;
 		}
 	}
+	// A press and release in one batch must still reach the minigame.
+	if (isLittleThingies() && (_restartMinigame || escapePressed))
+		_customAction = kActionEscape;
 }
 
 int BbvsEngine::getRandom(int max) {
@@ -1359,7 +1384,7 @@ void BbvsEngine::stopSounds() {
 bool BbvsEngine::runMinigame(int minigameNum) {
 	debug(0, "BbvsEngine::runMinigame() minigameNum: %d", minigameNum);
 
-	bool fromMainGame = _currSceneNum != kMainMenu;
+	bool fromMainGame = !isLittleThingies() && _currSceneNum != kMainMenu;
 
 	_sound->unloadSounds();
 

@@ -29,14 +29,6 @@
 
 namespace Bbvs {
 
-enum {
-	kMinigameBbLoogie       = 0,
-	kMinigameBbTennis       = 1,
-	kMinigameBbAnt          = 2,
-	kMinigameBbAirGuitar    = 3,
-	kMinigameCount
-};
-
 struct ObjAnimation {
 	int frameCount;
 	const int *frameIndices;
@@ -58,7 +50,7 @@ protected:
 	bool _gameResult;
 	bool _gameDone;
 	bool _fromMainGame;
-	int _hiScoreTable[kMinigameCount];
+	int _hiScoreTable[4];
 
 	int _backgroundSpriteIndex, _titleScreenSpriteIndex;
 

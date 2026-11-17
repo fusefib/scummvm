@@ -88,7 +88,7 @@ void Minigame::saveHiscore(int minigameNum, int score) {
 		// Reserve a byte for future usage (rarely a bad idea, you never know...)
 		file->writeByte(0);
 		_hiScoreTable[minigameNum] = score;
-		for (int i = 0; i < kMinigameCount; ++i)
+		for (uint i = 0; i < ARRAYSIZE(_hiScoreTable); ++i)
 			file->writeUint32LE(_hiScoreTable[i]);
 		delete file;
 	}
@@ -100,7 +100,7 @@ int Minigame::loadHiscore(int minigameNum) {
 	Common::InSaveFile *file = g_system->getSavefileManager()->openForLoading(filename);
 	if (file) {
 		file->readByte();
-		for (int i = 0; i < kMinigameCount; ++i)
+		for (uint i = 0; i < ARRAYSIZE(_hiScoreTable); ++i)
 			_hiScoreTable[i] = file->readUint32LE();
 		delete file;
 		score = _hiScoreTable[minigameNum];

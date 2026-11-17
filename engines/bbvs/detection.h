@@ -27,7 +27,24 @@ namespace Bbvs {
 enum BBVSGameFeatures {
 	GF_GUILANGSWITCH   =    (1 << 0), // If GUI language switch is required for menus
 	GF_LOOGIE_DEMO     =    (1 << 1),
-	GF_LOOGIE_ALT_DEMO =    (1 << 2)
+	GF_LOOGIE_ALT_DEMO =    (1 << 2),
+	GF_LITTLE_THINGIES =    (1 << 3)
+};
+
+enum MinigameId {
+	kMinigameBbLoogie    = 0,
+	kMinigameBbTennis    = 1,
+	kMinigameBbAnt       = 2,
+	kMinigameBbAirGuitar = 3,
+	kMinigameBbBurger    = 4,
+	kMinigameBbNacho     = 5,
+	kMinigameBbTv        = 6
+};
+
+// Bits 4..6 contain the minigame ID for a Little Thingies game.
+enum {
+	kMinigameShift = 4,
+	kMinigameMask = 7 << kMinigameShift
 };
 
 } // End of namespace Bbvs
