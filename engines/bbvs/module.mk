@@ -17,6 +17,7 @@ MODULE_OBJS := \
 	minigames/bbairguitar_anims.o \
 	minigames/bbant.o \
 	minigames/bbant_anims.o \
+	minigames/bbburger_anims.o \
 	minigames/bbloogie.o \
 	minigames/bbloogie_anims.o \
 	minigames/bbtennis.o \
