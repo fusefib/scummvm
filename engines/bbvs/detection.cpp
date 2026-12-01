@@ -28,6 +28,7 @@ static const PlainGameDescriptor bbvsGames[] = {
 	{ "bbvs", "Beavis and Butt-Head in Virtual Stupidity" },
 	{ "bbburger", "Beavis and Butt-Head: Thank You Drive-Thru" },
 	{ "bbnacho", "Beavis and Butt-Head: Wrecked 'em Ball" },
+	{ "bbtv", "Beavis and Butt-Head: Change It" },
 	{ nullptr, nullptr }
 };
 
@@ -97,6 +98,13 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY1s("BBGFX.000", "eb075cd21232af9fddf2d38daeb27e2d", 369568),
 		Common::EN_ANY, Common::kPlatformWindows,
 		GF_LITTLE_THINGIES | (kMinigameBbNacho << kMinigameShift) | ADGF_DROPPLATFORM | ADGF_UNSTABLE,
+		GUIO1(GUIO_NOMIDI)
+	},
+	{
+		"bbtv", "Little Thingies",
+		AD_ENTRY1s("BBGFX.000", "4fe5ba457682908d18087b9fb0f5d29a", 1347464),
+		Common::EN_ANY, Common::kPlatformWindows,
+		GF_LITTLE_THINGIES | (kMinigameBbTv << kMinigameShift) | ADGF_DROPPLATFORM | ADGF_UNSTABLE,
 		GUIO1(GUIO_NOMIDI)
 	},
 
