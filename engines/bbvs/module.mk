@@ -21,6 +21,7 @@ MODULE_OBJS := \
 	minigames/bbburger_anims.o \
 	minigames/bbloogie.o \
 	minigames/bbloogie_anims.o \
+	minigames/bbnacho_anims.o \
 	minigames/bbtennis.o \
 	minigames/bbtennis_anims.o \
 	minigames/minigame.o
