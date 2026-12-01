@@ -30,6 +30,7 @@
 #include "bbvs/minigames/bbant.h"
 #include "bbvs/minigames/bbburger.h"
 #include "bbvs/minigames/bbloogie.h"
+#include "bbvs/minigames/bbnacho.h"
 #include "bbvs/minigames/bbtennis.h"
 
 #include "audio/audiostream.h"
@@ -1406,6 +1407,9 @@ bool BbvsEngine::runMinigame(int minigameNum) {
 		break;
 	case kMinigameBbBurger:
 		minigame = new MinigameBbBurger(this);
+		break;
+	case kMinigameBbNacho:
+		minigame = new MinigameBbNacho(this);
 		break;
 	default:
 		error("Incorrect minigame number %d", minigameNum);
