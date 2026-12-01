@@ -26,6 +26,7 @@
 
 static const PlainGameDescriptor bbvsGames[] = {
 	{ "bbvs", "Beavis and Butt-Head in Virtual Stupidity" },
+	{ "bbburger", "Beavis and Butt-Head: Thank You Drive-Thru" },
 	{ nullptr, nullptr }
 };
 
@@ -79,6 +80,15 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::RU_RUS,
 		Common::kPlatformWindows,
 		GF_GUILANGSWITCH | ADGF_DROPPLATFORM,
+		GUIO1(GUIO_NOMIDI)
+	},
+
+	// Each Little Thingies game uses its own BBGFX.000 file.
+	{
+		"bbburger", "Little Thingies",
+		AD_ENTRY1s("BBGFX.000", "fcd50e3f7f2d0f762ca50f900ca28edb", 933120),
+		Common::EN_ANY, Common::kPlatformWindows,
+		GF_LITTLE_THINGIES | (kMinigameBbBurger << kMinigameShift) | ADGF_DROPPLATFORM | ADGF_UNSTABLE,
 		GUIO1(GUIO_NOMIDI)
 	},
 
