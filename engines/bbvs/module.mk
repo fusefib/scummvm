@@ -25,6 +25,7 @@ MODULE_OBJS := \
 	minigames/bbnacho_anims.o \
 	minigames/bbtennis.o \
 	minigames/bbtennis_anims.o \
+	minigames/bbtv_anims.o \
 	minigames/minigame.o
 
 # This module can be built as a plugin
