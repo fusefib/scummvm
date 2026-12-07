@@ -82,29 +82,28 @@ public:
 	void pauseChanged(bool paused, uint32 duration) override;
 	bool canSaveGameState(Common::U32String *msg = nullptr) const override;
 	bool canLoadGameState(Common::U32String *msg = nullptr) const override;
+	Common::U32String getSaveGameDescription() const override;
 	Common::Error saveGameStream(Common::WriteStream &stream, bool isAutosave = false) const override;
 	Common::Error loadGameStream(Common::SeekableReadStream &stream) override;
 
-
 private:
-	/** A description of a menu button. */
 	struct MenuButton {
-		bool needDraw; ///< Does the button need drawing?
+		bool needDraw;
 
-		int16 left;   ///< Left   coordinate of the button.
-		int16 top;    ///< Top    coordinate of the button.
-		int16 right;  ///< Right  coordinate of the button.
-		int16 bottom; ///< Bottom coordinate of the button.
+		int16 left;
+		int16 top;
+		int16 right;
+		int16 bottom;
 
-		int16 srcLeft;   ///< Left  coordinate of the button's sprite.
-		int16 srcTop;    ///< Top   coordinate of the button's sprite.
-		int16 srcRight;  ///< Right coordinate of the button's sprite.
-		int16 srcBottom; ///< Bottom coordinate of the button's sprite.
+		int16 srcLeft;
+		int16 srcTop;
+		int16 srcRight;
+		int16 srcBottom;
 
-		int16 dstX; ///< Destination X coordinate of the button's sprite.
-		int16 dstY; ///< Destination Y coordinate of the button's sprite.
+		int16 dstX;
+		int16 dstY;
 
-		uint id; ///< The button's ID.
+		uint id;
 	};
 
 	void init();
@@ -129,17 +128,16 @@ private:
 	friend class Title;
 	friend class Parents;
 
-	/** All actions a user can request in a menu. */
 	enum MenuAction {
-		kMenuActionNone = 0, ///< No action.
-		kMenuActionAnimals,  ///< Do the animal names.
-		kMenuActionPlay,     ///< Play the game.
-		kMenuActionSave,     ///< Open ScummVM's save chooser.
-		kMenuActionLoad,     ///< Open ScummVM's load chooser.
-		kMenuActionSkipRoom, ///< Skip the current forest room.
-		kMenuActionRestart,  ///< Restart the section.
-		kMenuActionMainMenu, ///< Go to the main menu.
-		kMenuActionQuit      ///< Quit the game.
+		kMenuActionNone = 0,
+		kMenuActionAnimals,
+		kMenuActionPlay,
+		kMenuActionSave,
+		kMenuActionLoad,
+		kMenuActionSkipRoom,
+		kMenuActionRestart,
+		kMenuActionMainMenu,
+		kMenuActionQuit
 	};
 
 	enum Sound {
@@ -161,14 +159,12 @@ private:
 		~ScreenBackup();
 	};
 
-
 	// Host reading timeout; active narration can keep a published page visible.
 	static const uint32 kGCTDelay = 12000;
 
-	static const MenuButton kMainMenuDifficultyButton[]; ///< Progress::Difficulty buttons.
-	static const MenuButton kSectionButtons[];           ///< Section buttons.
-
-	static const MenuButton kIngameButtons[];            ///< Ingame menu buttons.
+	static const MenuButton kMainMenuDifficultyButton[];
+	static const MenuButton kSectionButtons[];
+	static const MenuButton kIngameButtons[];
 
 	static const MenuButton kAbracadabraAnimalsButtons;
 	static const MenuButton kAbracadabraAnimalButtons[10];
@@ -176,13 +172,11 @@ private:
 	static const MenuButton kBabaYagaAnimalsButtons;
 	static const MenuButton kBabaYagaAnimalButtons[10];
 	static const char *kBabaYagaAnimalNames[10];
-	static const MenuButton kAnimalNamesBack;   ///< "Back" button in the animal names screens.
-	static const MenuButton kLanguageButtons[]; ///< Language buttons in the animal names screen.
+	static const MenuButton kAnimalNamesBack;
+	static const MenuButton kLanguageButtons[];
 
-	/** All general game sounds we know about. */
 	static const char *kSound[kSoundCount];
 
-	/** Did we open the game archives? */
 	bool _openedArchives;
 
 	Font *_plettre;
@@ -305,7 +299,7 @@ private:
 	void fadeToTarget(bool pollBeforeReveal = false);
 	bool fadeDOS(bool toBlack, bool pollBeforeReveal = false);
 	void fade68000(bool toBlack);
-	void setGameCursor();              ///< Set the default game cursor.
+	void setGameCursor();
 	void showSelectionCursor(Surface &cursor);
 	void showActionCursor(const ANIFile &ani, uint16 animation, uint16 frame, int16 x, int16 y);
 	void holdActionCursor();
@@ -320,80 +314,61 @@ private:
 	void finishMenu(ScreenBackup &backup, bool fade);
 	void waitInputDelay(uint16 milliseconds);
 
-	Common::String fixString(const Common::String &str) const; ///< Fix a string if necessary.
-	void fixTXTStrings(TXTFile &txt) const override;                    ///< Fix all strings in a TXT.
-
+	Common::String fixString(const Common::String &str) const;
+	void fixTXTStrings(TXTFile &txt) const override;
 
 	// -- Copy protection helpers --
 
-	/** Set up the copy protection. */
 	int8 cpSetup(const uint8 colors[7], const uint8 shapes[7 * 20],
 	             const uint8 obfuscate[4], const Surface sprites[2]);
-	/** Display the "You are wrong" screen. */
 	void cpWrong();
-
 
 	// -- Show different game screens --
 
 	void showWait(uint palette);
 	void beginStoryText(int chapter);
 	void beginTitle();
-	void showByeBye();                    ///< Show the "bye bye" screen.
+	void showByeBye();
 
-	/** Handle the "listen to animal names" part. */
 	void handleAnimalNames();
-
 
 	// -- Menu helpers --
 
-	MenuAction handleStartMenu(const MenuButton *animalsButton); ///< Handle the start  menu.
-	MenuAction handleMainMenu();                                 ///< Handle the main   menu.
-	MenuAction handleIngameMenu();                               ///< Handle the ingame menu.
+	MenuAction handleStartMenu(const MenuButton *animalsButton);
+	MenuAction handleMainMenu();
+	MenuAction handleIngameMenu();
 	void beginMenuInput();
 	void endMenuInput();
 	int16 checkMenuInput(int16 &x, int16 &y, MouseButtons &buttons);
 
-	void drawStartMenu(const MenuButton *animalsButton); ///< Draw the start  menu.
-	void drawMainMenu();                                 ///< Draw the main   menu.
-	void drawIngameMenu();                               ///< Draw the ingame menu.
+	void drawStartMenu(const MenuButton *animalsButton);
+	void drawMainMenu();
+	void drawIngameMenu();
 
-	/** Draw the difficulty label. */
 	void drawMenuDifficulty();
 
 	/** Clear the ingame menu in an animated way. */
 	void clearIngameMenu(const ScreenBackup &backup);
 
-	/** Handle the whole ingame menu. */
 	MenuAction doIngameMenu();
 	SectionOutcome sceneMenu(bool *resumePage = nullptr);
 
-
 	// -- Menu button helpers --
 
-	/** Find the button under these coordinates. */
 	int checkButton(const MenuButton *buttons, uint count, int16 x, int16 y, int failValue = -1) const;
 
-	/** Draw a menu button. */
-	void drawButton (Surface &dest, const Surface &src, const MenuButton &button, int transp = -1) const;
-	/** Draw multiple menu buttons. */
+	void drawButton(Surface &dest, const Surface &src, const MenuButton &button, int transp = -1) const;
 	void drawButtons(Surface &dest, const Surface &src, const MenuButton *buttons, uint count, int transp = -1) const;
 
-	/** Draw a border around a button. */
 	void drawButtonBorder(const MenuButton &button, uint8 color);
-
 
 	// -- Animal names helpers --
 
-	/** Set up the animal chooser. */
 	void anSetupChooser();
-	/** Set up the language chooser for one animal. */
 	void anSetupNames(const MenuButton &animal);
-	/** Play / Display the name of an animal in one language. */
 	void anPlayAnimalName(const Common::String &animal, uint language);
 
-
 	// -- Game sections --
-
 
 	void beginHouseChoice();
 	void finishHouseChoice();
