@@ -106,11 +106,8 @@ void OnceUpon::drawLineByLine(const Surface &src, int16 left, int16 top, int16 r
 }
 
 void OnceUpon::backupScreen(ScreenBackup &backup, bool setDefaultCursor) {
-	// Backup the screen and palette
 	backup.screen->blit(*_vm->_draw->_backSurface);
 	backup.palette = _palette.snapshot();
-
-	// Backup the cursor
 
 	backup.cursorVisible = isCursorVisible();
 
@@ -170,7 +167,6 @@ void OnceUpon::doStartMenu() {
 			break;
 		}
 
-		// If we pressed the "listen to animal names" button, handle that screen
 		if (action == kMenuActionAnimals)
 			handleAnimalNames();
 	}
@@ -197,8 +193,6 @@ OnceUpon::MenuAction OnceUpon::handleStartMenu(const MenuButton *animalsButton) 
 		endFrame();
 		if (_pendingRestore)
 			break;
-
-		// Check user input
 
 		int16 mouseX, mouseY;
 		MouseButtons mouseButtons;
@@ -267,8 +261,6 @@ OnceUpon::MenuAction OnceUpon::handleMainMenu() {
 		if (_pendingRestore)
 			break;
 
-		// Check user input
-
 		int16 mouseX, mouseY;
 		MouseButtons mouseButtons;
 
@@ -289,9 +281,8 @@ OnceUpon::MenuAction OnceUpon::handleMainMenu() {
 #endif
 		playSound(kSoundClick);
 
-		// If we clicked on a difficulty button, change the current difficulty level
 		int diff = checkButton(kMainMenuDifficultyButton, ARRAYSIZE(kMainMenuDifficultyButton), mouseX, mouseY);
-		if ((diff >= 0) && (diff != (int)_progress.difficulty)) {
+		if (diff >= 0 && diff != (int)_progress.difficulty) {
 			_progress.difficulty = (Progress::Difficulty)diff;
 
 			drawMainMenu();
@@ -338,8 +329,6 @@ OnceUpon::MenuAction OnceUpon::handleIngameMenu() {
 		if (_pendingRestore)
 			break;
 
-		// Check user input
-
 		int16 mouseX, mouseY;
 		MouseButtons mouseButtons;
 
@@ -376,10 +365,8 @@ OnceUpon::MenuAction OnceUpon::handleIngameMenu() {
 }
 
 void OnceUpon::drawStartMenu(const MenuButton *animalsButton) {
-	// Draw the background
 	_vm->_video->drawPackedSprite("menu2.cmp", *_vm->_draw->_backSurface);
 
-	// Draw the "Listen to animal names" button
 	if (animalsButton) {
 		Surface elements(320, 38, 1);
 		_vm->_video->drawPackedSprite("elemenu.cmp", elements);
@@ -388,20 +375,16 @@ void OnceUpon::drawStartMenu(const MenuButton *animalsButton) {
 		drawButton(*_vm->_draw->_backSurface, elements, *animalsButton);
 	}
 
-	// Highlight the current difficulty
 	drawMenuDifficulty();
 
 	_vm->_draw->forceBlit();
 }
 
 void OnceUpon::drawMainMenu() {
-	// Draw the background
 	_vm->_video->drawPackedSprite("menu.cmp", *_vm->_draw->_backSurface);
 
-	// Highlight the current difficulty
 	drawMenuDifficulty();
 
-	// Draw the section buttons
 	Surface elements(320, 200, 1);
 	_vm->_video->drawPackedSprite("elemenu.cmp", elements);
 
@@ -526,7 +509,6 @@ void OnceUpon::drawMenuDifficulty() {
 	difficulties->draw((uint) _progress.difficulty, *_vm->_draw->_backSurface, &_plettre, 1, -1);
 #endif
 
-	// Draw a border around the current difficulty
 	// The native active area is inset from the difficulty's selection frame.
 	MenuButton border = kMainMenuDifficultyButton[_progress.difficulty];
 	border.left -= 3;
@@ -556,7 +538,6 @@ OnceUpon::MenuAction OnceUpon::doIngameMenu() {
 #ifdef USE_TTS
 	cancelNarration();
 #endif
-	// Show the ingame menu
 	MenuAction action = handleIngameMenu();
 	if (_pendingRestore) {
 		_clock.resume();
@@ -602,8 +583,6 @@ SectionOutcome OnceUpon::sceneMenu(bool *resumePage) {
 }
 
 int OnceUpon::checkButton(const MenuButton *buttons, uint count, int16 x, int16 y, int failValue) const {
-	// Look through all buttons, and return the ID of the button we're in
-
 	for (uint i = 0; i < count; i++) {
 		const MenuButton &button = buttons[i];
 
@@ -611,7 +590,6 @@ int OnceUpon::checkButton(const MenuButton *buttons, uint count, int16 x, int16 
 			return (int)button.id;
 	}
 
-	// We're in none of these buttons, return the fail value
 	return failValue;
 }
 
