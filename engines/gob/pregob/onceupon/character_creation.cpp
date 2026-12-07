@@ -25,7 +25,6 @@
  *
  */
 
-#include "common/textconsole.h"
 #include "common/util.h"
 
 #include "gob/anifile.h"
@@ -79,11 +78,6 @@ CharacterCreation::~CharacterCreation() {
 
 void CharacterCreation::prepare() {
 	_ani = _assets.characterAnimation(_hair, _jacket, _trousers);
-	const uint animations[] = {kChildWalkLeft, kChildWalkRight, kChildJumpLeft, kChildJumpRight, kChildTapFoot};
-	for (uint i = 0; i < ARRAYSIZE(animations); ++i) {
-		if (animations[i] >= _ani->getAnimationCount() || !_ani->getAnimationInfo(animations[i]).frameCount)
-			error("Once Upon a Time: missing character animation %u", animations[i]);
-	}
 	_choices.reset(new Surface(320, 200, 1));
 	_heads.reset(new Surface(320, 35, 1));
 	_vm->_video->drawPackedSprite("choix.cmp", *_choices);
@@ -119,7 +113,6 @@ void CharacterCreation::syncCaption() {
 }
 
 void CharacterCreation::drawPortrait(const Surface &heads, uint head, Surface &dest) {
-	assert(head < ARRAYSIZE(kHeads));
 	const Head &item = kHeads[head];
 	dest.blit(heads, item.sourceLeft, item.sourceTop, item.sourceRight, item.sourceBottom, 0, 0);
 }
@@ -211,7 +204,6 @@ void CharacterCreation::selectHead(int16 head) {
 }
 
 void CharacterCreation::redrawPaperDoll() {
-	assert(_head >= 0 && _head < 4);
 	_background->blit(*_choices, 200, 0, 264, 136, 32, 51);
 	const Head &item = kHeads[_head];
 	_background->blit(*_heads, item.sourceLeft, item.sourceTop, item.sourceRight, item.sourceBottom, item.x, item.y, 0);

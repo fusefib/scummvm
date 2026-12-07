@@ -57,7 +57,6 @@ void ForestActor::bind(const ANIFile &ani, bool player) {
 }
 
 uint16 ForestActor::mappedAnimation() const {
-	assert(_ani && _state.animation >= 0);
 	return _player ? kPlayerAnimations[_state.animation] : _state.animation;
 }
 
@@ -202,7 +201,6 @@ bool ForestActor::keepsPosition() const {
 }
 
 void ForestActor::stepPlayer(uint32 heldKeys) {
-	assert(_player);
 	// Native advancement samples the old animation before new input can replace it.
 	const uint16 count = _ani->getAnimationInfo(mappedAnimation()).frameCount;
 	applyAction(decodeInput(heldKeys));

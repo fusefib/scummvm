@@ -409,7 +409,6 @@ CastleEncounter::Event CastleEncounter::search(int16 x, int16 y, bool pressed, u
 			}
 		}
 	} else {
-		assert(_stage == kSearchSample);
 		playCue(_animation == 24 ? 2 : 3);
 		if (_game._pendingRestore)
 			return Event(kRestore);
@@ -727,7 +726,6 @@ BossEncounter::Event BossEncounter::search(int16 x, int16 y, bool pressed, uint3
 			_toggled = !_toggled;
 		}
 	} else {
-		assert(_stage == kFinalSample);
 		playCue(2);
 		if (_game._pendingRestore)
 			return Event(kRestore);
@@ -792,7 +790,6 @@ void Encounter::beginExterior() {
 void Encounter::beginFight() {
 	_game._page.finishReading();
 	const OnceUpon::EncounterSpec &spec = OnceUpon::encounterSpec(_boss);
-	assert(!_ani);
 	_game.fadeOut();
 	_game.setGamePalette(spec.fightPalette);
 	prepare();
@@ -997,7 +994,6 @@ Section::Outcome Encounter::step() {
 			_game.endFrame();
 			return kSectionContinue;
 		case Encounter::kDelay:
-			assert(!_boss);
 			_game.holdActionCursor();
 			_waitStart = _game._clock.now();
 			_waitDuration = event.value;

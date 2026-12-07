@@ -196,13 +196,11 @@ void OnceUpon::deinit() {
 }
 
 void OnceUpon::setGamePalette(uint palette) {
-	if (palette < kPaletteCount)
-		_palette.selectTarget(_palette.gamePalette(palette), kPaletteSize);
+	_palette.selectTarget(_palette.gamePalette(palette), kPaletteSize);
 }
 
 void OnceUpon::showTemporaryPalette(uint palette) {
-	if (palette < kPaletteCount)
-		_palette.showTemporary(_palette.gamePalette(palette), kPaletteSize);
+	_palette.showTemporary(_palette.gamePalette(palette), kPaletteSize);
 }
 
 void OnceUpon::setPalette(const byte *palette, uint16 size) {

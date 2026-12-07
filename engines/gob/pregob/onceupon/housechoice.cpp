@@ -25,7 +25,6 @@
  *
  */
 
-#include "common/textconsole.h"
 #include "common/util.h"
 
 #include "gob/anifile.h"
@@ -68,8 +67,6 @@ HouseChoice::~HouseChoice() {
 
 void HouseChoice::prepare(bool animateScenery) {
 	_ani = _assets.animation("present.ani");
-	if (_ani->getAnimationCount() != 19)
-		error("Once Upon a Time: invalid house animations");
 	_background.reset(new Surface(320, 200, 1));
 	_frame.reset(new Surface(320, 200, 1));
 	_assets.drawFramedBackground(*_background, false);
@@ -138,7 +135,6 @@ void HouseChoice::render() {
 bool HouseChoice::bundleLanded() const {
 	if (_bundleAnimation < 0)
 		return false;
-	assert(_selection >= 0 && _selection < ARRAYSIZE(kDrops));
 	return frameBounds(_bundleAnimation, _bundleFrame).bottom - 1 > kDrops[_selection].landingY;
 }
 

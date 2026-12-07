@@ -25,8 +25,6 @@
  *
  */
 
-#include "common/textconsole.h"
-
 #include "gob/anifile.h"
 #include "gob/draw.h"
 #include "gob/global.h"
@@ -57,8 +55,6 @@ Ending::~Ending() {
 
 void Ending::prepare() {
 	_ani = _assets.animation("fin.ani");
-	if (_ani->getAnimationCount() <= kAnimations[kObjectCount - 1])
-		error("Once Upon a Time: invalid ending animations");
 	_background.reset(new Surface(320, 200, 1));
 	_frame.reset(new Surface(320, 200, 1));
 	_assets.drawFramedBackground(*_background, true);

@@ -118,8 +118,6 @@ Forest::~Forest() {
 
 void Forest::prepare(uint initialVariant, uint difficulty, byte hair, byte jacket, byte trousers,
 		uint room, uint energy) {
-	assert(initialVariant < 3 && difficulty < 3 && room < (initialVariant == 2 ? 12U : 6U));
-	assert(energy > 0 && energy <= 180 && energy % 5 == 0);
 	// Save room addresses span both return legs; resources still use scene 0..5.
 	_route = initialVariant == 2 && room >= 6 ? kReturnFirst : (Route)initialVariant;
 	_difficulty = difficulty;
@@ -299,7 +297,6 @@ bool Forest::usesBabaDosWipe() const {
 }
 
 void Forest::drawBabaDosWipePass(uint pass) {
-	assert(usesBabaDosWipe() && pass <= 8);
 	static const byte offsets[] = {0, 4, 2, 6, 1, 7, 3, 5};
 	Surface &screen = *_vm->_draw->_backSurface;
 	if (pass < ARRAYSIZE(offsets)) {
