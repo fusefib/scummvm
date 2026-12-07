@@ -273,6 +273,8 @@ Section::Outcome HouseChoice::step() {
 	if (++_soundCounter == 50) {
 		_soundCounter = _vm->_util->getRandom(30);
 		_game.replaceSample(_game._commonSounds[OnceUpon::kSoundCourier], 0);
+		if (_game._pendingRestore)
+			return kSectionRestore;
 	}
 
 	OnceUpon::SceneInput input = _game.readSceneInput();
@@ -299,6 +301,8 @@ Section::Outcome HouseChoice::step() {
 		_game._narration.cancel();
 #endif
 		_game.replaceSample(_game._commonSounds[OnceUpon::kSoundClick], 0);
+		if (_game._pendingRestore)
+			return kSectionRestore;
 	}
 
 	render();
@@ -315,6 +319,8 @@ Section::Outcome HouseChoice::step() {
 		_text->selectLine(4, selection);
 		// Every shipped house caption fits one page. Publish it before the drop.
 		drawSelectionCaption();
+		if (_game._pendingRestore)
+			return kSectionRestore;
 	}
 
 	dropBundle();
