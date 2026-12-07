@@ -25,7 +25,11 @@
  *
  */
 
-#include "gob/pregob/onceupon/parents.h"
+#include "common/scummsys.h"
+
+#ifdef USE_TTS
+#include "common/system.h"
+#endif
 
 #include "gob/draw.h"
 #include "gob/gob.h"
@@ -39,6 +43,7 @@
 #include "gob/pregob/onceupon/dwelling.h"
 #include "gob/pregob/onceupon/onceupon.h"
 #include "gob/pregob/onceupon/palette.h"
+#include "gob/pregob/onceupon/parents.h"
 
 namespace Gob {
 
@@ -104,6 +109,13 @@ bool Parents::Movie::stepPlay() {
 		return false;
 	if (!_waitingText) {
 		const bool playing = SEQFile::stepPlay();
+#ifdef USE_TTS
+		if (isAborted() || _vm->shouldQuit())
+			_game.cancelNarration();
+		else
+			_game.publishCaptionNarration();
+		_game._narration.update(g_system->getMillis());
+#endif
 		return playing && !_finished;
 	}
 	if (_vm->shouldQuit() || isAborted())
@@ -120,6 +132,9 @@ bool Parents::Movie::stepPlay() {
 	_textFramePending = true;
 	waitFrame();
 	_textFramePending = false;
+#ifdef USE_TTS
+	_game.publishCaptionNarration();
+#endif
 	return true;
 }
 
@@ -243,7 +258,8 @@ void Parents::Movie::drawGCT(uint item, bool resetCounter) {
 	int16 left, top, right, bottom;
 	if (_gct->clear(*_vm->_draw->_backSurface, left, top, right, bottom))
 		_vm->_draw->dirtiedRect(_vm->_draw->_backSurface, left, top, right, bottom);
-	const bool drawn = _gct->draw(*_vm->_draw->_backSurface, item, *_font, 10, left, top, right, bottom);
+	const bool drawn = _gct->draw(*_vm->_draw->_backSurface, item, *_font, 10, left, top, right, bottom, _game._page.captionText());
+	_game._page.prepareCaption(drawn);
 	if (drawn) {
 		_game._page.prepare(_gct->finished() ? ReadingPage::kReadingAny : ReadingPage::kReadingSpace);
 		_vm->_draw->dirtiedRect(_vm->_draw->_backSurface, left, top, right, bottom);

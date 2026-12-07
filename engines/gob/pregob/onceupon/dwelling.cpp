@@ -191,7 +191,8 @@ void DwellingSearch::drawPage() {
 	int16 left, top, right, bottom;
 	if (_text->clear(*_vm->_draw->_backSurface, left, top, right, bottom))
 		_vm->_draw->dirtiedRect(_vm->_draw->_backSurface, left, top, right, bottom);
-	const bool drawn = _text->draw(*_vm->_draw->_backSurface, _textItem, *_game._plettre, 10, left, top, right, bottom);
+	const bool drawn = _text->draw(*_vm->_draw->_backSurface, _textItem, *_game._plettre, 10, left, top, right, bottom, _game._page.captionText());
+	_game._page.prepareCaption(drawn);
 	if (drawn) {
 		_vm->_draw->dirtiedRect(_vm->_draw->_backSurface, left, top, right, bottom);
 		if (_textItem == 15)
@@ -201,6 +202,9 @@ void DwellingSearch::drawPage() {
 }
 
 void DwellingSearch::begin() {
+#ifdef USE_TTS
+	_game.cancelNarration();
+#endif
 	_game.fadeOut();
 	_game.setGamePalette((_game._progress.house == 1 || _game._progress.house == 2) ? 14 : 15);
 	prepare(*_vm->_draw->_backSurface);
@@ -210,6 +214,9 @@ void DwellingSearch::begin() {
 	_game.fadeIn();
 	if (_vm->shouldQuit())
 		return;
+#ifdef USE_TTS
+	_game.publishCaptionNarration();
+#endif
 	_game.setFrameRate(20);
 	_vm->_util->setMousePos(160, 100);
 	_vm->_util->processInput();
@@ -230,6 +237,13 @@ SectionOutcome DwellingSearch::step() {
 		if (_text->finished()) {
 			_vm->_draw->blitInvalidated();
 			_game.publishPreparedPage();
+#ifdef USE_TTS
+			_game.publishCaptionNarration();
+			if (_game._narration.update(g_system->getMillis())) {
+				_game.endFrame();
+				return kSectionContinue;
+			}
+#endif
 			return kSectionComplete;
 		}
 		_game.endFrame();

@@ -140,6 +140,9 @@ void OnceUpon::restoreScreen(ScreenBackup &backup, bool keepBlack) {
 }
 
 void OnceUpon::finishMenu(ScreenBackup &backup, bool fade) {
+#ifdef USE_TTS
+	cancelNarration();
+#endif
 	if (fade)
 		fadeOut();
 	else
@@ -178,6 +181,9 @@ OnceUpon::MenuAction OnceUpon::handleStartMenu(const MenuButton *animalsButton) 
 	drawStartMenu(animalsButton);
 	showCursor();
 	fadeIn();
+#ifdef USE_TTS
+	publishMenuNarration();
+#endif
 
 	MenuAction action = kMenuActionNone;
 	while (!_vm->shouldQuit() && (action == kMenuActionNone)) {
@@ -190,6 +196,9 @@ OnceUpon::MenuAction OnceUpon::handleStartMenu(const MenuButton *animalsButton) 
 
 		int16 key = checkMenuInput(mouseX, mouseY, mouseButtons);
 		if (key == kKeyEscape) {
+#ifdef USE_TTS
+			cancelNarration();
+#endif
 			action = kMenuActionQuit;
 			break;
 		}
@@ -197,6 +206,9 @@ OnceUpon::MenuAction OnceUpon::handleStartMenu(const MenuButton *animalsButton) 
 		if (mouseButtons != kMouseButtonsLeft)
 			continue;
 
+#ifdef USE_TTS
+		cancelNarration();
+#endif
 		playSound(kSoundClick);
 
 		int diff = checkButton(kMainMenuDifficultyButton, ARRAYSIZE(kMainMenuDifficultyButton), mouseX, mouseY);
@@ -205,7 +217,13 @@ OnceUpon::MenuAction OnceUpon::handleStartMenu(const MenuButton *animalsButton) 
 			action      = kMenuActionPlay;
 
 			drawStartMenu(animalsButton);
+#ifdef USE_TTS
+			publishMenuNarration();
+#endif
 			waitInputDelay(1000);
+#ifdef USE_TTS
+			waitMenuNarration();
+#endif
 		}
 
 		if (animalsButton && (checkButton(animalsButton, 1, mouseX, mouseY) != -1))
@@ -228,6 +246,9 @@ OnceUpon::MenuAction OnceUpon::handleMainMenu() {
 	drawMainMenu();
 	showCursor();
 	fadeIn();
+#ifdef USE_TTS
+	publishMenuNarration();
+#endif
 
 	MenuAction action = kMenuActionNone;
 	while (!_vm->shouldQuit() && (action == kMenuActionNone)) {
@@ -240,6 +261,9 @@ OnceUpon::MenuAction OnceUpon::handleMainMenu() {
 
 		int16 key = checkMenuInput(mouseX, mouseY, mouseButtons);
 		if (key == kKeyEscape) {
+#ifdef USE_TTS
+			cancelNarration();
+#endif
 			action = kMenuActionQuit;
 			break;
 		}
@@ -247,6 +271,9 @@ OnceUpon::MenuAction OnceUpon::handleMainMenu() {
 		if (mouseButtons != kMouseButtonsLeft)
 			continue;
 
+#ifdef USE_TTS
+		cancelNarration();
+#endif
 		playSound(kSoundClick);
 
 		// If we clicked on a difficulty button, change the current difficulty level
@@ -255,6 +282,9 @@ OnceUpon::MenuAction OnceUpon::handleMainMenu() {
 			_progress.difficulty = (Progress::Difficulty)diff;
 
 			drawMainMenu();
+#ifdef USE_TTS
+			publishMenuNarration();
+#endif
 		}
 
 		int section = checkButton(kSectionButtons, ARRAYSIZE(kSectionButtons), mouseX, mouseY);
@@ -372,6 +402,10 @@ void OnceUpon::drawIngameMenu() {
 }
 
 void OnceUpon::drawMenuDifficulty() {
+#ifdef USE_TTS
+	_menuWords.clear();
+	_menuNarrationPending = false;
+#endif
 	if (_progress.difficulty == Progress::kDifficultyCount)
 		return;
 
@@ -381,7 +415,11 @@ void OnceUpon::drawMenuDifficulty() {
 	TXTFile::Line &line = difficulties->getLines()[_progress.difficulty];
 	line.text.trim();
 	line.x = 157 - (line.text.size() * _plettre->getCharWidth()) / 2;
+#ifdef USE_TTS
+	_menuNarrationPending = difficulties->draw((uint) _progress.difficulty, *_vm->_draw->_backSurface, &_plettre, 1, -1, &_menuWords);
+#else
 	difficulties->draw((uint) _progress.difficulty, *_vm->_draw->_backSurface, &_plettre, 1, -1);
+#endif
 
 	// Draw a border around the current difficulty
 	// The native active area is inset from the difficulty's selection frame.
@@ -404,6 +442,9 @@ void OnceUpon::clearIngameMenu(const Surface &background) {
 
 OnceUpon::MenuAction OnceUpon::doIngameMenu() {
 	pauseGameplay();
+#ifdef USE_TTS
+	cancelNarration();
+#endif
 	// Show the ingame menu
 	MenuAction action = handleIngameMenu();
 

@@ -356,6 +356,9 @@ void CharacterCreation::enter() {
 	_game.showSelectionCursor(cursor);
 	_vm->_draw->forceBlit();
 	_game.fadeIn();
+#ifdef USE_TTS
+	_game.publishCaptionNarration();
+#endif
 	_game.setFrameRate(12);
 	_vm->_util->processInput();
 	_game.pollFreshInput();
@@ -371,7 +374,8 @@ void CharacterCreation::drawCaption(uint item) {
 	Surface &background = captionBackground();
 	int16 left, top, right, bottom;
 	_text->clear(background, left, top, right, bottom);
-	_text->draw(background, item, *_game._plettre, 10, left, top, right, bottom);
+	const bool drawn = _text->draw(background, item, *_game._plettre, 10, left, top, right, bottom, _game._page.captionText());
+	_game._page.prepareCaption(drawn);
 	syncCaption();
 	if (item == 11)
 		_game._page.prepare(ReadingPage::kReadingAny);
@@ -460,6 +464,10 @@ Section::Outcome CharacterCreation::step() {
 		const bool click = input.activation || (pressed && !_previousPress);
 		if (!pressed)
 			_previousPress = false;
+#ifdef USE_TTS
+		if (input.activation || input.key == kKeyReturn)
+			_game._narration.cancel();
+#endif
 		if (click && !_vm->_sound->blasterPlayingSound()) {
 			_previousPress = true;
 			_game.stopSound();
@@ -471,6 +479,9 @@ Section::Outcome CharacterCreation::step() {
 			chooseAppearance(input.x, input.y, pressed, timedOut)) {
 		if (progress() == CharacterCreation::kNameReveal) {
 			_game.removeSelectionCursor();
+#ifdef USE_TTS
+			_game.cancelNarration();
+#endif
 			int16 left, top, right, bottom;
 			_text->clear(captionBackground(), left, top, right, bottom);
 			syncCaption();
@@ -487,11 +498,18 @@ Section::Outcome CharacterCreation::step() {
 			_game._progress.name = name();
 			Surface &background = captionBackground();
 			background.fillRect(17, 18, 303, 43, 9);
-			_prompt->draw(background, &_game._plettre, 1, -1);
+			_prompt->draw(background, &_game._plettre, 1, -1, _game._page.captionText());
+			_game._page.prepareCaption(true);
 			syncCaption();
 			_vm->_draw->blitInvalidated();
 			_vm->_video->retrace();
+#ifdef USE_TTS
+			_game.publishCaptionNarration();
+#endif
 		} else if (editName(input.key)) {
+#ifdef USE_TTS
+			_game._narration.cancel();
+#endif
 			_activityStart = _game._clock.now();
 		}
 	}
@@ -504,6 +522,9 @@ Section::Outcome CharacterCreation::step() {
 			_text->setText(9, _game._progress.name);
 			drawCaption(11);
 			_waitStart = _game._clock.now();
+#ifdef USE_TTS
+			_game.publishCaptionNarration();
+#endif
 			return kSectionContinue;
 		}
 		if ((input.confirmation & 16) || input.key == 'n' || input.key == 'N')
