@@ -402,17 +402,20 @@ void OnceUpon::clearIngameMenu(const Surface &background) {
 	drawLineByLine(background, 80, 76, 240, 123, 80, 76);
 }
 
-OnceUpon::MenuAction OnceUpon::doIngameMenu(int16 &key, MouseButtons &mouseButtons) {
-	if ((key != kKeyEscape) && (mouseButtons != kMouseButtonsRight))
-		return kMenuActionNone;
+OnceUpon::MenuAction OnceUpon::doIngameMenu() {
+	pauseGameplay();
+	// Show the ingame menu
+	MenuAction action = handleIngameMenu();
 
-	key = 0;
-	mouseButtons = kMouseButtonsNone;
+	if (_vm->shouldQuit())
+		action = kMenuActionQuit;
+	else if (action == kMenuActionMainMenu)
+		action = handleMainMenu();
 
-	MenuAction action = doIngameMenu();
-	if (action == kMenuActionPlay)
-		action = kMenuActionNone;
+	if (action == kMenuActionQuit)
+		_quit = true;
 
+	_clock.resume();
 	return action;
 }
 

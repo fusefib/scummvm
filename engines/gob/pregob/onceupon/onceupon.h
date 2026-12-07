@@ -41,7 +41,6 @@
 #include "gob/pregob/onceupon/reading.h"
 #include "gob/pregob/onceupon/runtime_clock.h"
 #include "gob/pregob/onceupon/scene.h"
-#include "gob/pregob/onceupon/housechoice.h"
 
 namespace Gob {
 
@@ -78,7 +77,7 @@ public:
 	void pauseChanged(bool paused, uint32 duration) override;
 
 
-protected:
+private:
 	/** A description of a menu button. */
 	struct MenuButton {
 		bool needDraw; ///< Does the button need drawing?
@@ -99,19 +98,6 @@ protected:
 		uint id; ///< The button's ID.
 	};
 
-	/** Parameters for the stork section. */
-	struct StorkParam {
-		const char *backdrop; ///< Backdrop image file.
-
-		uint  houseCount;         ///< Number of houses.
-		const MenuButton *houses; ///< House button definitions.
-
-		const Stork::BundleDrop *drops; ///< The bundle drop parameters.
-	};
-
-	virtual const StorkParam &getStorkParameters() const = 0;
-
-private:
 	void init();
 	void deinit();
 
@@ -362,27 +348,8 @@ private:
 	// -- Game sections --
 
 
-	enum CharGenAction {
-		kCharGenDone    = 0, ///< Created a character, move on.
-		kCharGenAbort,       ///< Aborted the character generation.
-		kCharGenRestart      ///< Restart the character generation.
-	};
-
-	static const MenuButton kCharGenHeadButtons[];
-	static const MenuButton kCharGenHeads[];
-	static const MenuButton kCharGenHairButtons[];
-	static const MenuButton kCharGenJacketButtons[];
-	static const MenuButton kCharGenTrousersButtons[];
-	static const MenuButton kCharGenNameEntry[];
-	static const AnimProperties kSectionStorkAnimations[];
-	MenuAction doIngameMenu(int16 &key, MouseButtons &mouseButtons);
-	bool sectionStork();
-	CharGenAction characterGenerator();
-	void charGenSetup(uint stage);
-	void charGenDrawName();
-	static bool enterString(Common::String &name, int16 key, uint maxLength, const Font &font);
-	int16 checkInput(int16 &x, int16 &y, MouseButtons &buttons);
-
+	void beginHouseChoice();
+	void finishHouseChoice();
 	bool sectionParents();
 	void pollFreshInput();
 	void discardCharacters();
@@ -404,6 +371,8 @@ private:
 	bool sectionBossFight();
 	SectionOutcome playEnding();
 
+	void beginCharacterCreation();
+	void finishCharacterCreation();
 };
 
 } // End of namespace OnceUpon
