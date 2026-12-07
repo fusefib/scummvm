@@ -42,6 +42,7 @@ namespace Common {
 namespace Gob {
 
 class GobEngine;
+class CMPFileProvider;
 
 class DECFile;
 class ANIFile;
@@ -57,7 +58,7 @@ class ANIObject;
  */
 class SEQFile {
 public:
-	SEQFile(GobEngine *vm, const Common::String &fileName);
+	SEQFile(GobEngine *vm, const Common::String &fileName, CMPFileProvider *sheets = nullptr);
 	virtual ~SEQFile();
 
 	/** Start playback if there are keys. Zero uses the rate in the SEQ header. */
@@ -151,7 +152,7 @@ private:
 
 	// -- Loading helpers --
 
-	void load(Common::SeekableReadStream &seq);
+	void load(Common::SeekableReadStream &seq, CMPFileProvider *sheets);
 
 	const ANIFile *findANI(uint16 index, uint16 &animation);
 

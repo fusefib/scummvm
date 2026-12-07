@@ -39,7 +39,7 @@
 
 namespace Gob {
 
-SEQFile::SEQFile(GobEngine *vm, const Common::String &fileName) : _vm(vm),
+SEQFile::SEQFile(GobEngine *vm, const Common::String &fileName, CMPFileProvider *sheets) : _vm(vm),
 	_frame(0), _abortPlay(false), _authoredFrameRate(0), _savedFrameRate(0),
 	_playing(false),
 	_nextBackgroundKey(0) {
@@ -55,7 +55,7 @@ SEQFile::SEQFile(GobEngine *vm, const Common::String &fileName) : _vm(vm),
 		return;
 	}
 
-	load(*seq);
+	load(*seq, sheets);
 
 	delete seq;
 }
@@ -67,7 +67,7 @@ SEQFile::~SEQFile() {
 
 }
 
-void SEQFile::load(Common::SeekableReadStream &seq) {
+void SEQFile::load(Common::SeekableReadStream &seq, CMPFileProvider *sheets) {
 	const uint16 decCount = (uint16)seq.readByte() + 1;
 	const uint16 aniCount = (uint16)seq.readByte() + 1;
 
@@ -94,7 +94,7 @@ void SEQFile::load(Common::SeekableReadStream &seq) {
 			return;
 		}
 
-		_animations.push_back(Common::SharedPtr<const ANIFile>(new ANIFile(_vm, ani, 320, 1)));
+		_animations.push_back(Common::SharedPtr<const ANIFile>(new ANIFile(_vm, ani, 320, 1, sheets)));
 	}
 
 	_authoredFrameRate = MAX<int16>(0, seq.readSint16LE());

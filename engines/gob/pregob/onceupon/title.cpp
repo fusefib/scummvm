@@ -39,7 +39,7 @@ namespace Gob {
 namespace OnceUpon {
 
 Title::Title(OnceUpon &game) :
-	SEQFile(game._vm, "ville.seq"),
+	SEQFile(game._vm, "ville.seq", game._assets.get()),
 	_game(game), _phase(kPhaseNone),
 	_musicStarted(false), _activated(false) {
 }

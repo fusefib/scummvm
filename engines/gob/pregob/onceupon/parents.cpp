@@ -64,7 +64,7 @@ const uint16 Parents::Movie::kLightningFrames[2][9] = {
 };
 
 Parents::Movie::Movie(OnceUpon &game, const Common::String &seq, GCTFile &caption) :
-	SEQFile(game._vm, seq), _game(game), _palette(game._palette),
+	SEQFile(game._vm, seq, game._assets.get()), _game(game), _palette(game._palette),
 	_house(game._progress.house), _font(game._plettre),
 	_paletteSize(kPaletteSize), _normalPalette(_palette.gamePalette(_house == 1 || _house == 2 ? 14 : 15)),
 	_brightPalette(_palette.gamePalette(13)), _gct(&caption),

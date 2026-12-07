@@ -157,6 +157,7 @@ void OnceUpon::deinit() {
 	if (_vm->_sound)
 		stopSound();
 	finishScene();
+	_assets->invalidate();
 
 	for (uint i = 0; i < kSoundCount; ++i)
 		_commonSounds[i].free();
