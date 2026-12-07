@@ -35,6 +35,7 @@ namespace Gob {
 
 class GobEngine;
 class ANIFile;
+class DECFile;
 class SoundDesc;
 class Surface;
 
@@ -51,12 +52,16 @@ struct ColorMap {
 class Assets {
 public:
 	typedef Common::SharedPtr<const ANIFile> Animation;
+	typedef Common::SharedPtr<const DECFile> Terrain;
 	typedef Common::SharedPtr<const Surface> Image;
 
 	explicit Assets(GobEngine *vm);
 	Animation animation(const Common::String &name);
 	Animation characterAnimation(byte hair, byte jacket, byte trousers);
+	Terrain terrain(const Common::String &name, bool forestCorrections = false);
 	Image image(const Common::String &name, uint16 width = 320, uint16 height = 200);
+	static Image forestEnergyIcons(const Surface &atlas);
+	Image forestWeapons();
 	void drawFramedBackground(Surface &dest, bool ending);
 	static bool loadSample(GobEngine *vm, SoundDesc &sample, const char *name);
 
