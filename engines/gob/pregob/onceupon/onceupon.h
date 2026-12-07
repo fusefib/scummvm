@@ -374,8 +374,7 @@ private:
 		const char *text;
 	};
 	static const EncounterSpec &encounterSpec(bool boss);
-	bool sectionEvilCastle();
-	bool sectionBossFight();
+	void beginEncounter(bool boss);
 	SectionOutcome playEnding();
 
 	void beginCharacterCreation();
