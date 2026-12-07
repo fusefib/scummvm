@@ -28,6 +28,7 @@
 #include "common/system.h"
 #include "common/util.h"
 
+#include "gob/draw.h"
 #include "gob/gob.h"
 #include "gob/util.h"
 #include "gob/video.h"
@@ -38,6 +39,17 @@
 namespace Gob {
 
 namespace OnceUpon {
+
+bool OnceUpon::endFrame() {
+	_vm->_draw->blitInvalidated();
+	publishPreparedPage();
+	const bool waited = waitFrame();
+	if (waited)
+		_vm->_util->processInput();
+	if (!waited)
+		return false;
+	return !_vm->shouldQuit();
+}
 
 void OnceUpon::pauseGameplay() {
 	const bool paused = _clock.paused();

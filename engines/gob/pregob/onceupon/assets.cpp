@@ -25,6 +25,7 @@
  *
  */
 
+#include "gob/anifile.h"
 #include "gob/gob.h"
 #include "gob/surface.h"
 #include "gob/video.h"
@@ -36,6 +37,17 @@ namespace Gob {
 namespace OnceUpon {
 
 Assets::Assets(GobEngine *vm) : _vm(vm) {
+}
+
+Assets::Animation Assets::animation(const Common::String &name) {
+	return Animation(new ANIFile(_vm, name, 320, 1));
+}
+
+void Assets::drawFramedBackground(Surface &dest, bool ending) {
+	Image frame = image("cadre.cmp");
+	Image scenery = image(ending ? "fin.cmp" : _vm->getGameType() == kGameTypeBabaYaga ? "present2.cmp" : "present.cmp");
+	dest.blit(*frame);
+	dest.blit(*scenery, 0, 0, 288, ending ? 137 : 175, 16, ending ? 50 : 12);
 }
 
 Assets::Image Assets::image(const Common::String &name, uint16 width, uint16 height) {
