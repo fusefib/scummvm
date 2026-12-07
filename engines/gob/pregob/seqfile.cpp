@@ -81,7 +81,7 @@ void SEQFile::load(Common::SeekableReadStream &seq, CMPFileProvider *sheets) {
 			return;
 		}
 
-		_backgrounds.push_back(Common::SharedPtr<const DECFile>(new DECFile(_vm, dec, 320, 200, 1)));
+		_backgrounds.push_back(Common::SharedPtr<const DECFile>(new DECFile(_vm, dec, 320, 200, 1, sheets)));
 	}
 
 	// Load animations

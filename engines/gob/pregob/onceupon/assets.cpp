@@ -126,7 +126,7 @@ Assets::Animation Assets::characterAnimation(byte hair, byte jacket, byte trouse
 }
 
 Assets::Terrain Assets::terrain(const Common::String &name, bool forestCorrections) {
-	DECFile *decoded = new DECFile(_vm, name, 320, 200, 1);
+	DECFile *decoded = new DECFile(_vm, name, 320, 200, 1, this);
 	if (forestCorrections && _vm->getPlatform() == Common::kPlatformAmiga &&
 			_vm->getGameType() == kGameTypeAbracadabra && name.equalsIgnoreCase("foret1.dec")) {
 		decoded->setPartX(2, 9, 320);
