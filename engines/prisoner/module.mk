@@ -11,6 +11,7 @@ MODULE_OBJS = \
 	kroarchive.o \
 	mac/archive.o \
 	mac/loader.o \
+	mac/mux.o \
 	mac/resource.o \
 	menumgr.o \
 	metaengine.o \

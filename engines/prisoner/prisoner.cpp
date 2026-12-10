@@ -41,6 +41,7 @@
 #include "prisoner/prisoner.h"
 #include "prisoner/kroarchive.h"
 #include "prisoner/mac/loader.h"
+#include "prisoner/mac/mux.h"
 #include "prisoner/midi.h"
 #include "prisoner/muxplayer.h"
 #include "prisoner/path.h"
@@ -990,7 +991,6 @@ void PrisonerEngine::setUserInput(bool enabled) {
 }
 
 void PrisonerEngine::playMux(Common::String filename) {
-	MuxPlayer *muxPlayer;
 
 	debug("playMux('%s')", filename.c_str());
 	// Set char for the SVGA videos
@@ -1019,13 +1019,20 @@ void PrisonerEngine::playMux(Common::String filename) {
 	if (_muxClearScreenBefore) {
 		_screen->clear();
 	}
-	muxPlayer = new MuxPlayer(this);
-	muxPlayer->open(filename.c_str());
 	_isPlayingMux = true;
-	muxPlayer->play();
+	if (isMacintosh()) {
+		MacMuxPlayer macPlayer(this);
+		if (macPlayer.openMac(filename.c_str()))
+			macPlayer.playMac();
+		else
+			warning("Could not open Macintosh movie '%s'", filename.c_str());
+	} else {
+		MuxPlayer muxPlayer(this);
+		if (muxPlayer.open(filename.c_str()))
+			muxPlayer.play();
+		muxPlayer.close();
+	}
 	_isPlayingMux = false;
-	muxPlayer->close();
-	delete muxPlayer;
 	if (_muxClearScreenAfter) {
 		_backgroundFlag = 0;
 		_screen->clear();
