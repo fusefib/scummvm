@@ -37,6 +37,7 @@ public:
 	explicit MacResourceLoader(char languagePrefix);
 	static void addMacSearchPaths(const Common::FSNode &gameDirectory);
 	bool initializeMac();
+	uint32 getMacMusicIndex(const Common::String &pakName, int16 pakSlot) const;
 	bool isMacintosh() const override { return true; }
 	byte *load(Common::String &pakName, int16 pakSlot, int16 type, uint32 &dataSize) override;
 	const Common::String &getMacError() const { return _macError; }

@@ -638,6 +638,8 @@ void PrisonerEngine::syncGameState(Common::Serializer &s) {
 	// Music
 	for (int16 musicIndex = 0; musicIndex < kMaxMusics; musicIndex++) {
 		MusicSlot &musicSlot = _musics[musicIndex];
+		if (s.isSaving() && isMacintosh() && !musicSlot.isDigital && musicSlot.isPlaying)
+			isMusicPlaying(musicIndex);
 		s.syncAsUint16LE(musicSlot.resourceCacheSlot);
 		if (musicSlot.resourceCacheSlot != -1) {
 			Common::String pakName;

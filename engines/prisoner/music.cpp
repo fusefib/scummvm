@@ -27,6 +27,7 @@
 #include "prisoner/prisoner.h"
 #include "prisoner/resource.h"
 #include "prisoner/midi.h"
+#include "prisoner/mac/loader.h"
 
 namespace Prisoner {
 
@@ -53,6 +54,14 @@ void PrisonerEngine::playMusic(int16 musicIndex, bool loop, int16 loopCount) {
 			_mixer->playStream(Audio::Mixer::kMusicSoundType, &musicSlot.handle,
 				audioStream, -1, toMixerVolume(musicSlot.volume), 0, DisposeAfterUse::YES);
 		} else {
+			if (isMacintosh()) {
+				Common::String pakName;
+				int16 pakSlot;
+				_res->getSlotInfo(musicSlot.resourceCacheSlot, pakName, pakSlot);
+				uint32 soundIndex = static_cast<MacResourceLoader *>(_resLoader)->getMacMusicIndex(pakName, pakSlot);
+				if (_midi->playMacMusic(soundIndex, musicSlot.volume, loop, loopCount))
+					return;
+			}
 			MidiResource *midiResource = _res->get<MidiResource>(musicSlot.resourceCacheSlot);
 			_midi->playMusic(midiResource, musicSlot.volume, loop);
 		}
@@ -86,6 +95,8 @@ bool PrisonerEngine::isMusicPlaying(int16 musicIndex) {
 		MusicSlot &musicSlot = _musics[musicIndex];
 		if (musicSlot.isDigital)
 			return _mixer->isSoundHandleActive(musicSlot.handle);
+		if (isMacintosh() && musicSlot.isPlaying)
+			_midi->getMacMusicState(musicSlot.isPlaying, musicSlot.loop, musicSlot.loopCount);
 		return musicSlot.isPlaying;
 	} else
 		return false;

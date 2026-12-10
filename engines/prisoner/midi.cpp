@@ -24,6 +24,7 @@
 
 #include "prisoner/prisoner.h"
 #include "prisoner/midi.h"
+#include "prisoner/mac/music.h"
 
 #include "common/config-manager.h"
 #include "common/stream.h"
@@ -35,6 +36,8 @@ MidiPlayer::MidiPlayer(PrisonerEngine *vm, MidiDriver *driver) : _vm(vm), _drive
 	_masterVolume = 0;
 	_scriptVolume = 100;
 	_parser = MidiParser::createParser_SMF();
+	_smfParser = _parser;
+	_macMusic = nullptr;
 	_parser->setMidiDriver(this);
 	_parser->setTimerRate(getBaseTempo());
 	open();
@@ -42,10 +45,12 @@ MidiPlayer::MidiPlayer(PrisonerEngine *vm, MidiDriver *driver) : _vm(vm), _drive
 
 MidiPlayer::~MidiPlayer() {
 	_driver->setTimerCallback(nullptr, nullptr);
-	_parser->setMidiDriver(nullptr);
-	stopMusic();
+	_smfParser->setMidiDriver(nullptr);
+	if (_macMusic)
+		_macMusic->setMidiDriver(nullptr);
 	close();
-	delete _parser;
+	delete _smfParser;
+	delete _macMusic;
 }
 
 void MidiPlayer::setVolume(int volume) {
@@ -153,7 +158,9 @@ void MidiPlayer::onTimer(void *refCon) {
 }
 
 void MidiPlayer::playMusic(MidiResource *midiResource, int32 vol, bool loop) {
+	Common::StackLock lock(_mutex);
 	stopMusic();
+	_parser = _smfParser;
 
 	_parser->loadMusic(midiResource->getMidiData(), midiResource->getMidiSize());
 	_parser->property(MidiParser::mpAutoLoop, loop);
@@ -161,6 +168,32 @@ void MidiPlayer::playMusic(MidiResource *midiResource, int32 vol, bool loop) {
 	setVolume(vol);
 
 	_isPlaying = true;
+}
+
+bool MidiPlayer::playMacMusic(uint32 soundIndex, int32 vol, bool loop, int16 loopCount) {
+	Common::StackLock lock(_mutex);
+	stopMusic();
+	if (!_macMusic) {
+		_macMusic = new MacMusic();
+		_macMusic->setMidiDriver(this);
+		_macMusic->setTimerRate(getBaseTempo());
+	}
+	if (!_macMusic->loadMacMusic(soundIndex, loop, loopCount))
+		return false;
+	_parser = _macMusic;
+	setVolume(vol);
+	_isPlaying = true;
+	return true;
+}
+
+void MidiPlayer::getMacMusicState(bool &isPlaying, bool &loop, int16 &loopCount) {
+	Common::StackLock lock(_mutex);
+	isPlaying = _isPlaying;
+	if (_parser == _macMusic && loop && loopCount > 0) {
+		loopCount = _macMusic->getMacLoopCount();
+		if (loopCount == 0)
+			loop = false;
+	}
 }
 
 void MidiPlayer::stopMusic() {

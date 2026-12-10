@@ -89,6 +89,13 @@ bool MacResourceLoader::initializeMac() {
 	return true;
 }
 
+uint32 MacResourceLoader::getMacMusicIndex(const Common::String &pakName, int16 pakSlot) const {
+	uint32 base = 0;
+	if (pakSlot < 0 || !_macArchives[1].findMacPakBase(pakName, base))
+		error("Unknown Macintosh music package %s slot %d", pakName.c_str(), pakSlot);
+	return base + (uint32)pakSlot;
+}
+
 static bool hasMacResourceType(const int16 *types, int16 type) {
 	for (; *types != -1; ++types) {
 		if (*types == type)

@@ -33,6 +33,9 @@
 
 namespace Prisoner {
 
+class MacMusic;
+class PrisonerEngine;
+
 class MidiPlayer : public MidiDriver {
 public:
 	MidiPlayer(PrisonerEngine *vm, MidiDriver *driver);
@@ -48,6 +51,8 @@ public:
 	void setNativeMT32(bool b) { _nativeMT32 = b; }
 	bool hasNativeMT32() { return _nativeMT32; }
 	void playMusic(MidiResource *midiResource, int32 vol, bool loop);
+	bool playMacMusic(uint32 soundIndex, int32 vol, bool loop, int16 loopCount);
+	void getMacMusicState(bool &isPlaying, bool &loop, int16 &loopCount);
 	void stopMusic();
 	void setPassThrough(bool b) { _passThrough = b; }
 
@@ -76,6 +81,8 @@ protected:
 	MidiChannel *_channel[16];
 	MidiDriver *_driver;
 	MidiParser *_parser;
+	MidiParser *_smfParser;
+	MacMusic *_macMusic;
 	byte _channelVolume[16];
 	bool _nativeMT32;
 	bool _isGM;
