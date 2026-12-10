@@ -27,6 +27,7 @@
 
 #include "audio/audiostream.h"
 #include "audio/mixer.h"
+#include "audio/timestamp.h"
 #include "audio/decoders/wave.h"
 
 #include "prisoner/resource.h"
@@ -374,7 +375,7 @@ BaseSoundResource::BaseSoundResource() : _data(nullptr), _size(0), _duration(0) 
 }
 
 BaseSoundResource::~BaseSoundResource() {
-	delete _data;
+	delete[] _data;
 }
 
 Audio::AudioStream *BaseSoundResource::createAudioStream() {
@@ -388,10 +389,23 @@ Audio::AudioStream *BaseSoundResource::createLoopingAudioStream(uint loops) {
 }
 
 void BaseSoundResource::loadWaveData(Common::MemoryReadStream &stream, int size) {
+	if (size < 0 || size > stream.size() - stream.pos())
+		error("BaseSoundResource::loadWaveData() Invalid WAV extent");
+	delete[] _data;
 	_size = size;
 	_data = new byte[_size];
-	stream.read(_data, _size);
-	_duration = (stream.size() + 22049) * 100 / 22050;
+	if (stream.read(_data, _size) != (uint32)_size)
+		error("BaseSoundResource::loadWaveData() Incomplete WAV resource");
+
+	// Duration follows the decoded samples, not the container or lip-sync wrapper.
+	Audio::SeekableAudioStream *wav = Audio::makeWAVStream(
+		new Common::MemoryReadStream(_data, _size), DisposeAfterUse::YES);
+	if (!wav)
+		error("BaseSoundResource::loadWaveData() Invalid WAV resource");
+	const Audio::Timestamp length = wav->getLength();
+	_duration = (uint32)(((uint64)length.totalNumberOfFrames() * 100 + length.framerate() - 1) /
+		length.framerate());
+	delete wav;
 }
 
 /* SoundResource */
