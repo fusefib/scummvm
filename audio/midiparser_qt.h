@@ -113,7 +113,11 @@ private:
 	class MIDISampleDesc : public SampleDesc {
 	public:
 		MIDISampleDesc(Common::QuickTimeParser::Track *parentTrack, uint32 codecTag);
-		~MIDISampleDesc() {}
+
+		/**
+		 * Release the note-request data owned by this sample description.
+		 */
+		~MIDISampleDesc();
 
 		byte *_requestData;
 		uint32 _requestSize;

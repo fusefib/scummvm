@@ -433,7 +433,11 @@ Common::QuickTimeParser::SampleDesc *MidiParser_QT::readSampleDesc(Track *track,
 }
 
 MidiParser_QT::MIDISampleDesc::MIDISampleDesc(Common::QuickTimeParser::Track *parentTrack, uint32 codecTag) :
-		Common::QuickTimeParser::SampleDesc(parentTrack, codecTag) {
+		Common::QuickTimeParser::SampleDesc(parentTrack, codecTag), _requestData(nullptr), _requestSize(0) {
+}
+
+MidiParser_QT::MIDISampleDesc::~MIDISampleDesc() {
+	free(_requestData);
 }
 
 void MidiParser_QT::initFromContainerTracks() {
