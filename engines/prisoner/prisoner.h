@@ -43,7 +43,7 @@
 
 namespace Prisoner {
 
-class PrisonerResourceLoader;
+class ResourceLoader;
 class Screen;
 class ResourceManager;
 class AnimationResource;
@@ -568,7 +568,7 @@ public:
 	Common::RandomSource *_rnd;
 
 	Screen *_screen;
-	PrisonerResourceLoader *_resLoader;
+	ResourceLoader *_resLoader;
 	ResourceManager *_res;
 
 	int _mouseX = 0, _mouseY = 0;

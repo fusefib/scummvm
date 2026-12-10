@@ -30,14 +30,7 @@
 
 namespace Prisoner {
 
-/* PrisonerResourceLoader */
-
-PrisonerResourceLoader::PrisonerResourceLoader(char languageChar) {
-
-	// NOTE: An alternative to hardcoding the data would be to load it from the game Exe
-	// (The file-based loadDirectory supports this already.)
-
-	// Same in DOS, Win95
+const _PakDirectoryEntry *getPrisonerGraphicsDirectory() {
 	static const _PakDirectoryEntry kPrisonerKSVGADirectory[] = {
 		{"SA02", 0},
 		{"SA03", 179},
@@ -70,7 +63,10 @@ PrisonerResourceLoader::PrisonerResourceLoader(char languageChar) {
 		{"S_PANEL", 1320},
 		{nullptr, 0}
 	};
+	return kPrisonerKSVGADirectory;
+}
 
+const _PakDirectoryEntry *getPrisonerSoundDirectory() {
 	static const _PakDirectoryEntry kPrisonerDOSKSOUNDDirectory[] = {
 		{"MUS02", 0},
 		{"MUS03", 6},
@@ -99,10 +95,27 @@ PrisonerResourceLoader::PrisonerResourceLoader(char languageChar) {
 		{"WUS12", 350},
 		{nullptr, 0}
 	};
+	return kPrisonerDOSKSOUNDDirectory;
+}
 
+const int16 *getPrisonerGraphicsResourceTypes() {
 	static const int16 kPrisonerKSVGAResourceTypes[] = {0, 1, 2, 4, 6, 7, 8, 9, 10, 11, 14, 17, -1};
+	return kPrisonerKSVGAResourceTypes;
+}
+
+const int16 *getPrisonerSoundResourceTypes() {
 	static const int16 kPrisonerKSOUNDResourceTypes[] = {12, 13, 18, -1};
+	return kPrisonerKSOUNDResourceTypes;
+}
+
+const int16 *getPrisonerLanguageResourceTypes() {
 	static const int16 kPrisonerKLANGResourceTypes[] = {3, 16, 19, -1};
+	return kPrisonerKLANGResourceTypes;
+}
+
+/* PrisonerResourceLoader */
+
+PrisonerResourceLoader::PrisonerResourceLoader(char languageChar) {
 
 	/*
 	// Same as in the DOS version minus several PAKs
@@ -126,13 +139,13 @@ PrisonerResourceLoader::PrisonerResourceLoader(char languageChar) {
 	};
 	*/
 
-	addArchive("KSVGA.KRO", kPrisonerKSVGADirectory, kPrisonerKSVGAResourceTypes);
-	addArchive("KSOUND.KRO", kPrisonerDOSKSOUNDDirectory, kPrisonerKSOUNDResourceTypes);
+	addArchive("KSVGA.KRO", getPrisonerGraphicsDirectory(), getPrisonerGraphicsResourceTypes());
+	addArchive("KSOUND.KRO", getPrisonerSoundDirectory(), getPrisonerSoundResourceTypes());
 
 	Common::String kroName = Common::String::format("%c_KLANG.KRO", languageChar);
 	Common::String binName = Common::String::format("%c_KLANG.BIN", languageChar);
 
-	addArchive(kroName.c_str(), binName.c_str(), 0, true, kPrisonerKLANGResourceTypes);
+	addArchive(kroName.c_str(), binName.c_str(), 0, true, getPrisonerLanguageResourceTypes());
 
 }
 

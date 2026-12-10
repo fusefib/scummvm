@@ -40,6 +40,7 @@
 
 #include "prisoner/prisoner.h"
 #include "prisoner/kroarchive.h"
+#include "prisoner/mac/loader.h"
 #include "prisoner/midi.h"
 #include "prisoner/muxplayer.h"
 #include "prisoner/path.h"
@@ -54,7 +55,8 @@ namespace Prisoner {
 
 PrisonerEngine::PrisonerEngine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(syst), _gameDescription(gameDesc) {
 	const Common::FSNode gameDataDir(ConfMan.getPath("path"));
-	SearchMan.addSubDirectoryMatching(gameDataDir, "video");
+	if (!isMacintosh())
+		SearchMan.addSubDirectoryMatching(gameDataDir, "video");
 
 	// Setup mixer
 	if (!_mixer->isReady()) {
@@ -120,11 +122,18 @@ Common::Error PrisonerEngine::run() {
 	_cameraY = 0;
 
 	_screen = new Screen(this);
-	_resLoader = new PrisonerResourceLoader(_languageChar);
-
-	// Videos with speech are in a language-specific folder, e.g. E_VIDEO (like the original)
 	const Common::FSNode gameDataDir(ConfMan.getPath("path"));
-	SearchMan.addSubDirectoryMatching(gameDataDir, Common::String::format("%c_video", tolower(_languageChar)));
+	if (isMacintosh()) {
+		MacResourceLoader::addMacSearchPaths(gameDataDir);
+		MacResourceLoader *macLoader = new MacResourceLoader(_languageChar);
+		_resLoader = macLoader;
+		if (!macLoader->initializeMac())
+			return Common::Error(Common::kReadingFailed, macLoader->getMacError());
+	} else {
+		// DOS speech movies can reside in a language-specific directory.
+		SearchMan.addSubDirectoryMatching(gameDataDir, Common::String::format("%c_video", tolower(_languageChar)));
+		_resLoader = new PrisonerResourceLoader(_languageChar);
+	}
 
 	_res = new ResourceManager(_resLoader);
 	_scriptOpcodes = new ScriptOpcodes(this);

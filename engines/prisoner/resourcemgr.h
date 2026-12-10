@@ -54,8 +54,16 @@ struct ResourceSlot {
 class ResourceLoader {
 public:
 	virtual ~ResourceLoader() {}
+	virtual bool isMacintosh() const { return false; }
 	virtual byte *load(Common::String &pakName, int16 pakSlot, int16 type, uint32 &dataSize) = 0;
 };
+
+// DOS and Macintosh use the same graphics and sound package indices.
+const _PakDirectoryEntry *getPrisonerGraphicsDirectory();
+const _PakDirectoryEntry *getPrisonerSoundDirectory();
+const int16 *getPrisonerGraphicsResourceTypes();
+const int16 *getPrisonerSoundResourceTypes();
+const int16 *getPrisonerLanguageResourceTypes();
 
 class PrisonerResourceLoader : public ResourceLoader {
 public:
@@ -83,12 +91,18 @@ public:
 			uint32 dataSize;
 			slotIndex = add(pakName, pakSlot, type);
 			data = _loader->load(pakName, pakSlot, type, dataSize);
-			// Unused slots in the game data hold a 5-byte "dummy" placeholder instead of a resource
-			if (dataSize == 5 && !memcmp(data, "dummy", 5))
+			// The Mac edition also stores unused slots as "dummy" followed by CR/LF.
+			if ((dataSize == 5 && !memcmp(data, "dummy", 5)) ||
+				(_loader->isMacintosh() && dataSize == 7 && !memcmp(data, "dummy\r\n", 7))) {
+				free(data);
 				error("ResourceManager::load() %s slot %d is an unused 'dummy' placeholder in the game data", pakName.c_str(), pakSlot);
+			}
 			Common::MemoryReadStream stream(data, dataSize, DisposeAfterUse::YES);
 			_slots[slotIndex].resource = new T();
-			_slots[slotIndex].resource->load(stream);
+			if (_loader->isMacintosh())
+				_slots[slotIndex].resource->loadMac(stream);
+			else
+				_slots[slotIndex].resource->load(stream);
 		}
 		return slotIndex;
 	}
