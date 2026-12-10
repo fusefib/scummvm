@@ -1135,12 +1135,12 @@ void PrisonerEngine::resumeGame() {
 
 void PrisonerEngine::runPauseScreen() {
 	const int16 kPictureWidth = 320;
-	const int16 kPictureHeight = 158;
+	const int16 kPictureHeight = isMacintosh() ? 159 : 158;
 	const int16 kPictureX = 162;
 	const int16 kPictureY = 170;
 	const int16 kGameAreaY = 82;
 
-	AnimationResource *pausePanel = _res->get<AnimationResource>(_menuPanelResourceCacheSlots[kPausePanel]);
+	AnimationResource *pausePanel = _res->get<AnimationResource>(_menuPanelResourceCacheSlots[isMacintosh() ? kSndCfgPanel : kPausePanel]);
 	Graphics::Surface *screen = _screen->getScreen();
 
 	CursorMan.showMouse(false);
@@ -1165,6 +1165,8 @@ void PrisonerEngine::runPauseScreen() {
 		greyPalette[i * 3] = greyPalette[i * 3 + 1] = greyPalette[i * 3 + 2] = grey;
 	}
 
+	if (_macPresentation)
+		_macPresentation->playMacSound(140, false);
 	fadeInOutColor(greyPalette, 1, 255, 255, 255, 0);
 	_screen->setFullPalette(_effectPalette);
 	_screen->clear();

@@ -477,6 +477,9 @@ void PrisonerEngine::handleMainMenuInput() {
 		inpMouseSetWaitRelease(true);
 		_currMenuIndex = itemIndex;
 		doMenuAction(itemIndex);
+	} else if ((buttonState & kLeftButton) && itemIndex != -1 && _macPresentation) {
+		inpMouseSetWaitRelease(true);
+		_macPresentation->playMacSound(138);
 	}
 
 	if (keyState == Common::KEYCODE_DOWN) {
@@ -764,11 +767,17 @@ void PrisonerEngine::changeDisplaySetting(int16 delta) {
 	switch (_displayRow) {
 	case kDisplayRowScrolling:
 		_displayScrolling = !_displayScrolling;
+		if (_macPresentation)
+			_macPresentation->playMacSound(141);
 		break;
 	case kDisplayRowStandby:
+		if (_macPresentation && (_displayStandbyMinutes + delta < 0 || _displayStandbyMinutes + delta > kMaxStandbyMinutes))
+			_macPresentation->playMacSound(138);
 		_displayStandbyMinutes = CLIP<int16>(_displayStandbyMinutes + delta, 0, kMaxStandbyMinutes);
 		break;
 	case kDisplayRowSpeed:
+		if (_macPresentation && (_displaySpeedIndex + delta < 0 || _displaySpeedIndex + delta >= kAnimationSpeedCount))
+			_macPresentation->playMacSound(138);
 		_displaySpeedIndex = CLIP<int16>(_displaySpeedIndex + delta, 0, kAnimationSpeedCount - 1);
 		break;
 	default:
@@ -1009,6 +1018,7 @@ void PrisonerEngine::changeTextMusicSetting(int16 delta) {
 void PrisonerEngine::handleTextMusicInput() {
 	Common::KeyCode keyState;
 	uint16 buttonState;
+	const int rowCount = _macPresentation ? kTextMusicRowCount - 1 : kTextMusicRowCount;
 
 	getInputStatus(keyState, buttonState);
 
@@ -1030,6 +1040,8 @@ void PrisonerEngine::handleTextMusicInput() {
 			break;
 		case kTextMusicBoxMusicMidi:
 		case kTextMusicBoxMusicDigital:
+			if (_macPresentation)
+				break;
 			_textMusicRow = kTextMusicRowMusic;
 			_textMusicDigital = boxIndex == kTextMusicBoxMusicDigital;
 			break;
@@ -1049,16 +1061,16 @@ void PrisonerEngine::handleTextMusicInput() {
 		inpKeybSetWaitRelease(true);
 		switch (keyState) {
 		case Common::KEYCODE_UP:
-			_textMusicRow = (_textMusicRow + kTextMusicRowCount - 1) % kTextMusicRowCount;
+			_textMusicRow = (_textMusicRow + rowCount - 1) % rowCount;
 			break;
 		case Common::KEYCODE_DOWN:
-			_textMusicRow = (_textMusicRow + 1) % kTextMusicRowCount;
+			_textMusicRow = (_textMusicRow + 1) % rowCount;
 			break;
 		case Common::KEYCODE_HOME:
 			_textMusicRow = kTextMusicRowDialog;
 			break;
 		case Common::KEYCODE_END:
-			_textMusicRow = kTextMusicRowMusic;
+			_textMusicRow = rowCount - 1;
 			break;
 		case Common::KEYCODE_LEFT:
 			changeTextMusicSetting(-1);
@@ -1117,6 +1129,8 @@ void PrisonerEngine::updateTextMusicMenu(int16 x, int16 y) {
 
 	const MenuOffset *off = &kTextMusicMenuOffsets[kTextMusicBoxDialogLabel + _textMusicRow];
 	drawPanelSequence(_screen, menuPanel, 1, x + off->x1, y + off->y1);
+	if (_macPresentation)
+		_macPresentation->drawMacOptionsPatch();
 }
 
 // Plays the test sounds while the volume screen is open, so the player hears the

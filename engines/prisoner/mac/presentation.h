@@ -22,7 +22,10 @@
 #ifndef PRISONER_MAC_PRESENTATION_H
 #define PRISONER_MAC_PRESENTATION_H
 
+#include "common/array.h"
 #include "common/macresman.h"
+
+#include "audio/mixer.h"
 
 #include "graphics/managed_surface.h"
 
@@ -49,6 +52,9 @@ public:
 	void runMacMenu();
 	bool runMacSaveLoad(bool saving);
 	void setMacSaveSlot(int slot);
+	void playMacSound(uint16 resourceID, bool wait = true);
+	bool setMacDiskCursor();
+	void drawMacOptionsPatch();
 
 private:
 	bool confirmMacQuit();
@@ -71,6 +77,8 @@ private:
 	int _macMenuCommand;
 	int _macSaveSlot;
 	byte _macGamePalette[768];
+	Common::Array<byte> _macOptionsPatch;
+	Audio::SoundHandle _macSoundHandle;
 };
 
 } // End of namespace Prisoner

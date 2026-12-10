@@ -21,9 +21,13 @@
 
 #include "common/config-manager.h"
 #include "common/events.h"
+#include "common/memstream.h"
 #include "common/ptr.h"
 #include "common/system.h"
 #include "common/textconsole.h"
+
+#include "audio/audiostream.h"
+#include "audio/decoders/aiff.h"
 
 #include "engines/metaengine.h"
 #include "engines/savestate.h"
@@ -37,6 +41,7 @@
 
 #include "prisoner/prisoner.h"
 #include "prisoner/mac/presentation.h"
+#include "prisoner/resource.h"
 #include "prisoner/screen.h"
 
 namespace Prisoner {
@@ -47,6 +52,7 @@ MacPresentation::MacPresentation(PrisonerEngine &vm) : _vm(vm),
 }
 
 MacPresentation::~MacPresentation() {
+	_vm._mixer->stopHandle(_macSoundHandle);
 	delete _macWindowManager;
 }
 
@@ -320,6 +326,55 @@ bool MacPresentation::saveMacGame(bool saveAs) {
 		return false;
 	}
 	return true;
+}
+
+void MacPresentation::playMacSound(uint16 resourceID, bool wait) {
+	if (!_vm._mixer->isReady() || _vm._mixer->isSoundTypeMuted(Audio::Mixer::kSFXSoundType))
+		return;
+	Common::SeekableReadStream *resource = _application.getResource(MKTAG('D', 'A', 'T', 'A'), resourceID);
+	if (!resource)
+		return;
+	Audio::AudioStream *sound = Audio::makeAIFFStream(resource, DisposeAfterUse::YES);
+	if (!sound)
+		return;
+	_vm._mixer->stopHandle(_macSoundHandle);
+	_vm._mixer->playStream(Audio::Mixer::kSFXSoundType, &_macSoundHandle, sound);
+	while (wait && !_vm.shouldQuit() && _vm._mixer->isSoundHandleActive(_macSoundHandle))
+		_vm._system->delayMillis(10);
+}
+
+bool MacPresentation::setMacDiskCursor() {
+	Common::ScopedPtr<Common::SeekableReadStream> data(_application.getResource(MKTAG('D', 'A', 'T', 'A'), 130));
+	if (!data || data->size() != 2010)
+		return false;
+	byte buffer[2010];
+	if (data->read(buffer, sizeof(buffer)) != sizeof(buffer) || data->err())
+		return false;
+	AnimationResource cursor;
+	Common::MemoryReadStream stream(buffer, sizeof(buffer));
+	cursor.loadMac(stream);
+	if (cursor._elements.size() < 2 || cursor._elements[1]->commands.empty())
+		return false;
+	const AnimationCommand *command = cursor._elements[1]->commands[0];
+	if (command->cmd != kActCelSprite || command->points.empty() ||
+			(uint16)command->argAsInt16() >= cursor._cels.size())
+		return false;
+	_vm.setMouseCursor(1, &cursor);
+	return true;
+}
+
+void MacPresentation::drawMacOptionsPatch() {
+	if (_macOptionsPatch.empty()) {
+		Common::ScopedPtr<Common::SeekableReadStream> patch(_application.getResource(MKTAG('D', 'A', 'T', 'A'), 146));
+		if (!patch || patch->size() != 351 * 55)
+			return;
+		_macOptionsPatch.resize(351 * 55);
+		if (patch->read(&_macOptionsPatch[0], _macOptionsPatch.size()) != _macOptionsPatch.size() || patch->err()) {
+			_macOptionsPatch.clear();
+			return;
+		}
+	}
+	_vm._screen->getScreen()->copyRectToSurface(&_macOptionsPatch[0], 351, 148, 309, 351, 55);
 }
 
 } // End of namespace Prisoner

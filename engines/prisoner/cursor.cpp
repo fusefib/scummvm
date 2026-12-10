@@ -22,6 +22,7 @@
 #include "graphics/cursorman.h"
 
 #include "prisoner/prisoner.h"
+#include "prisoner/mac/presentation.h"
 #include "prisoner/resource.h"
 #include "prisoner/screen.h"
 
@@ -186,6 +187,8 @@ void PrisonerEngine::updateMouseCursor() {
 	}
 
 	if (doSetCursor) {
+		if (_currMouseCursor == kCursorDisk && _macPresentation && _macPresentation->setMacDiskCursor())
+			return;
 		AnimationResource *animationResource;
 		MouseCursor *mouseCursor;
 		int16 frameListIndex;
