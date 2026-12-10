@@ -26,7 +26,14 @@
 #include "prisoner/detection.h"
 #include "prisoner/detection_tables.h"
 
+static const char *const prisonerDirectoryGlobs[] = {
+	"mac_kro",
+	nullptr
+};
+
 PrisonerMetaEngineDetection::PrisonerMetaEngineDetection() : AdvancedMetaEngineDetection(Prisoner::gameDescriptions, Prisoner::prisonerGames) {
+	_maxScanDepth = 2;
+	_directoryGlobs = prisonerDirectoryGlobs;
 }
 
 REGISTER_PLUGIN_STATIC(PRISONER_DETECTION, PLUGIN_TYPE_ENGINE_DETECTION, PrisonerMetaEngineDetection);

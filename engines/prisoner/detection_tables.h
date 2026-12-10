@@ -106,6 +106,30 @@ const ADGameDescription gameDescriptions[] = {
 		GUIO4(GAMEOPTION_ORIGINAL_SAVELOAD, GAMEOPTION_MIDI_MUSIC, GUIO_MIDIGM, GUIO_MIDIADLIB)
 	},
 
+	// Prisoner Macintosh CD - English
+	{
+		"prisoner",
+		"Macintosh CD",
+		AD_ENTRY2s("a_klang.bin", "a92e64ec54f2b8cec86b590d6a2a3c5d", 561,
+			"ksvga.kro", "a28f988a822ecca247a59c46dcc99b73", 45719799),
+		Common::EN_ANY,
+		Common::kPlatformMacintosh,
+		ADGF_UNSTABLE,
+		GUIO3(GAMEOPTION_ORIGINAL_SAVELOAD, GAMEOPTION_MIDI_MUSIC, GUIO_MIDIGM)
+	},
+
+	// Prisoner Macintosh CD - Spanish
+	{
+		"prisoner",
+		"Macintosh CD",
+		AD_ENTRY2s("s_klang.bin", "131ff3ab68f90457a636a24f28c8cd94", 561,
+			"ksvga.kro", "a28f988a822ecca247a59c46dcc99b73", 45719799),
+		Common::ES_ESP,
+		Common::kPlatformMacintosh,
+		ADGF_UNSTABLE,
+		GUIO3(GAMEOPTION_ORIGINAL_SAVELOAD, GAMEOPTION_MIDI_MUSIC, GUIO_MIDIGM)
+	},
+
 	AD_TABLE_END_MARKER
 };
 
