@@ -58,7 +58,8 @@ static const MacLanguageData kMacLanguages[] = {
 	{'F', Common::FR_FRA, 1000},
 	{'I', Common::IT_ITA, 6000},
 	{'N', Common::NL_NLD, 2000},
-	{'S', Common::ES_ESP, 5000}
+	{'S', Common::ES_ESP, 5000},
+	{'W', Common::SV_SWE, 8000}
 };
 
 static const MacLanguageData *findMacLanguage(char prefix) {
