@@ -22,6 +22,8 @@
 #ifndef PRISONER_METAENGINE_H
 #define PRISONER_METAENGINE_H
 
+#include "backends/keymapper/keymap.h"
+
 #include "engines/advancedDetector.h"
 
 class PrisonerMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
@@ -38,6 +40,7 @@ public:
 	bool hasFeature(MetaEngineFeature f) const override;
 
 	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override;
+	Common::KeymapArray initKeymaps(const char *target) const override;
 
 	int getMaximumSaveSlot() const override;
 	void getSavegameThumbnail(Graphics::Surface &thumb) override;

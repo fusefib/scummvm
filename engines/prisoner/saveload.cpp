@@ -35,6 +35,7 @@
 #include "audio/mixer.h"
 
 #include "prisoner/prisoner.h"
+#include "prisoner/mac/presentation.h"
 #include "prisoner/path.h"
 #include "prisoner/resource.h"
 #include "prisoner/resourcemgr.h"
@@ -374,6 +375,22 @@ void PrisonerEngine::getSavegameThumbnail(Graphics::Surface &thumb) {
 	} else {
 		::createThumbnailFromScreen(&thumb);
 	}
+}
+
+Common::Error PrisonerEngine::loadGameState(int slot) {
+	if (_macPresentation)
+		_macPresentation->setMacSaveSlot(-1);
+	const Common::Error result = Engine::loadGameState(slot);
+	if (_macPresentation && result.getCode() == Common::kNoError)
+		_macPresentation->setMacSaveSlot(slot);
+	return result;
+}
+
+Common::Error PrisonerEngine::saveGameState(int slot, const Common::String &desc, bool isAutosave) {
+	const Common::Error result = Engine::saveGameState(slot, desc, isAutosave);
+	if (_macPresentation && !isAutosave && result.getCode() == Common::kNoError)
+		_macPresentation->setMacSaveSlot(slot);
+	return result;
 }
 
 Common::Error PrisonerEngine::saveGameStream(Common::WriteStream *stream, bool isAutosave) {

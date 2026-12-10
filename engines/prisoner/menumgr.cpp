@@ -29,6 +29,7 @@
 #include "graphics/paletteman.h"
 
 #include "prisoner/prisoner.h"
+#include "prisoner/mac/presentation.h"
 #include "prisoner/resource.h"
 #include "prisoner/screen.h"
 #include "prisoner/midi.h"
@@ -551,6 +552,8 @@ void PrisonerEngine::closeDialogMenu(bool confirmed) {
 }
 
 void PrisonerEngine::dialogActionNewGame() {
+	if (_macPresentation)
+		_macPresentation->setMacSaveSlot(-1);
 	_inGame = true;
 
 	if (isPaused()) {
@@ -1479,6 +1482,10 @@ void PrisonerEngine::openSaveLoadScreen(bool saving) {
 			saveGameDialog();
 		else
 			loadGameDialog();
+		return;
+	}
+	if (_macPresentation) {
+		_macPresentation->runMacSaveLoad(saving);
 		return;
 	}
 

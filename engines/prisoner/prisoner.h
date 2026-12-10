@@ -56,6 +56,7 @@ class TextResource;
 struct TextItem;
 class ScriptOpcodes;
 class MidiPlayer;
+class MacPresentation;
 class PathSystem;
 class PrisonerEngine;
 
@@ -570,6 +571,8 @@ public:
 	Screen *_screen;
 	ResourceLoader *_resLoader;
 	ResourceManager *_res;
+	MacPresentation *_macPresentation;
+	bool _macMenuRequested;
 
 	int _mouseX = 0, _mouseY = 0;
 
@@ -1324,6 +1327,8 @@ public:
 	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
 	// Both the game's own autosaves and ScummVM's periodic autosave use ScummVM's default slot 0
 	int getAutosaveSlot() const override { return 0; }
+	Common::Error loadGameState(int slot) override;
+	Common::Error saveGameState(int slot, const Common::String &desc, bool isAutosave = false) override;
 	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave = false) override;
 	void syncGameState(Common::Serializer &s);

@@ -42,6 +42,7 @@
 #include "prisoner/kroarchive.h"
 #include "prisoner/mac/loader.h"
 #include "prisoner/mac/mux.h"
+#include "prisoner/mac/presentation.h"
 #include "prisoner/midi.h"
 #include "prisoner/muxplayer.h"
 #include "prisoner/path.h"
@@ -68,6 +69,8 @@ PrisonerEngine::PrisonerEngine(OSystem *syst, const ADGameDescription *gameDesc)
 	_screen = nullptr;
 	_resLoader = nullptr;
 	_res = nullptr;
+	_macPresentation = nullptr;
+	_macMenuRequested = false;
 	_scriptOpcodes = nullptr;
 	_pathSystem = nullptr;
 	_screenBackupSurface = nullptr;
@@ -92,6 +95,7 @@ PrisonerEngine::~PrisonerEngine() {
 	// Sounds and music can still be playing from resource data
 	_mixer->stopAll();
 	shutdownMidi();
+	delete _macPresentation;
 
 	if (_menuBackgroundSurface)
 		_menuBackgroundSurface->free();
@@ -126,6 +130,14 @@ Common::Error PrisonerEngine::run() {
 	const Common::FSNode gameDataDir(ConfMan.getPath("path"));
 	if (isMacintosh()) {
 		MacResourceLoader::addMacSearchPaths(gameDataDir);
+		_macPresentation = new MacPresentation(*this);
+		if (_macPresentation->initializeMac()) {
+			if (!ConfMan.hasKey("save_slot"))
+				_macPresentation->showMacStartup();
+		} else {
+			delete _macPresentation;
+			_macPresentation = nullptr;
+		}
 		MacResourceLoader *macLoader = new MacResourceLoader(_languageChar);
 		_resLoader = macLoader;
 		if (!macLoader->initializeMac())
@@ -344,6 +356,11 @@ void PrisonerEngine::mainLoop() {
 	while (!_mainLoopDone && !shouldQuit()) {
 
 		updateEvents();
+		if (_macMenuRequested && canLoadGameStateCurrently()) {
+			_macMenuRequested = false;
+			_macPresentation->runMacMenu();
+			continue;
+		}
 
 		if (_mainMenuRequested) {
 			if (!_menuMouseCursorActive) {
@@ -530,6 +547,10 @@ void PrisonerEngine::updateEvents() {
 
 	while (eventMan->pollEvent(event)) {
 		switch (event.type) {
+		case Common::EVENT_CUSTOM_ENGINE_ACTION_START:
+			if (_macPresentation && event.customType == kActionMacMenu)
+				_macMenuRequested = true;
+			break;
 		case Common::EVENT_KEYDOWN:
 			this->_lastInputTicks = getTicks();
 			_keyState = event.kbd.keycode;

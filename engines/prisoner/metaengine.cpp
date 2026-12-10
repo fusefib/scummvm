@@ -19,11 +19,16 @@
  *
  */
 
+#include "common/config-manager.h"
 #include "common/translation.h"
+
+#include "backends/keymapper/action.h"
+#include "backends/keymapper/keymap.h"
 
 #include "prisoner/metaengine.h"
 #include "prisoner/detection.h"
 #include "prisoner/prisoner.h"
+#include "prisoner/mac/presentation.h"
 
 namespace Prisoner {
 
@@ -61,6 +66,20 @@ const char *PrisonerMetaEngine::getName() const {
 
 const ADExtraGuiOptionsMap *PrisonerMetaEngine::getAdvancedExtraGuiOptions() const {
 	return Prisoner::optionsList;
+}
+
+Common::KeymapArray PrisonerMetaEngine::initKeymaps(const char *target) const {
+	Common::KeymapArray keymaps = MetaEngine::initKeymaps(target);
+	if (Common::parsePlatform(ConfMan.get("platform", target)) == Common::kPlatformMacintosh) {
+		Common::Keymap *macMap = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "prisoner-mac", _("Macintosh shortcuts"));
+		macMap->setPartialMatchAllowed(false);
+		Common::Action *action = new Common::Action("MACMENU", _("Macintosh menu"));
+		action->setCustomEngineActionEvent(Prisoner::kActionMacMenu);
+		action->addDefaultInputMapping("M+SPACE");
+		macMap->addAction(action);
+		keymaps.push_back(macMap);
+	}
+	return keymaps;
 }
 
 Common::Error PrisonerMetaEngine::createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const {
