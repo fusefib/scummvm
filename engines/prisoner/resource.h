@@ -48,6 +48,7 @@ public:
 	PictureResource();
 	~PictureResource();
 	void load(Common::MemoryReadStream &stream);
+	void loadMac(Common::MemoryReadStream &stream) override;
 	Graphics::Surface *getSurface() const { return _picture; }
 protected:
 	Graphics::Surface *_picture;
@@ -60,6 +61,7 @@ public:
 	PaletteResource();
 	~PaletteResource();
 	void load(Common::MemoryReadStream &stream);
+	void loadMac(Common::MemoryReadStream &stream) override;
 	byte *getPalette() { return _palette; }
 protected:
 	byte _palette[768];
@@ -79,6 +81,7 @@ public:
 	FontResource();
 	~FontResource();
 	void load(Common::MemoryReadStream &stream);
+	void loadMac(Common::MemoryReadStream &stream) override;
 	bool isValidChar(byte ch) const { return ch >= _firstChar && ch <= _lastChar; }
 	const FontChar *getFontChar(byte ch) const { return &_chars[ch - _firstChar]; }
 	const byte *getFontCharData(byte ch) const {
@@ -104,6 +107,7 @@ public:
 	ScriptResource();
 	~ScriptResource();
 	void load(Common::MemoryReadStream &stream);
+	void loadMac(Common::MemoryReadStream &stream) override;
 	byte *getScript(int16 index) { return _scripts[index]; }
 	int16 getCount() const { return _scripts.size(); }
 protected:
@@ -128,6 +132,7 @@ public:
 	TextResource();
 	~TextResource();
 	void load(Common::MemoryReadStream &stream);
+	void loadMac(Common::MemoryReadStream &stream) override;
 	const TextItem *getText(Common::String &identifier);
 	const TextItem *getText(uint index);
 	int32 getIndex(Common::String &identifier);
@@ -197,6 +202,7 @@ public:
 	AnimationResource();
 	~AnimationResource();
 	void load(Common::MemoryReadStream &stream);
+	void loadMac(Common::MemoryReadStream &stream) override;
 	int16 getCelWidth(int16 celIndex) const { return _cels[celIndex]->width; }
 	int16 getCelHeight(int16 celIndex) const { return _cels[celIndex]->height; }
 //protected://all public while in progress
@@ -231,6 +237,7 @@ protected:
 class SoundResource : public BaseSoundResource {
 public:
 	void load(Common::MemoryReadStream &stream);
+	void loadMac(Common::MemoryReadStream &stream) override;
 };
 
 /* LipSyncSoundResource */
@@ -251,6 +258,7 @@ struct LipSyncChannel {
 class LipSyncSoundResource : public BaseSoundResource {
 public:
 	void load(Common::MemoryReadStream &stream);
+	void loadMac(Common::MemoryReadStream &stream) override;
 	uint getChannelCount() const { return _channels.size(); }
 	const LipSyncChannel &getChannel(uint index) const { return _channels[index]; }
 	uint32 getTicksScale() const { return _ticksScale; }
@@ -266,6 +274,7 @@ public:
 	MidiResource();
 	~MidiResource();
 	void load(Common::MemoryReadStream &stream);
+	void loadMac(Common::MemoryReadStream &stream) override;
 	byte *getMidiData() { return _midiData; }
 	uint32 getMidiSize() { return _midiSize; }
 protected:

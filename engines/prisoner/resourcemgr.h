@@ -39,6 +39,7 @@ class BaseResource {
 public:
 	virtual ~BaseResource() {}
 	virtual void load(Common::MemoryReadStream &stream) = 0;
+	virtual void loadMac(Common::MemoryReadStream &stream) = 0;
 };
 
 struct ResourceSlot {

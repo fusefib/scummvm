@@ -10,6 +10,7 @@ MODULE_OBJS = \
 	inventory.o \
 	kroarchive.o \
 	mac/archive.o \
+	mac/resource.o \
 	menumgr.o \
 	metaengine.o \
 	midi.o \
