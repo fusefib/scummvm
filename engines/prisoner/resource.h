@@ -81,7 +81,10 @@ public:
 	void load(Common::MemoryReadStream &stream);
 	bool isValidChar(byte ch) const { return ch >= _firstChar && ch <= _lastChar; }
 	const FontChar *getFontChar(byte ch) const { return &_chars[ch - _firstChar]; }
-	const byte *getFontCharData(byte ch) const { return _charData + _chars[ch - _firstChar].offset - _baseOffset; }
+	const byte *getFontCharData(byte ch) const {
+		const uint32 offset = _chars[ch - _firstChar].offset;
+		return offset ? _charData + offset - _baseOffset : nullptr;
+	}
 	int16 getHeight() const { return _height; }
 	int16 getUnk1() const { return _unk1; }
 	int16 getUnk2() const { return _unk2; }
