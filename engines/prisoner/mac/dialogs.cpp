@@ -43,6 +43,7 @@
 #include "gui/message.h"
 
 #include "prisoner/prisoner.h"
+#include "prisoner/mac/language.h"
 #include "prisoner/mac/presentation.h"
 #include "prisoner/screen.h"
 
@@ -709,7 +710,7 @@ bool MacPresentation::runMacSaveLoad(bool saving) {
 	if (!loadMacImage(142, palette) || !initializeMacMenu())
 		return false;
 	const MetaEngine *metaEngine = _vm.getMetaEngine();
-	const uint16 languageOffset = _vm._languageChar == 'S' ? 5000 : 0;
+	const uint16 languageOffset = getMacLanguageResourceOffset(_vm._languageChar);
 	const Graphics::Surface *gameScreen = _vm._menuBackgroundSaved ?
 		_vm._menuBackgroundSurface : _vm._screen->getScreen();
 	MacSaveDialog dialog(_application, _macScreen, *_macWindowManager, *metaEngine,
@@ -822,7 +823,7 @@ bool MacPresentation::confirmMacQuit() {
 	const Graphics::Font *font = _macWindowManager->_fontMan->getFont(Graphics::MacFont(Graphics::kMacFontSystem, 12));
 	Common::Rect bounds;
 	Common::Array<MacDialogItem> items;
-	const uint16 resourceID = _vm._languageChar == 'S' ? 5143 : 143;
+	const uint16 resourceID = 143 + getMacLanguageResourceOffset(_vm._languageChar);
 	if (!font || !readMacDialog(_application, resourceID, true, bounds, items) ||
 			items.size() != 5 || bounds.left < 4 || bounds.top < 4 ||
 			bounds.right + 4 > _macScreen.w || bounds.bottom + 4 > _macScreen.h ||

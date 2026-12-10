@@ -40,6 +40,7 @@
 #include "gui/message.h"
 
 #include "prisoner/prisoner.h"
+#include "prisoner/mac/language.h"
 #include "prisoner/mac/presentation.h"
 #include "prisoner/resource.h"
 #include "prisoner/screen.h"
@@ -106,6 +107,10 @@ void MacPresentation::waitMacDismissal(uint32 timeoutMillis) {
 }
 
 void MacPresentation::showMacStartup() {
+	// The European application omits the publisher logo.
+	if (!_application.getResLength(MKTAG('D', 'A', 'T', 'A'), 147) &&
+			!_application.getResLength(MKTAG('D', 'A', 'T', 'A'), 148))
+		return;
 	byte palette[768];
 	if (!loadMacImage(147, palette))
 		return;
@@ -177,7 +182,7 @@ static bool readMacMenu(Common::MacResManager &application, Graphics::MacMenu &m
 bool MacPresentation::initializeMacMenu() {
 	if (_macWindowManager)
 		return true;
-	const uint16 languageOffset = _vm._languageChar == 'S' ? 5000 : 0;
+	const uint16 languageOffset = getMacLanguageResourceOffset(_vm._languageChar);
 	Common::ScopedPtr<Common::SeekableReadStream> bar(_application.getResource(MKTAG('M', 'B', 'A', 'R'), 128 + languageOffset));
 	if (!bar || bar->size() != 6 || bar->readUint16BE() != 2)
 		return false;

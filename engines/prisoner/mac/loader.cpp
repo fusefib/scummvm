@@ -24,6 +24,7 @@
 #include "common/macresman.h"
 #include "common/textconsole.h"
 
+#include "prisoner/mac/language.h"
 #include "prisoner/mac/loader.h"
 
 namespace Prisoner {
@@ -58,7 +59,7 @@ bool MacResourceLoader::readMacApplicationDirectory(Common::MacResManager *appli
 
 bool MacResourceLoader::initializeMac() {
 	_macError.clear();
-	if (_macLanguagePrefix != 'A' && _macLanguagePrefix != 'S') {
+	if (getMacLanguage(_macLanguagePrefix) == Common::UNK_LANG) {
 		_macError = "Unsupported Macintosh data-language prefix";
 		return false;
 	}
@@ -80,7 +81,7 @@ bool MacResourceLoader::initializeMac() {
 			!readMacApplicationDirectory(directories, 1, 131, getPrisonerSoundDirectory()))
 		return false;
 	// DATA 137 in the application contains a French directory. The selected
-	// language's external BIN is authoritative for English and Spanish.
+	// language's external BIN is authoritative for each translation.
 	const Common::Path languageBin(Common::String::format("%c_KLANG.BIN", _macLanguagePrefix));
 	if (!_macArchives[2].readMacDirectory(languageBin)) {
 		_macError = _macArchives[2].getMacError();

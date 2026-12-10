@@ -25,6 +25,7 @@
 #include "common/events.h"
 #include "common/file.h"
 #include "common/language.h"
+#include "common/macresman.h"
 #include "common/memstream.h"
 #include "common/ptr.h"
 #include "common/rect.h"
@@ -36,11 +37,66 @@
 
 #include "prisoner/prisoner.h"
 #include "prisoner/mac/archive.h"
+#include "prisoner/mac/language.h"
 #include "prisoner/mac/presentation.h"
 #include "prisoner/resource.h"
 #include "prisoner/screen.h"
 
 namespace Prisoner {
+
+struct MacLanguageData {
+	char prefix;
+	Common::Language language;
+	uint16 resourceOffset;
+};
+
+static const MacLanguageData kMacLanguages[] = {
+	{'A', Common::EN_ANY, 0},
+	{'B', Common::PT_BRA, 7000},
+	{'D', Common::DE_DEU, 4000},
+	{'E', Common::EN_ANY, 0},
+	{'F', Common::FR_FRA, 1000},
+	{'I', Common::IT_ITA, 6000},
+	{'N', Common::NL_NLD, 2000},
+	{'S', Common::ES_ESP, 5000}
+};
+
+static const MacLanguageData *findMacLanguage(char prefix) {
+	for (uint i = 0; i < ARRAYSIZE(kMacLanguages); ++i) {
+		if (kMacLanguages[i].prefix == prefix)
+			return &kMacLanguages[i];
+	}
+	return nullptr;
+}
+
+Common::Language getMacLanguage(char prefix) {
+	const MacLanguageData *data = findMacLanguage(prefix);
+	return data ? data->language : Common::UNK_LANG;
+}
+
+uint16 getMacLanguageResourceOffset(char prefix) {
+	const MacLanguageData *data = findMacLanguage(prefix);
+	if (!data)
+		error("Unsupported Macintosh data-language prefix '%c'", prefix);
+	return data->resourceOffset;
+}
+
+static bool hasMacLanguageFiles(char prefix) {
+	return Common::MacResManager::exists(Common::Path(Common::String::format("%c_KLANG.BIN", prefix))) &&
+		Common::MacResManager::exists(Common::Path(Common::String::format("%c_KLANG.KRO", prefix)));
+}
+
+char resolveMacLanguagePrefix(Common::Language language, char currentPrefix) {
+	if (language == Common::EN_GRB || language == Common::EN_USA)
+		language = Common::EN_ANY;
+	if (getMacLanguage(currentPrefix) == language && hasMacLanguageFiles(currentPrefix))
+		return currentPrefix;
+	for (uint i = 0; i < ARRAYSIZE(kMacLanguages); ++i) {
+		if (kMacLanguages[i].language == language && hasMacLanguageFiles(kMacLanguages[i].prefix))
+			return kMacLanguages[i].prefix;
+	}
+	return currentPrefix;
+}
 
 static const uint32 kMacLanguageMaxMemberSize = 64 * 1024 * 1024;
 
@@ -172,9 +228,7 @@ char MacPresentation::selectMacLanguage(char currentLanguage) {
 	}
 	for (uint i = choices.size(); i > 0; --i) {
 		const char prefix = choices[i - 1].prefix;
-		if ((prefix != 'A' && prefix != 'S') ||
-				!Common::MacResManager::exists(Common::Path(Common::String::format("%c_KLANG.BIN", prefix))) ||
-				!Common::MacResManager::exists(Common::Path(Common::String::format("%c_KLANG.KRO", prefix))))
+		if (getMacLanguage(prefix) == Common::UNK_LANG || !hasMacLanguageFiles(prefix))
 			choices.remove_at(i - 1);
 	}
 	if (choices.size() < 2)
@@ -335,7 +389,7 @@ char MacPresentation::selectMacLanguage(char currentLanguage) {
 	if (!done)
 		return currentLanguage;
 	const char language = choices[selected].prefix;
-	ConfMan.set("language", Common::getLanguageCode(language == 'S' ? Common::ES_ESP : Common::EN_ANY));
+	ConfMan.set("language", Common::getLanguageCode(getMacLanguage(language)));
 	ConfMan.flushToDisk();
 	return language;
 }
