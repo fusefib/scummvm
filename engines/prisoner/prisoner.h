@@ -83,6 +83,8 @@ enum {
 };
 
 struct Script {
+	// Derived from the detected data edition; never serialized in save games.
+	bool macintoshData;
 	byte status;
 	byte *ip, *code;
 	int16 soundIndex;
@@ -100,6 +102,7 @@ struct Script {
 	int16 readInt16();
 	Common::String readString();
 	void clear() {
+		macintoshData = false;
 		status = kScriptStatusPaused;
 		ip = nullptr;
 		code = nullptr;
@@ -556,7 +559,8 @@ public:
 	const char *getGameId() const;
 	uint32 getFeatures() const;
 	uint16 getVersion() const;
-	Common::Platform getPlatform() const;
+	Common::Platform getPlatform() const { return _gameDescription->platform; }
+	bool isMacintosh() const { return getPlatform() == Common::kPlatformMacintosh; }
 	bool hasFeature(EngineFeature f) const override;
 	void syncSoundSettings() override;
 	void pauseEngineIntern(bool pause) override;

@@ -138,8 +138,10 @@ void ScriptProgram::sync(PrisonerEngine *vm, Common::Serializer &s) {
 		}
 		for (int16 i = 0; i < kMaxScripts; i++) {
 			Script *script = &scripts[i];
-			if (s.isLoading())
+			if (s.isLoading()) {
 				script->clear();
+				script->macintoshData = vm->isMacintosh();
+			}
 			s.syncAsByte(script->status);
 			if (script->status != kScriptStatusPaused) {
 				uint32 codeOffs = 0;

@@ -30,7 +30,7 @@ byte Script::readByte() {
 }
 
 int16 Script::readInt16() {
-	int16 value = READ_LE_UINT16(ip);
+	const int16 value = macintoshData ? READ_BE_UINT16(ip) : READ_LE_UINT16(ip);
 	ip += 2;
 	return value;
 }
@@ -85,6 +85,7 @@ void PrisonerEngine::startScript(int16 programIndex, int16 scriptIndex) {
 	ScriptProgram *scriptProgram = &_scriptPrograms[programIndex];
 	Script *script = &scriptProgram->scripts[scriptIndex];
 
+	script->macintoshData = isMacintosh();
 	script->code = scriptProgram->scriptResource->getScript(scriptIndex);
 	script->ip = script->code;
 	script->status = kScriptStatusRunCode;
