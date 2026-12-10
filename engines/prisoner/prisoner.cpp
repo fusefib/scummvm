@@ -23,6 +23,7 @@
 #include "common/events.h"
 #include "common/keyboard.h"
 #include "common/file.h"
+#include "common/macresman.h"
 #include "common/random.h"
 #include "common/savefile.h"
 #include "common/config-manager.h"
@@ -130,10 +131,18 @@ Common::Error PrisonerEngine::run() {
 	const Common::FSNode gameDataDir(ConfMan.getPath("path"));
 	if (isMacintosh()) {
 		MacResourceLoader::addMacSearchPaths(gameDataDir);
+		const Common::Language language = Common::parseLanguage(ConfMan.get("language"));
+		if (language == Common::EN_ANY || language == Common::ES_ESP) {
+			const char prefix = language == Common::ES_ESP ? 'S' : 'A';
+			if (Common::MacResManager::exists(Common::Path(Common::String::format("%c_KLANG.BIN", prefix))) &&
+					Common::MacResManager::exists(Common::Path(Common::String::format("%c_KLANG.KRO", prefix))))
+				_languageChar = prefix;
+		}
 		_macPresentation = new MacPresentation(*this);
 		if (_macPresentation->initializeMac()) {
 			if (!ConfMan.hasKey("save_slot"))
 				_macPresentation->showMacStartup();
+			_languageChar = _macPresentation->selectMacLanguage(_languageChar);
 		} else {
 			delete _macPresentation;
 			_macPresentation = nullptr;

@@ -11,6 +11,7 @@ MODULE_OBJS = \
 	kroarchive.o \
 	mac/archive.o \
 	mac/dialogs.o \
+	mac/language.o \
 	mac/loader.o \
 	mac/music.o \
 	mac/mux.o \

@@ -45,6 +45,7 @@ public:
 	~MacPresentation();
 	bool initializeMac();
 	void showMacStartup();
+	char selectMacLanguage(char currentLanguage);
 	void runMacMenu();
 	bool runMacSaveLoad(bool saving);
 	void setMacSaveSlot(int slot);
