@@ -9,6 +9,7 @@ MODULE_OBJS = \
 	font.o \
 	inventory.o \
 	kroarchive.o \
+	mac/archive.o \
 	menumgr.o \
 	metaengine.o \
 	midi.o \
