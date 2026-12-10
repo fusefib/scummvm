@@ -130,6 +130,90 @@ const ADGameDescription gameDescriptions[] = {
 		GUIO3(GAMEOPTION_ORIGINAL_SAVELOAD, GAMEOPTION_MIDI_MUSIC, GUIO_MIDIGM)
 	},
 
+	// Prisoner Macintosh European CD - English
+	{
+		"prisoner",
+		"Macintosh CD",
+		AD_ENTRY2s("e_klang.bin", "5391109a7bca5bda1fde27b866c6401b", 561,
+			"ksvga.kro", "a28f988a822ecca247a59c46dcc99b73", 45719760),
+		Common::EN_ANY,
+		Common::kPlatformMacintosh,
+		ADGF_UNSTABLE,
+		GUIO3(GAMEOPTION_ORIGINAL_SAVELOAD, GAMEOPTION_MIDI_MUSIC, GUIO_MIDIGM)
+	},
+
+	// Prisoner Macintosh European CD - French
+	{
+		"prisoner",
+		"Macintosh CD",
+		AD_ENTRY2s("f_klang.bin", "f4cbef62eef6b31897a48101d56bf65d", 561,
+			"ksvga.kro", "a28f988a822ecca247a59c46dcc99b73", 45719760),
+		Common::FR_FRA,
+		Common::kPlatformMacintosh,
+		ADGF_UNSTABLE,
+		GUIO3(GAMEOPTION_ORIGINAL_SAVELOAD, GAMEOPTION_MIDI_MUSIC, GUIO_MIDIGM)
+	},
+
+	// Prisoner Macintosh European CD - German
+	{
+		"prisoner",
+		"Macintosh CD",
+		AD_ENTRY2s("d_klang.bin", "63256eddb748122e6f9c8a3fc319a3f1", 561,
+			"ksvga.kro", "a28f988a822ecca247a59c46dcc99b73", 45719760),
+		Common::DE_DEU,
+		Common::kPlatformMacintosh,
+		ADGF_UNSTABLE,
+		GUIO3(GAMEOPTION_ORIGINAL_SAVELOAD, GAMEOPTION_MIDI_MUSIC, GUIO_MIDIGM)
+	},
+
+	// Prisoner Macintosh European CD - Italian
+	{
+		"prisoner",
+		"Macintosh CD",
+		AD_ENTRY2s("i_klang.bin", "08e3494ed57db92c964ae73b07171522", 561,
+			"ksvga.kro", "a28f988a822ecca247a59c46dcc99b73", 45719760),
+		Common::IT_ITA,
+		Common::kPlatformMacintosh,
+		ADGF_UNSTABLE,
+		GUIO3(GAMEOPTION_ORIGINAL_SAVELOAD, GAMEOPTION_MIDI_MUSIC, GUIO_MIDIGM)
+	},
+
+	// Prisoner Macintosh European CD - Spanish
+	{
+		"prisoner",
+		"Macintosh CD",
+		AD_ENTRY2s("s_klang.bin", "131ff3ab68f90457a636a24f28c8cd94", 561,
+			"ksvga.kro", "a28f988a822ecca247a59c46dcc99b73", 45719760),
+		Common::ES_ESP,
+		Common::kPlatformMacintosh,
+		ADGF_UNSTABLE,
+		GUIO3(GAMEOPTION_ORIGINAL_SAVELOAD, GAMEOPTION_MIDI_MUSIC, GUIO_MIDIGM)
+	},
+
+	// Prisoner Macintosh European CD - Dutch
+	{
+		"prisoner",
+		"Macintosh CD",
+		AD_ENTRY2s("n_klang.bin", "368bc4626d59de7146e28bea20964f6f", 561,
+			"ksvga.kro", "a28f988a822ecca247a59c46dcc99b73", 45719760),
+		Common::NL_NLD,
+		Common::kPlatformMacintosh,
+		ADGF_UNSTABLE,
+		GUIO3(GAMEOPTION_ORIGINAL_SAVELOAD, GAMEOPTION_MIDI_MUSIC, GUIO_MIDIGM)
+	},
+
+	// Prisoner Macintosh European CD - Brazilian Portuguese
+	{
+		"prisoner",
+		"Macintosh CD",
+		AD_ENTRY2s("b_klang.bin", "15338fa77b221e62df0f78bc9c8156f7", 561,
+			"ksvga.kro", "a28f988a822ecca247a59c46dcc99b73", 45719760),
+		Common::PT_BRA,
+		Common::kPlatformMacintosh,
+		ADGF_UNSTABLE,
+		GUIO3(GAMEOPTION_ORIGINAL_SAVELOAD, GAMEOPTION_MIDI_MUSIC, GUIO_MIDIGM)
+	},
+
 	AD_TABLE_END_MARKER
 };
 
