@@ -34,7 +34,9 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Wiener::C
 	_animations(animations), _text(text), _lastResult(0), _pc(0), _instruction(0),
 	_opcode(0), _state(kRunning),
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
-	_refreshHotspots(false), _lockCapture(false), _leftDown(false), _cursorHideDepth(0),
+	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
+	_indianCursor(scene),
+	_defaultCursor(0), _busyCursor(0), _mouseSuspendDepth(0),
 	_queuedInputCount(0), _removedInputCount(0), _serviceInterval(1),
 	_inEvent(false), _closingView(false), _viewPC(0), _viewExit(0),
 	_closeStarted(0), _viewItems(0), _viewItemCount(0), _cachedParameter(0),
@@ -43,6 +45,8 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Wiener::C
 	for (uint i = 0; i < ARRAYSIZE(_inputFlags); ++i)
 		_inputFlags[i] = 0;
 	_delayUntil[0] = _delayUntil[1] = 0;
+	if (_game == kGameIndian)
+		_indianCursor.set(0);
 }
 
 bool Script::fail(State state, const char *message) {
@@ -577,6 +581,10 @@ bool Script::openView(uint32 operands) {
 	if (!readItem(item))
 		return false;
 	_viewPC = address;
+	if (_mouseSuspendDepth) {
+		_mouseSuspendDepth = 0;
+		_leftDown = false;
+	}
 	if (!evaluateItem(item, parameter))
 		return false;
 	uint32 pc = address;
@@ -765,7 +773,7 @@ bool Script::registerHotspot() {
 			return false;
 	}
 	// Slot 5 is retained but not dispatched by the original mouse service.
-	if (values[1] || callbacks[3] || callbacks[4])
+	if ((_game == kGameWiener && values[1]) || callbacks[3] || callbacks[4])
 		return fail(kUnsupported, "Custom hotspot cursor or auxiliary callback is not implemented");
 	if (((flags & 0x1000) && !_program.readUint16(pc, count)) ||
 		(count && !_program.contains(pc, uint32(count) * 24)))
@@ -774,6 +782,7 @@ bool Script::registerHotspot() {
 	hotspot.address = address;
 	hotspot.owner = _opcode == kOpLocalHotspot ? _viewPC : 0;
 	hotspot.priority = uint16(values[0]);
+	hotspot.cursor = uint16(values[1]);
 	hotspot.inside = false;
 	hotspot.enter = callbacks[1];
 	hotspot.leave = callbacks[2];
@@ -844,6 +853,8 @@ void Script::processMouse() {
 		}
 	}
 	uint32 owner = 0;
+	if (_mouseSuspendDepth)
+		return;
 	if (_refreshHotspots) {
 		uint32 selected = 0;
 		uint priority = 65536;
@@ -874,6 +885,12 @@ void Script::processMouse() {
 				selected = 0;
 		}
 		_selectedHotspot = selected;
+		if (_game == kGameIndian) {
+			const int index = findHotspot(selected);
+			const uint16 cursor = index >= 0 && _hotspots[index].cursor ? _hotspots[index].cursor : _defaultCursor;
+			if (!_indianCursor.set(cursor))
+				fail(kInvalidData, _scene.getError().c_str());
+		}
 		_refreshHotspots = false;
 	}
 	int index = -1;
@@ -1112,7 +1129,10 @@ void Script::handleEvent(const Common::Event &input) {
 	case Common::EVENT_RBUTTONUP:
 	case Common::EVENT_MBUTTONDOWN:
 	case Common::EVENT_MBUTTONUP:
-		_mouseEvents.push(input);
+		if (_mouseSuspendDepth)
+			_mouse = input.mouse;
+		else
+			_mouseEvents.push(input);
 		return;
 	default:
 		break;
@@ -1171,7 +1191,7 @@ Script::State Script::step() {
 	// The native editor services audio/animation but does not dispatch script callbacks.
 	if (_text.active())
 		return _state;
-	if (!dispatchEvent())
+	if (!dispatchEvent() || _state != kRunning)
 		return _state;
 	// Windows keeps a delay local to each interpreter invocation. An input
 	// callback can run and wait while its caller's deadline keeps counting.

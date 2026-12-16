@@ -23,6 +23,7 @@
 #define VNM_SCRIPT_H
 
 #include "vnm/program.h"
+#include "vnm/indian/cursor.h"
 #include "vnm/vnm.h"
 #include "common/events.h"
 #include "common/queue.h"
@@ -101,6 +102,8 @@ private:
 		kOpWaitSound2 = 0x8a,
 		kOpPreloadResource = 0x8c,
 		kOpStopSound2 = 0x8d,
+		kOpDefaultCursor = 0x8e,
+		kOpBusyCursor = 0x8f,
 		kOpWriteSaveSlot = 0x97,
 		kOpSetVolume2 = 0xa4,
 		kOpSetVolume0 = 0xa5,
@@ -115,6 +118,8 @@ private:
 		kOpSetInputFlag3 = 0xbe,
 		kOpShowCursor = 0xc8,
 		kOpHideCursor = 0xc9,
+		kOpSuspendMouse = 0xcc,
+		kOpResumeMouse = 0xcd,
 		kOpCreateTable = 0xe2,
 		kOpDeleteTable = 0xe3,
 		kOpWriteTable = 0xe4,
@@ -212,6 +217,7 @@ private:
 		uint32 up;
 		uint32 alternate;
 		uint16 priority;
+		uint16 cursor;
 		bool inside;
 		Common::Array<HotRect> rects;
 	};
@@ -223,7 +229,9 @@ private:
 	bool _refreshHotspots;
 	bool _lockCapture;
 	bool _leftDown;
-	uint32 _cursorHideDepth;
+	Indian::Cursor _indianCursor;
+	uint16 _defaultCursor, _busyCursor;
+	uint32 _mouseSuspendDepth;
 	Common::Array<Event> _events;
 	uint32 _queuedInputCount;
 	uint32 _removedInputCount;

@@ -24,7 +24,6 @@
 #include "vnm/wiener/clock.h"
 #include "vnm/wiener/graphics.h"
 #include "vnm/wiener/sound.h"
-#include "graphics/cursorman.h"
 
 namespace VNM {
 
@@ -63,13 +62,37 @@ bool Script::handleIndianOpcode() {
 		break;
 	}
 	case kOpShowCursor:
-		if (_cursorHideDepth && --_cursorHideDepth == 0)
-			CursorMan.showMouse(true);
-		break;
 	case kOpHideCursor:
-		if (_cursorHideDepth++ == 0)
-			CursorMan.showMouse(false);
+		_indianCursor.show(_opcode == kOpShowCursor);
 		break;
+	case kOpSuspendMouse:
+		if (_mouseSuspendDepth++ == 0) {
+			_leftDown = false;
+			if (!_indianCursor.set(_busyCursor))
+				fail(kInvalidData, _scene.getError().c_str());
+		}
+		break;
+	case kOpResumeMouse:
+		if (_mouseSuspendDepth && --_mouseSuspendDepth == 0) {
+			_leftDown = false;
+			_refreshHotspots = true;
+		}
+		break;
+	case kOpDefaultCursor:
+	case kOpBusyCursor: {
+		uint32 resource;
+		if (!readValue(resource))
+			break;
+		if (_opcode == kOpBusyCursor) {
+			_busyCursor = uint16(resource);
+		} else {
+			_defaultCursor = uint16(resource);
+			const int index = findHotspot(_selectedHotspot);
+			if (resource && (index < 0 || !_hotspots[index].cursor) && !_indianCursor.set(_defaultCursor))
+				fail(kInvalidData, _scene.getError().c_str());
+		}
+		break;
+	}
 	case kOpDrawRegion: {
 		uint32 args[6];
 		for (uint i = 0; i < ARRAYSIZE(args); ++i) {
