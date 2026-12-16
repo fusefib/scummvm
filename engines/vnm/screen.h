@@ -87,7 +87,7 @@ private:
 	Image _thumb, _thumbDown;
 	int _origin, _travel, _trackHeight, _grip;
 	int _capture;
-	bool _pressed;
+	bool _pressed, _vertical;
 	bool _dirty;
 
 	bool load(Image &image, uint16 bitmap, int16 x, int16 y, bool packet = false);
@@ -95,7 +95,7 @@ private:
 	void drawButton(const Image &image);
 	void pressButton(const Button &button, bool down);
 	int thumbPosition(uint frame, uint last) const;
-	void moveThumb(int x);
+	void moveThumb(int position);
 	void setPalette(const Graphic &graphic);
 };
 

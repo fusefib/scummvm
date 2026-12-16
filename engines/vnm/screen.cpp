@@ -64,6 +64,7 @@ Screen::Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, Displa
 void Screen::clearButtons(uint keep) {
 	_buttons.resize(keep);
 	_trackHeight = 0;
+	_vertical = false;
 	_capture = -1;
 	_pressed = false;
 }
@@ -181,7 +182,7 @@ void Screen::clipButtons(const Image &image) {
 
 void Screen::drawButton(const Image &image) {
 	draw(image, true);
-	if (!_trackHeight)
+	if (!_trackHeight || _vertical)
 		return;
 
 	// The arrows extend under the slider. Keep their current artwork
@@ -257,7 +258,7 @@ void Screen::pressButton(const Button &button, bool down) {
 	// The guide's Services button grows when pressed. Restore its
 	// surroundings on release, including a drag off the button.
 	// Movie controls already redraw over the moving slider.
-	if (!_trackHeight) {
+	if (!_trackHeight || _vertical) {
 		if (down)
 			_buttonBack.copyFrom(_canvas.getSubArea(Common::Rect(image.x, image.y,
 					image.x + image.bitmap.width, image.y + image.bitmap.height)));
@@ -304,38 +305,48 @@ bool Screen::slider(uint16 track, uint16 thumb, bool interactive) {
 	if (interactive && (!load(_thumbDown, knob[4], knob[8], knob[9]) ||
 			_thumbDown.bitmap.width != _thumb.bitmap.width || _thumbDown.bitmap.height != _thumb.bitmap.height))
 		return false;
-	_origin = _thumb.x;
-	_travel = knob[10] - _thumb.bitmap.width;
-	if (_travel < 0 || _origin + knob[10] > _canvas.w)
+	// Disk Access has a vertical slot exactly as wide as the thumb.
+	const int width = knob[10];
+	const int height = interactive ? knob[11] : _thumb.bitmap.height;
+	_vertical = interactive && width == _thumb.bitmap.width && height > _thumb.bitmap.height;
+	_origin = _vertical ? _thumb.y : _thumb.x;
+	_travel = _vertical ? height - _thumb.bitmap.height : width - _thumb.bitmap.width;
+	if (_travel < 0 || _thumb.x + width > _canvas.w || _thumb.y + height > _canvas.h)
 		return false;
-	// Club Dead's track is part of the player artwork. Save just the
-	// strip under the thumb so moving it leaves adjacent buttons alone.
-	_track.copyFrom(_canvas.getSubArea(Common::Rect(_origin, _thumb.y,
-			_origin + knob[10], _thumb.y + _thumb.bitmap.height)));
+	// Save just the strip that the thumb can cover.
+	_track.copyFrom(_canvas.getSubArea(Common::Rect(_thumb.x, _thumb.y, _thumb.x + width,
+			_thumb.y + (_vertical ? height : _thumb.bitmap.height))));
 	draw(_grip >= 0 ? _thumbDown : _thumb, true);
 	return true;
 }
 
-void Screen::moveThumb(int x) {
-	_thumb.x = _thumbDown.x = x;
-	_canvas.blitFrom(_track, Common::Point(_origin, _thumb.y));
+void Screen::moveThumb(int position) {
+	if (_vertical)
+		_thumb.y = _thumbDown.y = position;
+	else
+		_thumb.x = _thumbDown.x = position;
+	_canvas.blitFrom(_track, _vertical ? Common::Point(_thumb.x, _origin) : Common::Point(_origin, _thumb.y));
 	draw(_grip >= 0 ? _thumbDown : _thumb, true);
 }
 
 bool Screen::dragSlider(const Common::Event &event, uint last, uint &target, bool snap) {
 	if (_capture >= 0 || !_trackHeight || !_travel)
 		return false;
-	if (_grip < 0) {
-		if (event.type != Common::EVENT_LBUTTONDOWN ||
-				!Common::Rect(_origin, _thumb.y, _origin + _track.w, _thumb.y + _trackHeight).contains(event.mouse))
-			return false;
-		const int dx = event.mouse.x - _thumb.x;
-		_grip = dx >= 0 && dx < _thumb.bitmap.width ? dx : _thumb.bitmap.width / 2;
-	} else if (event.type != Common::EVENT_MOUSEMOVE && event.type != Common::EVENT_LBUTTONUP) {
+	if (_grip < 0 ? event.type != Common::EVENT_LBUTTONDOWN :
+			event.type != Common::EVENT_MOUSEMOVE && event.type != Common::EVENT_LBUTTONUP)
 		return false;
+	const int position = _vertical ? event.mouse.y : event.mouse.x;
+	if (_grip < 0) {
+		const int x = _vertical ? _thumb.x : _origin;
+		const int y = _vertical ? _origin : _thumb.y;
+		if (!Common::Rect(x, y, x + _track.w, y + _trackHeight).contains(event.mouse))
+			return false;
+		const int offset = position - (_vertical ? _thumb.y : _thumb.x);
+		const int size = _vertical ? _thumb.bitmap.height : _thumb.bitmap.width;
+		_grip = offset >= 0 && offset < size ? offset : size / 2;
 	}
 
-	const int delta = CLIP(event.mouse.x - _origin - _grip, 0, _travel);
+	const int delta = CLIP(position - _origin - _grip, 0, _travel);
 	if (event.type == Common::EVENT_LBUTTONUP)
 		_grip = -1;
 	target = (((last << 13) / _travel) * delta + 0xfff) >> 13;
@@ -352,9 +363,9 @@ int Screen::thumbPosition(uint frame, uint last) const {
 }
 
 void Screen::progress(uint frame, uint last) {
-	const int x = thumbPosition(frame, last);
-	if (x != _thumb.x)
-		moveThumb(x);
+	const int position = thumbPosition(frame, last);
+	if (position != (_vertical ? _thumb.y : _thumb.x))
+		moveThumb(position);
 }
 
 bool Screen::movieFrame(const Graphic &frame, int x, int y, bool doubled, bool border) {
