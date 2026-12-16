@@ -62,7 +62,7 @@ private:
 		int16 chip, entry;
 		int16 needMessage, needLink;
 		Common::Array<uint16> delayedEvents;
-		uint32 start, end;
+		uint32 start, end, jump;
 		Common::Array<uint16> required, excluded;
 		Common::Array<uint16> added, removed;
 		bool played, enablesHints;

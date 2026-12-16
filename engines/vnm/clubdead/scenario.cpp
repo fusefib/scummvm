@@ -186,7 +186,8 @@ bool Scenario::readRules(Common::SeekableReadStreamEndian &in, bool mac) {
 		}
 		rule.location = in.readSint32();
 		rule.cost = in.readSint32();
-		if (rule.cost < -1 || rule.cost >= 1440 || !in.skip(mac ? 8 : 6) || in.readSint16() != 100)
+		rule.jump = readDate(in, mac);
+		if (rule.cost < -1 || rule.cost >= 1440 || in.readSint16() != 100)
 			return false;
 		rule.played = in.readUint32() != 0;
 		if (!in.skip(8))
@@ -395,6 +396,8 @@ void Scenario::enter(uint16 destination) {
 		// scene 08 has charged its 45 minutes.
 		for (uint j = 0; j < rule.delayedEvents.size(); ++j)
 			schedule(rule.delayedEvents[j]);
+		if (rule.jump)
+			advanceTo(rule.jump);
 		if (rule.enablesHints)
 			hintsEnabled = true;
 		rule.played = true;
