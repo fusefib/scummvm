@@ -161,6 +161,7 @@ private:
 	byte _pendingPalette[768];
 	bool _pendingWrites[256];
 	bool _hasPendingPalette;
+	bool _restoreOrpheoPalette;
 	Common::Array<Common::Rect> _redraw;
 	Common::Array<Common::Rect> _damage;
 	Common::String _error;

@@ -33,7 +33,7 @@ namespace VNM {
 Scene::Scene(ResourceFile &resources, OSystem &system, Clock &clock, bool windowsPalette, bool alphaDissolves)
 	: _resources(resources), _system(system), _clock(clock), _windowsPalette(windowsPalette), _alphaDissolves(alphaDissolves),
 	_smoothNextSlide(false), _preserveOrderedDissolves(false), _offscreenDepth(0), _dissolveTicks(0),
-	_unsupported(false), _sceneCursorPalette(false), _hasPendingPalette(false),
+	_unsupported(false), _sceneCursorPalette(false), _hasPendingPalette(false), _restoreOrpheoPalette(false),
 	_drawEventStart(0), _excludeTransitionTime(false) {
 	_dissolve.passes = 0;
 	_slide.kind = 0;
@@ -571,15 +571,14 @@ bool Scene::restoreOrpheoScreen(uint32 effect) {
 	for (uint i = 0; i < ARRAYSIZE(_pendingWrites); ++i)
 		_pendingWrites[i] = true;
 	_hasPendingPalette = true;
+	_restoreOrpheoPalette = true;
 	_redraw.clear();
 	_damage.clear();
 	_damage.push_back(screen);
 	const bool restored = update(effect);
+	if (!restored)
+		_restoreOrpheoPalette = false;
 	_orpheoScreen.surface.free();
-	// Restoring a saved screen also restores its raw gray ramp. Finish any
-	// pending palette install before replacing the palette source.
-	finishTransition();
-	memcpy(_paletteSource, _orpheoScreen.paletteSource, sizeof(_paletteSource));
 	return restored;
 }
 
@@ -726,7 +725,10 @@ void Scene::installPalette(bool repaint) {
 	if (!_hasPendingPalette)
 		return;
 	// Only the last packed update in an offscreen batch is installed.
-	memcpy(_paletteSource, _pendingPalette, sizeof(_paletteSource));
+	// A restored scene has a separate gray ramp for the next draw.
+	const byte *source = _restoreOrpheoPalette ? _orpheoScreen.paletteSource : _pendingPalette;
+	memcpy(_paletteSource, source, sizeof(_paletteSource));
+	_restoreOrpheoPalette = false;
 	const uint first = _windowsPalette ? 10 : 0;
 	const uint end = _windowsPalette ? 246 : 256;
 	bool changed = false;
