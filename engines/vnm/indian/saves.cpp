@@ -24,7 +24,6 @@
 #include "vnm/graphics.h"
 #include "vnm/script.h"
 #include "common/config-manager.h"
-#include "common/file.h"
 #include "common/memstream.h"
 #include "common/ptr.h"
 #include "common/savefile.h"
@@ -36,44 +35,49 @@ namespace Indian {
 
 static const uint kSlotSize = 0x5000;
 static const uint kSlotCount = 9;
-static const uint16 kSaveMagic = 0x0dd0;
+static const uint32 kSaveMagic = MKTAG('V', 'N', 'M', 'I');
+static const uint16 kSaveVersion = 1;
+static const uint32 kSaveHeaderSize = 10;
+static const uint32 kRecordHeaderSize = 38;
+static const uint32 kMinPayloadSize = 10;
 
-static bool matchesProgram(Common::SeekableReadStream &in, uint32 signature) {
-	return in.size() >= 10 && in.seek(0) && in.readUint16BE() == kSaveMagic &&
-			in.readUint32BE() == signature && !in.err();
+static Common::String saveFilename(uint16 slot) {
+	return Common::String::format("%s.%03u", ConfMan.getActiveDomainName().c_str(), unsigned(slot));
 }
 
-// A valid target takes precedence over its previous contents and a loose
-// Windows save. The latter can seed a target on a read-only installation.
-static Common::SeekableReadStream *openContainer(Common::SaveFileManager &saves, const Common::String &filename,
-		uint32 signature, bool &fromTarget) {
-	Common::ScopedPtr<Common::SeekableReadStream> target(saves.openForLoading(filename));
-	fromTarget = target && matchesProgram(*target, signature);
-	if (fromTarget)
-		return target.release();
-	Common::ScopedPtr<Common::SeekableReadStream> previous(saves.openForLoading(filename + ".bak"));
-	if (previous && matchesProgram(*previous, signature))
-		return previous.release();
-	Common::ScopedPtr<Common::File> installed(new Common::File());
-	if (installed->open("INDIAN.svg"))
-		return installed.release();
-	return target.release();
+static Common::SeekableReadStream *openSlotFile(Common::SaveFileManager &saves, const Common::String &filename,
+		uint16 slot, uint32 signature) {
+	Common::ScopedPtr<Common::InSaveFile> file(saves.openForLoading(filename));
+	if (!file || file->size() < kSaveHeaderSize + kRecordHeaderSize + kMinPayloadSize ||
+			file->size() > kSaveHeaderSize + kSlotSize ||
+			file->readUint32BE() != kSaveMagic || file->readUint16BE() != kSaveVersion ||
+			file->readUint32BE() != signature)
+		return nullptr;
+
+	const uint32 size = file->size() - file->pos();
+	byte *data = (byte *)malloc(size);
+	if (!data)
+		return nullptr;
+	Common::ScopedPtr<Common::SeekableReadStream> record(new Common::MemoryReadStream(data, size, DisposeAfterUse::YES));
+	byte extra;
+	// Read through the compression trailer before preferring this file to its backup.
+	if (file->read(data, size) != size || file->read(&extra, 1) || file->err() || record->readUint16BE() != slot)
+		return nullptr;
+	if (READ_BE_UINT32(data + kRecordHeaderSize - 4) != size - kRecordHeaderSize)
+		return nullptr;
+	return record.release();
 }
 
 static Common::SeekableReadStream *openSlot(uint32 slot, uint32 programSignature, Common::String &name) {
-	const Common::String filename = ConfMan.getActiveDomainName() + ".svg";
-	bool fromTarget;
-	Common::ScopedPtr<Common::SeekableReadStream> in(openContainer(*g_system->getSavefileManager(),
-			filename, programSignature, fromTarget));
-	if (!in)
-		return nullptr;
-
 	name.clear();
-	// The first block holds the save header. Blocks 1 through 9 hold slots
-	// 0 through 8, each beginning with its own slot number and display name.
-	if (slot >= kSlotCount || !matchesProgram(*in, programSignature))
+	if (slot >= kSlotCount)
 		return nullptr;
-	if (!in->seek((slot + 1) * kSlotSize) || in->readUint16BE() != slot)
+	Common::SaveFileManager &saves = *g_system->getSavefileManager();
+	const Common::String filename = saveFilename(slot);
+	Common::ScopedPtr<Common::SeekableReadStream> in(openSlotFile(saves, filename, slot, programSignature));
+	if (!in)
+		in.reset(openSlotFile(saves, filename + ".bak", slot, programSignature));
+	if (!in)
 		return nullptr;
 
 	char label[21] = {};
@@ -88,99 +92,55 @@ bool readSaveSlot(uint16 slot, uint32 programSignature, Common::String &name) {
 	return in.get() != nullptr;
 }
 
-static bool copyFrom(Common::SeekableReadStream &in, Common::WriteStream &out, uint offset) {
-	const int64 size = in.size() - offset;
-	return size >= 0 && size <= 0xffffffffU && in.seek(offset) &&
-			out.writeStream(&in) == uint32(size) && !in.err() && !out.err();
-}
-
-static bool writeContainer(Common::OutSaveFile &out, Common::SeekableReadStream *seed,
-		uint32 signature, uint16 slot, const byte *data, uint32 size) {
-	// Commit the magic word last. A partial write must not look like an
-	// occupied slot just because its number and name made it to disk.
-	out.writeUint16BE(0);
-	if (seed) {
-		if (!copyFrom(*seed, out, 2))
-			return false;
-	} else {
-		out.writeUint32BE(signature);
-		out.writeUint32BE(0);
-		for (uint i = 0; i < kSlotCount; ++i) {
-			if (!out.seek((i + 1) * kSlotSize, SEEK_SET))
-				return false;
-			out.writeUint16BE(0xffff);
-		}
-	}
-
-	if (!out.seek((slot + 1) * kSlotSize, SEEK_SET) ||
-			out.write(data, size) != size)
+static bool writeSlotFile(Common::SaveFileManager &saves, const Common::String &filename, uint32 signature,
+		Common::SeekableReadStream &record) {
+	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename));
+	if (!out)
 		return false;
-	if (out.err() || !out.flush() || !out.seek(0, SEEK_SET))
-		return false;
-	out.writeUint16BE(kSaveMagic);
-	out.finalize();
-	return !out.err();
+	out->writeUint32BE(kSaveMagic);
+	out->writeUint16BE(kSaveVersion);
+	out->writeUint32BE(signature);
+	record.seek(0);
+	const uint32 size = record.size();
+	const bool copied = out->writeStream(&record, size) == size && !record.err();
+	out->finalize();
+	const bool written = copied && !out->err();
+	out.reset();
+	if (!written)
+		saves.removeSavefile(filename);
+	return written;
 }
 
 static bool storeSlot(uint16 slot, uint32 signature, const byte *data, uint32 size) {
-	// A target named "indian" would overwrite the installed Windows file
-	// if the user selected the game directory as the save directory.
-	const Common::String filename = ConfMan.getActiveDomainName() + ".svg";
-	const Common::Path savePath = ConfMan.getPath("savepath");
-	if (filename.equalsIgnoreCase("INDIAN.svg") && !savePath.empty() &&
-			savePath.normalize().equalsIgnoreCase(ConfMan.getPath("path").normalize()))
-		return false;
 	Common::SaveFileManager &saves = *g_system->getSavefileManager();
+	const Common::String filename = saveFilename(slot);
 	const Common::String backup = filename + ".bak";
-	bool fromTarget;
-	Common::ScopedPtr<Common::SeekableReadStream> seed(openContainer(saves, filename, signature, fromTarget));
-	if (fromTarget) {
-		// SaveFileManager replaces a whole file. Keep the other occupied slots
-		// readable while rebuilding a target which already contains them.
-		Common::ScopedPtr<Common::OutSaveFile> previous(saves.openForSaving(backup, false));
-		if (!previous)
-			return false;
-		const bool copied = copyFrom(*seed, *previous, 0);
-		previous->finalize();
-		const bool complete = copied && !previous->err();
-		previous.reset();
-		if (!complete) {
-			saves.removeSavefile(backup);
-			return false;
-		}
-		seed.reset(saves.openForLoading(backup));
-		if (!seed)
-			return false;
-	} else if (seed && !matchesProgram(*seed, signature)) {
-		seed.reset();
-	}
-	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename, false));
-	if (!out)
+	Common::ScopedPtr<Common::SeekableReadStream> previous(openSlotFile(saves, filename, slot, signature));
+	if (previous && !writeSlotFile(saves, backup, signature, *previous))
 		return false;
-	const bool written = writeContainer(*out, seed.get(), signature, slot, data, size);
-	out.reset();
-	seed.reset();
-	if (!written)
-		saves.removeSavefile(filename);
-	else if (saves.exists(backup))
+	Common::MemoryReadStream record(data, size);
+	const bool written = writeSlotFile(saves, filename, signature, record);
+	if (written && saves.exists(backup))
 		saves.removeSavefile(backup);
 	return written;
 }
 
 void clearSaveSlot(uint16 slot, uint32 signature) {
 	Common::String name;
-	if (readSaveSlot(slot, signature, name)) {
-		// Windows clears only the slot number. The other slots, and even
-		// the old payload behind this marker, stay intact.
-		const byte empty[2] = {0, 0};
-		storeSlot(slot, signature, empty, sizeof(empty));
-	}
+	if (!readSaveSlot(slot, signature, name))
+		return;
+	Common::SaveFileManager &saves = *g_system->getSavefileManager();
+	const Common::String filename = saveFilename(slot);
+	const Common::String backup = filename + ".bak";
+	if (!saves.exists(backup) || saves.removeSavefile(backup))
+		saves.removeSavefile(filename);
 }
 
 } // End of namespace Indian
 
 uint32 Script::writeIndianSlot(uint32 slot) {
-	if (slot >= Indian::kSlotCount || _program.variableCount() > (Indian::kSlotSize - 48) / 4)
+	if (slot >= Indian::kSlotCount ||
+			_program.variableCount() > (Indian::kSlotSize - Indian::kRecordHeaderSize - Indian::kMinPayloadSize) / 4)
 		return 0;
 	// INDIAN.GNC registers its hotspots locally. On load each view rebuilds
 	// them, while global key handlers and timers survive the view change.
@@ -199,12 +159,12 @@ uint32 Script::writeIndianSlot(uint32 slot) {
 			timers.push_back(_events[i]);
 	}
 	const uint32 variableBytes = _program.variableCount() * 4;
-	const uint64 payload = 10 + uint64(keys.size()) * 4 + uint64(timers.size()) * 10 + variableBytes;
-	if (payload > Indian::kSlotSize - 38)
+	const uint64 payload = Indian::kMinPayloadSize + uint64(keys.size()) * 4 + uint64(timers.size()) * 10 + variableBytes;
+	if (payload > Indian::kSlotSize - Indian::kRecordHeaderSize)
 		return 0;
 
 	Common::Array<byte> bytes;
-	bytes.resize(38 + uint32(payload));
+	bytes.resize(Indian::kRecordHeaderSize + uint32(payload));
 	Common::MemoryWriteStream record(bytes.data(), bytes.size());
 	record.writeUint16BE(slot);
 	char label[20] = {};
@@ -246,7 +206,8 @@ bool Script::loadIndianSlot(uint32 slot) {
 	const uint32 address = in->readUint32BE();
 	in->readUint32BE(); // The Windows loader also discards the saved clock.
 	const uint32 payload = in->readUint32BE();
-	if (payload < 10 || payload > Indian::kSlotSize - 38 || in->size() - in->pos() < payload)
+	if (payload < Indian::kMinPayloadSize || payload > Indian::kSlotSize - Indian::kRecordHeaderSize ||
+			in->size() - in->pos() < payload)
 		return false;
 	const int64 end = in->pos() + payload;
 	View view = {};
