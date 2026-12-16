@@ -63,6 +63,7 @@ Screen::Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, Displa
 
 void Screen::clearButtons() {
 	_buttons.resize(0);
+	_trackHeight = 0;
 	_capture = -1;
 	_pressed = false;
 }
@@ -153,6 +154,24 @@ bool Screen::Image::hit(const Common::Point &pos) const {
 			bitmap.pixels[row * bitmap.width + col] != 1;
 }
 
+void Screen::drawButton(const Image &image) {
+	draw(image, true);
+	if (!_trackHeight)
+		return;
+
+	// The arrows extend under the slider. Keep their current artwork
+	// in the strip that restores the background when the thumb moves.
+	const Graphic &g = image.bitmap;
+	Common::Rect area(image.x, image.y, image.x + g.width, image.y + g.height);
+	area.clip(Common::Rect(_origin, _thumb.y, _origin + _track.w, _thumb.y + _track.h));
+	if (area.isEmpty())
+		return;
+	const byte *src = g.pixels.data() + (area.top - image.y) * g.width + (area.left - image.x);
+	_track.copyRectToSurfaceWithKey(src, g.width, area.left - _origin, area.top - _thumb.y,
+			area.width(), area.height(), 1);
+	draw(_grip >= 0 ? _thumbDown : _thumb, true);
+}
+
 bool Screen::button(uint16 id, uint action, uint variant, bool disabled) {
 	// Each variant has three bitmap IDs followed by their coordinate pairs.
 	uint16 words[12 + 4 * 9];
@@ -164,7 +183,7 @@ bool Screen::button(uint16 id, uint action, uint variant, bool disabled) {
 	Button button = {};
 	if (!load(button.up, v[phase], v[3 + phase * 2], v[4 + phase * 2]))
 		return false;
-	draw(button.up, true);
+	drawButton(button.up);
 	if (!action)
 		return true;
 	button.action = action;
@@ -190,7 +209,7 @@ void Screen::toggleButton(uint action) {
 		Button &button = _buttons[i];
 		if (button.action == action && !button.down.bitmap.pixels.empty()) {
 			SWAP(button.up, button.down);
-			draw(button.up, true);
+			drawButton(button.up);
 			return;
 		}
 	}
@@ -216,7 +235,7 @@ uint Screen::input(const Common::Event &event) {
 				_capture = i;
 				_pressed = true;
 				if (!button.down.bitmap.pixels.empty())
-					draw(button.down, true);
+					drawButton(button.down);
 				break;
 			}
 		}
@@ -227,7 +246,7 @@ uint Screen::input(const Common::Event &event) {
 		if (_pressed != (hit && !release)) {
 			_pressed = hit && !release;
 			if (!button.down.bitmap.pixels.empty())
-				draw(_pressed ? button.down : button.up, true);
+				drawButton(_pressed ? button.down : button.up);
 		}
 		if (release) {
 			_capture = -1;

@@ -88,6 +88,7 @@ private:
 
 	bool load(Image &image, uint16 bitmap, int16 x, int16 y, bool packet = false);
 	void draw(const Image &image, bool keyed);
+	void drawButton(const Image &image);
 	void moveThumb(int x, bool pressed);
 	void setPalette(const Graphic &graphic);
 };
