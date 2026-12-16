@@ -643,11 +643,8 @@ bool Script::enterView(uint32 address, uint32 parameter, const View &view) {
 	_viewPC = address;
 	_view = view;
 	if (_game == kGameIndian) {
-		// Windows samples the pointer but discards queued clicks on room entry.
-		// While input is suspended, handleEvent() already tracks the pointer.
-		if (!_mouseSuspendDepth && !_mouseEvents.empty())
-			_mouse = _mouseEvents.back().mouse;
-		_mouseEvents.clear();
+		// The Windows view-entry routine drains input before opening the room.
+		discardPendingMouseEvents(_mouse);
 		_outsideCursor = 0;
 		_scene.setDissolveTicks(0);
 	}
@@ -891,12 +888,22 @@ void Script::queueMouseCallback(uint32 handler, uint32 owner) {
 	addEvent(event);
 }
 
+void Script::discardPendingMouseEvents(Common::Point &position) {
+	// Suspended input already updates the pointer directly in handleEvent().
+	if (!_mouseSuspendDepth && !_mouseEvents.empty())
+		position = _mouseEvents.back().mouse;
+	_mouseEvents.clear();
+}
+
 void Script::processMouse() {
 	const bool refreshCursor = _refreshHotspots;
 	Common::Event input;
 	input.type = Common::EVENT_INVALID;
 	if (!_mouseEvents.empty()) {
 		input = _mouseEvents.pop();
+		// Indian samples the current pointer and drains pending buttons on release.
+		if (_game == kGameIndian && input.type == Common::EVENT_LBUTTONUP && !_mouseSuspendDepth)
+			discardPendingMouseEvents(input.mouse);
 		if (_mouse != input.mouse) {
 			_mouse = input.mouse;
 			_refreshHotspots = true;

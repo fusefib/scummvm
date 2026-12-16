@@ -356,6 +356,7 @@ private:
 	int findHotspot(uint32 address) const;
 	void queueMouseCallback(uint32 handler, uint32 owner);
 	void processMouse();
+	void discardPendingMouseEvents(Common::Point &position);
 	bool scheduleTimer();
 	void addEvent(Event event);
 	void removeEvent(uint index);
