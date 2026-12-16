@@ -29,6 +29,7 @@ namespace VNM {
 namespace Wiener {
 
 class Clock;
+class Scene;
 
 class Script {
 public:
@@ -39,7 +40,7 @@ public:
 		kInvalidData
 	};
 
-	Script(Program &program, ResourceFile &resources, Clock &clock);
+	Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene);
 	State step();
 	uint16 serviceInterval() const { return _serviceInterval; }
 	const Common::String &getError() const { return _error; }
@@ -59,12 +60,20 @@ private:
 		kOpInitializeArray = 0x3f,
 		kOpRewindArray = 0x40,
 		kOpNextArray = 0x41,
+		kOpGotoView = 0x4c,
 		kOpJump = 0x4d,
 		kOpCall = 0x4e,
 		kOpReturn = 0x4f,
 		kOpWait = 0x50,
 		kOpQuit = 0x51,
+		kOpOffScreen = 0x54,
+		kOpOnScreen = 0x55,
+		kOpOpenStill = 0x56,
+		kOpCloseStill = 0x57,
+		kOpOpenGraphic = 0x7d,
+		kOpCloseGraphic = 0x7e,
 		kOpPreloadResource = 0x8c,
+		kOpTransitionMode = 0xa6,
 		kOpEmptyArray = 0xb2,
 		kOpCreateTable = 0xe2,
 		kOpDeleteTable = 0xe3,
@@ -85,6 +94,7 @@ private:
 	Program &_program;
 	ResourceFile &_resources;
 	Clock &_clock;
+	Scene &_scene;
 	uint32 _lastResult;
 	uint32 _pc;
 	uint32 _instruction;
@@ -93,7 +103,8 @@ private:
 	Common::String _error;
 	enum ReturnKind {
 		kContinue,
-		kLoop
+		kLoop,
+		kViewChange
 	};
 	struct ReturnPoint {
 		uint32 address;
@@ -108,6 +119,15 @@ private:
 	};
 	Common::Array<Table> _tables;
 	uint16 _serviceInterval;
+	bool _closingView;
+	uint32 _viewPC;
+	uint32 _viewExit;
+	uint32 _closeStarted;
+	uint32 _viewItems;
+	uint16 _viewItemCount;
+	uint32 _cachedParameter;
+	uint32 _transitionMode;
+	bool _firstBackground;
 
 	bool fail(State state, const char *message);
 	bool readItem(Item &item);
@@ -125,7 +145,12 @@ private:
 	bool arithmetic();
 	bool equation(uint32 &pc, uint32 end, uint16 operation, bool &result, uint depth);
 	bool conditional();
+	bool changeView();
+	bool openView(uint32 operands);
+	void closeView();
+	bool clearView();
 	bool preloadResource(uint32 resource);
+	bool still(bool open);
 	bool jump(uint32 target);
 	bool pushReturn(uint32 address, ReturnKind kind = kContinue);
 	void finishBlock();

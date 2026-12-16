@@ -21,6 +21,7 @@
 
 #include "vnm/wiener/script.h"
 #include "vnm/wiener/clock.h"
+#include "vnm/wiener/graphics.h"
 #include "vnm/resource.h"
 #include "common/config-manager.h"
 
@@ -28,9 +29,11 @@ namespace VNM {
 
 namespace Wiener {
 
-Script::Script(Program &program, ResourceFile &resources, Clock &clock)
-	: _program(program), _resources(resources), _clock(clock), _lastResult(0), _pc(0), _instruction(0),
-	_opcode(0), _state(kRunning), _serviceInterval(1) {
+Script::Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene)
+	: _program(program), _resources(resources), _clock(clock), _scene(scene), _lastResult(0), _pc(0),
+	_instruction(0), _opcode(0), _state(kRunning), _serviceInterval(1), _closingView(false),
+	_viewPC(0), _viewExit(0), _closeStarted(0), _viewItems(0), _viewItemCount(0), _cachedParameter(0),
+	_transitionMode(1), _firstBackground(false) {
 }
 
 bool Script::fail(State state, const char *message) {
@@ -253,6 +256,12 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 	}
 	case kItemSystem:
 		switch (item.value) {
+		case 0x1c:
+			value = _viewPC;
+			return true;
+		case 0x22:
+			value = _cachedParameter;
+			return true;
 		case 0xb0:
 			value = _lastResult;
 			return true;
@@ -262,6 +271,19 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 		default:
 			return fail(kUnsupported, "System value is not implemented");
 		}
+	case kItemViewProperty:
+		value = 0;
+		for (uint i = _viewItemCount; i; --i) {
+			uint32 pc = _viewItems + (i - 1) * 6;
+			Item entry;
+			if (!_program.readItem(pc, entry))
+				return fail(kInvalidData, "Truncated view item table");
+			if (entry.type == item.value) {
+				value = entry.value;
+				break;
+			}
+		}
+		return true;
 	default:
 		value = item.value;
 		return true;
@@ -415,6 +437,12 @@ void Script::finishBlock() {
 	while (!_returns.empty()) {
 		const ReturnPoint next = _returns.back();
 		_returns.pop_back();
+		if (next.kind == kViewChange) {
+			closeView();
+			if (_state == kRunning)
+				openView(next.address);
+			return;
+		}
 		// Zero can be a loop header, but denotes an absent continuation.
 		if (next.address || next.kind == kLoop) {
 			jump(next.address);
@@ -446,6 +474,132 @@ bool Script::conditional() {
 		return jump(next);
 	finishBlock();
 	return true;
+}
+
+bool Script::changeView() {
+	if (_closingView)
+		return fail(kUnsupported, "View changes from exit callbacks are not implemented");
+	_returns.clear();
+	_closeStarted = _clock.ticks();
+	if (_viewPC && _viewExit) {
+		_closingView = true;
+		return pushReturn(_pc, kViewChange) && jump(_viewExit);
+	}
+	const uint32 operands = _pc;
+	closeView();
+	return _state == kRunning && openView(operands);
+}
+
+void Script::closeView() {
+	if (!clearView())
+		return;
+	_viewPC = _viewExit = 0;
+	_viewItemCount = 0;
+	_closingView = false;
+}
+
+bool Script::openView(uint32 operands) {
+	_pc = operands;
+	uint32 address = 0;
+	uint32 parameter = 0;
+	Item item;
+	if (!readValue(address))
+		return false;
+	if (!address) {
+		_state = kFinished;
+		return true;
+	}
+	if (!readItem(item))
+		return false;
+	_viewPC = address;
+	if (!evaluateItem(item, parameter))
+		return false;
+	uint32 pc = address;
+	uint16 flags = 0;
+	uint16 count = 0;
+	uint16 word = 0;
+	uint32 ignored = 0;
+	uint32 entry = 0;
+	if (!_program.readUint16(pc, flags))
+		return fail(kInvalidData, "Truncated view descriptor");
+	if (flags & ~0x1f)
+		return fail(kUnsupported, "View descriptor flags are not implemented");
+	if (((flags & 1) && !_program.readUint16(pc, count)) ||
+		((flags & 2) && !_program.readUint16(pc, word)) ||
+		((flags & 4) && !_program.readUint32(pc, ignored)) ||
+		((flags & 8) && !_program.readUint32(pc, entry)) ||
+		((flags & 16) && !_program.readUint32(pc, _viewExit)) ||
+		(count && !_program.contains(pc, uint32(count) * 6)))
+		return fail(kInvalidData, "Truncated view fields");
+	_viewItems = pc;
+	_viewItemCount = count;
+	_cachedParameter = parameter;
+	_firstBackground = true;
+	if (!entry) {
+		_state = kFinished;
+		return true;
+	}
+	return jump(entry);
+}
+
+bool Script::still(bool open) {
+	uint32 address = 0;
+	if (!readValue(address) || !address)
+		return _state == kRunning;
+	uint32 pc = address;
+	uint32 callbacks[3] = {0, 0, 0};
+	uint16 flags = 0;
+	uint16 transparent = 0;
+	Item fields[6];
+	if (!_program.readUint16(pc, flags))
+		return fail(kInvalidData, "Truncated window descriptor");
+	if (flags & ~0x3ff)
+		return fail(kUnsupported, "Window descriptor flags are not implemented");
+	for (uint i = 0; i < 3; ++i) {
+		if ((flags & (1 << i)) && !_program.readUint32(pc, callbacks[i]))
+			return fail(kInvalidData, "Truncated window callback");
+	}
+	for (uint i = 0; i < 6; ++i) {
+		fields[i].type = 8;
+		fields[i].value = 0;
+		if ((flags & (8 << i)) && !_program.readItem(pc, fields[i]))
+			return fail(kInvalidData, "Truncated window item");
+	}
+	if ((flags & 0x200) && !_program.readUint16(pc, transparent))
+		return fail(kInvalidData, "Truncated window transparency flag");
+	const bool existed = _scene.hasWindow(address);
+	uint32 callback = 0;
+	if (open) {
+		uint32 values[5];
+		for (uint i = 0; i < 5; ++i) {
+			if (!evaluateItem(fields[i], values[i]))
+				return false;
+		}
+		if (transparent > 1)
+			return fail(kUnsupported, "Window transparency values other than zero and one are not implemented");
+		const bool background = values[1] == 255 && _firstBackground;
+		if (background) {
+			// Only the first background uses the cached view argument as its effect.
+			values[4] = _cachedParameter | 0x00100000;
+			if (!_transitionMode)
+				values[4] &= 0xffffff00;
+		}
+		if (!_scene.openGraphic(address, uint16(values[0]), int16(values[2]), int16(values[3]),
+				uint16(values[1]), values[4], !transparent, background))
+			return fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		if (background)
+			_firstBackground = false;
+		if (!existed)
+			callback = callbacks[1];
+	} else {
+		uint32 effect = 0;
+		if (!evaluateItem(fields[5], effect))
+			return false;
+		if (!_scene.closeGraphic(address, effect))
+			return fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		callback = callbacks[2];
+	}
+	return !callback || (pushReturn(_pc) && jump(callback));
 }
 
 Script::State Script::step() {
@@ -516,6 +670,9 @@ Script::State Script::step() {
 		}
 		break;
 	}
+	case kOpGotoView:
+		changeView();
+		break;
 	case kOpJump:
 		if (readValue(target)) {
 			if (target)
@@ -539,11 +696,45 @@ Script::State Script::step() {
 		break;
 	case kOpQuit:
 		_returns.clear();
-		_state = kFinished;
+		_closeStarted = _clock.ticks();
+		if (clearView())
+			_state = kFinished;
 		break;
 	case kOpServiceInterval:
 		if (readValue(target))
 			_serviceInterval = (target < 1 || target > 1000) ? 1 : target;
+		break;
+	case kOpOffScreen:
+		if (!_scene.offScreen())
+			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		break;
+	case kOpOnScreen:
+		if (readValue(target) && !_scene.onScreen(target))
+			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		break;
+	case kOpOpenStill:
+	case kOpCloseStill:
+		still(_opcode == kOpOpenStill);
+		break;
+	case kOpOpenGraphic: {
+		uint32 values[6];
+		for (uint i = 0; i < 6; ++i) {
+			if (!readValue(values[i]))
+				return _state;
+		}
+		if (!_scene.openGraphic(values[0] + 1000000000U, uint16(values[1]), int16(values[2]), int16(values[3]), uint16(values[4]), values[5]))
+			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		break;
+	}
+	case kOpCloseGraphic: {
+		uint32 effect = 0;
+		if (readValue(target) && readValue(effect) && !_scene.closeGraphic(target + 1000000000U, effect))
+			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		break;
+	}
+	case kOpTransitionMode:
+		if (readValue(target))
+			_transitionMode = target;
 		break;
 	case kOpPreloadResource:
 		if (readValue(target))
@@ -563,6 +754,15 @@ Script::State Script::step() {
 		break;
 	}
 	return _state;
+}
+
+bool Script::clearView() {
+	if (!_scene.finishBatch())
+		return fail(kInvalidData, _scene.getError().c_str());
+	// Closing records must not erase their already-presented pixels.
+	_scene.clear();
+	_clock.exclude(_closeStarted);
+	return true;
 }
 
 bool Script::preloadResource(uint32 resource) {
