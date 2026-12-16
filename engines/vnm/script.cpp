@@ -1209,8 +1209,21 @@ uint32 Script::encodeKey(const Common::Event &event) {
 	default:
 		break;
 	}
+	uint16 modifiers = _keyModifiers;
+	if (_game == kGameOrpheo) {
+		// The DOS and Mac players discard the Shift bit after translating
+		// the character. Ctrl+letter is the ASCII control byte on both.
+		modifiers = 0;
+		if (event.kbd.flags & Common::KBD_CTRL) {
+			modifiers |= 2;
+			if (event.kbd.keycode >= Common::KEYCODE_a && event.kbd.keycode <= Common::KEYCODE_z)
+				character = event.kbd.keycode - Common::KEYCODE_a + 1;
+		}
+		if (event.kbd.flags & (_platform == Common::kPlatformMacintosh ? Common::KBD_META : Common::KBD_ALT))
+			modifiers |= 4;
+	}
 	// The native translator emits one byte, not Unicode or function-key codes.
-	return character && character <= 255 ? (uint32(_keyModifiers) << 16) | character : 0;
+	return character && character <= 255 ? (uint32(modifiers) << 16) | character : 0;
 }
 
 void Script::processKey(byte key) {
