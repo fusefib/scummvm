@@ -25,11 +25,9 @@
 #include "vnm/orpheo/resource.h"
 #include "common/macresman.h"
 #include "common/ptr.h"
-#include "common/system.h"
 #include "graphics/blit.h"
 #include "graphics/macgui/macmenu.h"
 #include "graphics/macgui/macwindowmanager.h"
-#include "graphics/paletteman.h"
 #include "image/pict.h"
 
 namespace VNM {
@@ -48,7 +46,7 @@ struct MacMenuState {
 	bool updating, tracking, about, saveAllowed;
 
 	MacMenuState() : wm(Graphics::kWMModeNoDesktop | Graphics::kWMModeAutohideMenu |
-			Graphics::kWMNoScummVMWallpaper | Graphics::kWMModeNoCursorOverride),
+			Graphics::kWMNoScummVMWallpaper | Graphics::kWMModeNoCursorOverride | Graphics::kWMModeNoSystemRedraw),
 			started(0), selection(0), updating(false), tracking(false), about(false), saveAllowed(true) {
 		screen.create(640, 480, Graphics::PixelFormat::createFormatCLUT8());
 		wm.setScreen(&screen);
@@ -88,7 +86,6 @@ struct MacMenuState {
 				screen.pitch, picture->pitch, picture->w, picture->h, 1, map);
 		frame.grow(1);
 		screen.frameRect(frame, wm.findBestColor(0, 0, 0));
-		g_system->copyRectToScreen(screen.getPixels(), screen.pitch, 0, 0, screen.w, screen.h);
 		return true;
 	}
 
@@ -170,9 +167,7 @@ void Script::showOrpheoMenu() {
 	Common::Event &event = state.openingEvent;
 	Graphics::MacMenu *menu = state.wm.getMenu();
 	if (event.type == Common::EVENT_LBUTTONDOWN) {
-		byte palette[768];
-		g_system->getPaletteManager()->grabPalette(palette, 0, 256);
-		state.wm.passPalette(palette, 256);
+		state.wm.passPalette(_scene.displayPalette(), 256);
 		menu->calcDimensions();
 		menu->setVisible(true);
 		state.tracking = true;
@@ -181,6 +176,7 @@ void Script::showOrpheoMenu() {
 	if (state.tracking) {
 		state.screen.blitFrom(_scene.visibleSurface());
 		menu->draw(&state.screen, true);
+		_scene.presentIndexedSurface(state.screen);
 	} else {
 		closeOrpheoMenu();
 	}
@@ -193,6 +189,7 @@ void Script::closeOrpheoMenu() {
 	if (state.selection == Orpheo::kAbout) {
 		state.selection = 0;
 		if (state.showAbout(_scene.visibleSurface())) {
+			_scene.presentIndexedSurface(state.screen);
 			state.input.clear(); // PopDialog flushes input before waiting for dismissal.
 			state.tracking = false;
 			state.about = true;
@@ -200,8 +197,7 @@ void Script::closeOrpheoMenu() {
 		}
 	}
 	if (state.tracking || state.about) {
-		const Graphics::Surface &room = _scene.visibleSurface();
-		g_system->copyRectToScreen(room.getPixels(), room.pitch, 0, 0, room.w, room.h);
+		_scene.presentIndexedSurface(_scene.visibleSurface());
 		state.tracking = false;
 		state.about = false;
 	}
@@ -239,6 +235,7 @@ bool Script::handleOrpheoMenuEvent(const Common::Event &input) {
 		} else if (menu->isDirty()) {
 			state.screen.blitFrom(_scene.visibleSurface());
 			menu->draw(&state.screen);
+			_scene.presentIndexedSurface(state.screen);
 		}
 		return true;
 	}

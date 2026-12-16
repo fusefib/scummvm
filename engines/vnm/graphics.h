@@ -92,6 +92,8 @@ public:
 	bool finishBatch();
 	bool present(uint32 effect = 0, bool ordered = false);
 	const Graphics::Surface &visibleSurface() const { return _visible; }
+	const byte *displayPalette() const { return _palette; }
+	void presentIndexedSurface(const Graphics::Surface &surface);
 	void useSceneCursorPalette(bool enable);
 	void printIndianArtwork() const;
 	bool unsupported() const { return _unsupported; }
@@ -182,6 +184,7 @@ private:
 	void slide(const Common::Rect &bounds, uint kind, bool smooth);
 	void copyToScreen();
 	void copyRectToScreen(const Common::Rect &rect);
+	void copyRectToScreen(const Graphics::Surface &source, const Common::Rect &rect);
 	Scene(const Scene &);
 	Scene &operator=(const Scene &);
 };

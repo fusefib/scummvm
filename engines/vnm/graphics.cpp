@@ -796,14 +796,22 @@ void Scene::reveal(const Common::Rect &bounds, const Graphics::Surface &source,
 }
 
 void Scene::copyRectToScreen(const Common::Rect &rect) {
-	const byte *pixels = (const byte *)_visible.getBasePtr(rect.left, rect.top);
+	copyRectToScreen(_visible, rect);
+}
+
+void Scene::presentIndexedSurface(const Graphics::Surface &surface) {
+	copyRectToScreen(surface, Common::Rect(surface.w, surface.h));
+}
+
+void Scene::copyRectToScreen(const Graphics::Surface &source, const Common::Rect &rect) {
+	const byte *pixels = (const byte *)source.getBasePtr(rect.left, rect.top);
 	if (_output.getPixels()) {
 		byte *rgb = (byte *)_output.getBasePtr(rect.left, rect.top);
-		Graphics::crossBlitMap(rgb, pixels, _output.pitch, _visible.pitch,
+		Graphics::crossBlitMap(rgb, pixels, _output.pitch, source.pitch,
 				rect.width(), rect.height(), _output.format.bytesPerPixel, _colorMap);
 		_system.copyRectToScreen(rgb, _output.pitch, rect.left, rect.top, rect.width(), rect.height());
 	} else {
-		_system.copyRectToScreen(pixels, _visible.pitch, rect.left, rect.top, rect.width(), rect.height());
+		_system.copyRectToScreen(pixels, source.pitch, rect.left, rect.top, rect.width(), rect.height());
 	}
 }
 

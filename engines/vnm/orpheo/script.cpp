@@ -271,7 +271,7 @@ bool Script::handleOrpheoOpcode() {
 		// top of the screen reach the game's hover strip. With the menu bar
 		// enabled, Command-S can save during the fifth-symbol warning even
 		// though the strip's disc icon is disabled.
-		if (readValue(value) && ConfMan.getBool("original_mac_menus") && g_system->getScreenFormat().isCLUT8()) {
+		if (readValue(value) && ConfMan.getBool("original_mac_menus")) {
 			if (_opcode == 0xd5)
 				declareOrpheoMenu(value);
 			else

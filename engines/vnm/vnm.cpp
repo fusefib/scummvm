@@ -91,11 +91,8 @@ Common::Error VNMEngine::run() {
 			return Common::Error(Common::kReadingFailed, program.getError());
 	}
 
-	const bool macMenus = orpheo && _platform == Common::kPlatformMacintosh &&
-		ConfMan.getBool("original_mac_menus", _targetName);
 	Graphics::ModeWithFormatList modes;
-	// The original Macintosh menus write indexed pixels directly to the screen.
-	if (!macMenus && _system->hasFeature(OSystem::kFeatureCursorPalette)) {
+	if (_system->hasFeature(OSystem::kFeatureCursorPalette)) {
 		const Common::List<Graphics::PixelFormat> formats = _system->getSupportedFormats();
 		for (int bytes = 4; bytes >= 2; bytes -= 2) {
 			for (Common::List<Graphics::PixelFormat>::const_iterator it = formats.begin(); it != formats.end(); ++it) {
