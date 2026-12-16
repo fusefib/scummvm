@@ -174,7 +174,7 @@ bool ClubDeadEngine::drawRoom(uint tool) {
 	Common::ScopedPtr<Common::SeekableReadStream> routes(_catalog.readResource(exits));
 	if (!routes || routes->size() < 2)
 		return false;
-	const bool locked = _scenario.dead || _scenario.clip == kWinningFilm;
+	const bool locked = _scenario.dead;
 	const uint count = routes->readUint16BE();
 	if (routes->size() != 2 + count * 4)
 		return false;
@@ -450,6 +450,7 @@ Common::Error ClubDeadEngine::run() {
 			toolSounds[0] != ARRAYSIZE(toolSounds) - 1)
 		return Common::kReadingFailed;
 
+	bool endingPending = false;
 	while (!shouldQuit()) {
 		if (_scenario.dead && _scenario.clip < 0) {
 			if (!death(action))
@@ -463,8 +464,7 @@ Common::Error ClubDeadEngine::run() {
 			return Common::kReadingFailed;
 		action = kNone;
 		if (_scenario.clip >= 0) {
-			// Both editions check the film number on return from 95.SCN.
-			const bool won = _scenario.clip == kWinningFilm;
+			endingPending = _scenario.clip == kWinningFilm;
 			const bool toMedlab = _scenario.clip == kMedlabFilm;
 			const Common::Path scene = readPath(_scenes, _scenario.clip);
 			_scenario.clip = -1;
@@ -476,8 +476,6 @@ Common::Error ClubDeadEngine::run() {
 				_scenario.enter(36);
 				continue;
 			}
-			if (won && !shouldQuit())
-				return victory() ? Common::kNoError : Common::kReadingFailed;
 		} else {
 			// A conversation owns the sound until its player is closed.
 			while (!shouldQuit() && !action) {
@@ -526,6 +524,10 @@ Common::Error ClubDeadEngine::run() {
 				return Common::kReadingFailed;
 		}
 		if (action >= kRoute && !shouldQuit()) {
+			// The crest triggers the ending. Dismissing 95 with Escape
+			// or a tool leaves Sam in the room until he uses the exit.
+			if (endingPending)
+				return victory() ? Common::kNoError : Common::kReadingFailed;
 			if (!playSound(_room[6], nullptr))
 				return Common::kReadingFailed;
 			const uint16 destination = action - kRoute;
