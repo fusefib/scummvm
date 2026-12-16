@@ -89,17 +89,12 @@ bool writeSlotHeader(Common::WriteStream &out, const SaveFormat &format, Common:
 }
 
 bool writeSlotFile(const Common::String &filename, const byte *data, uint32 size, bool compress) {
-	Common::SaveFileManager &saves = *g_system->getSavefileManager();
-	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename, compress));
+	Common::ScopedPtr<Common::OutSaveFile> out(g_system->getSavefileManager()->openForSaving(filename, compress));
 	if (!out)
 		return false;
 	const bool copied = out->write(data, size) == size;
 	out->finalize();
-	if (copied && !out->err())
-		return true;
-	out.reset();
-	saves.removeSavefile(filename);
-	return false;
+	return copied && !out->err();
 }
 
 bool Script::canLoadGame() const {
