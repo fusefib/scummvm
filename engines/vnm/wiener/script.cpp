@@ -24,17 +24,18 @@
 #include "vnm/wiener/graphics.h"
 #include "vnm/resource.h"
 #include "vnm/wiener/sound.h"
+#include "vnm/wiener/text.h"
 #include "common/config-manager.h"
 
 namespace VNM {
 
 namespace Wiener {
 
-Script::Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene, Sound &sound)
+Script::Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene, Sound &sound, Text &text)
 	: _program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
-	_lastResult(0), _pc(0), _instruction(0), _opcode(0), _state(kRunning), _serviceInterval(1),
-	_closingView(false), _viewPC(0), _viewExit(0), _closeStarted(0), _viewItems(0), _viewItemCount(0),
-	_cachedParameter(0), _transitionMode(1), _firstBackground(false) {
+	_text(text), _lastResult(0), _pc(0), _instruction(0), _opcode(0), _state(kRunning),
+	_serviceInterval(1), _closingView(false), _viewPC(0), _viewExit(0), _closeStarted(0),
+	_viewItems(0), _viewItemCount(0), _cachedParameter(0), _transitionMode(1), _firstBackground(false) {
 }
 
 bool Script::fail(State state, const char *message) {
@@ -610,6 +611,9 @@ bool Script::still(bool open) {
 Script::State Script::step() {
 	if (_state != kRunning)
 		return _state;
+	// The native editor services audio/animation but does not dispatch script callbacks.
+	if (_text.active())
+		return _state;
 	_instruction = _pc;
 	_opcode = 0;
 	if (!_program.readUint16(_pc, _opcode)) {
@@ -729,6 +733,72 @@ Script::State Script::step() {
 		}
 		if (!_scene.openGraphic(values[0] + 1000000000U, uint16(values[1]), int16(values[2]), int16(values[3]), uint16(values[4]), values[5]))
 			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		break;
+	}
+	case kOpOpenGString: {
+		uint32 font = 0;
+		uint32 effect = 0;
+		if (!readValue(target) || !readValue(font) || !readValue(effect) || !target)
+			break;
+		uint32 pc = target;
+		uint16 fields[4];
+		for (uint i = 0; i < 4; ++i) {
+			if (!_program.readUint16(pc, fields[i])) {
+				fail(kInvalidData, "Truncated text descriptor");
+				return _state;
+			}
+		}
+		Common::String text;
+		byte character = 0;
+		do {
+			if (!_program.readByte(pc, character)) {
+				fail(kInvalidData, "Unterminated text descriptor");
+				return _state;
+			}
+			if (character)
+				text += char(character);
+		} while (character);
+		if (!text.empty() && !_text.open(target, text, font ? uint16(font) : fields[0],
+			int16(fields[1]), int16(fields[2]), byte(fields[3]), effect))
+			fail(_text.unsupported() ? kUnsupported : kInvalidData, _text.getError().c_str());
+		break;
+	}
+	case kOpCloseGString: {
+		uint32 effect = 0;
+		if (readValue(target) && readValue(effect) &&
+			!_scene.closeGraphic(target ? target : 1234567890U, effect))
+			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		break;
+	}
+	case kOpInputGString: {
+		uint32 values[6];
+		for (uint i = 0; i < 6; ++i) {
+			if (!readValue(values[i]))
+				return _state;
+		}
+		_lastResult = 0;
+		if (!_text.begin(values[0], uint16(values[1]), int16(values[2]), int16(values[3]), byte(values[4]), uint16(values[5])))
+			fail(_text.unsupported() ? kUnsupported : kInvalidData, _text.getError().c_str());
+		break;
+	}
+	case kOpShowGString: {
+		uint32 values[6];
+		for (uint i = 0; i < 6; ++i) {
+			if (!readValue(values[i]))
+				return _state;
+		}
+		if (!_text.show(values[0], uint16(values[1]), int16(values[2]), int16(values[3]), byte(values[4]), values[5]))
+			fail(_text.unsupported() ? kUnsupported : kInvalidData, _text.getError().c_str());
+		break;
+	}
+	case kOpShowNumber: {
+		uint32 values[7];
+		for (uint i = 0; i < 7; ++i) {
+			if (!readValue(values[i]))
+				return _state;
+		}
+		if (!_text.showNumber(values[0], uint16(values[3]), int16(values[1]), int16(values[2]), byte(values[5]), int32(values[4]), values[6]))
+			fail(_text.unsupported() ? kUnsupported : kInvalidData, _text.getError().c_str());
 		break;
 	}
 	case kOpCloseGraphic: {

@@ -31,6 +31,7 @@ namespace Wiener {
 class Clock;
 class Scene;
 class Sound;
+class Text;
 
 class Script {
 public:
@@ -41,7 +42,7 @@ public:
 		kInvalidData
 	};
 
-	Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene, Sound &sound);
+	Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene, Sound &sound, Text &text);
 	State step();
 	uint16 serviceInterval() const { return _serviceInterval; }
 	const Common::String &getError() const { return _error; }
@@ -89,6 +90,11 @@ private:
 		kOpStopSound0 = 0xf2,
 		kOpPlaySound0Alias = 0xf3,
 		kOpStopSound0Alias = 0xf4,
+		kOpOpenGString = 0xf9,
+		kOpCloseGString = 0xfa,
+		kOpInputGString = 0xfb,
+		kOpShowGString = 0xfc,
+		kOpShowNumber = 0x108,
 		kOpPlaySound1 = 0x10b,
 		kOpWaitSound1 = 0x10e,
 		kOpSetVolume1 = 0x10c,
@@ -111,6 +117,7 @@ private:
 	Clock &_clock;
 	Scene &_scene;
 	Sound &_sound;
+	Text &_text;
 	uint32 _lastResult;
 	uint32 _pc;
 	uint32 _instruction;
