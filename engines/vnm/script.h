@@ -72,6 +72,7 @@ private:
 		kOpInitializeArray = 0x3f,
 		kOpRewindArray = 0x40,
 		kOpNextArray = 0x41,
+		kOpSetCursor = 0x42,
 		kOpLockCapture = 0x44,
 		kOpUnlockCapture = 0x45,
 		kOpLocalHotspot = 0x46,
@@ -148,6 +149,7 @@ private:
 		kOpSaveTable = 0xe6,
 		kOpLoadTable = 0xe7,
 		kOpPrintArtwork = 0xe8,
+		kOpCursorHotspot = 0xe9,
 		kOpPauseMovie = 0xec,
 		kOpResumeMovie = 0xed,
 		kOpPlaySound0 = 0xee,
@@ -267,7 +269,7 @@ private:
 	Indian::MoviePlayer _movies;
 	uint32 _waitingMovie;
 	uint16 _indianRandomSeed;
-	uint16 _defaultCursor, _busyCursor, _soundCursor;
+	uint16 _defaultCursor, _busyCursor, _soundCursor, _outsideCursor;
 	uint32 _mouseSuspendDepth;
 	uint16 _soundWaitOpcode;
 	uint32 _soundWaitStarted;

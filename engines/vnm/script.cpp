@@ -39,7 +39,8 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
 	_indianCursor(scene),
 	_movies(resources, scene, sound, clock), _waitingMovie(0), _indianRandomSeed(0x5555),
-	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _mouseSuspendDepth(0), _soundWaitOpcode(0), _soundWaitStarted(0),
+	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _outsideCursor(0), _mouseSuspendDepth(0),
+	_soundWaitOpcode(0), _soundWaitStarted(0),
 	_queuedInputCount(0), _removedInputCount(0), _serviceInterval(1),
 	_eventLockDepth(0), _delayUntil(0), _closingView(false), _viewPC(0), _view(),
 	_closeStarted(0), _cachedParameter(0),
@@ -645,6 +646,7 @@ bool Script::enterView(uint32 address, uint32 parameter, const View &view) {
 	}
 	_cachedParameter = parameter;
 	_firstBackground = true;
+	_outsideCursor = 0;
 	_lockCapture = _refreshHotspots = true;
 	if (!view.entry) {
 		_state = kFinished;
@@ -880,6 +882,7 @@ void Script::queueMouseCallback(uint32 handler, uint32 owner) {
 }
 
 void Script::processMouse() {
+	const bool refreshCursor = _refreshHotspots;
 	Common::Event input;
 	input.type = Common::EVENT_INVALID;
 	if (!_mouseEvents.empty()) {
@@ -921,13 +924,16 @@ void Script::processMouse() {
 			else if (selected != _capturedHotspot)
 				selected = 0;
 		}
-		_selectedHotspot = selected;
-		if (_game == kGameIndian) {
+		if (_game == kGameIndian && (selected != _selectedHotspot || refreshCursor)) {
 			const int index = findHotspot(selected);
-			const uint16 cursor = index >= 0 && _hotspots[index].cursor ? _hotspots[index].cursor : _defaultCursor;
-			if (!_indianCursor.set(cursor))
+			// Leaving a hotspot restores the shape last selected by the GNC.
+			uint16 cursor = _selectedHotspot ? _outsideCursor : 0;
+			if (index >= 0)
+				cursor = _hotspots[index].cursor;
+			if (!_indianCursor.set(cursor ? cursor : _defaultCursor))
 				fail(kInvalidData, _scene.getError().c_str());
 		}
+		_selectedHotspot = selected;
 		_refreshHotspots = false;
 	}
 	int index = -1;

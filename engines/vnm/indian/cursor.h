@@ -23,6 +23,8 @@
 #define VNM_INDIAN_CURSOR_H
 
 #include "common/array.h"
+#include "common/hashmap.h"
+#include "common/rect.h"
 
 namespace VNM {
 
@@ -34,6 +36,7 @@ class Cursor {
 public:
 	explicit Cursor(Scene &scene);
 	bool set(uint16 resource);
+	bool setHotspot(int16 x, int16 y);
 	void show(bool visible);
 
 private:
@@ -41,6 +44,9 @@ private:
 	int32 _resource;
 	uint32 _hideDepth;
 	Common::Array<byte> _builtIn;
+	Common::HashMap<uint16, Common::Point> _hotspots;
+
+	bool install(uint16 resource);
 };
 
 } // End of namespace Indian

@@ -32,15 +32,27 @@ Cursor::Cursor(Scene &scene) : _scene(scene), _resource(-1), _hideDepth(0) {
 }
 
 bool Cursor::set(uint16 resource) {
-	if (_resource == resource)
-		return true;
+	return _resource == resource || install(resource);
+}
+
+bool Cursor::setHotspot(int16 x, int16 y) {
+	if (_resource < 0)
+		return false;
+	// The pattern tools draw from different tips. Windows remembers each
+	// bitmap's hotspot when switching between the tools.
+	_hotspots[uint16(_resource)] = Common::Point(x, y);
+	return install(uint16(_resource));
+}
+
+bool Cursor::install(uint16 resource) {
 	if (resource) {
 		Graphic *graphic = _scene.loadGraphic(resource);
 		if (!graphic)
 			return false;
 		CursorMan.disableCursorPalette(true);
-		CursorMan.replaceCursor(graphic->pixels.data(), graphic->width, graphic->height,
-				graphic->width / 2, graphic->height / 2, 0);
+		const Common::Point hotspot = _hotspots.getValOrDefault(resource,
+				Common::Point(graphic->width / 2, graphic->height / 2));
+		CursorMan.replaceCursor(graphic->pixels.data(), graphic->width, graphic->height, hotspot.x, hotspot.y, 0);
 		_scene.releaseGraphic(graphic);
 	} else {
 		// The Windows interpreter passes this 16x16 indexed bitmap to its
@@ -58,7 +70,8 @@ bool Cursor::set(uint16 resource) {
 			CursorMan.setDefaultArrowCursor();
 		} else {
 			CursorMan.disableCursorPalette(true);
-			CursorMan.replaceCursor(_builtIn.data(), 16, 16, 8, 8, 0);
+			const Common::Point hotspot = _hotspots.getValOrDefault(0, Common::Point(8, 8));
+			CursorMan.replaceCursor(_builtIn.data(), 16, 16, hotspot.x, hotspot.y, 0);
 		}
 	}
 	_resource = resource;

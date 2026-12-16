@@ -234,6 +234,19 @@ bool Script::handleIndianOpcode() {
 		if (_eventLockDepth)
 			--_eventLockDepth;
 		break;
+	case kOpSetCursor:
+		if (readValue(address)) {
+			_outsideCursor = uint16(address);
+			if (!_indianCursor.set(_outsideCursor ? _outsideCursor : _defaultCursor))
+				fail(kInvalidData, _scene.getError().c_str());
+		}
+		break;
+	case kOpCursorHotspot: {
+		uint32 x, y;
+		if (readValue(x) && readValue(y) && !_indianCursor.setHotspot(int16(x), int16(y)))
+			fail(kInvalidData, "Could not set the cursor hotspot");
+		break;
+	}
 	case kOpShowCursor:
 	case kOpHideCursor:
 		_indianCursor.show(_opcode == kOpShowCursor);
