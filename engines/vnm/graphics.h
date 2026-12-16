@@ -128,7 +128,7 @@ private:
 	Common::Rect clippedBounds(const Window &window) const;
 	bool update(uint32 effect);
 	void installPalette();
-	bool grayMap(byte *map);
+	bool grayMap(byte *map, const byte *palette);
 	void reveal(const Common::Rect &bounds, const Graphics::Surface &source,
 		const byte *map, int step, int phase, byte fill = 0);
 	void pixelate(const Common::Rect &bounds,

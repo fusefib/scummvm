@@ -319,14 +319,30 @@ bool Scene::drawGraphic(uint16 resource, int16 x, int16 y, uint32 effect) {
 	// Indian paints intro frames directly. They persist until painted over
 	// and have no window record to close when the script changes views.
 	compose();
+	const bool grayDestination = !_windowsPalette && effect == 0x03000064;
 	const Common::Rect rect = screenRect(x, y, graphic->width, graphic->height);
 	if (!rect.isEmpty()) {
 		stagePalette(*graphic);
-		blitGraphic(_surface, *graphic, x, y, rect, false);
+		if (grayDestination) {
+			// Orpheo grays the preceding illustration when the next panel
+			// appears. The resource gives the area, even for offscreen draws.
+			byte map[256];
+			if (!grayMap(map, _hasPendingPalette ? _pendingPalette : _paletteSource)) {
+				releaseGraphic(graphic);
+				return false;
+			}
+			for (int row = rect.top; row < rect.bottom; ++row) {
+				byte *dst = (byte *)_surface.getBasePtr(rect.left, row);
+				for (int col = rect.left; col < rect.right; ++col, ++dst)
+					*dst = map[*dst];
+			}
+		} else {
+			blitGraphic(_surface, *graphic, x, y, rect, false);
+		}
 		includeRect(_damage, rect);
 	}
 	releaseGraphic(graphic);
-	return present(effect);
+	return present(grayDestination ? 1 : effect);
 }
 
 void Scene::drawOrpheoFrame(const Graphic &frame, int16 x, int16 y, bool enlarged) {
@@ -571,28 +587,33 @@ void Scene::installPalette() {
 	_system.getPaletteManager()->setPalette(_palette, 0, 256);
 }
 
-bool Scene::grayMap(byte *map) {
+bool Scene::grayMap(byte *map, const byte *palette) {
+	for (int i = 0; i < 256; ++i)
+		map[i] = i;
 	const int first = _windowsPalette ? 10 : 2;
 	int last = first - 1;
 	for (int i = first; i < 255; ++i) {
-		const byte *rgb = _paletteSource + i * 3;
+		const byte *rgb = palette + i * 3;
 		if (rgb[0] != rgb[1] || rgb[0] != rgb[2])
 			break;
 		last = i;
 	}
 	// The native path has no defined search range without an initial gray entry.
-	if (last < first)
+	if (_windowsPalette && last < first)
 		return fail("Transition palette has no gray ramp");
 	if (last == 254)
 		return true;
-	for (int i = 1; i < 255; ++i) {
+	for (int i = _windowsPalette ? 1 : last + 1; i < 255; ++i) {
 		if (i >= first && i <= last)
 			continue;
-		const byte *rgb = _paletteSource + i * 3;
+		const byte *rgb = palette + i * 3;
 		const int value = (307 * rgb[0] + 604 * rgb[1] + 113 * rgb[2]) >> 10;
-		int distance = 1000;
+		// DOS and Macintosh also have black at index 255. It wins ties.
+		int distance = _windowsPalette ? 1000 : value;
+		if (!_windowsPalette)
+			map[i] = 255;
 		for (int j = first; j <= last; ++j) {
-			const int delta = ABS(value - _paletteSource[j * 3]);
+			const int delta = ABS(value - palette[j * 3]);
 			if (delta < distance) {
 				distance = delta;
 				map[i] = j;
@@ -753,9 +774,7 @@ bool Scene::update(uint32 effect) {
 	const bool gray = (effect >> 24) == 6;
 	if (gray) {
 		byte map[256];
-		for (uint i = 0; i < 256; ++i)
-			map[i] = i;
-		if (!grayMap(map))
+		if (!grayMap(map, _paletteSource))
 			return false;
 		reveal(bounds, _visible, map, 1, 0);
 		copyToScreen();
