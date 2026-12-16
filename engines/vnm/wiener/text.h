@@ -71,6 +71,7 @@ private:
 	uint16 _height;
 	Common::String _error;
 	const Glyph *findGlyph(uint32 character) const;
+	void drawGlyph(Graphics::Surface &surface, const Glyph &glyph, int x, int y) const;
 	bool readFont(Common::SeekableReadStream &stream);
 	bool fail(const char *message);
 	BitmapFont(const BitmapFont &);

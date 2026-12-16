@@ -146,17 +146,22 @@ Common::Rect BitmapFont::getBoundingBox(uint32 character) const {
 
 void BitmapFont::drawChar(Graphics::Surface *surface, uint32 character, int x, int y, uint32) const {
 	// The original glyphs carry palette indices; the requested ink colour is unused.
-	const Glyph *glyph = findGlyph(character);
-	if (!glyph || !surface || surface->format.bytesPerPixel != 1)
+	if (!surface || surface->format.bytesPerPixel != 1)
 		return;
+	const Glyph *glyph = findGlyph(character);
+	if (glyph)
+		drawGlyph(*surface, *glyph, x, y);
+}
+
+void BitmapFont::drawGlyph(Graphics::Surface &surface, const Glyph &glyph, int x, int y) const {
 	const int left = MAX(x, 0);
 	const int top = MAX(y, 0);
-	const int right = MIN<int64>(int64(x) + glyph->width, surface->w);
-	const int bottom = MIN<int64>(int64(y) + glyph->height, surface->h);
+	const int right = MIN<int64>(int64(x) + glyph.width, surface.w);
+	const int bottom = MIN<int64>(int64(y) + glyph.height, surface.h);
 	for (int row = top; row < bottom && left < right; ++row) {
-		const byte *src = _data.data() + glyph->offset + 8 +
-			uint32(row - y) * glyph->stride + (left - x);
-		byte *dst = (byte *)surface->getBasePtr(left, row);
+		const byte *src = _data.data() + glyph.offset + 8 +
+			uint32(row - y) * glyph.stride + (left - x);
+		byte *dst = (byte *)surface.getBasePtr(left, row);
 		for (int column = left; column < right; ++column, ++src, ++dst) {
 			// Glyph zeroes do not erase strokes of an overlapping glyph.
 			if (*src)
@@ -190,10 +195,13 @@ bool BitmapFont::render(const Common::String &text, Graphic &graphic, uint32 *te
 			x = 0;
 			height += _height;
 		} else {
-			x += getCharWidth(ch);
-			width = MAX(width, x);
-			if (textEnd && ch > ' ' && findGlyph(ch))
-				*textEnd = x;
+			const Glyph *glyph = findGlyph(ch);
+			if (glyph) {
+				x += glyph->advance;
+				width = MAX(width, x);
+				if (textEnd && ch > ' ')
+					*textEnd = x;
+			}
 		}
 		if (width > 32767 || height > 32767)
 			return fail("Bitmap text dimensions exceed the supported canvas");
@@ -218,8 +226,11 @@ bool BitmapFont::render(const Common::String &text, Graphic &graphic, uint32 *te
 			y += _height;
 			continue;
 		}
-		drawChar(&surface, ch, x, y, 0);
-		x += getCharWidth(ch);
+		const Glyph *glyph = findGlyph(ch);
+		if (glyph) {
+			drawGlyph(surface, *glyph, x, y);
+			x += glyph->advance;
+		}
 	}
 	for (uint i = 0; i < graphic.pixels.size(); ++i)
 		graphic.coverage[i] = graphic.pixels[i] != 0;
@@ -269,7 +280,7 @@ bool Text::drawWindow(uint64 id, BitmapFont &font, const Common::String &text,
 	Graphic *graphic = new Graphic();
 	graphic->references = 1;
 	uint32 textEnd = 0;
-	if (!font.render(text, *graphic, &textEnd)) {
+	if (!font.render(text, *graphic, alignment == 1 ? &textEnd : nullptr)) {
 		delete graphic;
 		return fail(font.getError().c_str());
 	}
