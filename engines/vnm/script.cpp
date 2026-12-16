@@ -1185,7 +1185,9 @@ void Script::handleEvent(const Common::Event &input) {
 	if (_game == kGameWiener && !wienerInput(input, key))
 		return;
 	if (key) {
-		processKey(byte(key));
+		// A quiz click supplies a script key without typing a character.
+		if (input.type != Common::EVENT_LBUTTONDOWN)
+			processKey(byte(key));
 		_lastKey = key;
 	}
 	if (_slotCaret >= 0) {
