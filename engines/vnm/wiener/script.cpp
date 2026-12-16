@@ -42,6 +42,7 @@ bool Script::wienerInput(const Common::Event &input, uint32 &key) {
 	if (input.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START &&
 			input.customType == Wiener::kActionGameMenu && !_text.active()) {
 		key = ' ';
+		processKey(' ');
 	} else if (input.type == Common::EVENT_LBUTTONDOWN && !_capturedHotspot) {
 		const QuizInput phase = quizInput();
 		key = quizKeyAt(phase, input.mouse);

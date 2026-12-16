@@ -1180,16 +1180,16 @@ void Script::handleEvent(const Common::Event &input) {
 	if (input.type == Common::EVENT_KEYDOWN && input.kbdRepeat)
 		return;
 	uint32 key = 0;
-	if (input.type == Common::EVENT_KEYDOWN || input.type == Common::EVENT_KEYUP)
+	if (input.type == Common::EVENT_KEYDOWN || input.type == Common::EVENT_KEYUP) {
 		key = encodeKey(input);
+		// Windows checks typed characters before the script consumes them.
+		if (key)
+			processKey(byte(key));
+	}
 	if (_game == kGameWiener && !wienerInput(input, key))
 		return;
-	if (key) {
-		// A quiz click supplies a script key without typing a character.
-		if (input.type != Common::EVENT_LBUTTONDOWN)
-			processKey(byte(key));
+	if (key)
 		_lastKey = key;
-	}
 	if (_slotCaret >= 0) {
 		if (key)
 			editSlotName(byte(key));
