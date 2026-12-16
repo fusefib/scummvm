@@ -258,7 +258,7 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice) {
 	uint16 panel[14];
 	if (!readWords(_catalog, _tools[9], panel, ARRAYSIZE(panel)) ||
 			!openPanel(panel[12], panel[3]) || !_screen.button(panel[4], kClose) ||
-			!_screen.button(panel[5], kNone) || !_screen.button(panel[6], kPlay))
+			!_screen.button(panel[5], kHelp) || !_screen.button(panel[6], kPlay))
 		return false;
 
 	const uint first = kPlay + 1;
@@ -276,6 +276,12 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice) {
 			const uint action = _screen.input(event);
 			if (action == kClose)
 				return true;
+			if (action == kHelp) {
+				playing = false;
+				_mixer->stopHandle(voice);
+				if (!playSound(panel[10], &voice, Audio::Mixer::kSpeechSoundType))
+					return false;
+			}
 			if (action == kPlay)
 				playing = true;
 			if (action >= first) {
