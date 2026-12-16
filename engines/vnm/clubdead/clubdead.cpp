@@ -203,7 +203,6 @@ bool ClubDeadEngine::drawRoom(uint tool) {
 	Common::ScopedPtr<Common::SeekableReadStream> routes(_catalog.readResource(exits));
 	if (!routes || routes->size() < 2)
 		return false;
-	const bool locked = _scenario.dead;
 	const uint count = routes->readUint16BE();
 	if (routes->size() != 2 + count * 4)
 		return false;
@@ -214,11 +213,10 @@ bool ClubDeadEngine::drawRoom(uint tool) {
 			return false;
 		// Floor access controls the lift panel. Even after the last
 		// deadline Sam can still leave the room and enter the lift.
-		const uint action = !locked ? kRoute + destination : kNone;
-		if (!_screen.button(control, action))
+		if (!_screen.button(control, kRoute + destination))
 			return false;
 	}
-	return !routes->err() && !routes->eos() && drawTools(tool, locked || _scenario.clip == kMedlabFilm);
+	return !routes->err() && !routes->eos() && drawTools(tool, _scenario.dead || _scenario.clip == kMedlabFilm);
 }
 
 bool ClubDeadEngine::playButtons(uint mode) {
@@ -583,6 +581,10 @@ Common::Error ClubDeadEngine::run() {
 			_atCheckpoint = false;
 		}
 		playEncounter = false;
+		// The crest dismisses a fatal film without taking the exit.
+		if (_scenario.dead)
+			continue;
+
 		// A tool can hand control straight to another tool. Only entering
 		// a room should run its encounter again.
 		while (action >= kBag && !shouldQuit()) {
