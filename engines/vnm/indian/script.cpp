@@ -34,7 +34,8 @@ void Script::drawSlotName(int16 x, int16 y, bool editing) {
 	// y + 11. The disc supplies the panel artwork but no system font.
 	const Graphics::Font *font = FontMan.getFontByUsage(Graphics::FontManager::kBigGUIFont);
 	const int cells = _saveSlotName.size() + (editing ? 1 : 0);
-	Graphics::Surface &surface = _scene.restoreArea(x, y, cells * 11, 14);
+	// The lower hook of a leading 'j' extends one pixel into the left margin.
+	Graphics::Surface &surface = _scene.restoreArea(x - 1, y, cells * 11 + 1, 14);
 	for (uint i = 0; i < _saveSlotName.size(); ++i)
 		font->drawChar(&surface, byte(_saveSlotName[i]), x + int(i) * 11, y + 11 - font->getFontAscent(), 10);
 	if (editing && _slotCaret >= 0) {

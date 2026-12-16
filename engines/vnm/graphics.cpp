@@ -276,12 +276,12 @@ void Scene::invalidate(const Window &window) {
 		includeRect(_redraw, rect);
 }
 
-static Common::Rect screenRect(int16 x, int16 y, uint16 width, uint16 height) {
+static Common::Rect screenRect(int x, int y, uint16 width, uint16 height) {
 	return Common::Rect(CLIP<int>(x, 0, 640), CLIP<int>(y, 0, 480),
-			CLIP<int>(int(x) + width, 0, 640), CLIP<int>(int(y) + height, 0, 480));
+			CLIP<int>(x + width, 0, 640), CLIP<int>(y + height, 0, 480));
 }
 
-Graphics::Surface &Scene::restoreArea(int16 x, int16 y, uint16 width, uint16 height) {
+Graphics::Surface &Scene::restoreArea(int x, int y, uint16 width, uint16 height) {
 	const Common::Rect rect = screenRect(x, y, width, height);
 	if (!rect.isEmpty())
 		includeRect(_redraw, rect);
