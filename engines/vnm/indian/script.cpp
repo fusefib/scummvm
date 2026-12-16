@@ -403,6 +403,41 @@ bool Script::handleIndianOpcode() {
 	case kOpLoadTable:
 		indianTableFile(_opcode == kOpSaveTable);
 		break;
+	case kOpFindArray: {
+		Item array;
+		uint32 needle;
+		uint32 stride;
+		uint32 occurrence;
+		uint32 count;
+		uint32 cursor;
+		_lastResult = 0;
+		if (!readItem(array) || !readValue(needle) || !readValue(stride) || !readValue(occurrence) ||
+				array.type != kItemArray || !arrayInfo(array.value, count, cursor))
+			break;
+		if (!stride) {
+			fail(kInvalidData, "Invalid array search stride");
+			break;
+		}
+		// Boone's bedroom adventures look up a view in three-word route records.
+		// A zero occurrence continues at the existing array cursor.
+		if (occurrence)
+			cursor = 0;
+		else
+			occurrence = 1;
+		while (cursor < count) {
+			uint32 value;
+			_program.getVariable(array.value + 3 + cursor, value);
+			if (value == needle && --occurrence == 0) {
+				_program.setVariable(array.value + 2, cursor);
+				_lastResult = cursor + 1;
+				break;
+			}
+			if (stride >= count - cursor)
+				break;
+			cursor += stride;
+		}
+		break;
+	}
 	default:
 		// Words beyond the Windows dispatch table end the current block.
 		// Some volume callbacks reach that return through adjacent GNC data.

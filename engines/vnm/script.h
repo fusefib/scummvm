@@ -152,6 +152,7 @@ private:
 		kOpStopSound0 = 0xf2,
 		kOpPlaySound0Alias = 0xf3,
 		kOpStopSound0Alias = 0xf4,
+		kOpFindArray = 0xf6,
 		kOpOpenGString = 0xf9,
 		kOpCloseGString = 0xfa,
 		kOpInputGString = 0xfb,
