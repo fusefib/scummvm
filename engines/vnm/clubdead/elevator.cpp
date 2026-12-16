@@ -111,6 +111,19 @@ bool ClubDeadEngine::waitForLiftButton(uint16 id, uint &action) {
 	return true;
 }
 
+bool ClubDeadEngine::liftFilm(uint16 still) {
+	_mixer->stopHandle(_ambience);
+	_screen.clear();
+	uint action = kNone;
+	if (!_screen.still(still) || !drawTools(kNone, _scenario.dead))
+		return false;
+	_screen.clearButtons();
+	if (!playFilm(_screen, readPath(_scenes, _scenario.clip), kConversation, action))
+		return false;
+	_scenario.finishLiftFilm();
+	return true;
+}
+
 bool ClubDeadEngine::elevator() {
 	uint16 lift[32], sounds[8];
 	if (!readWords(_catalog, _nav[2], lift, ARRAYSIZE(lift)) ||
@@ -119,6 +132,14 @@ bool ClubDeadEngine::elevator() {
 			_liftSounds[0] != ARRAYSIZE(_liftSounds) - 1)
 		return false;
 
+	// The night encounter precedes the floor selector. Its jump to
+	// morning can light new buttons.
+	if (_scenario.clip >= 0) {
+		if (!liftFilm(lift[3]))
+			return false;
+		if (_scenario.dead || shouldQuit())
+			return true;
+	}
 	_screen.clear();
 	if (!_screen.still(lift[3]))
 		return false;
@@ -126,20 +147,6 @@ bool ClubDeadEngine::elevator() {
 	const Common::Rect clockRect(104, 84);
 	Graphics::ManagedSurface blank;
 	blank.copyFrom(_screen.canvas().getSubArea(clockRect));
-	// The night encounter plays inside the lift, before Sam can
-	// choose a floor. Its jump to morning can light new buttons.
-	if (_scenario.clip >= 0) {
-		uint action = kNone;
-		if (!drawTools(kNone, true) ||
-				!playFilm(_screen, readPath(_scenes, _scenario.clip), kConversation, action))
-			return false;
-		_scenario.clip = -1;
-		if (_scenario.dead || shouldQuit())
-			return true;
-		_screen.clear();
-		if (!_screen.still(lift[3]))
-			return false;
-	}
 	if (!drawTools())
 		return false;
 	Graphics::ManagedSurface cabin;
@@ -173,8 +180,8 @@ bool ClubDeadEngine::elevator() {
 		// Mac updates the clock before the panel rises, DOS afterwards.
 		if (!_mac && !animate(lift[23], true, sounds[5], closed.rawSurface()))
 			return false;
+		_scenario.changeFloor(to);
 		if (from != to) {
-			_scenario.changeFloor(to);
 			_screen.canvas().copyRectToSurface(blank.rawSurface(), 0, 0, clockRect);
 			if (!drawClock(_root[5]))
 				return false;
@@ -184,7 +191,15 @@ bool ClubDeadEngine::elevator() {
 		}
 		if (_mac && !animate(lift[23], true, sounds[5], closed.rawSurface()))
 			return false;
-		if (from != to) {
+		if (_scenario.clip >= 0) {
+			if (!liftFilm(lift[3]))
+				return false;
+			if (_scenario.dead || shouldQuit())
+				return true;
+			if (!_screen.still(lift[3]) || !drawTools())
+				return false;
+			cabin.copyFrom(_screen.canvas());
+		} else if (from != to) {
 			if (!animate(lift[25], false, sounds[6], cabin.rawSurface()))
 				return false;
 			cabin.copyFrom(_screen.canvas());

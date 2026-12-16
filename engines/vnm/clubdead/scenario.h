@@ -67,6 +67,7 @@ struct Scenario {
 	void closeMail();
 	void wasteTime();
 	void changeFloor(uint16 landing);
+	void finishLiftFilm();
 
 private:
 	struct Rule {
@@ -95,6 +96,7 @@ private:
 		uint16 event;
 	};
 
+	bool _mac;
 	uint32 _start;
 	uint _rejections;
 	Rule _rules[182];

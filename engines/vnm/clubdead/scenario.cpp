@@ -180,6 +180,7 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 	if (in.err() || in.eos())
 		return false;
 
+	_mac = mac;
 	_start = minutes;
 	messages.clear();
 	_rejections = 0;
@@ -485,10 +486,30 @@ void Scenario::wasteTime() {
 }
 
 void Scenario::changeFloor(uint16 landing) {
-	if (location != landing) {
-		location = landing;
+	const bool moved = location != landing;
+	location = landing;
+
+	// Button 13 selects the film itself. The Mac charges for the ride
+	// before checking the button. DOS only charges on an ordinary trip.
+	if (moved && _mac)
+		advanceTo(minutes + 5);
+	if (landing == 14 && !_rules[110].played) {
+		if (_rules[107].played) { // Scene 93 turned the clock back.
+			clip = 111; // 94.SCN has no clip in the scenario rule.
+		} else {
+			advanceTo(_rules[0].start + 1); // November 1 at 23:01
+			clip = _rules[0].clip;
+			dead = true;
+		}
+	} else if (moved && !_mac) {
 		advanceTo(minutes + 5);
 	}
+}
+
+void Scenario::finishLiftFilm() {
+	if (clip == 111)
+		_rules[109].played = true;
+	clip = -1;
 }
 
 } // End of namespace ClubDead
