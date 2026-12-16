@@ -54,7 +54,7 @@ private:
 	Audio::SoundHandle _ambience;
 	uint _journalPage;
 	uint16 _liftSounds[5];
-	uint16 _root[6], _nav[6], _room[7], _player[17], _tools[17];
+	uint16 _root[6], _nav[6], _room[7], _player[17], _tools[18];
 
 	bool disclaimer();
 	bool newGame();

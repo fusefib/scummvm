@@ -427,9 +427,11 @@ Common::Error ClubDeadEngine::run() {
 		initGraphics(640, 480);
 	CursorMan.setDefaultArrowCursor();
 	CursorMan.showMouse(true);
-	uint16 ambient[6];
+	uint16 ambient[6], toolSounds[8];
 	if (!readRoom() || !readWords(_catalog, _room[5], ambient, ARRAYSIZE(ambient)) ||
-			ambient[0] != ARRAYSIZE(ambient) - 1)
+			ambient[0] != ARRAYSIZE(ambient) - 1 ||
+			!readWords(_catalog, _tools[17], toolSounds, ARRAYSIZE(toolSounds)) ||
+			toolSounds[0] != ARRAYSIZE(toolSounds) - 1)
 		return Common::kReadingFailed;
 
 	while (!shouldQuit()) {
@@ -482,16 +484,16 @@ Common::Error ClubDeadEngine::run() {
 			bool ok;
 			switch (action) {
 			case kBag:
-				ok = inventory(voice, action);
+				ok = playSound(toolSounds[5], nullptr) && inventory(voice, action);
 				break;
 			case kChips:
-				ok = chipman(voice, action);
+				ok = playSound(toolSounds[2], nullptr) && chipman(voice, action);
 				break;
 			case kJournal:
-				ok = journal(voice, action);
+				ok = playSound(toolSounds[7], nullptr) && journal(voice, action);
 				break;
 			case kMail:
-				ok = mail(voice, action);
+				ok = playSound(toolSounds[6], nullptr) && mail(voice, action);
 				break;
 			default:
 				return Common::kUnknownError;
