@@ -53,7 +53,7 @@ private:
 	Common::RandomSource _rng;
 	Audio::SoundHandle _ambience;
 	uint _journalPage;
-	uint16 _ambientSounds[6];
+	uint16 _ambientSounds[6], _toolSounds[8];
 	uint16 _clock[15];
 	Graphics::ManagedSurface _clockBack;
 	uint32 _waitStart, _waitTarget;
@@ -71,6 +71,7 @@ private:
 	bool updateRoom(Graphics::ManagedSurface *background = nullptr);
 	bool drawRoom(uint tool = kNone);
 	bool drawTools(uint tool = kNone, bool locked = false);
+	bool useTool(uint &action);
 	bool openPanel(uint16 animation, uint16 still);
 	bool access(uint &action);
 	bool inventory(Audio::SoundHandle &voice, uint &action);

@@ -429,6 +429,32 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 	return valid && next != SCNReader::kError;
 }
 
+bool ClubDeadEngine::useTool(uint &action) {
+	if (!playAmbience())
+		return false;
+
+	Audio::SoundHandle voice;
+	bool ok;
+	switch (action) {
+	case kBag:
+		ok = playSound(_toolSounds[5], nullptr) && inventory(voice, action);
+		break;
+	case kChips:
+		ok = playSound(_toolSounds[2], nullptr) && chipman(voice, action);
+		break;
+	case kJournal:
+		ok = playSound(_toolSounds[7], nullptr) && journal(voice, action);
+		break;
+	case kMail:
+		ok = playSound(_toolSounds[6], nullptr) && mail(voice, action);
+		break;
+	default:
+		return false;
+	}
+	_mixer->stopHandle(voice);
+	return ok;
+}
+
 Common::Error ClubDeadEngine::run() {
 	initGraphics(640, 480);
 	CursorMan.showMouse(false);
@@ -452,10 +478,9 @@ Common::Error ClubDeadEngine::run() {
 		initGraphics(640, 480);
 	CursorMan.setDefaultArrowCursor();
 	CursorMan.showMouse(true);
-	uint16 toolSounds[8];
 	if (!readRoom() || !readRoomSounds() ||
-			!readWords(_catalog, _tools[17], toolSounds, ARRAYSIZE(toolSounds)) ||
-			toolSounds[0] != ARRAYSIZE(toolSounds) - 1)
+			!readWords(_catalog, _tools[17], _toolSounds, ARRAYSIZE(_toolSounds)) ||
+			_toolSounds[0] != ARRAYSIZE(_toolSounds) - 1)
 		return Common::kReadingFailed;
 
 	bool endingPending = false;
@@ -506,28 +531,7 @@ Common::Error ClubDeadEngine::run() {
 				return Common::kReadingFailed;
 			if (action < kBag || action >= kRoute)
 				break;
-			if (!drawRoom(action) || !playAmbience())
-				return Common::kReadingFailed;
-			Audio::SoundHandle voice;
-			bool ok;
-			switch (action) {
-			case kBag:
-				ok = playSound(toolSounds[5], nullptr) && inventory(voice, action);
-				break;
-			case kChips:
-				ok = playSound(toolSounds[2], nullptr) && chipman(voice, action);
-				break;
-			case kJournal:
-				ok = playSound(toolSounds[7], nullptr) && journal(voice, action);
-				break;
-			case kMail:
-				ok = playSound(toolSounds[6], nullptr) && mail(voice, action);
-				break;
-			default:
-				return Common::kUnknownError;
-			}
-			_mixer->stopHandle(voice);
-			if (!ok)
+			if (!drawRoom(action) || !useTool(action))
 				return Common::kReadingFailed;
 		}
 		if (action >= kRoute && !shouldQuit()) {
