@@ -175,8 +175,7 @@ bool Text::setBonusBuzzers(byte mask, uint32 players) {
 
 // The Windows quiz expects buzzer letters and answer digits. Match clicks to
 // those keys only while the corresponding game window is accepting input.
-byte Script::quizKeyAt(Common::Point point) const {
-	const QuizInput input = quizInput();
+byte Script::quizKeyAt(QuizInput input, Common::Point point) const {
 	static const char buzzers[] = "qbp";
 	int32 left, top, right, bottom;
 	if (input == kBonusBuzzerInput) {
@@ -196,10 +195,14 @@ byte Script::quizKeyAt(Common::Point point) const {
 					point.x >= left - 3 && point.x < right + 3 && point.y >= top && point.y < bottom)
 				return buzzers[i];
 		}
+		// All four ordinary choices are visible before the buzz. A solo
+		// player may also click one directly while still eligible to buzz.
+		uint32 players;
+		if (!_program.getVariable(0xe9, players) || players != 1 || !eligiblePlayer(0, eliminated[0]))
+			return 0;
+	} else if (input != kAnswerInput && input != kBonusAnswerInput) {
 		return 0;
 	}
-	if (input != kAnswerInput && input != kBonusAnswerInput)
-		return 0;
 	const bool bonus = input == kBonusAnswerInput;
 	const Common::Rect panel = bonus ? bonusPanel() : Common::Rect(174, 113, 457, 322);
 	// The ordinary question list now contains just its four answer descriptors.

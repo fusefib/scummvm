@@ -1115,10 +1115,17 @@ void Script::handleEvent(const Common::Event &input) {
 		// In the name editor Space is an ordinary character.
 		if (key == ' ' && !_text.active())
 			return;
-	} else if (input.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && input.customType == kActionGameMenu && !_text.active())
+	} else if (input.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START &&
+			input.customType == kActionGameMenu && !_text.active()) {
 		key = ' ';
-	else if (input.type == Common::EVENT_LBUTTONDOWN && !_capturedHotspot)
-		key = quizKeyAt(input.mouse);
+	} else if (input.type == Common::EVENT_LBUTTONDOWN && !_capturedHotspot) {
+		const QuizInput phase = quizInput();
+		key = quizKeyAt(phase, input.mouse);
+		// The solo buzzer loop and the following answer loop read the same
+		// queue. Put Q ahead of the clicked digit for the first loop.
+		if (phase == kBuzzerInput && key >= '1' && key <= '4' && !bufferKey('q'))
+			return;
+	}
 	// The native recognizer and key latch also see the modal editor's keys.
 	if (key) {
 		_lastKey = key;
