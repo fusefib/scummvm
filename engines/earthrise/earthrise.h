@@ -54,6 +54,7 @@ public:
 	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
 
 private:
+	friend class Console;
 	friend class Route;
 	friend class SecurityTerminal;
 	bool collectRoomKeys();
@@ -105,6 +106,8 @@ private:
 	void publishDisplay();
 	Common::Rect present(int sayRow = 0, bool accent = false);
 	void scheduleRoomStep(uint32 now);
+	void initDebugger();
+	bool teleport(uint16 room);
 	bool playRoomStep(bool timedDoor);
 	Common::Error roomError() const;
 	uint32 gameTime() const;
@@ -139,12 +142,15 @@ private:
 	uint16 _clockRoom;
 	uint16 _clockSpeed;
 	uint _catchup;
+	uint16 _teleportRoom;
+	bool _pollingRoomEvents;
 	bool _ready;
 	bool _loaded;
 	bool _menuOpen;
 	bool _clockValid;
 	bool _roomReplaced;
 	bool _inRoomAction;
+	char _manualWord[11]; // CS4 stores a Pascal string[10].
 };
 
 } // End of namespace Earthrise

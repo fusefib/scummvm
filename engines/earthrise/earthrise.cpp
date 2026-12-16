@@ -38,8 +38,9 @@ EarthriseEngine::EarthriseEngine(OSystem *system, const ADGameDescription *)
 			ConfMan.getBool("earthrise_persist_user_keys", _targetName)),
 	  _soundMode(kSoundPCSpeaker), _stream(nullptr), _pauseStart(0), _totalPaused(0),
 	  _deadline(0), _lastAudio(0), _screenDeadline(0), _screenRemainder(0), _clockRoom(0), _clockSpeed(0), _catchup(0),
-	  _ready(false), _loaded(false),
+	  _teleportRoom(0), _pollingRoomEvents(false), _ready(false), _loaded(false),
 	  _menuOpen(false), _clockValid(false), _roomReplaced(false), _inRoomAction(false) {
+	_manualWord[0] = 0;
 }
 
 EarthriseEngine::~EarthriseEngine() {
@@ -230,6 +231,7 @@ Common::Error EarthriseEngine::roomError() const {
 }
 
 Common::Error EarthriseEngine::run() {
+	initDebugger();
 	const int slot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
 	Common::Array<byte> solCode;
 	if (!_cues.load(solCode))
@@ -243,8 +245,8 @@ Common::Error EarthriseEngine::run() {
 	if (ask) {
 		if (!_ui.load(_resources))
 			return Common::kReadingFailed;
-		char answer[11];
-		const OpeningResult result = runManualChallenge(*_system, _ui, solCode, seed, answer);
+		const OpeningResult result = runManualChallenge(*_system, _ui, solCode, seed, _manualWord);
+		memset(_manualWord, 0, sizeof(_manualWord));
 		if (result == kOpeningQuit)
 			return Common::kNoError;
 		if (result != kOpeningCompleted)
@@ -358,11 +360,22 @@ Common::Error EarthriseEngine::run() {
 			redraw = false;
 		}
 		Common::Event event;
-		while (_system->getEventManager()->pollEvent(event)) {
+		_pollingRoomEvents = true;
+		while (!_teleportRoom && _system->getEventManager()->pollEvent(event)) {
 			if (event.type == Common::EVENT_QUIT || event.type == Common::EVENT_RETURN_TO_LAUNCHER)
 				return Common::kNoError;
 			if (isMovementInput(event))
 				_movementKeys.push(event);
+		}
+		_pollingRoomEvents = false;
+		// The event manager consumes the debugger event inside pollEvent().
+		if (_teleportRoom) {
+			if (!teleport(_teleportRoom) || !publishRoomEffects())
+				return roomError();
+			_teleportRoom = 0;
+			present();
+			_clockValid = false;
+			continue;
 		}
 		if (_menuOpen || !_lines.empty()) {
 			if (_movementKeys.empty()) {

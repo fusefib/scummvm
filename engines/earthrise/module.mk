@@ -5,6 +5,7 @@ MODULE_OBJS := \
 	audio_queue.o \
 	audio_stream.o \
 	bee.o \
+	console.o \
 	copy_protection.o \
 	earthrise.o \
 	figures.o \
