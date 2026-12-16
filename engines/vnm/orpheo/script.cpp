@@ -89,8 +89,17 @@ bool Script::playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup
 		Common::String filename = name->readString();
 		filename.replace('\\', '/');
 		const Common::Path path(filename, '/');
-		if (!_orpheoMovie.open(path, int16(fields[1]), int16(fields[2]), enlarged, _platform == Common::kPlatformMacintosh))
-			return fail(kInvalidData, Common::String::format("Cannot open video %s", filename.c_str()).c_str());
+		if (!_orpheoMovie.open(path, int16(fields[1]), int16(fields[2]), enlarged, _platform == Common::kPlatformMacintosh)) {
+			// The extended credits request ten clips. Both discs ship two.
+			// GNRPlayVideo returns to the script if preparation fails.
+			_orpheoMovie.close();
+			_clock.exclude(_movieStarted);
+			_lastResult = 1;
+			if (callbacks[2])
+				return jump(callbacks[2]);
+			finishBlock();
+			return true;
+		}
 	}
 	if (enlarged)
 		_orpheoMovie.setControls(controls[0], controls[1], holdTicks);
