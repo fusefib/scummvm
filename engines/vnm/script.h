@@ -387,8 +387,8 @@ private:
 	bool openIndianMovie(uint32 address, bool afterSetup);
 	bool canSaveIndian(bool autosave) const;
 	bool syncIndianSlot(Common::SeekableReadStream *in, Common::WriteStream *out, IndianSlot &slot);
-	uint32 writeIndianSlot(uint32 slot, const Common::String &name, bool autosave = false);
-	bool loadIndianSlot(uint32 slot, bool loadAutosave = false, Engine *autosaver = nullptr);
+	uint32 writeIndianSlot(uint32 slotNumber, const Common::String &name, bool autosave = false);
+	bool loadIndianSlot(uint32 slotNumber, bool loadAutosave = false, Engine *autosaver = nullptr);
 	void printText(byte ink, byte background);
 	void drawFixedText(const Common::String &text, int16 x, int16 y, byte ink, byte background, bool editing = false);
 	void loadOrpheoSlotFont();

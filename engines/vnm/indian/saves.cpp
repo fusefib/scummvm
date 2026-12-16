@@ -123,8 +123,8 @@ bool Script::syncIndianSlot(Common::SeekableReadStream *in, Common::WriteStream 
 	return !s.err() && (!in || (!in->eos() && in->pos() == in->size()));
 }
 
-uint32 Script::writeIndianSlot(uint32 number, const Common::String &name, bool autosave) {
-	if (number > kLastNamedSlot)
+uint32 Script::writeIndianSlot(uint32 slotNumber, const Common::String &name, bool autosave) {
+	if (slotNumber > kLastNamedSlot)
 		return 0;
 	IndianSlot slot = {};
 	slot.view = _viewPC;
@@ -143,21 +143,21 @@ uint32 Script::writeIndianSlot(uint32 number, const Common::String &name, bool a
 			slot.timers.push_back(_events[i]);
 	}
 	Common::MemoryWriteStreamDynamic data(DisposeAfterUse::YES);
-	if (!writeSlotHeader(data, kIndianSaveFormat, _platform, number, _program.saveSignature(), name) ||
-			((number || autosave) && !_scene.writeSaveThumbnail(data)))
+	if (!writeSlotHeader(data, kIndianSaveFormat, _platform, slotNumber, _program.saveSignature(), name) ||
+			((slotNumber || autosave) && !_scene.writeSaveThumbnail(data)))
 		return 0;
-	const Common::String path = slotFilename(ConfMan.getActiveDomainName(), number, autosave);
+	const Common::String path = slotFilename(ConfMan.getActiveDomainName(), slotNumber, autosave);
 	return syncIndianSlot(nullptr, &data, slot) && writeSlotFile(path, data.getData(), data.size()) ? data.size() : 0;
 }
 
-bool Script::loadIndianSlot(uint32 number, bool loadAutosave, Engine *autosaver) {
+bool Script::loadIndianSlot(uint32 slotNumber, bool loadAutosave, Engine *autosaver) {
 	const uint32 started = _clock.ticks();
 	Common::String name;
-	Common::ScopedPtr<Common::InSaveFile> in(Indian::openSlot(number, _program.saveSignature(), name, loadAutosave));
+	Common::ScopedPtr<Common::InSaveFile> in(Indian::openSlot(slotNumber, _program.saveSignature(), name, loadAutosave));
 	IndianSlot slot = {};
 	View view = {};
 	byte extra;
-	if (!in || ((number || loadAutosave) && !Graphics::skipThumbnail(*in)) ||
+	if (!in || ((slotNumber || loadAutosave) && !Graphics::skipThumbnail(*in)) ||
 			!syncIndianSlot(in.get(), nullptr, slot) || in->read(&extra, 1) || in->err() ||
 			readView(slot.view, view) != kRunning || !view.entry) {
 		_clock.exclude(started);
