@@ -21,9 +21,12 @@
 
 #include "vnm/clubdead/clubdead.h"
 #include "common/events.h"
+#include "common/macresman.h"
 #include "common/stream.h"
 #include "common/system.h"
 #include "common/util.h"
+#include "graphics/cursorman.h"
+#include "graphics/maccursor.h"
 
 namespace VNM {
 
@@ -404,6 +407,32 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice, uint &action) {
 			!openPanel(pda[24], pda[3]))
 		return false;
 
+	// DOS stores the arrow and eye as rasters. The Mac descriptors
+	// point into the application's resource fork instead.
+	const uint16 cursors[] = {pda[22], pda[14]};
+	Graphic dosCursor[2];
+	Graphics::MacCursor macCursor[2];
+	if (_mac) {
+		Common::MacResManager app;
+		if (app.open("Club Dead") && app.hasResFork()) {
+			for (uint i = 0; i < ARRAYSIZE(cursors); ++i) {
+				uint16 id;
+				if (!readWords(_catalog, cursors[i], &id, 1))
+					return false;
+				Common::ScopedPtr<Common::SeekableReadStream> data(app.getResource(MKTAG('C', 'U', 'R', 'S'), id));
+				if (data && !macCursor[i].readFromStream(*data))
+					return false;
+			}
+		}
+	} else {
+		for (uint i = 0; i < ARRAYSIZE(cursors); ++i) {
+			Common::ScopedPtr<Common::SeekableReadStream> data(_catalog.readResource(cursors[i]));
+			if (!data || dosCursor[i].readRaster(*data, false))
+				return false;
+		}
+	}
+	int cursor = -1;
+
 	// An undownloaded entry occupies one extra page at the end.
 	const Common::Array<uint16> &pages = _scenario.journal;
 	const uint count = pages.size() + (_scenario.pendingEntry >= 0);
@@ -446,9 +475,16 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice, uint &action) {
 
 		Screen::Image overlay;
 		bool redraw = false;
+		bool eye = false;
 		while (!redraw && !shouldQuit()) {
 			Common::Event event;
 			while (_eventMan->pollEvent(event)) {
+				// Changing pages restores the arrow until the next move.
+				if (event.type == Common::EVENT_MOUSEMOVE) {
+					const uint hit = _screen.buttonAt(event.mouse);
+					eye = hit >= kLink && hit < kWait &&
+							(overlay.bitmap.pixels.empty() || !overlay.hit(event.mouse));
+				}
 				uint target;
 				if (_screen.dragSlider(event, count - 1, target, true)) {
 					if (target == page)
@@ -490,8 +526,11 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice, uint &action) {
 					const Scenario::Link &info = _scenario.links[link];
 					if (info.voice >= 0 && !playSound(pda[13] + info.voice + day, &voice, Audio::Mixer::kSpeechSoundType))
 						return false;
-					if (info.overlay >= 0 && !_screen.still(pda[18] + info.overlay, true, &overlay))
-						return false;
+					if (info.overlay >= 0) {
+						if (!_screen.still(pda[18] + info.overlay, true, &overlay))
+							return false;
+						eye = false;
+					}
 					continue;
 				}
 				uint cue;
@@ -510,6 +549,18 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice, uint &action) {
 					return false;
 				redraw = true;
 				break;
+			}
+			if (cursor != eye) {
+				cursor = eye;
+				if (!_mac) {
+					const Graphic &g = dosCursor[cursor];
+					CursorMan.disableCursorPalette(true);
+					CursorMan.replaceCursor(g.pixels.data(), g.width, g.height, eye ? 12 : 6, eye ? 12 : 0, 1);
+				} else if (macCursor[cursor].getSurface()) {
+					CursorMan.replaceCursor(&macCursor[cursor]);
+				} else {
+					CursorMan.setDefaultArrowCursor();
+				}
 			}
 			if (!updateRoom())
 				return false;

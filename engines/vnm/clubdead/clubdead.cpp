@@ -481,6 +481,7 @@ bool ClubDeadEngine::useTool(uint &action) {
 		break;
 	case kJournal:
 		ok = playEffect(_toolSounds[7]) && journal(voice, action);
+		CursorMan.setDefaultArrowCursor();
 		break;
 	case kMail:
 		ok = playEffect(_toolSounds[6]) && mail(voice, action);
