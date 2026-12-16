@@ -181,6 +181,31 @@ bool Script::handleIndianOpcode() {
 		if (readValue(address))
 			_lastResult = _scene.hasWindow(address);
 		break;
+	case kOpRandom: {
+		Item target;
+		uint32 limit;
+		uint32 index;
+		bool present;
+		if (!readItem(target) || !readValue(limit) || !variableTarget(target, index, present) || !present)
+			break;
+		uint16 choice = 0;
+		if (limit) {
+			const uint16 range = uint16(limit + 1);
+			if (range < 2) {
+				fail(kInvalidData, "Invalid random range");
+				break;
+			}
+			// The Windows interpreter starts with the same 16-bit seed on
+			// each launch and discards zero before numbering choices from zero.
+			do {
+				_indianRandomSeed = uint16(_indianRandomSeed * 31821U + 13849U);
+				choice = uint16(int32(uint32(range) * _indianRandomSeed) / 65536);
+			} while (!choice);
+			--choice;
+		}
+		_program.setVariable(index, choice);
+		break;
+	}
 	case kOpDelay: {
 		uint32 milliseconds;
 		if (readValue(milliseconds) && milliseconds)

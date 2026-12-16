@@ -36,7 +36,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Wiener::C
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
 	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
 	_indianCursor(scene),
-	_movies(resources, scene, sound, clock), _waitingMovie(0),
+	_movies(resources, scene, sound, clock), _waitingMovie(0), _indianRandomSeed(0x5555),
 	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _mouseSuspendDepth(0), _soundWaitOpcode(0), _soundWaitStarted(0),
 	_queuedInputCount(0), _removedInputCount(0), _serviceInterval(1),
 	_eventLockDepth(0), _delayUntil(0), _closingView(false), _viewPC(0), _viewExit(0),

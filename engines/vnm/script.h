@@ -101,6 +101,7 @@ private:
 		kOpPlaySound2 = 0x7f,
 		kOpDrawRegion = 0x80,
 		kOpDrawGraphic = 0x81,
+		kOpRandom = 0x82,
 		kOpWaitSound2 = 0x8a,
 		kOpWaitSoundWithCursor = 0x8b,
 		kOpPreloadResource = 0x8c,
@@ -247,6 +248,7 @@ private:
 	Indian::Cursor _indianCursor;
 	Indian::MoviePlayer _movies;
 	uint32 _waitingMovie;
+	uint16 _indianRandomSeed;
 	uint16 _defaultCursor, _busyCursor, _soundCursor;
 	uint32 _mouseSuspendDepth;
 	uint16 _soundWaitOpcode;
