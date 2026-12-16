@@ -28,6 +28,7 @@ namespace VNM {
 
 namespace Wiener {
 
+class AnimationPlayer;
 class Clock;
 class Scene;
 class Sound;
@@ -42,7 +43,7 @@ public:
 		kInvalidData
 	};
 
-	Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene, Sound &sound, Text &text);
+	Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene, Sound &sound, AnimationPlayer &animations, Text &text);
 	State step();
 	uint16 serviceInterval() const { return _serviceInterval; }
 	const Common::String &getError() const { return _error; }
@@ -95,11 +96,17 @@ private:
 		kOpInputGString = 0xfb,
 		kOpShowGString = 0xfc,
 		kOpShowNumber = 0x108,
+		kOpReplaceAnimation = 0x104,
+		kOpKillAnimation = 0x105,
+		kOpWaitAnimation = 0x106,
+		kOpFrameTicks = 0x109,
 		kOpPlaySound1 = 0x10b,
 		kOpWaitSound1 = 0x10e,
 		kOpSetVolume1 = 0x10c,
 		kOpSetVolume3 = 0x10d,
 		kOpStopSound1 = 0x111,
+		kOpCheckAnimation = 0x112,
+		kOpLatenessLimit = 0x116,
 		kOpCheckFirstTime = 0x117,
 		kOpServiceInterval = 0x118,
 		kOpMarkFirstTime = 0x119
@@ -117,6 +124,7 @@ private:
 	Clock &_clock;
 	Scene &_scene;
 	Sound &_sound;
+	AnimationPlayer &_animations;
 	Text &_text;
 	uint32 _lastResult;
 	uint32 _pc;

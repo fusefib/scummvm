@@ -20,8 +20,8 @@
  */
 
 #include "vnm/wiener/script.h"
+#include "vnm/wiener/animation.h"
 #include "vnm/wiener/clock.h"
-#include "vnm/wiener/graphics.h"
 #include "vnm/resource.h"
 #include "vnm/wiener/sound.h"
 #include "vnm/wiener/text.h"
@@ -31,11 +31,12 @@ namespace VNM {
 
 namespace Wiener {
 
-Script::Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene, Sound &sound, Text &text)
+Script::Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene, Sound &sound, AnimationPlayer &animations, Text &text)
 	: _program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
-	_text(text), _lastResult(0), _pc(0), _instruction(0), _opcode(0), _state(kRunning),
-	_serviceInterval(1), _closingView(false), _viewPC(0), _viewExit(0), _closeStarted(0),
-	_viewItems(0), _viewItemCount(0), _cachedParameter(0), _transitionMode(1), _firstBackground(false) {
+	_animations(animations), _text(text), _lastResult(0), _pc(0), _instruction(0), _opcode(0),
+	_state(kRunning), _serviceInterval(1), _closingView(false), _viewPC(0), _viewExit(0),
+	_closeStarted(0), _viewItems(0), _viewItemCount(0), _cachedParameter(0), _transitionMode(1),
+	_firstBackground(false) {
 }
 
 bool Script::fail(State state, const char *message) {
@@ -273,6 +274,9 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 			return true;
 		case 0xb6:
 			value = _clock.elapsedTime();
+			return true;
+		case 0x10a:
+			value = _animations.frameTicks();
 			return true;
 		default:
 			return fail(kUnsupported, "System value is not implemented");
@@ -820,6 +824,22 @@ Script::State Script::step() {
 		if (readValue(target))
 			_transitionMode = target;
 		break;
+	case kOpReplaceAnimation:
+		if (readValue(target) && !_animations.replace(target))
+			fail(_animations.unsupported() ? kUnsupported : kInvalidData, _animations.getError().c_str());
+		break;
+	case kOpKillAnimation:
+		if (readValue(target))
+			_animations.remove(target);
+		break;
+	case kOpWaitAnimation:
+		if (readValue(target) && _animations.isActive(target))
+			_pc = _instruction;
+		break;
+	case kOpFrameTicks:
+		if (readValue(target))
+			_animations.setFrameTicks(target);
+		break;
 	case kOpPlaySound0:
 	case kOpPlaySound0Alias:
 	case kOpPlaySound1:
@@ -843,6 +863,14 @@ Script::State Script::step() {
 		if (readValue(target))
 			preloadResource(target);
 		break;
+	case kOpCheckAnimation:
+		if (readValue(target))
+			_lastResult = _animations.isActive(target);
+		break;
+	case kOpLatenessLimit:
+		if (readValue(target))
+			_animations.setLatenessLimit(target);
+		break;
 	case kOpCheckFirstTime:
 		_lastResult = !ConfMan.hasKey("wiener_intro_seen", ConfMan.getActiveDomainName());
 		break;
@@ -862,6 +890,8 @@ Script::State Script::step() {
 bool Script::clearView() {
 	if (!_scene.finishBatch())
 		return fail(kInvalidData, _scene.getError().c_str());
+	if (!_animations.clear())
+		return fail(kInvalidData, _animations.getError().c_str());
 	_sound.stop(0);
 	// Closing records must not erase their already-presented pixels.
 	_scene.clear();
