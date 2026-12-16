@@ -24,7 +24,6 @@
 #include "vnm/orpheo/sound.h"
 #include "common/algorithm.h"
 #include "common/config-manager.h"
-#include "common/macresman.h"
 #include "common/memstream.h"
 #include "common/savefile.h"
 #include "common/serializer.h"
@@ -35,44 +34,47 @@ namespace VNM {
 
 namespace {
 
-struct GameSlot {
-	uint16 id;
-	uint32 begin, end;
-	bool operator<(const GameSlot &other) const { return id < other.id; }
-};
+static const uint32 kSaveMagic = MKTAG('V', 'N', 'M', 'O');
+static const uint16 kSaveVersion = 1;
+static const uint kSaveHeaderSize = 13;
+static const uint kSaveNameSize = 20;
+static const uint kMaxSaveSize = 4 * 1024 * 1024;
+static const uint16 kEndOfPackets = 0xffff;
 
-// AFRAID.SVG is a list of named games. Each entry contains the complete
-// working checkpoint file, including the earlier retries on a losing panel.
-static bool readDirectory(Common::SeekableReadStream &in, uint32 signature, Common::Array<GameSlot> &slots) {
-	if (in.size() < 12 || in.size() > UINT32_MAX || !in.seek(0) ||
-			in.readUint16BE() != 0x0dd0 || in.readUint32BE() != signature)
-		return false;
-	in.skip(4);
-	slots.clear();
-	while (in.size() - in.pos() >= 2) {
-		GameSlot slot;
-		slot.begin = in.pos();
-		slot.id = in.readUint16BE();
-		if (slot.id == 0xffff)
-			return !in.err();
-		if (in.size() - in.pos() < 26)
-			return false;
-		in.skip(24); // Reserved word pair and twenty-byte name.
-		for (;;) {
-			if (in.size() - in.pos() < 2)
-				return false;
-			if (in.readUint16BE() == 0xffff)
-				break;
-			if (in.size() - in.pos() < 4)
-				return false;
-			const uint32 size = in.readUint32BE();
-			if (size > in.size() - in.pos() || !in.seek(in.pos() + size))
-				return false;
+static Common::SeekableReadStream *openSlotFile(Common::SaveFileManager &saves, const Common::String &filename,
+		uint32 signature, bool mac, uint16 slot) {
+	Common::ScopedPtr<Common::InSaveFile> file(saves.openForLoading(filename));
+	// Even a late game includes the entire collection of retry checkpoints.
+	if (!file || file->size() < kSaveHeaderSize + kSaveNameSize + 2 || file->size() > kMaxSaveSize ||
+			file->readUint32BE() != kSaveMagic || file->readUint16BE() != kSaveVersion ||
+			file->readUint32BE() != signature || file->readByte() != byte(mac) || file->readUint16BE() != slot)
+		return nullptr;
+
+	const uint32 size = file->size() - file->pos();
+	byte *data = (byte *)malloc(size);
+	if (!data)
+		return nullptr;
+	Common::ScopedPtr<Common::SeekableReadStream> record(new Common::MemoryReadStream(data, size, DisposeAfterUse::YES));
+	byte extra;
+	// Validate the gzip trailer and packet boundaries before preferring the primary file.
+	if (file->read(data, size) != size || file->read(&extra, 1) || file->err())
+		return nullptr;
+	record->seek(kSaveNameSize);
+	while (record->size() - record->pos() >= 2) {
+		if (record->readUint16BE() == kEndOfPackets) {
+			if (record->pos() != record->size())
+				return nullptr;
+			record->seek(0);
+			return record.release();
 		}
-		slot.end = in.pos();
-		slots.push_back(slot);
+		if (record->size() - record->pos() < 4)
+			break;
+		const uint32 length = record->readUint32BE();
+		if (length > record->size() - record->pos())
+			break;
+		record->skip(length);
 	}
-	return false;
+	return nullptr;
 }
 
 static bool writePacked(Common::WriteStream &out, const byte *data, uint32 size, bool sound) {
@@ -221,13 +223,16 @@ bool Script::syncOrpheoPacket(Common::SeekableReadStream *in, Common::WriteStrea
 }
 
 bool Script::writeOrpheoGame(Common::WriteStream &out, uint16 slot) {
+	out.writeUint32BE(kSaveMagic);
+	out.writeUint16BE(kSaveVersion);
+	out.writeUint32BE(_program.saveSignature());
+	// The two releases use different GNC addresses but the same game signature.
+	out.writeByte(_platform == Common::kPlatformMacintosh);
 	out.writeUint16BE(slot);
-	out.writeUint32BE(0);
-	char label[20] = {};
+	char label[kSaveNameSize] = {};
 	Common::strlcpy(label, _saveSlotName.c_str(), sizeof(label));
 	out.write(label, sizeof(label));
-	// Both native writers insert or replace at the first equal or higher
-	// ID. Keep their ordering for the next save made by either player.
+	// Keep the checkpoint order stable, including earlier retries.
 	Common::Array<uint16> ids;
 	for (Common::HashMap<uint16, OrpheoPacket>::const_iterator it = _orpheoPackets.begin(); it != _orpheoPackets.end(); ++it)
 		ids.push_back(it->_key);
@@ -240,7 +245,7 @@ bool Script::writeOrpheoGame(Common::WriteStream &out, uint16 slot) {
 		out.writeUint32BE(packet.size());
 		out.write(packet.getData(), packet.size());
 	}
-	out.writeUint16BE(0xffff);
+	out.writeUint16BE(kEndOfPackets);
 	return !out.err();
 }
 
@@ -251,33 +256,23 @@ bool Script::accessOrpheoSlot(uint16 slot) {
 	if (!slot || slot > 10)
 		return false;
 	Common::SaveFileManager &saves = *g_system->getSavefileManager();
-	Common::String filename = ConfMan.getActiveDomainName() + ".svg";
-	if (filename.equalsIgnoreCase("AFRAID.SVG"))
-		filename = ConfMan.getActiveDomainName() + ".orpheo.svg";
-	Common::Array<GameSlot> directory;
-	Common::ScopedPtr<Common::SeekableReadStream> in(saves.openForLoading(filename));
-	const bool existing = in && readDirectory(*in, _program.saveSignature(), directory);
-	if (!existing) {
-		in.reset(saves.openForLoading(filename + ".bak"));
+	const Common::String filename = Common::String::format("%s.%03u", ConfMan.getActiveDomainName().c_str(), unsigned(slot));
+	const Common::String backup = filename + ".bak";
+	const uint32 signature = _program.saveSignature();
+	const bool mac = _platform == Common::kPlatformMacintosh;
+	Common::ScopedPtr<Common::SeekableReadStream> in(openSlotFile(saves, filename, signature, mac, slot));
+	if (_opcode != kOpWriteSaveSlot) {
 		if (!in)
-			in.reset(Common::MacResManager::openFileOrDataFork("AFRAID.SVG"));
-		if (in && !readDirectory(*in, _program.saveSignature(), directory))
+			in.reset(openSlotFile(saves, backup, signature, mac, slot));
+		if (!in)
 			return false;
-		if (!in && saves.exists(filename))
-			return false;
-	}
-	const GameSlot *found = nullptr;
-	for (uint i = 0; i < directory.size(); ++i) {
-		if (directory[i].id == slot) {
-			found = &directory[i];
-			break;
+		if (_opcode == 0xb1) { // Delete a named save.
+			if (saves.exists(backup) && !saves.removeSavefile(backup))
+				return false;
+			return !saves.exists(filename) || saves.removeSavefile(filename);
 		}
-	}
-	if (query || _opcode == kOpReadSaveSlot) {
-		if (!found || !in->seek(found->begin + 6))
-			return false;
-		char name[21] = {};
-		if (in->read(name, 20) != 20)
+		char name[kSaveNameSize + 1] = {};
+		if (in->read(name, kSaveNameSize) != kSaveNameSize)
 			return false;
 		if (query) {
 			_saveSlotName = name;
@@ -285,8 +280,7 @@ bool Script::accessOrpheoSlot(uint16 slot) {
 		}
 		// Parse every retry point before replacing the player's current game.
 		Common::HashMap<uint16, OrpheoPacket> packets;
-		while (in->pos() < found->end - 2) {
-			const uint16 id = in->readUint16BE();
+		for (uint16 id = in->readUint16BE(); id != kEndOfPackets; id = in->readUint16BE()) {
 			const uint32 size = in->readUint32BE();
 			const int64 end = in->pos() + size;
 			Common::SeekableSubReadStream data(in.get(), in->pos(), end);
@@ -298,44 +292,21 @@ bool Script::accessOrpheoSlot(uint16 slot) {
 		return true;
 	}
 
-	if (_opcode == 0xb1 && !found)
+	Common::MemoryWriteStreamDynamic data(DisposeAfterUse::YES);
+	if (!writeOrpheoGame(data, slot) || data.size() > kMaxSaveSize || (in && !saves.copySavefile(filename, backup)))
 		return false;
-	const Common::String temp = filename + ".new";
-	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(temp, false));
+	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename));
 	if (!out)
 		return false;
-	out->writeUint16BE(0x0dd0);
-	out->writeUint32BE(_program.saveSignature());
-	out->writeUint32BE(0);
-	Common::sort(directory.begin(), directory.end());
-	bool insert = _opcode == kOpWriteSaveSlot;
-	for (uint i = 0; i < directory.size(); ++i) {
-		const GameSlot &other = directory[i];
-		if (insert && other.id >= slot) {
-			if (!writeOrpheoGame(*out, slot))
-				return false;
-			insert = false;
-		}
-		if (other.id != slot && (!in->seek(other.begin) ||
-				out->writeStream(in.get(), other.end - other.begin) != other.end - other.begin))
-			return false;
-	}
-	in.reset();
-	if (insert && !writeOrpheoGame(*out, slot))
-		return false;
-	out->writeUint16BE(0xffff); // End of named games.
+	const bool copied = out->write(data.getData(), data.size()) == data.size();
 	out->finalize();
-	if (out->err())
-		return false;
+	const bool written = copied && !out->err();
 	out.reset();
-	const Common::String backup = filename + ".bak";
-	if (existing && !saves.copySavefile(filename, backup, false))
-		return false;
-	if (!saves.renameSavefile(temp, filename, false))
-		return false;
-	if (saves.exists(backup))
+	if (!written)
+		saves.removeSavefile(filename);
+	else if (saves.exists(backup))
 		saves.removeSavefile(backup);
-	return true;
+	return written;
 }
 
 } // End of namespace VNM
