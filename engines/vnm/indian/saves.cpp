@@ -126,11 +126,12 @@ static uint32 writeContainer(Common::OutSaveFile &out, Common::SeekableReadStrea
 static uint32 storeSlot(uint16 slot, uint32 signature, Common::MemoryWriteStreamDynamic &record) {
 	// A target named "indian" would overwrite the installed Windows file
 	// if the user selected the game directory as the save directory.
+	const Common::String filename = ConfMan.getActiveDomainName() + ".svg";
 	const Common::Path savePath = ConfMan.getPath("savepath");
-	if (!savePath.empty() && savePath.normalize().equalsIgnoreCase(ConfMan.getPath("path").normalize()))
+	if (filename.equalsIgnoreCase("INDIAN.svg") && !savePath.empty() &&
+			savePath.normalize().equalsIgnoreCase(ConfMan.getPath("path").normalize()))
 		return 0;
 	Common::SaveFileManager &saves = *g_system->getSavefileManager();
-	const Common::String filename = ConfMan.getActiveDomainName() + ".svg";
 	const Common::String backup = filename + ".bak";
 	bool fromTarget;
 	Common::ScopedPtr<Common::SeekableReadStream> seed(openContainer(saves, filename, signature, fromTarget));
