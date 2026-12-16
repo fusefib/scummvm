@@ -39,7 +39,8 @@ namespace ClubDead {
 ClubDeadEngine::ClubDeadEngine(OSystem *system, bool mac)
 	: Engine(system), _mac(mac), _volume(mac ? 75 : 50),
 	_screen(*system, _catalog, _art, mac ? kMac : kSVGA), _rng("clubdead"),
-	_atCheckpoint(false), _restored(false), _journalPage(0), _waitStart(0), _waitStep(-1) {
+	_atCheckpoint(false), _restored(false), _lastSlot(0), _journalPage(0),
+	_waitStart(0), _waitStep(-1) {
 	for (uint i = 0; i < kOptionCount; ++i)
 		_options[i] = true;
 }
@@ -78,6 +79,7 @@ bool ClubDeadEngine::disclaimer() {
 
 bool ClubDeadEngine::newGame() {
 	Common::File scenario;
+	_lastSlot = 0;
 	_journalPage = 0;
 	_waitStep = -1;
 	return scenario.open("_DEFAULT.SAV") && _scenario.read(scenario, _mac);
@@ -458,10 +460,16 @@ bool ClubDeadEngine::useTool(uint &action) {
 	case kDisk:
 	case kMainHelp:
 		_mixer->stopHandle(_ambience);
-		if (action == kDisk)
-			ok = playEffect(_toolSounds[3]) && diskAccess();
-		else
+		if (action == kDisk) {
+			if (_waitStep >= 0)
+				finishWait();
+			_atCheckpoint = true;
+			ok = captureThumbnail(_diskThumbnail) && playEffect(_toolSounds[3]) && diskAccess();
+			_atCheckpoint = false;
+			_diskThumbnail.free();
+		} else {
 			ok = playEffect(_toolSounds[4]) && mainHelp(voice);
+		}
 		_mixer->stopHandle(_ambience);
 		action = kClose;
 		break;

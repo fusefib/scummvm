@@ -61,6 +61,9 @@ private:
 	Common::RandomSource _rng;
 	Audio::SoundHandle _ambience;
 	bool _atCheckpoint, _restored;
+	Graphics::Surface _diskThumbnail;
+	int _lastSlot;
+	Common::String _lastName;
 	uint _journalPage;
 	uint16 _ambientSounds[6], _toolSounds[8];
 	uint16 _clock[15];

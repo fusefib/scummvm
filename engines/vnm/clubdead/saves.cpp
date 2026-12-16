@@ -142,11 +142,16 @@ Common::Error ClubDeadEngine::saveGameState(int slot, const Common::String &desc
 	if (!writeSlotHeader(data, clubDeadSaveFormat(_mac), slot, 0, desc))
 		return Common::kWritingFailed;
 	Graphics::Surface thumb;
-	const bool ok = captureThumbnail(thumb) && Graphics::saveThumbnail(data, thumb);
+	const bool ok = _diskThumbnail.getPixels() ? Graphics::saveThumbnail(data, _diskThumbnail) :
+			captureThumbnail(thumb) && Graphics::saveThumbnail(data, thumb);
 	thumb.free();
 	if (!ok || !_scenario.sync(nullptr, &data) ||
 			!writeSlotFile(slotFilename(_targetName, slot, isAutosave), data.getData(), data.size()))
 		return Common::kWritingFailed;
+	if (!isAutosave) {
+		_lastSlot = slot;
+		_lastName = desc;
+	}
 	return Common::kNoError;
 }
 
@@ -182,6 +187,8 @@ Common::Error ClubDeadEngine::loadGameState(int slot) {
 		saveAutosaveIfEnabled();
 	_mixer->stopHandle(_ambience);
 	_scenario = Common::move(restored);
+	_lastSlot = slot;
+	_lastName = name;
 	_journalPage = 0;
 	_restored = true;
 	return Common::kNoError;

@@ -20,6 +20,7 @@
  */
 
 #include "vnm/clubdead/clubdead.h"
+#include "vnm/saves.h"
 #include "common/events.h"
 #include "common/stream.h"
 #include "common/system.h"
@@ -50,18 +51,18 @@ bool ClubDeadEngine::diskAccess() {
 			!readWords(_catalog, panel[25], spinner, ARRAYSIZE(spinner)) || !spinner[4] || !spinner[6])
 		return false;
 
-	enum { kSwitch = 10 };
+	enum { kQuitGame = 1, kResume, kSave, kSaveAs, kNew, kOpen, kSwitch };
 	const uint cues[] = {2, 3, 6, 4, 1};
 	uint frame = 0;
 	uint32 next = getTotalPlayTime();
 	bool redraw = true;
-	while (!shouldQuit()) {
+	while (!shouldQuit() && !_restored) {
 		if (redraw) {
 			_screen.clear();
 			if (!_screen.still(panel[3]))
 				return false;
 			for (uint i = 0; i < 6; ++i) {
-				if (!_screen.button(panel[4 + i], i == 1 ? kClose : kNone))
+				if (!_screen.button(panel[4 + i], i == 0 || i == 4 ? 0U : i + 1))
 					return false;
 			}
 			for (uint i = 0; i < kOptionCount; ++i) {
@@ -93,7 +94,7 @@ bool ClubDeadEngine::diskAccess() {
 			return false;
 
 		Common::Event event;
-		while (_eventMan->pollEvent(event)) {
+		while (_eventMan->pollEvent(event) && !_restored) {
 			uint offset;
 			if (_screen.dragSlider(event, 100, offset, true)) {
 				_volume = 100 - offset;
@@ -103,9 +104,25 @@ bool ClubDeadEngine::diskAccess() {
 					return false;
 				continue;
 			}
+			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode != Common::KEYCODE_ESCAPE)
+				continue;
 			const uint action = _screen.input(event);
-			if (action == kClose)
+			if (action == kResume)
 				return playEffect(sounds[9]);
+			if (action == kSave || action == kSaveAs) {
+				if (!playEffect(sounds[10]))
+					return false;
+				if (action == kSaveAs || !_lastSlot)
+					saveGameDialog();
+				else if (saveGameState(_lastSlot, _lastName).getCode() != Common::kNoError)
+					showSaveError();
+			}
+			if (action == kOpen) {
+				if (!playEffect(sounds[7]))
+					return false;
+				if (loadGameDialog())
+					return true;
+			}
 			if (action >= kSwitch) {
 				const uint index = action - kSwitch;
 				if (!playEffect(sounds[cues[index]]))

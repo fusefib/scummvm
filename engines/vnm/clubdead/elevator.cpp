@@ -146,7 +146,7 @@ bool ClubDeadEngine::cabinTools(const uint16 *lift, uint &action, Graphics::Mana
 			return _screen.button(lift[5], kPanel);
 		if (!useTool(action))
 			return false;
-		if (action == kRoute)
+		if (action == kRoute || _restored)
 			break;
 	}
 	return true;
@@ -212,7 +212,7 @@ bool ClubDeadEngine::elevator() {
 		if (action >= kBag) {
 			if (!cabinTools(lift, action, closed))
 				return false;
-			if (action == kRoute || shouldQuit())
+			if (action == kRoute || _restored || shouldQuit())
 				return true;
 			open = false;
 			continue;
