@@ -73,9 +73,9 @@ static void drawItem(Graphics::Surface &dst, const Graphic &icon, int x, int y) 
 }
 
 bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
-	uint16 bag[19], icons[5], clock[4], sounds[6];
+	uint16 bag[19], icons[6], clock[4], sounds[6];
 	if (!readWords(_catalog, _tools[8], bag, ARRAYSIZE(bag)) ||
-			!readWords(_catalog, bag[12], icons, ARRAYSIZE(icons)) ||
+			!readWords(_catalog, bag[13], icons, ARRAYSIZE(icons)) ||
 			!readWords(_catalog, bag[18], sounds, ARRAYSIZE(sounds)) || sounds[0] != 5 ||
 			!readWords(_catalog, _root[5], clock, ARRAYSIZE(clock)) ||
 			!openPanel(bag[17], bag[4]) || !_screen.button(bag[5], kClose) ||
@@ -86,8 +86,14 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
 	// The panel shows 28 of the 30 ordinary slots, plus Ready, In and Out.
 	BagSlot slots[31];
 	uint16 cells[1 + ARRAYSIZE(slots) * 5];
-	if (!readWords(_catalog, icons[4], cells, ARRAYSIZE(cells)) || cells[0] != ARRAYSIZE(slots))
+	if (!readWords(_catalog, icons[5], cells, ARRAYSIZE(cells)) || cells[0] != ARRAYSIZE(slots))
 		return false;
+	Graphic highlight;
+	{
+		Common::ScopedPtr<Common::SeekableReadStream> border(_art.readResource(icons[4]));
+		if (!border || highlight.readRaster(*border, false) || highlight.width > 640 || highlight.height > 480)
+			return false;
+	}
 	Common::Array<Graphic> pictures;
 	pictures.resize(ARRAYSIZE(_scenario.items));
 	uint next = 0;
@@ -132,7 +138,9 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
 	if (!clamp.front().readImage(_art, jaws[0]) || !clamp.back().readImage(_art, jaws[1]) ||
 			lamp[0].size() != 3 || lamp[1].size() != 3)
 		return false;
+	BagSlot *selected = nullptr;
 	BagSlot *drag = nullptr;
+	bool holding = false;
 	int pressed = -1;
 	Common::Point pos;
 	bool redraw = true;
@@ -168,20 +176,35 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
 			if (event.type == Common::EVENT_LBUTTONDOWN) {
 				pressed = arrow;
 				for (uint i = 0; i < ARRAYSIZE(slots); ++i) {
-					if (*slots[i].item && slots[i].area.contains(event.mouse)) {
-						drag = &slots[i];
-						pos = event.mouse;
+					if (!slots[i].area.contains(event.mouse))
+						continue;
+					BagSlot *choice = *slots[i].item ? &slots[i] : nullptr;
+					holding = choice != nullptr;
+					if (choice != selected) {
+						selected = choice;
 						redraw = true;
+						_mixer->stopHandle(voice);
 						if (!playSound(sounds[2], nullptr))
 							return false;
-						break;
 					}
+					break;
 				}
-			} else if (drag && event.type == Common::EVENT_MOUSEMOVE) {
+			} else if (holding && event.type == Common::EVENT_MOUSEMOVE) {
+				// A click selects the item. Dragging starts only after the
+				// pointer leaves that cell, even for an item still in In.
+				if (!drag && selected->area.contains(event.mouse))
+					continue;
+				drag = selected;
 				pos = event.mouse;
 				redraw = true;
-			} else if (drag && event.type == Common::EVENT_LBUTTONUP) {
+			} else if (holding && event.type == Common::EVENT_LBUTTONUP) {
+				holding = false;
+				if (!drag && selected->area.contains(event.mouse))
+					continue;
+				drag = selected;
+				selected = nullptr;
 				BagSlot *target = dropTarget(slots, ARRAYSIZE(slots), event.mouse, drag->item, &_scenario.inItem);
+				_mixer->stopHandle(voice);
 				if (!playSound(sounds[2], nullptr))
 					return false;
 				if (target && target != drag) {
@@ -191,7 +214,7 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
 				}
 				drag = nullptr;
 				redraw = true;
-			} else if (!drag) {
+			} else if (!holding) {
 				if (event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat) {
 					if (event.kbd.keycode == Common::KEYCODE_RETURN)
 						arrow = 0;
@@ -204,11 +227,15 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
 				if (arrow == 0 && _scenario.inItem) {
 					if (!playSound(sounds[4], nullptr))
 						return false;
+					if (selected && selected->item == &_scenario.inItem)
+						selected = nullptr;
 					_scenario.stowItem();
 					redraw = true;
 				} else if (arrow == 1 && _scenario.outItem) {
 					if (!playSound(sounds[5], nullptr))
 						return false;
+					if (selected && selected->item == &_scenario.outItem)
+						selected = nullptr;
 					_scenario.outItem = 0;
 					redraw = true;
 				}
@@ -233,6 +260,8 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
 				if (item && &slots[i] != drag)
 					drawItem(dst, pictures[item], slots[i].area.left, slots[i].area.top);
 			}
+			if (selected)
+				drawItem(dst, highlight, selected->area.left, selected->area.top);
 			for (uint i = 0; i < 2; ++i) {
 				if (!(i ? _scenario.outItem : _scenario.inItem))
 					continue;
