@@ -35,11 +35,25 @@ Scene::Scene(ResourceFile &resources, OSystem &system, Clock &clock)
 	: _resources(resources), _system(system), _clock(clock), _offscreenDepth(0),
 	_unsupported(false), _hasPendingPalette(false) {
 	memset(_palette, 0, sizeof(_palette));
+	// Windows reserves the first and last ten palette entries. In particular,
+	// the copyright bitmap's magenta at index zero must appear black.
+	static const byte kWindowsSystemColors[20][3] = {
+		{0, 0, 0}, {128, 0, 0}, {0, 128, 0}, {128, 128, 0},
+		{0, 0, 128}, {128, 0, 128}, {0, 128, 128}, {192, 192, 192},
+		{192, 220, 192}, {166, 202, 240}, {255, 251, 240}, {160, 160, 164},
+		{128, 128, 128}, {255, 0, 0}, {0, 255, 0}, {255, 255, 0},
+		{0, 0, 255}, {255, 0, 255}, {0, 255, 255}, {255, 255, 255}
+	};
+	memcpy(_palette, kWindowsSystemColors, 10 * 3);
+	memcpy(_palette + 246 * 3, kWindowsSystemColors + 10, 10 * 3);
 	memset(_paletteSource, 0, sizeof(_paletteSource));
 	_surface.create(640, 480, Graphics::PixelFormat::createFormatCLUT8());
 	_surface.fillRect(Common::Rect(640, 480), 0);
 	_visible.create(640, 480, Graphics::PixelFormat::createFormatCLUT8());
 	_visible.fillRect(Common::Rect(640, 480), 0);
+	_system.getPaletteManager()->setPalette(_palette, 0, 256);
+	_system.copyRectToScreen(_visible.getPixels(), _visible.pitch, 0, 0, _visible.w, _visible.h);
+	_system.updateScreen();
 }
 
 Scene::~Scene() {
@@ -431,7 +445,7 @@ void Scene::installPalette() {
 		return;
 	// Only the last packed update in an offscreen batch is installed.
 	memcpy(_paletteSource, _pendingPalette, sizeof(_paletteSource));
-	for (uint i = 0; i < 256; ++i) {
+	for (uint i = 10; i < 246; ++i) {
 		if (_pendingWrites[i])
 			memcpy(_palette + i * 3, _pendingPalette + i * 3, 3);
 	}
