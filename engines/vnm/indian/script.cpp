@@ -391,10 +391,14 @@ bool Script::handleIndianOpcode() {
 			break;
 		}
 		const uint32 started = _clock.ticks();
-		if (_opcode == kOpWriteSaveSlot)
+		if (_opcode == kOpWriteSaveSlot) {
 			_lastResult = writeIndianSlot(slot, _saveSlotName);
-		else
+			// The cupboard redraws its eight named slots without checking the write result.
+			if (slot && !_lastResult)
+				showSaveError();
+		} else {
 			_lastResult = loadIndianSlot(slot);
+		}
 		_clock.exclude(started);
 		break;
 	}

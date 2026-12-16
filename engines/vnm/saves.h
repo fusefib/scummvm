@@ -45,6 +45,7 @@ Common::InSaveFile *openGameSlot(const Common::String &filename, const SaveForma
 bool writeSlotHeader(Common::WriteStream &out, const SaveFormat &format, Common::Platform platform,
 		uint16 slot, uint32 signature, const Common::String &name);
 bool writeSlotFile(const Common::String &filename, const byte *data, uint32 size, bool compress = true);
+void showSaveError();
 
 } // End of namespace VNM
 

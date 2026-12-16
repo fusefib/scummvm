@@ -27,9 +27,6 @@
 #include "vnm/saves.h"
 #include "vnm/sound.h"
 #include "common/config-manager.h"
-#include "common/translation.h"
-#include "engines/engine.h"
-#include "gui/error.h"
 
 namespace VNM {
 
@@ -356,10 +353,8 @@ bool Script::handleOrpheoOpcode() {
 				_orpheoReadFailed = !success;
 			if (_opcode == kOpQuerySaveSlot || (_opcode == kOpWriteSaveSlot && _platform == Common::kPlatformMacintosh))
 				_lastResult = success;
-			if (_opcode == kOpWriteSaveSlot && !success) {
-				PauseToken pause = g_engine->pauseEngine();
-				GUI::displayErrorDialog(_("Failed to save game to file."));
-			}
+			if (_opcode == kOpWriteSaveSlot && !success)
+				showSaveError();
 			_clock.exclude(started);
 		}
 		break;

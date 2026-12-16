@@ -24,9 +24,11 @@
 #include "vnm/script.h"
 #include "common/ptr.h"
 #include "common/system.h"
+#include "common/translation.h"
 #include "engines/engine.h"
 #include "graphics/scaler.h"
 #include "graphics/thumbnail.h"
+#include "gui/error.h"
 
 namespace VNM {
 
@@ -95,6 +97,11 @@ bool writeSlotFile(const Common::String &filename, const byte *data, uint32 size
 	const bool copied = out->write(data, size) == size;
 	out->finalize();
 	return copied && !out->err();
+}
+
+void showSaveError() {
+	PauseToken pause = g_engine->pauseEngine();
+	GUI::displayErrorDialog(_("Failed to save game to file."));
 }
 
 bool Script::canLoadGame() const {
