@@ -32,21 +32,35 @@ namespace VNM {
 
 struct Graphic;
 
-// Main track only. The caller owns the stream, frame and playback clock.
-class UMVReader {
+// Indexed UMV and Club Dead SCN use the same main track and PCM offsets.
+class UMVTrack {
 public:
 	enum Result { kFrame, kEnd, kError };
 
-	bool open(Common::SeekableReadStream &file, Graphic &frame);
 	void rewind();
 	void finish() { _next = _end; }
 	uint fps() const { return _fps; }
 	uint rate() const { return _rate; }
-	Result nextFrame(Common::SeekableReadStream &file, Graphic &frame, uint32 &audioOffset, bool strictEscapes);
+
+protected:
+	struct Packet {
+		uint32 kind, begin, end;
+	};
+
+	bool openTrack(Common::SeekableReadStream &file, Graphic &frame);
+	bool hasPacket() const { return _next < _end; }
+	bool readPacket(Common::SeekableReadStream &file, Packet &packet);
+	bool readPictureHeader(Common::SeekableReadStream &chunk, uint32 &audioOffset) const;
 
 private:
 	uint32 _group, _groupEnd, _next, _end;
 	uint32 _fps, _rate;
+};
+
+class UMVReader : public UMVTrack {
+public:
+	bool open(Common::SeekableReadStream &file, Graphic &frame);
+	Result nextFrame(Common::SeekableReadStream &file, Graphic &frame, uint32 &audioOffset, bool strictEscapes);
 };
 
 } // End of namespace VNM

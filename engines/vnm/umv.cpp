@@ -25,7 +25,7 @@
 
 namespace VNM {
 
-bool UMVReader::open(Common::SeekableReadStream &file, Graphic &frame) {
+bool UMVTrack::openTrack(Common::SeekableReadStream &file, Graphic &frame) {
 	if (file.size() < 116 || file.size() > 0xffffffffU)
 		return false;
 	file.seek(8);
@@ -49,8 +49,6 @@ bool UMVReader::open(Common::SeekableReadStream &file, Graphic &frame) {
 		return false;
 	frame.width = width;
 	frame.height = height;
-	frame.pixels.resize(width * height);
-	frame.coverage.resize(width * height);
 	memset(frame.palette, 0, sizeof(frame.palette));
 	memset(frame.paletteWrites, 0, sizeof(frame.paletteWrites));
 	frame.hasPalette = false;
@@ -58,9 +56,54 @@ bool UMVReader::open(Common::SeekableReadStream &file, Graphic &frame) {
 	return !file.err() && !file.eos();
 }
 
-void UMVReader::rewind() {
+void UMVTrack::rewind() {
 	_group = _next = 0;
 	_groupEnd = _end;
+}
+
+bool UMVTrack::readPacket(Common::SeekableReadStream &file, Packet &packet) {
+	const uint32 start = _next;
+	if (_end - start < 12 || !file.seek(start))
+		return false;
+	const uint32 size = file.readUint32BE();
+	file.skip(4);
+	packet.kind = file.readUint32BE();
+	if (packet.kind == 2) {
+		if (size < 16 || _end - start < 16)
+			return false;
+		_group = start;
+		_groupEnd = file.readUint32BE();
+		if (!_groupEnd)
+			_groupEnd = _end;
+		if (_groupEnd > _end || _groupEnd <= start)
+			return false;
+	}
+	if (file.err() || file.eos() || start >= _groupEnd || _groupEnd - start < 12 ||
+			(size && (size < 12 || size > _groupEnd - start)))
+		return false;
+	// The zero-sized group terminator skips the PCM and padding.
+	_next = size ? start + size : _groupEnd;
+	packet.begin = start + 12;
+	packet.end = _next;
+	return true;
+}
+
+bool UMVTrack::readPictureHeader(Common::SeekableReadStream &chunk, uint32 &audioOffset) const {
+	chunk.readUint32BE(); // Frame number
+	const uint32 offset = chunk.readUint32BE();
+	const uint bytes = _rate / _fps;
+	if (offset && (!bytes || offset > _groupEnd - _group || bytes > _groupEnd - _group - offset))
+		return false;
+	audioOffset = offset ? _group + offset : 0;
+	return !chunk.err() && !chunk.eos();
+}
+
+bool UMVReader::open(Common::SeekableReadStream &file, Graphic &frame) {
+	if (!openTrack(file, frame))
+		return false;
+	frame.pixels.resize(frame.width * frame.height);
+	frame.coverage.resize(frame.pixels.size());
+	return true;
 }
 
 static bool readPalette(Common::SeekableReadStream &chunk, Graphic &frame) {
@@ -125,30 +168,12 @@ UMVReader::Result UMVReader::nextFrame(Common::SeekableReadStream &file, Graphic
 		uint32 &audioOffset, bool strictEscapes) {
 	frame.hasPalette = false;
 	memset(frame.paletteWrites, 0, sizeof(frame.paletteWrites));
-	while (_next < _end) {
-		const uint32 start = _next;
-		if (_end - start < 12 || !file.seek(start))
+	while (hasPacket()) {
+		Packet packet;
+		if (!readPacket(file, packet))
 			return kError;
-		const uint32 size = file.readUint32BE();
-		file.skip(4);
-		const uint32 kind = file.readUint32BE();
-		if (kind == 2) {
-			if (size < 16 || _end - start < 16)
-				return kError;
-			_group = start;
-			_groupEnd = file.readUint32BE();
-			if (!_groupEnd)
-				_groupEnd = _end;
-			if (_groupEnd > _end || _groupEnd <= start)
-				return kError;
-		}
-		if (file.err() || file.eos() || start >= _groupEnd || _groupEnd - start < 12 ||
-				(size && (size < 12 || size > _groupEnd - start)))
-			return kError;
-		// The zero-sized group terminator skips the PCM and padding.
-		_next = size ? start + size : _groupEnd;
-		Common::SeekableSubReadStream chunk(&file, start + 12, _next);
-		switch (kind) {
+		Common::SeekableSubReadStream chunk(&file, packet.begin, packet.end);
+		switch (packet.kind) {
 		case 0:
 		case 1:
 		case 2:
@@ -160,17 +185,11 @@ UMVReader::Result UMVReader::nextFrame(Common::SeekableReadStream &file, Graphic
 			break;
 		case 4:
 		case 8:
-		case 32: {
-			chunk.readUint32BE(); // Frame number
-			const uint32 offset = chunk.readUint32BE();
-			const uint bytes = _rate / _fps;
-			if (offset && (!bytes || offset > _groupEnd - _group || bytes > _groupEnd - _group - offset))
-				return kError;
-			audioOffset = offset ? _group + offset : 0;
-			if (!decodePicture(chunk, frame, kind, strictEscapes) || chunk.err() || chunk.eos())
+		case 32:
+			if (!readPictureHeader(chunk, audioOffset) ||
+					!decodePicture(chunk, frame, packet.kind, strictEscapes) || chunk.err() || chunk.eos())
 				return kError;
 			return kFrame;
-		}
 		default:
 			return kError;
 		}
