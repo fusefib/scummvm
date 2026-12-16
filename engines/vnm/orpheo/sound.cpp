@@ -95,17 +95,24 @@ static bool loadSampleCell(const Common::Path &path, Common::Array<SampleZone> &
 
 class Song : public MidiDriver_BASE {
 public:
-	Song(Sound &sound, Audio::Mixer &mixer, const Common::Array<SampleZone> *samples)
-		: _sound(sound), _mixer(mixer), _samples(samples), _volume(0) {
+	Song(Sound &sound, Audio::Mixer &mixer, MidiDriver *midi, const Instrument *instruments)
+		: _sound(sound), _mixer(mixer), _midi(midi), _instruments(instruments), _volume(0), _midiVolume(0) {
 		for (uint i = 0; i < ARRAYSIZE(_voices); ++i) {
 			_voices[i].volume = _voices[i].velocity = 127;
 			_voices[i].note = -1;
+			_voices[i].midi = nullptr;
 		}
 	}
 	~Song() {
 		_parser.reset();
-		for (uint i = 0; i < ARRAYSIZE(_voices); ++i)
+		for (uint i = 0; i < ARRAYSIZE(_voices); ++i) {
 			_mixer.stopHandle(_voices[i].handle);
+			if (_voices[i].midi) {
+				_voices[i].midi->sustain(false);
+				_voices[i].midi->allNotesOff();
+				_voices[i].midi->release();
+			}
+		}
 	}
 	bool open(const Common::Path &path, bool loop) {
 		Common::ScopedPtr<Common::SeekableReadStream> file(SearchMan.createReadStreamForMember(path));
@@ -121,12 +128,19 @@ public:
 		return _parser->loadMusic(_data.data(), _data.size());
 	}
 	void pause(bool paused) {
-		for (uint i = 0; i < ARRAYSIZE(_voices); ++i)
+		for (uint i = 0; i < ARRAYSIZE(_voices); ++i) {
 			_mixer.pauseHandle(_voices[i].handle, paused);
+			if (_voices[i].midi)
+				_voices[i].midi->volume(paused ? 0 : _voices[i].volume * _midiVolume / 127);
+		}
 	}
 	bool tick(uint volume) {
-		if (_volume != volume) {
+		const uint master = _mixer.isSoundTypeMuted(Audio::Mixer::kMusicSoundType) ? 0 :
+				_mixer.getVolumeForSoundType(Audio::Mixer::kMusicSoundType);
+		const uint midiVolume = volume * master / Audio::Mixer::kMaxMixerVolume;
+		if (_volume != volume || _midiVolume != midiVolume) {
 			_volume = volume;
+			_midiVolume = midiVolume;
 			for (uint i = 0; i < ARRAYSIZE(_voices); ++i)
 				setVolume(i);
 		}
@@ -135,21 +149,41 @@ public:
 	}
 	void send(uint32 message) override {
 		const uint channel = message & 15;
+		const byte command = message & 0xf0;
 		const byte key = (message >> 8) & 127;
 		const byte value = (message >> 16) & 127;
 		Voice &voice = _voices[channel];
-		switch (message & 0xf0) {
-		case 0xb0:
-			if (key == 7) {
-				voice.volume = value;
+		if (command == MIDI_COMMAND_CONTROL_CHANGE && key == MIDI_CONTROLLER_VOLUME) {
+			voice.volume = value;
+			setVolume(channel);
+			return;
+		}
+		// DOS bank command 2 routes device 1 to the synthesizer and
+		// device 2 to the AIFF sampler. The interior score uses both.
+		if (_instruments[channel].device == 1) {
+			if (!voice.midi) {
+				if (!_midi || command == MIDI_COMMAND_NOTE_OFF ||
+						(command == MIDI_COMMAND_CONTROL_CHANGE &&
+						 (key == MIDI_CONTROLLER_ALL_NOTES_OFF ||
+						  (key == MIDI_CONTROLLER_SUSTAIN && !value))))
+					return;
+				voice.midi = channel == 9 ? _midi->getPercussionChannel() : _midi->allocateChannel();
 				setVolume(channel);
-			} else if (key == 123) {
-				_mixer.stopHandle(voice.handle);
 			}
+			if (voice.midi)
+				voice.midi->send(message);
+			return;
+		}
+		if (_instruments[channel].device != 2)
+			return;
+		switch (command) {
+		case MIDI_COMMAND_CONTROL_CHANGE:
+			if (key == MIDI_CONTROLLER_ALL_NOTES_OFF)
+				_mixer.stopHandle(voice.handle);
 			break;
-		case 0x90:
+		case MIDI_COMMAND_NOTE_ON:
 			if (value) {
-				const Common::Array<SampleZone> &zones = _samples[channel];
+				const Common::Array<SampleZone> &zones = _instruments[channel].zones;
 				uint i = 0;
 				while (i < zones.size() && key > zones[i].lastNote)
 					++i;
@@ -169,8 +203,8 @@ public:
 			}
 			// A note-on with zero velocity releases the same note.
 			// fall through
-		case 0x80:
-			if (voice.note == key) {
+		case MIDI_COMMAND_NOTE_OFF:
+			if (voice.note == key && !_instruments[channel].oneShot) {
 				_mixer.stopHandle(voice.handle);
 				voice.note = -1;
 			}
@@ -181,20 +215,25 @@ public:
 private:
 	struct Voice {
 		Audio::SoundHandle handle;
+		MidiChannel *midi;
 		uint volume, velocity;
 		int note;
 	};
 	Sound &_sound;
 	Audio::Mixer &_mixer;
-	const Common::Array<SampleZone> *_samples;
+	MidiDriver *_midi;
+	const Instrument *_instruments;
 	Common::Array<byte> _data;
 	Common::ScopedPtr<MidiParser> _parser;
 	Voice _voices[16];
-	uint _volume;
+	uint _volume, _midiVolume;
 
 	void setVolume(uint channel) {
 		const Voice &v = _voices[channel];
-		_mixer.setChannelVolume(v.handle, v.volume * v.velocity * _volume * 255 / (127 * 127 * 127));
+		if (v.midi)
+			v.midi->volume(v.volume * _midiVolume / 127);
+		else
+			_mixer.setChannelVolume(v.handle, v.volume * v.velocity * _volume * 255 / (127 * 127 * 127));
 	}
 };
 
@@ -222,6 +261,8 @@ SoundEvents::SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool m
 
 SoundEvents::~SoundEvents() {
 	reset();
+	if (_midi)
+		_midi->close();
 }
 
 void SoundEvents::reset() {
@@ -234,8 +275,8 @@ void SoundEvents::reset() {
 		_sequences[i].song = nullptr;
 		_sequences[i].path.clear();
 	}
-	for (uint i = 0; i < ARRAYSIZE(_samples); ++i)
-		_samples[i].clear();
+	for (uint i = 0; i < ARRAYSIZE(_instruments); ++i)
+		_instruments[i] = Instrument();
 	clearPlaylist();
 }
 
@@ -250,7 +291,12 @@ void SoundEvents::clearPlaylist() {
 bool SoundEvents::startSong(uint slot) {
 	Sequence &sequence = _sequences[slot];
 	delete sequence.song;
-	sequence.song = new Song(_sound, _mixer, _samples);
+	if (!_mac && !_midi) {
+		_midi.reset(MidiDriver::createMidi(MidiDriver::detectDevice(MDT_ADLIB | MDT_MIDI)));
+		if (_midi && _midi->open() != 0)
+			_midi.reset();
+	}
+	sequence.song = new Song(_sound, _mixer, _midi.get(), _instruments);
 	if (sequence.song->open(sequence.path, sequence.loop))
 		return true;
 	delete sequence.song;
@@ -352,17 +398,25 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 			reset();
 			break;
 		case 1:
-		case 2:
-			// Device assignments are followed by one byte per MIDI channel.
-			code.skip(code.readByte());
+		case 2: {
+			const uint count = code.readByte();
+			if (count > ARRAYSIZE(_instruments) || count > code.size() - code.pos())
+				return false;
+			for (uint i = 0; i < count; ++i) {
+				if (op == 1)
+					_instruments[i].oneShot = code.readByte() != 0;
+				else
+					_instruments[i].device = code.readByte();
+			}
 			break;
+		}
 		case 3:
 		case 4:
 		case 5: {
 			const uint slot = code.readByte();
-			if (!slot || slot > ARRAYSIZE(_samples))
+			if (!slot || slot > ARRAYSIZE(_instruments))
 				return false;
-			Common::Array<SampleZone> &zones = _samples[slot - 1];
+			Common::Array<SampleZone> &zones = _instruments[slot - 1].zones;
 			zones.clear();
 			if (op == 3) {
 				SampleZone zone;

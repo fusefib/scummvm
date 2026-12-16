@@ -28,6 +28,8 @@
 #include "common/path.h"
 #include "common/ptr.h"
 
+class MidiDriver;
+
 namespace Common {
 class SeekableReadStream;
 }
@@ -47,8 +49,15 @@ struct SampleZone {
 	Common::Path path;
 };
 
-// MUSIC.BIN selects loose AIFF loops on Macintosh. The DOS edition also
-// sequences its environmental samples with Standard MIDI Files.
+struct Instrument {
+	byte device;
+	bool oneShot;
+	Common::Array<SampleZone> zones;
+	Instrument() : device(0), oneShot(false) {}
+};
+
+// MUSIC.BIN plays AIFFs on Macintosh. DOS sequences the music device
+// and sampled instruments together from the same Standard MIDI Files.
 class SoundEvents {
 public:
 	SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool mac);
@@ -83,7 +92,8 @@ private:
 	Common::ScopedPtr<Common::SeekableReadStream> _bank;
 	Effect _effects[32];
 	Sequence _sequences[32];
-	Common::Array<SampleZone> _samples[16];
+	Instrument _instruments[16];
+	Common::ScopedPtr<MidiDriver> _midi;
 	Common::HashMap<uint16, bool> _enabled;
 	Common::Array<byte> _playlist;
 	uint _nextSong;
