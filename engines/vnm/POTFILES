@@ -1,1 +1,3 @@
+engines/vnm/metaengine.cpp
+engines/vnm/orpheo/script.cpp
 engines/vnm/wiener/options.cpp
