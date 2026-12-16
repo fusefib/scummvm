@@ -22,6 +22,7 @@
 #include "vnm/script.h"
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
+#include "vnm/wiener/animation.h"
 #include "vnm/wiener/options.h"
 #include "vnm/wiener/text.h"
 #include "common/config-manager.h"
@@ -137,6 +138,30 @@ void Script::executeWienerOpcode() {
 			fail(_text.unsupported() ? kUnsupported : kInvalidData, _text.getError().c_str());
 		break;
 	}
+	case kOpReplaceAnimation:
+		if (readValue(target) && !_animations.replace(target))
+			fail(_animations.unsupported() ? kUnsupported : kInvalidData, _animations.getError().c_str());
+		break;
+	case kOpKillAnimation:
+		if (readValue(target))
+			_animations.remove(target);
+		break;
+	case kOpWaitAnimation:
+		if (readValue(target) && _animations.isActive(target))
+			_pc = _instruction;
+		break;
+	case kOpFrameTicks:
+		if (readValue(target))
+			_animations.setFrameTicks(target);
+		break;
+	case kOpCheckAnimation:
+		if (readValue(target))
+			_lastResult = _animations.isActive(target);
+		break;
+	case kOpLatenessLimit:
+		if (readValue(target))
+			_animations.setLatenessLimit(target);
+		break;
 	case kOpQuerySaveSlot:
 		if (readValue(target)) {
 			const uint32 started = _clock.ticks();

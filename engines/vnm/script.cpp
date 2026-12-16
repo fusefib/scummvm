@@ -330,7 +330,7 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 			value = _inputFlags[item.value - 0xbf];
 			return true;
 		case 0x10a:
-			value = _animations.frameTicks();
+			value = _game == kGameWiener ? _animations.frameTicks() : 0;
 			return true;
 		default:
 			return fail(kUnsupported, "System value is not implemented");
@@ -1491,22 +1491,6 @@ Script::State Script::step() {
 		if (readValue(target))
 			_transitionMode = target;
 		break;
-	case kOpReplaceAnimation:
-		if (readValue(target) && !_animations.replace(target))
-			fail(_animations.unsupported() ? kUnsupported : kInvalidData, _animations.getError().c_str());
-		break;
-	case kOpKillAnimation:
-		if (readValue(target))
-			_animations.remove(target);
-		break;
-	case kOpWaitAnimation:
-		if (readValue(target) && _animations.isActive(target))
-			_pc = _instruction;
-		break;
-	case kOpFrameTicks:
-		if (readValue(target))
-			_animations.setFrameTicks(target);
-		break;
 	case kOpPlaySound0:
 	case kOpPlaySound0Alias:
 	case kOpPlaySound1:
@@ -1530,14 +1514,6 @@ Script::State Script::step() {
 		if (readValue(target))
 			preloadResource(target);
 		break;
-	case kOpCheckAnimation:
-		if (readValue(target))
-			_lastResult = _animations.isActive(target);
-		break;
-	case kOpLatenessLimit:
-		if (readValue(target))
-			_animations.setLatenessLimit(target);
-		break;
 	default:
 		if (_game == kGameWiener)
 			executeWienerOpcode();
@@ -1551,12 +1527,14 @@ Script::State Script::step() {
 bool Script::clearView() {
 	if (!_scene.finishBatch())
 		return fail(kInvalidData, _scene.getError().c_str());
-	if (!_animations.clear())
-		return fail(kInvalidData, _animations.getError().c_str());
-	_movies.clear();
-	// Indian carries its background music into the next view.
-	if (_game == kGameWiener)
+	if (_game == kGameWiener) {
+		if (!_animations.clear())
+			return fail(kInvalidData, _animations.getError().c_str());
 		_sound.stop(0);
+	} else {
+		// Indian carries its background music into the next view.
+		_movies.clear();
+	}
 	// Closing records must not erase their already-presented pixels.
 	_scene.clear();
 	_clock.exclude(_closeStarted);

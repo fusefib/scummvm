@@ -107,9 +107,10 @@ Common::Error VNMEngine::run() {
 		if (!pause.isActive()) {
 			for (uint i = 0; i < script.serviceInterval() && state == Script::kRunning; ++i)
 				state = script.step();
-			animations.update();
-			if (wiener)
+			if (wiener) {
+				animations.update();
 				script.updateGameplayUI();
+			}
 			if (!scene.present()) {
 				result = Common::Error(Common::kReadingFailed, scene.getError());
 				break;
