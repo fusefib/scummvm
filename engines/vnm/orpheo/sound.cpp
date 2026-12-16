@@ -368,31 +368,45 @@ bool SoundEvents::play(uint16 event) {
 		if (!_bank || _bank->readUint32BE() != MKTAG('S', 'B', 'I', 'N'))
 			return false;
 	}
-	_bank->seek(4);
+	if (!_bank->seek(4))
+		return false;
+	bool playing = false;
 	while (_bank->pos() + 8 <= _bank->size()) {
 		if (_bank->readUint16LE() != 0x27)
 			return false;
 		const uint16 id = _bank->readUint16LE();
 		const int64 start = _bank->pos();
 		const uint32 size = _bank->readUint32LE();
-		if (size < 8 || size > _bank->size() - start)
+		const int64 end = size ? start + size : _bank->size();
+		if (end < start + 6 || end > _bank->size() || end > UINT32_MAX || _bank->err() || _bank->eos())
 			return false;
-		if (id == event) {
-			Common::SeekableSubReadStream code(_bank.get(), start + 4, start + size);
-			const bool enabled = code.readUint16LE() != 0;
-			if (!(_enabled.contains(event) ? _enabled[event] : enabled))
+		if (id == event || playing) {
+			Common::SeekableSubReadStream code(_bank.get(), start + 4, end);
+			const bool enabled = code.readByte() != 0;
+			code.readByte(); // Alignment before the first command.
+			if (code.err() || code.eos())
+				return false;
+			if (!(_enabled.contains(id) ? _enabled[id] : enabled))
 				return true;
-			return readEvent(code);
+			// The link locates the next header. Only command 0x28 ends
+			// playback. The studio cue (601) runs straight into 604.
+			const EventResult result = readEvent(code);
+			if (result != kNextHeader)
+				return result == kEventEnd;
+			playing = true;
 		}
-		_bank->seek(start + size);
+		if (!_bank->seek(end))
+			return false;
 	}
 	return false;
 }
 
-bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
+SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code) {
 	const uint32 now = soundTime();
 	while (code.pos() + 2 <= code.size()) {
 		const uint op = code.readUint16LE();
+		if (code.eos() || code.err())
+			return kEventError;
 		switch (op) {
 		case 0:
 			reset();
@@ -401,7 +415,7 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 		case 2: {
 			const uint count = code.readByte();
 			if (count > ARRAYSIZE(_instruments) || count > code.size() - code.pos())
-				return false;
+				return kEventError;
 			for (uint i = 0; i < count; ++i) {
 				if (op == 1)
 					_instruments[i].oneShot = code.readByte() != 0;
@@ -415,7 +429,7 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 		case 5: {
 			const uint slot = code.readByte();
 			if (!slot || slot > ARRAYSIZE(_instruments))
-				return false;
+				return kEventError;
 			Common::Array<SampleZone> &zones = _instruments[slot - 1].zones;
 			zones.clear();
 			if (op == 3) {
@@ -425,7 +439,7 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 				zone.path = readPath(code);
 				zones.push_back(zone);
 			} else if (op == 4 && !loadSampleCell(readPath(code), zones)) {
-				return false;
+				return kEventError;
 			}
 			break;
 		}
@@ -437,7 +451,7 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 		case 14: {
 			const uint slot = code.readByte();
 			if (slot >= ARRAYSIZE(_sequences))
-				return false;
+				return kEventError;
 			Sequence &seq = _sequences[slot];
 			if (op == 6) {
 				seq.path = readPath(code);
@@ -450,7 +464,7 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 					seq.path.clear();
 			} else if (op == 8) {
 				if (!startSong(slot))
-					return false;
+					return kEventError;
 			} else if (op == 12) {
 				const uint level = code.readByte();
 				seq.level.set(level, code.readByte(), now);
@@ -464,7 +478,7 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 			if (!_playlist.empty()) {
 				_playlistSong = _playlist[_nextSong++];
 				if (!startSong(_playlistSong))
-					return false;
+					return kEventError;
 			}
 			break;
 		case 20:
@@ -511,7 +525,7 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 		case 29: {
 			const uint slot = code.readByte();
 			if (slot >= ARRAYSIZE(_effects))
-				return false;
+				return kEventError;
 			Effect &effect = _effects[slot];
 			if (op == 25) {
 				effect.path = readPath(code);
@@ -524,7 +538,7 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 						: SearchMan.createReadStreamForMember(effect.path);
 				Audio::AudioStream *sample = _sound.loadStream(file);
 				if (!sample)
-					return false;
+					return kEventError;
 				_mixer.stopHandle(effect.handle);
 				_mixer.playStream(Audio::Mixer::kSFXSoundType, &effect.handle, sample, -1, effect.level.at(now) * 255 / 127);
 			} else {
@@ -535,7 +549,7 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 			break;
 		}
 		case 40:
-			return true;
+			return kEventEnd;
 		case 31:
 		case 32:
 			pause(op == 31);
@@ -546,14 +560,14 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 			_enabled[code.readUint16LE()] = op == 42;
 			break;
 		default:
-			return false;
+			return kEventError;
 		}
 		if (code.pos() & 1)
 			code.readByte();
 		if (code.eos() || code.err())
-			return false;
+			return kEventError;
 	}
-	return false;
+	return code.pos() == code.size() ? kNextHeader : kEventError;
 }
 
 } // End of namespace Orpheo

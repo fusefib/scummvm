@@ -109,7 +109,8 @@ private:
 	void pause(bool paused);
 	uint32 soundTime() const;
 	bool startSong(uint slot);
-	bool readEvent(Common::SeekableReadStream &code);
+	enum EventResult { kEventError, kEventEnd, kNextHeader };
+	EventResult readEvent(Common::SeekableReadStream &code);
 	Common::Path readPath(Common::SeekableReadStream &code) const;
 };
 
