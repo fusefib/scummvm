@@ -23,6 +23,7 @@
 #define VNM_ORPHEO_MOVIE_H
 
 #include "vnm/graphics.h"
+#include "vnm/umv.h"
 #include "common/path.h"
 #include "common/ptr.h"
 #include "common/stream.h"
@@ -58,8 +59,8 @@ private:
 	Common::ScopedPtr<Common::SeekableReadStream> _file;
 	Audio::QueuingAudioStream *_audio;
 	Graphic _frame;
-	uint32 _group, _groupEnd, _next, _end;
-	uint32 _fps, _rate, _started, _frames;
+	UMVReader _umv;
+	uint32 _started, _frames;
 	int16 _x, _y;
 	bool _enlarged, _mac;
 	Common::Rect _replay, _exit;
@@ -71,8 +72,6 @@ private:
 	Common::Rect _lastSprite;
 
 	bool updateAnimation();
-	bool palette(Common::SeekableReadStream &chunk);
-	bool decode(Common::SeekableReadStream &chunk, uint32 kind);
 	bool queueSound(uint32 offset);
 };
 

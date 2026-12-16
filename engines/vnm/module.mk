@@ -24,6 +24,7 @@ MODULE_OBJS := \
 	script.o \
 	slot_name.o \
 	sound.o \
+	umv.o \
 	vnm.o \
 	wiener/animation.o \
 	wiener/enhancements.o \
