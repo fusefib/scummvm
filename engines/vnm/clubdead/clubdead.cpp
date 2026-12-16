@@ -27,14 +27,46 @@
 #include "common/events.h"
 #include "common/file.h"
 #include "common/system.h"
+#include "engines/util.h"
+#include "graphics/cursorman.h"
 
 namespace VNM {
 
 namespace ClubDead {
 
+ClubDeadEngine::ClubDeadEngine(OSystem *system)
+	: Engine(system), _screen(*system, _catalog, _art, kSVGA) {
+}
+
+bool ClubDeadEngine::hasFeature(EngineFeature feature) const {
+	return feature == kSupportsReturnToLauncher;
+}
+
 static bool advance(const Common::Event &event) {
 	return event.type == Common::EVENT_LBUTTONDOWN ||
 			(event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat);
+}
+
+bool ClubDeadEngine::disclaimer() {
+	Common::File image, palette;
+	Graphic notice = {};
+	if (!image.open("DISCLAIM.CLF") || !palette.open("DISCLAIM.SCL") ||
+			notice.readRaster(image, false) || notice.readPalette(palette))
+		return false;
+	notice.hasPalette = true;
+	if (!_screen.movieFrame(notice, 0, 0, false, false))
+		return false;
+
+	while (!shouldQuit()) {
+		_screen.present();
+		Common::Event event;
+		while (_eventMan->pollEvent(event)) {
+			if (advance(event))
+				return true;
+		}
+		_system->delayMillis(10);
+	}
+	return true;
 }
 
 bool ClubDeadEngine::readRoom() {
@@ -206,6 +238,42 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool tit
 			return false;
 	} while (restart);
 	return true;
+}
+
+Common::Error ClubDeadEngine::run() {
+	initGraphics(640, 480);
+	CursorMan.showMouse(false);
+	if (!disclaimer())
+		return Common::Error(Common::kReadingFailed, "DISCLAIM.CLF / DISCLAIM.SCL");
+	if (shouldQuit())
+		return Common::kNoError;
+
+	// DOS switches to VGA for TITL only.
+	initGraphics(320, 200);
+	{
+		Screen title(*_system, _catalog, _art, kVGA);
+		if (!playFilm(title, "TITL.SCN", true))
+			return Common::Error(Common::kReadingFailed, "TITL.SCN");
+	}
+	if (shouldQuit())
+		return Common::kNoError;
+	initGraphics(640, 480);
+	CursorMan.setDefaultArrowCursor();
+	CursorMan.showMouse(true);
+	if (!readRoom() || !drawRoom())
+		return Common::kReadingFailed;
+	const Common::Path scene = readPath(_scenes, _scenario.clip);
+	if (!playFilm(_screen, scene, false))
+		return Common::Error(Common::kReadingFailed, scene.toString());
+	if (!shouldQuit() && !drawRoom())
+		return Common::kReadingFailed;
+	while (!shouldQuit()) {
+		Common::Event event;
+		while (_eventMan->pollEvent(event)) {}
+		_screen.present();
+		_system->delayMillis(10);
+	}
+	return Common::kNoError;
 }
 
 } // End of namespace ClubDead

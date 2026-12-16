@@ -44,6 +44,7 @@ private:
 	Scenario _scenario;
 	uint16 _player[17];
 
+	bool disclaimer();
 	bool readRoom();
 	bool drawRoom();
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text);
