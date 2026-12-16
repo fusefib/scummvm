@@ -41,6 +41,7 @@ public:
 	bool load(ResourceFile &archive);
 	bool readByte(uint32 &pc, byte &value) const;
 	bool readString(uint32 pc, Common::String &value) const;
+	bool readInlineString(uint32 &pc, uint32 length, Common::String &value) const;
 	bool readUint16(uint32 &pc, uint16 &value) const;
 	bool readUint32(uint32 &pc, uint32 &value) const;
 	bool readItem(uint32 &pc, Item &item) const;

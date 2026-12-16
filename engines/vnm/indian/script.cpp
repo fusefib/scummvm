@@ -24,75 +24,8 @@
 #include "vnm/graphics.h"
 #include "vnm/indian/saves.h"
 #include "vnm/sound.h"
-#include "graphics/font.h"
-#include "graphics/fontman.h"
 
 namespace VNM {
-
-void Script::drawSlotName(int16 x, int16 y, bool editing) {
-	// Windows draws its System font in 11-pixel cells, on a baseline at
-	// y + 11. The disc supplies the panel artwork but no system font.
-	const Graphics::Font *font = FontMan.getFontByUsage(Graphics::FontManager::kBigGUIFont);
-	const int cells = _saveSlotName.size() + (editing ? 1 : 0);
-	// The lower hook of a leading 'j' extends one pixel into the left margin.
-	Graphics::Surface &surface = _scene.restoreArea(x - 1, y, cells * 11 + 1, 14);
-	for (uint i = 0; i < _saveSlotName.size(); ++i)
-		font->drawChar(&surface, byte(_saveSlotName[i]), x + int(i) * 11, y + 11 - font->getFontAscent(), 10);
-	if (editing && _slotCaret >= 0) {
-		const int left = x + _slotCaret * 11;
-		surface.hLine(left, y + 13, left + 10, 10);
-	}
-	_scene.present();
-}
-
-void Script::startSlotName(int16 x, int16 y) {
-	_slotEditStarted = _clock.ticks();
-	_indianCursor.show(false);
-	_slotNamePos = Common::Point(x, y);
-	_saveSlotName = Common::String::format("%-12.12s", _saveSlotName.c_str());
-	_previousSlotName = _saveSlotName;
-	// A name with only its first cell occupied opens with the caret on it.
-	_slotCaret = 0;
-	for (uint i = 1; i < _saveSlotName.size(); ++i) {
-		if (_saveSlotName[i] > ' ')
-			_slotCaret = i + 1;
-	}
-	drawSlotName(x, y, true);
-}
-
-void Script::editSlotName(byte key) {
-	switch (key) {
-	case 8: // Backspace blanks the cell to the left, keeping the rest in place.
-		if (_slotCaret)
-			_saveSlotName.setChar(' ', --_slotCaret);
-		break;
-	case 28: // Left
-		if (_slotCaret)
-			--_slotCaret;
-		break;
-	case 29: // Right
-		if (uint(_slotCaret) < _saveSlotName.size())
-			++_slotCaret;
-		break;
-	case 13: // Enter
-	case 27: // Escape
-		_lastResult = key == 13;
-		if (!_lastResult)
-			_saveSlotName = _previousSlotName;
-		_slotCaret = -1;
-		break;
-	default:
-		if (key < 32 || key >= 127 || uint(_slotCaret) >= _saveSlotName.size())
-			return;
-		_saveSlotName.setChar(key, _slotCaret++);
-		break;
-	}
-	drawSlotName(_slotNamePos.x, _slotNamePos.y, true);
-	if (_slotCaret < 0) {
-		_indianCursor.show(true);
-		_clock.exclude(_slotEditStarted);
-	}
-}
 
 bool Script::openIndianMovie(uint32 address, bool afterSetup) {
 	uint32 pc = address;
@@ -414,8 +347,31 @@ bool Script::handleIndianOpcode() {
 			if (_opcode == kOpEditSlotName)
 				startSlotName(int16(x), int16(y));
 			else
-				drawSlotName(int16(x), int16(y), false);
+				drawIndianText(_saveSlotName, int16(x), int16(y), 10, 0);
 		}
+		break;
+	}
+	case kOpPrint:
+	case kOpPrintAt: {
+		uint32 x = 40, y = 460;
+		if (_opcode == kOpPrintAt && (!readValue(x) || !readValue(y)))
+			break;
+		Item item;
+		Common::String text;
+		if (!readItem(item))
+			break;
+		if (item.type == 9) {
+			if (!_program.readInlineString(_pc, item.value, text)) {
+				fail(kInvalidData, "Invalid inline text");
+				break;
+			}
+		} else {
+			uint32 number;
+			if (!evaluateItem(item, number))
+				break;
+			text = Common::String::format("%d", int32(number));
+		}
+		drawIndianText(text, int16(x), int16(y), 11, 10);
 		break;
 	}
 	case kOpQuerySaveSlot: {

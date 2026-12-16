@@ -6,6 +6,7 @@ MODULE_OBJS := \
 	indian/movie.o \
 	indian/saves.o \
 	indian/script.o \
+	indian/text.o \
 	metaengine.o \
 	program.o \
 	resource.o \

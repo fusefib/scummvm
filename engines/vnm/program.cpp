@@ -146,6 +146,18 @@ bool Program::readString(uint32 pc, Common::String &value) const {
 	return false;
 }
 
+bool Program::readInlineString(uint32 &pc, uint32 length, Common::String &value) const {
+	const byte *data = locate(pc, length);
+	if (!data || !length)
+		return false;
+	const byte *end = (const byte *)memchr(data, 0, length);
+	if (!end)
+		return false;
+	value = Common::String((const char *)data, uint32(end - data));
+	pc += length;
+	return true;
+}
+
 bool Program::getVariable(uint32 index, uint32 &value) const {
 	if (index >= _variables.size())
 		return false;

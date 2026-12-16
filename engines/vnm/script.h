@@ -89,6 +89,7 @@ private:
 		kOpOpenStill = 0x56,
 		kOpCloseStill = 0x57,
 		kOpOpenMovie = 0x59,
+		kOpPrint = 0x5d,
 		kOpDelay = 0x5f,
 		kOpLocalTimer = 0x61,
 		kOpGlobalTimer = 0x62,
@@ -118,6 +119,7 @@ private:
 		kOpSetVolume2 = 0xa4,
 		kOpSetVolume0 = 0xa5,
 		kOpTransitionMode = 0xa6,
+		kOpPrintAt = 0xa8,
 		kOpClearSlotName = 0xa9,
 		kOpEditSlotName = 0xaa,
 		kOpDrawSlotName = 0xab,
@@ -297,7 +299,7 @@ private:
 	bool waitingForIndianSound(bool interrupted);
 	uint32 writeIndianSlot(uint32 slot);
 	bool loadIndianSlot(uint32 slot);
-	void drawSlotName(int16 x, int16 y, bool editing);
+	void drawIndianText(const Common::String &text, int16 x, int16 y, byte ink, byte background, bool editing = false);
 	void startSlotName(int16 x, int16 y);
 	void editSlotName(byte key);
 	void executeWienerOpcode();

@@ -281,12 +281,20 @@ static Common::Rect screenRect(int x, int y, uint16 width, uint16 height) {
 			CLIP<int>(x + width, 0, 640), CLIP<int>(y + height, 0, 480));
 }
 
-Graphics::Surface &Scene::restoreArea(int x, int y, uint16 width, uint16 height) {
+Graphics::Surface *Scene::paintArea(int x, int y, uint16 width, uint16 height, byte color) {
 	const Common::Rect rect = screenRect(x, y, width, height);
-	if (!rect.isEmpty())
+	if (rect.isEmpty())
+		return nullptr;
+	if (!color) {
+		// Index zero asks the window manager to repaint the background.
 		includeRect(_redraw, rect);
-	compose();
-	return _surface;
+		compose();
+	} else {
+		compose();
+		_surface.fillRect(rect, color);
+		includeRect(_damage, rect);
+	}
+	return &_surface;
 }
 
 bool Scene::drawRegion(int16 x, int16 y, uint16 width, uint16 height, uint32 color, uint32 effect) {
@@ -301,18 +309,7 @@ bool Scene::drawRegion(int16 x, int16 y, uint16 width, uint16 height, uint32 col
 		return true;
 	}
 
-	const Common::Rect rect = screenRect(x, y, width, height);
-	if (rect.isEmpty())
-		return true;
-	if (color == 0) {
-		// A zero color asks the original window manager to repaint the area.
-		restoreArea(x, y, width, height);
-	} else {
-		compose();
-		_surface.fillRect(rect, color);
-		includeRect(_damage, rect);
-	}
-	return present(effect);
+	return !paintArea(x, y, width, height, byte(color)) || present(effect);
 }
 
 static void blitGraphic(Graphics::Surface &surface, const Graphic &graphic, int16 x, int16 y,
