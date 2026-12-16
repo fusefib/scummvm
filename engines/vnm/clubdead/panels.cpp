@@ -255,8 +255,9 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
 }
 
 bool ClubDeadEngine::chipman(Audio::SoundHandle &voice) {
-	uint16 panel[14];
+	uint16 panel[14], sounds[3];
 	if (!readWords(_catalog, _tools[9], panel, ARRAYSIZE(panel)) ||
+			!readWords(_catalog, panel[13], sounds, ARRAYSIZE(sounds)) || sounds[0] != 2 ||
 			!openPanel(panel[12], panel[3]) || !_screen.button(panel[4], kClose) ||
 			!_screen.button(panel[5], kHelp) || !_screen.button(panel[6], kPlay))
 		return false;
@@ -275,7 +276,7 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice) {
 		while (_eventMan->pollEvent(event)) {
 			const uint action = _screen.input(event);
 			if (action == kClose)
-				return true;
+				return playSound(sounds[2], nullptr);
 			if (action == kHelp) {
 				playing = false;
 				_mixer->stopHandle(voice);
@@ -285,6 +286,8 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice) {
 			if (action == kPlay)
 				playing = true;
 			if (action >= first) {
+				if (!playSound(sounds[1], nullptr))
+					return false;
 				selected[action - first] = !selected[action - first];
 				_screen.toggleButton(action);
 			}
