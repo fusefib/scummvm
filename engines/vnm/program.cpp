@@ -49,13 +49,14 @@ bool Program::load(ResourceFile &archive) {
 	const uint16 segmentCount = header->readUint16BE();
 	header->seek(25);
 	const byte version = header->readByte();
-	if (version != 3 || !segmentCount || (variableBytes & 3) ||
-		uint64(30) + uint32(segmentCount) * 6 + variableBytes > uint64(header->size())) {
+	const uint32 directoryEnd = 30 + uint32(segmentCount) * 6;
+	if (version != 3 || !segmentCount || (variableBytes & 3) || variableBytes > header->size() - directoryEnd) {
 		return fail("Unsupported or truncated program layout");
 	}
 
 	_segments.resize(segmentCount);
 	_saveSignature = header->readUint32BE();
+	uint32 previousEnd = 0;
 	for (uint i = 0; i < segmentCount; ++i) {
 		const uint16 id = header->readUint16BE();
 		Segment &segment = _segments[i];
@@ -63,11 +64,11 @@ bool Program::load(ResourceFile &archive) {
 		Common::ScopedPtr<Common::SeekableReadStream> stream(archive.readResource(id));
 		if (!stream)
 			return fail("Missing or unreadable program segment");
-		const int64 size = stream->size();
-		if (size <= 0 || uint64(segment.base) + size > 0xffffffffULL ||
-			(i && uint64(_segments[i - 1].base) + _segments[i - 1].data.size() > segment.base)) {
+		const int64 decodedSize = stream->size();
+		if (segment.base < previousEnd || decodedSize <= 0 || decodedSize > UINT32_MAX - segment.base)
 			return fail("Invalid or overlapping program segment");
-		}
+		const uint32 size = uint32(decodedSize);
+		previousEnd = segment.base + size;
 		segment.data.resize(size);
 		const bool complete = stream->read(segment.data.data(), size) == size && !stream->err();
 		if (!complete) {
