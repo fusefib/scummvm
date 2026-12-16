@@ -46,6 +46,16 @@ static const ADGameDescription gameDescriptions[] = {
 		GUIO3(GUIO_NOMIDI, GUIO_NOLAUNCHLOAD, GUIO_RENDERVGA)
 	},
 	{
+		"dracula",
+		"2.0",
+		AD_ENTRY2s("RESOURCE.DTA", "c4fa5054f11c2f8d9f3e2499e823854a", 24084,
+			"SCENES.DTA", "56194edfa0175d7d19a1a76beee44110", 4477),
+		Common::EN_ANY,
+		Common::kPlatformDOS,
+		ADGF_UNSTABLE,
+		GUIO3(GUIO_NOMIDI, GUIO_NOLAUNCHLOAD, GUIO_RENDERVGA)
+	},
+	{
 		"indian",
 		nullptr,
 		AD_ENTRY2s("INDIAN.DTA", "19aee28b1effc8cde567d8569b06d9d0", 546901738,
