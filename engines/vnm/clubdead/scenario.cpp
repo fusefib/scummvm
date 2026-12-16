@@ -160,6 +160,7 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 
 	if (!readRules(in, mac) || !readEvents(in, mac))
 		return false;
+	_start = minutes;
 	messages.clear();
 	hintsEnabled = false;
 	enter(location);
@@ -361,8 +362,10 @@ void Scenario::advanceTo(uint32 date) {
 
 void Scenario::enter(uint16 destination) {
 	// Evaluate encounters in the lift but remember the landing outside.
-	if (destination != kElevator)
+	if (destination != kElevator) {
 		location = destination;
+		elapsedAtEntry = minutes - _start;
+	}
 	clip = -1;
 	for (uint i = 0; i < ARRAYSIZE(_rules); ++i) {
 		Rule &rule = _rules[i];

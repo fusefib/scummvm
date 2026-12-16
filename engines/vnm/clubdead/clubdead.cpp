@@ -110,20 +110,51 @@ bool ClubDeadEngine::drawTools() {
 	return drawClock(_root[5]);
 }
 
+static uint elapsedMinutes(uint hhmm) {
+	return (hhmm / 100) * 60 + hhmm % 100;
+}
+
+static bool selectRoom(Common::SeekableReadStream &in, uint32 elapsed, uint16 &still, uint16 &routes) {
+	const uint count = in.readUint16BE();
+	for (uint i = 0; i < count; ++i) {
+		// The Pods have timed sets of artwork and exits. Both endpoints
+		// include the specified minute, measured from the start of play.
+		bool match = count == 1;
+		const uint windows = match ? 0 : in.readUint16BE();
+		for (uint j = 0; j < windows; ++j) {
+			const uint start = elapsedMinutes(in.readUint16BE());
+			const uint end = in.readUint16BE();
+			// WORKAROUND: Both Pods rooms run out of pictures after
+			// 6,039 minutes. Keep their final 0000-9999 entry open.
+			if (elapsed >= start && (end == 9999 || elapsed <= elapsedMinutes(end)))
+				match = true;
+		}
+		still = in.readUint16BE();
+		routes = in.readUint16BE();
+		if (in.err() || in.eos())
+			return false;
+		if (match)
+			return true;
+	}
+	return false;
+}
+
 bool ClubDeadEngine::drawRoom() {
 	uint16 locations[42];
-	uint16 descriptor, selector[3];
+	uint16 descriptor, still, exits;
 	if (!readWords(_catalog, _room[3], locations, ARRAYSIZE(locations)) ||
 			locations[0] != 41 || _scenario.location >= locations[0] ||
 			!readWords(_catalog, locations[1 + _scenario.location], &descriptor, 1) ||
-			!readWords(_catalog, descriptor, selector, ARRAYSIZE(selector)) || selector[0] != 1 ||
 			!readWords(_catalog, _room[4], _player, ARRAYSIZE(_player)))
 		return false;
 
-	_screen.clear();
-	if (!_screen.still(selector[1]))
+	Common::ScopedPtr<Common::SeekableReadStream> selector(_catalog.readResource(descriptor));
+	if (!selector || !selectRoom(*selector, _scenario.elapsedAtEntry, still, exits))
 		return false;
-	Common::ScopedPtr<Common::SeekableReadStream> routes(_catalog.readResource(selector[2]));
+	_screen.clear();
+	if (!_screen.still(still))
+		return false;
+	Common::ScopedPtr<Common::SeekableReadStream> routes(_catalog.readResource(exits));
 	if (!routes || routes->size() < 2)
 		return false;
 	const uint count = routes->readUint16BE();
