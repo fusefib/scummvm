@@ -76,6 +76,7 @@ private:
 	bool mainHelp(Audio::SoundHandle &voice);
 	bool openPanel(uint16 animation, uint16 still, Graphics::ManagedSurface *room = nullptr);
 	bool access(uint &action);
+	void moveItem(const Common::Rect &from, const Common::Rect &to, bool exchange);
 	bool inventory(Audio::SoundHandle &voice, uint &action);
 	bool mailButtons(const uint16 *panel);
 	bool mail(Audio::SoundHandle &voice, uint &action);

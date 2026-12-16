@@ -230,13 +230,10 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 				_mixer->stopHandle(voice);
 				if (!playSound(sounds[2], nullptr))
 					return false;
-				if (target != selected) {
-					SWAP(*target->item, *selected->item);
-					if (_scenario.readyItem && !playSound(sounds[1], nullptr))
-						return false;
-				}
-				target = selected = nullptr;
+				if (target == selected)
+					target = selected = nullptr;
 				redraw = true;
+				break;
 			} else if (!holding) {
 				if (event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat) {
 					if (event.kbd.keycode == Common::KEYCODE_RETURN)
@@ -289,12 +286,15 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 			const Frame &jaw = ready ? clamp.back() : clamp.front();
 			if (!jaw.draw(dst, jaws[ready]))
 				return false;
+			const bool moving = target && !holding;
 			for (uint i = 0; i < ARRAYSIZE(slots); ++i) {
+				if (moving && (&slots[i] == selected || &slots[i] == target))
+					continue;
 				const uint16 item = *slots[i].item;
 				if (item)
 					drawItem(dst, pictures[item], slots[i].area.left, slots[i].area.top);
 			}
-			if (selected)
+			if (selected && !moving)
 				drawItem(dst, highlight, selected->area.left, selected->area.top);
 			for (uint i = 0; i < 2; ++i) {
 				if (!(i ? _scenario.outItem : _scenario.inItem))
@@ -307,6 +307,14 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 			// The spinner overlaps the top of the In arrows.
 			if (!_screen.button(_clock[3], kNone))
 				return false;
+			if (moving) {
+				moveItem(selected->area, target->area, *target->item != 0);
+				SWAP(*target->item, *selected->item);
+				if (_scenario.readyItem && !playSound(sounds[1], nullptr))
+					return false;
+				target = selected = nullptr;
+				continue;
+			}
 			if (target)
 				drawItem(dst, pictures[*selected->item], target->area.left, target->area.top);
 			redraw = false;

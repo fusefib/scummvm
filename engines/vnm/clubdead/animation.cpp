@@ -120,6 +120,81 @@ bool ClubDeadEngine::animate(uint16 id, bool reverse, uint16 cues, const Graphic
 	return true;
 }
 
+enum { kShrinkSteps = 17, kMoveSteps = kShrinkSteps + 11, kTrailLength = 6 };
+
+// An item shrinks towards a point three quarters of the way to its
+// destination, then grows into the new box. Round after each step.
+static void traceItem(Common::Rect *path, Common::Rect from, const Common::Rect &to) {
+	const int midX = from.left + (to.left - from.left) * 3 / 4 + to.width() / 2;
+	const int midY = from.top + (to.top - from.top) * 3 / 4 + to.height() / 2;
+	const Common::Rect mid(midX, midY, midX + 1, midY + 1);
+	for (int i = 0; i < kMoveSteps; ++i) {
+		path[i] = from;
+		const Common::Rect &goal = i < kShrinkSteps ? mid : to;
+		const int left = (i < kShrinkSteps ? kShrinkSteps : kMoveSteps) - i;
+		from.translate((goal.left - from.left) / left, (goal.top - from.top) / left);
+		from.setWidth(from.width() + (goal.width() - from.width()) / left);
+		from.setHeight(from.height() + (goal.height() - from.height()) / left);
+	}
+}
+
+static void invertBorder(Graphics::Surface &dst, Common::Rect box, bool mac) {
+	if (mac) {
+		++box.right;
+		++box.bottom;
+	}
+	box.clip(Common::Rect(dst.w, dst.h));
+	if (box.isEmpty())
+		return;
+	for (int y = box.top; y < box.bottom; ++y) {
+		byte *row = (byte *)dst.getBasePtr(box.left, y);
+		if (y == box.top || y == box.bottom - 1) {
+			for (int x = 0; x < box.width(); ++x)
+				row[x] ^= 0xff;
+		} else {
+			row[0] ^= 0xff;
+			if (box.width() > 1)
+				row[box.width() - 1] ^= 0xff;
+		}
+	}
+}
+
+void ClubDeadEngine::moveItem(const Common::Rect &from, const Common::Rect &to, bool exchange) {
+	Common::Rect path[2][kMoveSteps];
+	traceItem(path[0], from, to);
+	if (exchange)
+		traceItem(path[1], to, from);
+
+	// The originals share a six-position index between both trails.
+	// An exchange therefore keeps three outlines per item on screen.
+	const int count = exchange ? 2 : 1;
+	const int length = kTrailLength / count;
+	const uint32 start = getTotalPlayTime();
+	uint ticks = 0;
+	for (int i = 0; i < kMoveSteps + length && !shouldQuit(); ++i) {
+		Graphics::Surface &dst = _screen.canvas();
+		for (int j = 0; j < count; ++j) {
+			if (i >= length)
+				invertBorder(dst, path[j][i - length], _mac);
+			if (i < kMoveSteps)
+				invertBorder(dst, path[j][i], _mac);
+		}
+		// Wait one tick after each pair of steps within a phase.
+		const int phaseStart = i >= kMoveSteps ? kMoveSteps : (i >= kShrinkSteps ? kShrinkSteps : 0);
+		if ((i - phaseStart) % 2) {
+			_screen.present();
+			++ticks;
+			while (!shouldQuit() && getTotalPlayTime() - start < ticks * 1000 / 60) {
+				Common::Event event;
+				while (_eventMan->pollEvent(event)) {
+					// The exchange completes before the next selection.
+				}
+				_system->delayMillis(2);
+			}
+		}
+	}
+}
+
 } // End of namespace ClubDead
 
 } // End of namespace VNM
