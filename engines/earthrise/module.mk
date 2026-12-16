@@ -4,6 +4,7 @@ MODULE_OBJS := \
 	game_data.o \
 	graphics_profile.o \
 	metaengine.o \
+	parser.o \
 	resources.o
 
 # This module can be built as a plugin
