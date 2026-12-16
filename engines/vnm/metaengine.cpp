@@ -21,13 +21,30 @@
 
 #include "base/plugins.h"
 #include "common/config-manager.h"
-#include "engines/advancedDetector.h"
+#include "common/translation.h"
+#include "vnm/detection.h"
 #include "vnm/vnm.h"
 #include "vnm/wiener/options.h"
+
+static const ADExtraGuiOptionsMap optionsList[] = {
+	{
+		GAMEOPTION_ORIGINAL_MAC_MENUS,
+		{
+			_s("Use original Macintosh menus"),
+			_s("Show the Macintosh menu bar and enable its Command shortcuts"),
+			"original_mac_menus",
+			false,
+			0,
+			0
+		}
+	},
+	AD_EXTRA_GUI_OPTIONS_TERMINATOR
+};
 
 class VNMMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
 public:
 	const char *getName() const override { return "vnm"; }
+	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override { return optionsList; }
 	bool hasFeature(MetaEngineFeature) const override { return false; }
 	int getAutosaveSlot() const override { return -1; }
 	void registerDefaultSettings(const Common::String &target) const override;

@@ -1234,6 +1234,8 @@ uint32 Script::encodeKey(const Common::Event &event) {
 	}
 	uint16 modifiers = _keyModifiers;
 	if (_game == kGameOrpheo) {
+		if (_platform == Common::kPlatformMacintosh && (event.kbd.flags & Common::KBD_META) && _slotCaret < 0)
+			return 0;
 		// The DOS and Mac players discard the Shift bit after translating
 		// the character. Ctrl+letter is the ASCII control byte on both.
 		modifiers = 0;

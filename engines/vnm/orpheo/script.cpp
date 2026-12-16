@@ -25,6 +25,7 @@
 #include "vnm/orpheo/sound.h"
 #include "vnm/resource.h"
 #include "vnm/sound.h"
+#include "common/config-manager.h"
 #include "common/translation.h"
 #include "engines/engine.h"
 #include "gui/error.h"
@@ -252,10 +253,16 @@ bool Script::handleOrpheoOpcode() {
 	case 0xd6:
 		if (_platform != Common::kPlatformMacintosh)
 			return false;
-		if (_opcode == 0xd6)
-			readValue(_orpheoMenuUpdate);
-		else if (readValue(value))
-			declareOrpheoMenu(value);
+		// ScummVM hides the Macintosh menu bar by default so clicks at the
+		// top of the screen reach the game's hover strip. With the menu bar
+		// enabled, Command-S can save during the fifth-symbol warning even
+		// though the strip's disc icon is disabled.
+		if (readValue(value) && ConfMan.getBool("original_mac_menus")) {
+			if (_opcode == 0xd5)
+				declareOrpheoMenu(value);
+			else
+				_orpheoMenuUpdate = value;
+		}
 		break;
 	case 0xce:
 		// InitOptions tests for the Macintosh "demo" file. The script can

@@ -22,7 +22,7 @@
 #ifndef VNM_DETECTION_TABLES_H
 #define VNM_DETECTION_TABLES_H
 
-#include "engines/advancedDetector.h"
+#include "vnm/detection.h"
 
 namespace VNM {
 
@@ -60,7 +60,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformMacintosh,
 		ADGF_UNSTABLE,
-		GUIO1(GUIO_NOLAUNCHLOAD)
+		GUIO2(GUIO_NOLAUNCHLOAD, GAMEOPTION_ORIGINAL_MAC_MENUS)
 	},
 	{
 		"wiener",

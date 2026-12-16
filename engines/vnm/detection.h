@@ -24,6 +24,8 @@
 
 #include "engines/advancedDetector.h"
 
+#define GAMEOPTION_ORIGINAL_MAC_MENUS GUIO_GAMEOPTIONS1
+
 class VNMMetaEngineDetection : public AdvancedMetaEngineDetection<ADGameDescription> {
 public:
 	VNMMetaEngineDetection();
