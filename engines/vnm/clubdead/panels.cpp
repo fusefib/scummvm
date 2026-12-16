@@ -345,7 +345,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 			}
 		}
 
-		bool overlay = false;
+		Screen::Image overlay;
 		bool redraw = false;
 		while (!redraw && !shouldQuit()) {
 			Common::Event event;
@@ -361,8 +361,8 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 					redraw = true;
 					break;
 				}
-				if (overlay && event.type == Common::EVENT_LBUTTONDOWN &&
-						Common::Rect(201, 47, 442, 222).contains(event.mouse)) {
+				if (event.type == Common::EVENT_LBUTTONDOWN && !overlay.bitmap.pixels.empty() &&
+						overlay.hit(event.mouse)) {
 					_mixer->stopHandle(voice);
 					redraw = true;
 					break;
@@ -384,6 +384,10 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 					const int sound = action == kHelp ? pda[21] : pda[19] + pages[page];
 					if (!playSound(sound, &voice, Audio::Mixer::kSpeechSoundType))
 						return false;
+					if (!overlay.bitmap.pixels.empty()) {
+						redraw = true;
+						break;
+					}
 					continue;
 				}
 				if (action >= kLink) {
@@ -392,8 +396,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 					const Scenario::Link &info = _scenario.links[link];
 					if (info.voice >= 0 && !playSound(pda[13] + info.voice + day, &voice, Audio::Mixer::kSpeechSoundType))
 						return false;
-					overlay = info.overlay >= 0;
-					if (overlay && !_screen.still(pda[18] + info.overlay, true))
+					if (info.overlay >= 0 && !_screen.still(pda[18] + info.overlay, true, &overlay))
 						return false;
 					continue;
 				}

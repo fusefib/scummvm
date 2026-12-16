@@ -40,12 +40,18 @@ Common::Path readPath(ResourceFile &file, uint16 id, uint offset = 0);
 
 class Screen {
 public:
+	struct Image {
+		Graphic bitmap;
+		int16 x, y;
+		bool hit(const Common::Point &pos) const;
+	};
+
 	Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, DisplayMode mode);
 
 	void clear();
 	void clearButtons();
 	bool palette(uint16 id);
-	bool still(uint16 id, bool keyed = false);
+	bool still(uint16 id, bool keyed = false, Image *retain = nullptr);
 	Graphics::Surface &canvas() {
 		_dirty = true;
 		return *_canvas.surfacePtr();
@@ -61,11 +67,6 @@ public:
 	void present();
 
 private:
-	struct Image {
-		Graphic bitmap;
-		int16 x, y;
-		bool hit(const Common::Point &pos) const;
-	};
 	struct Button {
 		uint action;
 		byte key;

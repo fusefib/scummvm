@@ -134,7 +134,7 @@ bool Screen::palette(uint16 id) {
 	return true;
 }
 
-bool Screen::still(uint16 id, bool keyed) {
+bool Screen::still(uint16 id, bool keyed, Image *retain) {
 	// Club Dead's overlays carry two extra words, including the
 	// packet flag. The PDA has a packet frame and raw pages.
 	uint16 words[9];
@@ -145,6 +145,8 @@ bool Screen::still(uint16 id, bool keyed) {
 	if (words[2] && !palette(words[2]))
 		return false;
 	draw(image, keyed);
+	if (retain)
+		*retain = Common::move(image);
 	return true;
 }
 
