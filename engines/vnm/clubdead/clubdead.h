@@ -44,7 +44,7 @@ private:
 	ResourceFile _catalog, _art, _scenes, _sounds;
 	Screen _screen;
 	Scenario _scenario;
-	uint16 _root[6], _room[7], _player[17];
+	uint16 _root[6], _nav[4], _room[7], _player[17];
 
 	bool disclaimer();
 	bool readRoom();
@@ -53,6 +53,8 @@ private:
 	bool drawTools();
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text);
 	bool drawClock(uint16 id);
+	bool elevator();
+	uint liftInput(bool selecting);
 
 	struct Frame {
 		int16 x, y;

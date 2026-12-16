@@ -73,14 +73,13 @@ bool ClubDeadEngine::disclaimer() {
 
 bool ClubDeadEngine::readRoom() {
 	Common::File scenario;
-	uint16 nav[4];
 	return scenario.open("_DEFAULT.SAV") && _scenario.read(scenario, _mac) &&
 			_catalog.open(SearchMan.createReadStreamForMember("RESOURCE.DTA")) &&
 			_art.open(SearchMan.createReadStreamForMember(readPath(_catalog, 0))) &&
 			_scenes.open(SearchMan.createReadStreamForMember(readPath(_catalog, 4))) &&
 			readWords(_catalog, 6, _root, ARRAYSIZE(_root)) &&
-			readWords(_catalog, _root[2], nav, ARRAYSIZE(nav)) &&
-			readWords(_catalog, nav[3], _room, ARRAYSIZE(_room)) &&
+			readWords(_catalog, _root[2], _nav, ARRAYSIZE(_nav)) &&
+			readWords(_catalog, _nav[3], _room, ARRAYSIZE(_room)) &&
 			_sounds.open(SearchMan.createReadStreamForMember(readPath(_catalog, _room[2])));
 }
 
@@ -128,9 +127,12 @@ bool ClubDeadEngine::drawRoom() {
 	for (uint i = 0; i < count; ++i) {
 		const uint16 control = routes->readUint16BE();
 		const uint16 destination = routes->readUint16BE();
-		// The elevator has its own panel, which isn't implemented yet.
-		const uint action = destination == 40 ? kNone : kRoute + destination;
-		if (destination >= locations[0] || !_screen.button(control, action))
+		if (destination >= locations[0])
+			return false;
+		// Floor access controls the lift panel. Even after the last
+		// deadline Sam can still leave the room and enter the lift.
+		const uint action = kRoute + destination;
+		if (!_screen.button(control, action))
 			return false;
 	}
 	return !routes->err() && !routes->eos() && drawTools();
@@ -331,7 +333,14 @@ Common::Error ClubDeadEngine::run() {
 		if (action >= kRoute) {
 			if (!playSound(_room[6], nullptr))
 				return Common::kReadingFailed;
-			_scenario.enter(action - kRoute);
+			const uint16 destination = action - kRoute;
+			_scenario.enter(destination);
+			if (destination == Scenario::kElevator) {
+				if (!elevator())
+					return Common::kReadingFailed;
+				if (!shouldQuit())
+					_scenario.enter(_scenario.location);
+			}
 		}
 	}
 	return Common::kNoError;
