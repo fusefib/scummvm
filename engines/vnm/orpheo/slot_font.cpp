@@ -73,7 +73,7 @@ static Graphics::Font *loadDOSSlotFont() {
 }
 
 void Script::loadOrpheoSlotFont() {
-	if (_platform == Common::kPlatformMacintosh) {
+	if (_orpheoEdition == kOrpheoMac) {
 		// InitSystemFont requests Chicago, 10-point plain.
 		_macSlotFonts.reset(new Graphics::MacFontManager(0, Common::EN_ANY));
 		if (!_macSlotFonts->hasBuiltInFonts()) {

@@ -161,7 +161,7 @@ bool Script::syncOrpheoPacket(Common::SeekableReadStream *in, Common::WriteStrea
 		const uint32 size = in->size() - in->pos();
 		sound->recovery.resize(size);
 		if (in->read(sound->recovery.data(), size) != size || in->err() ||
-				!sound->validRecovery(_platform == Common::kPlatformMacintosh))
+				!sound->validRecovery(_orpheoEdition == kOrpheoMac))
 			return false;
 		packet.sound.reset(sound.release());
 	} else if (packet.sound) {
@@ -180,7 +180,8 @@ bool Script::syncOrpheoPacket(Common::SeekableReadStream *in, Common::WriteStrea
 
 bool Script::writeOrpheoSlot(uint16 slot, const Common::String &name, OrpheoPacket *current) {
 	Common::MemoryWriteStreamDynamic out(DisposeAfterUse::YES);
-	if (!writeSlotHeader(out, kOrpheoSaveFormat, _platform, slot, _program.saveSignature(), name) || !_scene.writeSaveThumbnail(out))
+	if (!writeSlotHeader(out, kOrpheoSaveFormat, slot, _program.saveSignature(), name, _orpheoEdition) ||
+			!_scene.writeSaveThumbnail(out))
 		return false;
 	// Keep the checkpoint order stable, including earlier retries.
 	Common::Array<uint16> ids;
@@ -210,8 +211,8 @@ bool Script::readOrpheoSlot(uint16 slot, uint16 operation, Engine *autosaver) {
 	const Common::String filename = slotFilename(ConfMan.getActiveDomainName(), slot, !slot);
 
 	Common::String name;
-	Common::ScopedPtr<Common::InSaveFile> in(openGameSlot(filename, kOrpheoSaveFormat, _platform,
-			slot, _program.saveSignature(), name));
+	Common::ScopedPtr<Common::InSaveFile> in(openGameSlot(filename, kOrpheoSaveFormat, slot,
+			_program.saveSignature(), name, _orpheoEdition));
 	if (!in || in->size() > kMaxSaveSize)
 		return false;
 	if (query) {
@@ -261,20 +262,20 @@ bool Script::atOrpheoChoice() const {
 		{0x5f716, 0x60714}, {0x5fc1c, 0x60c1a}
 	};
 	for (uint i = 0; i < ARRAYSIZE(kChoiceWaitAddresses); ++i) {
-		if (_pc == kChoiceWaitAddresses[i][_platform == Common::kPlatformMacintosh])
+		if (_pc == kChoiceWaitAddresses[i][_orpheoEdition == kOrpheoMac])
 			return true;
 	}
 	return false;
 }
 
 bool Script::hasOrpheoDisc() const {
-	const bool mac = _platform == Common::kPlatformMacintosh;
+	const bool mac = _orpheoEdition == kOrpheoMac;
 	uint32 disabled;
 	return _program.getVariable(mac ? 270 : 259, disabled) && !disabled && findHotspot(mac ? 0xe0a : 0xa98) >= 0;
 }
 
 bool Script::atOrpheoStaircase() const {
-	const bool mac = _platform == Common::kPlatformMacintosh;
+	const bool mac = _orpheoEdition == kOrpheoMac;
 	// All twelve stairs poll the same deadline in an empty while loop.
 	// The disc can save here and the room entry resumes the saved deadline.
 	if (_pc != (mac ? 0x21aa2U : 0x20bf6U) && _pc != (mac ? 0x21ac2U : 0x20c16U))
@@ -285,7 +286,7 @@ bool Script::atOrpheoStaircase() const {
 }
 
 bool Script::canSaveOrpheo(bool autosave) const {
-	const bool mac = _platform == Common::kPlatformMacintosh;
+	const bool mac = _orpheoEdition == kOrpheoMac;
 	if (!_orpheoSavedHotspots.empty() || (!atOrpheoChoice() && !hasOrpheoDisc()))
 		return false;
 	for (uint i = 0; i < _events.size(); ++i) {
@@ -301,7 +302,7 @@ bool Script::canSaveOrpheo(bool autosave) const {
 bool Script::saveOrpheoDecision(uint16 slot, const Common::String &name) {
 	OrpheoPacket current;
 	captureOrpheoPacket(current);
-	const bool mac = _platform == Common::kPlatformMacintosh;
+	const bool mac = _orpheoEdition == kOrpheoMac;
 	Common::Array<uint32> &v = current.variables;
 	// Both Save panels choose a gallery chapter just before recording packet 0.
 	if (v.size() <= (mac ? 594U : 568U))

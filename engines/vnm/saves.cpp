@@ -49,20 +49,16 @@ Common::String slotFilename(const Common::String &target, uint16 slot, bool auto
 	return Common::String::format("%s.%03u", target.c_str(), unsigned(slot));
 }
 
-Common::InSaveFile *openGameSlot(const Common::String &filename, const SaveFormat &format, Common::Platform platform,
-		uint16 slot, uint32 signature, Common::String &name) {
+Common::InSaveFile *openGameSlot(const Common::String &filename, const SaveFormat &format, uint16 slot,
+		uint32 signature, Common::String &name, OrpheoEdition edition) {
 	Common::ScopedPtr<Common::InSaveFile> in(g_system->getSavefileManager()->openForLoading(filename));
 	if (!in || in->readUint32BE() != format.tag || in->readUint16BE() != format.version)
 		return nullptr;
 	const uint32 storedSignature = in->readUint32BE();
 	if (signature && signature != storedSignature)
 		return nullptr;
-	// DOS and Macintosh Orpheo share a signature but use different script addresses.
-	if (format.hasEdition) {
-		const byte mac = in->readByte();
-		if (mac > 1 || (platform != Common::kPlatformUnknown && mac != byte(platform == Common::kPlatformMacintosh)))
-			return nullptr;
-	}
+	if (format.hasEdition && in->readByte() != edition)
+		return nullptr;
 	if (in->readUint16BE() != slot)
 		return nullptr;
 	const uint16 length = in->readUint16BE();
@@ -75,15 +71,15 @@ Common::InSaveFile *openGameSlot(const Common::String &filename, const SaveForma
 	return in.release();
 }
 
-bool writeSlotHeader(Common::WriteStream &out, const SaveFormat &format, Common::Platform platform,
-		uint16 slot, uint32 signature, const Common::String &name) {
+bool writeSlotHeader(Common::WriteStream &out, const SaveFormat &format, uint16 slot,
+		uint32 signature, const Common::String &name, OrpheoEdition edition) {
 	if (name.size() > 0xffff)
 		return false;
 	out.writeUint32BE(format.tag);
 	out.writeUint16BE(format.version);
 	out.writeUint32BE(signature);
 	if (format.hasEdition)
-		out.writeByte(platform == Common::kPlatformMacintosh);
+		out.writeByte(edition);
 	out.writeUint16BE(slot);
 	out.writeUint16BE(name.size());
 	out.writeString(name);

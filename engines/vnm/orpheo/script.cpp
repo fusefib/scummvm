@@ -98,7 +98,7 @@ bool Script::playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup
 		Common::String filename = name->readString();
 		filename.replace('\\', '/');
 		const Common::Path path(filename, '/');
-		if (!_orpheoMovie.open(path, int16(fields[1]), int16(fields[2]), enlarged, _platform == Common::kPlatformMacintosh)) {
+		if (!_orpheoMovie.open(path, int16(fields[1]), int16(fields[2]), enlarged, _orpheoEdition == kOrpheoMac)) {
 			// The extended credits request ten clips. Only two shipped.
 			// GNRPlayVideo returns to the script if preparation fails.
 			warning("Could not play movie '%s'", filename.c_str());
@@ -120,11 +120,11 @@ bool Script::playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup
 }
 
 bool Script::isOrpheoCopyrightDraw() const {
-	return _instruction == (_platform == Common::kPlatformMacintosh ? 0x00b290U : 0x00a518U);
+	return _instruction == (_orpheoEdition == kOrpheoMac ? 0x00b290U : 0x00a518U);
 }
 
 bool Script::waitingForOrpheoPictureCue() const {
-	const bool mac = _platform == Common::kPlatformMacintosh;
+	const bool mac = _orpheoEdition == kOrpheoMac;
 	const uint32 introOffset = mac ? 0x0d86 : 0;
 	const uint32 stageDoorOffset = mac ? 0x0e32 : 0;
 	uint32 offset;
@@ -168,7 +168,7 @@ bool Script::waitingForOrpheoPictureCue() const {
 }
 
 uint32 Script::orpheoStageDoorCue(uint32 millis) const {
-	const uint32 macOffset = _platform == Common::kPlatformMacintosh ? 0x0e32 : 0;
+	const uint32 macOffset = _orpheoEdition == kOrpheoMac ? 0x0e32 : 0;
 	// Time the close-ups to speech 509. Let Terry's fade settle as she
 	// starts speaking, then show the magician as he answers.
 	switch (_instruction - macOffset) {
@@ -240,7 +240,7 @@ bool Script::handleOrpheoOpcode() {
 		suspendMouse(_opcode == kOpSuspendMouse);
 		break;
 	case 0x9b:
-		if (!_scene.saveOrpheoScreen(_platform == Common::kPlatformMacintosh))
+		if (!_scene.saveOrpheoScreen(_orpheoEdition == kOrpheoMac))
 			fail(kInvalidData, _scene.getError().c_str());
 		break;
 	case 0x9c:
@@ -319,7 +319,7 @@ bool Script::handleOrpheoOpcode() {
 	}
 	case 0xd5:
 	case 0xd6:
-		if (_platform != Common::kPlatformMacintosh)
+		if (_orpheoEdition != kOrpheoMac)
 			return false;
 		// ScummVM hides the Macintosh menu bar by default so clicks at the
 		// top of the screen reach the game's hover strip. With the menu bar
@@ -335,7 +335,7 @@ bool Script::handleOrpheoOpcode() {
 	case 0xce:
 		// InitOptions tests for the Macintosh "demo" file. The script can
 		// subsequently change the same flag through this instruction.
-		if (_platform != Common::kPlatformMacintosh)
+		if (_orpheoEdition != kOrpheoMac)
 			return false;
 		readValue(_orpheoDemoFlag);
 		break;
@@ -351,7 +351,7 @@ bool Script::handleOrpheoOpcode() {
 			// current game's checkpoints if the selected slot failed to load.
 			if (_opcode == kOpReadSaveSlot)
 				_orpheoReadFailed = !success;
-			if (_opcode == kOpQuerySaveSlot || (_opcode == kOpWriteSaveSlot && _platform == Common::kPlatformMacintosh))
+			if (_opcode == kOpQuerySaveSlot || (_opcode == kOpWriteSaveSlot && _orpheoEdition == kOrpheoMac))
 				_lastResult = success;
 			if (_opcode == kOpWriteSaveSlot && !success)
 				showSaveError();
@@ -400,7 +400,7 @@ bool Script::handleOrpheoOpcode() {
 		if (args[4] >= 256) {
 			// The Mac viewer blanks the palette before playing its movie.
 			// DOS ignores all fill commands outside the indexed colour range.
-			if (_platform == Common::kPlatformMacintosh && args[4] <= 257)
+			if (_orpheoEdition == kOrpheoMac && args[4] <= 257)
 				_scene.setOrpheoMacPalette(args[4] == 257);
 		} else if (_scene.paintArea(int16(args[0]), int16(args[1]), uint16(args[2]), uint16(args[3]), args[4]) &&
 				!_scene.present(args[5])) {

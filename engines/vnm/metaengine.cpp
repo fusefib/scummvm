@@ -23,6 +23,7 @@
 #include "common/algorithm.h"
 #include "common/config-manager.h"
 #include "common/gui_options.h"
+#include "common/platform.h"
 #include "common/ptr.h"
 #include "common/system.h"
 #include "common/translation.h"
@@ -78,6 +79,12 @@ private:
 	SaveStateDescriptor readSaveInfo(const char *target, int slot, bool thumbnail) const;
 };
 
+static VNM::OrpheoEdition orpheoEdition(Common::Platform platform, const Common::String &extra) {
+	if (platform == Common::kPlatformMacintosh)
+		return VNM::kOrpheoMac;
+	return extra == "1.1" ? VNM::kOrpheoDOS11 : VNM::kOrpheoDOS10;
+}
+
 static const VNM::SaveFormat *targetSaveFormat(const Common::String &target) {
 	const Common::String game = ConfMan.get("gameid", target);
 	if (game == "indian")
@@ -111,9 +118,15 @@ SaveStateDescriptor VNMMetaEngine::readSaveInfo(const char *target, int slot, bo
 	const VNM::SaveFormat *format = targetSaveFormat(target);
 	if (!format || slot < 0 || slot > VNM::kLastNamedSlot)
 		return SaveStateDescriptor();
-	const Common::Platform platform = Common::parsePlatform(ConfMan.get("platform", target));
+	VNM::OrpheoEdition edition = VNM::kOrpheoDOS10;
+	if (format->hasEdition) {
+		const Common::Platform platform = Common::parsePlatform(ConfMan.get("platform", target));
+		if (platform != Common::kPlatformDOS && platform != Common::kPlatformMacintosh)
+			return SaveStateDescriptor();
+		edition = orpheoEdition(platform, ConfMan.get("extra", target));
+	}
 	Common::String name;
-	Common::ScopedPtr<Common::InSaveFile> in(VNM::openGameSlot(getSavegameFile(slot, target), *format, platform, slot, 0, name));
+	Common::ScopedPtr<Common::InSaveFile> in(VNM::openGameSlot(getSavegameFile(slot, target), *format, slot, 0, name, edition));
 	if (!in)
 		return SaveStateDescriptor();
 	SaveStateDescriptor desc(this, slot, name);
@@ -179,14 +192,16 @@ Common::KeymapArray VNMMetaEngine::initKeymaps(const char *target) const {
 Common::Error VNMMetaEngine::createInstance(OSystem *system, Engine **engine, const ADGameDescription *description) const {
 	const bool alphaDissolves = Common::String(description->guiOptions).contains(GAMEOPTION_ALPHA_DISSOLVES) &&
 			ConfMan.getBool(kAlphaDissolvesOption.configOption);
-	if (!strcmp(description->gameId, "wiener"))
+	if (!strcmp(description->gameId, "wiener")) {
 		*engine = new VNM::VNMEngine(system, VNM::kGameWiener, alphaDissolves);
-	else if (!strcmp(description->gameId, "indian"))
+	} else if (!strcmp(description->gameId, "indian")) {
 		*engine = new VNM::VNMEngine(system, VNM::kGameIndian, alphaDissolves);
-	else if (!strcmp(description->gameId, "orpheo"))
-		*engine = new VNM::VNMEngine(system, VNM::kGameOrpheo, alphaDissolves, description->platform);
-	else
+	} else if (!strcmp(description->gameId, "orpheo")) {
+		*engine = new VNM::VNMEngine(system, VNM::kGameOrpheo, alphaDissolves,
+				orpheoEdition(description->platform, description->extra));
+	} else {
 		return Common::kUnsupportedGameidError;
+	}
 	return Common::kNoError;
 }
 

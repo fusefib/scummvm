@@ -30,8 +30,8 @@ namespace VNM {
 
 namespace Orpheo {
 
-Cursor::Cursor(Scene &scene, Common::Platform platform)
-	: _scene(scene), _platform(platform), _id(-1), _hideDepth(0), _triedApplication(false) {
+Cursor::Cursor(Scene &scene, bool mac)
+	: _scene(scene), _mac(mac), _id(-1), _hideDepth(0), _triedApplication(false) {
 }
 
 bool Cursor::set(uint16 id) {
@@ -40,7 +40,7 @@ bool Cursor::set(uint16 id) {
 	if (!id) {
 		_scene.useSceneCursorPalette(false);
 		CursorMan.setDefaultArrowCursor();
-	} else if (_platform == Common::kPlatformMacintosh) {
+	} else if (_mac) {
 		if (!_triedApplication) {
 			_triedApplication = true;
 			openMacApplication(_application);

@@ -37,9 +37,9 @@ static const uint32 kExplicitGraphicIdBase = 1000000000U;
 
 Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
 		Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent,
-		Common::Platform platform, Orpheo::SoundEvents *soundEvents)
-	: _game(game), _platform(platform), _soundEvents(soundEvents), _orpheoDemoFlag(game == kGameOrpheo &&
-			platform == Common::kPlatformMacintosh && SearchMan.hasFile("demo")), _orpheoMenuUpdate(0),
+		OrpheoEdition edition, Orpheo::SoundEvents *soundEvents)
+	: _game(game), _orpheoEdition(edition), _soundEvents(soundEvents),
+	_orpheoDemoFlag(edition == kOrpheoMac && SearchMan.hasFile("demo")), _orpheoMenuUpdate(0),
 	_program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
 	_animations(animations), _text(text), _lastResult(0), _saveTag(0), _slotFont(nullptr, DisposeAfterUse::NO),
 	_slotCaret(-1), _slotEditStarted(0),
@@ -47,7 +47,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	_opcode(0), _state(kRunning), _pendingOrpheoPacket(-1), _orpheoReadFailed(false),
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
 	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
-	_indianCursor(scene), _orpheoCursor(scene, platform),
+	_indianCursor(scene), _orpheoCursor(scene, edition == kOrpheoMac),
 	_orpheoMovie(scene, sound, clock), _movieStarted(0), _afterVideo(0), _orpheoRandomSeed(1),
 	_movies(resources, scene, sound, clock), _waitingMovie(0), _indianRandomSeed(0x5555),
 	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _outsideCursor(0), _mouseSuspendDepth(0),
@@ -299,7 +299,7 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 			value = _clock.eventMillis();
 			return true;
 		}
-		if (_game == kGameOrpheo && _platform == Common::kPlatformMacintosh && item.value == 0xcf) {
+		if (_game == kGameOrpheo && _orpheoEdition == kOrpheoMac && item.value == 0xcf) {
 			value = _orpheoDemoFlag;
 			return true;
 		}
@@ -771,7 +771,7 @@ bool Script::still(bool open) {
 			}
 		}
 		if (background && _transitionMode &&
-				((_navigation && address == (_platform == Common::kPlatformMacintosh ? 0xecU : 0xb0U)) ||
+				((_navigation && address == (_orpheoEdition == kOrpheoMac ? 0xecU : 0xb0U)) ||
 				(_game == kGameIndian && isIndianNavigationBackground(address))))
 			_scene.smoothNextSlide();
 		if (!_scene.openGraphic(address, uint16(values[0]), graphicX(int16(values[2])), int16(values[3]),
@@ -1260,7 +1260,7 @@ uint32 Script::encodeKey(const Common::Event &event) {
 	}
 	uint16 modifiers = _keyModifiers;
 	if (_game == kGameOrpheo) {
-		if (_platform == Common::kPlatformMacintosh && (event.kbd.flags & Common::KBD_META) && _slotCaret < 0)
+		if (_orpheoEdition == kOrpheoMac && (event.kbd.flags & Common::KBD_META) && _slotCaret < 0)
 			return 0;
 		// The DOS and Mac players discard the Shift bit after translating
 		// the character. Ctrl+letter is the ASCII control byte on both.
@@ -1270,7 +1270,7 @@ uint32 Script::encodeKey(const Common::Event &event) {
 			if (event.kbd.keycode >= Common::KEYCODE_a && event.kbd.keycode <= Common::KEYCODE_z)
 				character = event.kbd.keycode - Common::KEYCODE_a + 1;
 		}
-		if (event.kbd.flags & (_platform == Common::kPlatformMacintosh ? Common::KBD_META : Common::KBD_ALT))
+		if (event.kbd.flags & (_orpheoEdition == kOrpheoMac ? Common::KBD_META : Common::KBD_ALT))
 			modifiers |= 4;
 	}
 	// The native translator emits one byte, not Unicode or function-key codes.

@@ -23,7 +23,6 @@
 #define VNM_ORPHEO_CURSOR_H
 
 #include "common/macresman.h"
-#include "common/platform.h"
 
 namespace VNM {
 
@@ -33,13 +32,13 @@ namespace Orpheo {
 
 class Cursor {
 public:
-	Cursor(Scene &scene, Common::Platform platform);
+	Cursor(Scene &scene, bool mac);
 	bool set(uint16 id);
 	void show(bool visible);
 
 private:
 	Scene &_scene;
-	const Common::Platform _platform;
+	const bool _mac;
 	Common::MacResManager _application;
 	int _id;
 	uint _hideDepth;

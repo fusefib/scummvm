@@ -22,12 +22,12 @@
 #ifndef VNM_SCRIPT_H
 #define VNM_SCRIPT_H
 
+#include "vnm/game.h"
 #include "vnm/program.h"
 #include "vnm/indian/cursor.h"
 #include "vnm/indian/movie.h"
 #include "vnm/orpheo/cursor.h"
 #include "vnm/orpheo/movie.h"
-#include "vnm/vnm.h"
 #include "common/events.h"
 #include "common/ptr.h"
 #include "common/queue.h"
@@ -63,7 +63,7 @@ public:
 
 	Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
 		Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent,
-		Common::Platform platform = Common::kPlatformWindows, Orpheo::SoundEvents *soundEvents = nullptr);
+		OrpheoEdition edition = kOrpheoDOS10, Orpheo::SoundEvents *soundEvents = nullptr);
 	State step();
 	bool canLoadGame() const;
 	bool canSaveGame(bool autosave) const;
@@ -206,7 +206,7 @@ private:
 	};
 
 	const GameId _game;
-	const Common::Platform _platform;
+	const OrpheoEdition _orpheoEdition;
 	Orpheo::SoundEvents *_soundEvents;
 	uint32 _orpheoDemoFlag;
 	Common::SharedPtr<Orpheo::MacMenuState> _orpheoMenu;

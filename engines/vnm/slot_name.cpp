@@ -79,7 +79,7 @@ void Script::drawSlotCaret(int caret, byte color) {
 	const int cell = _game == kGameIndian ? 11 : 9;
 	// With the same x + 9 endpoint, QuickDraw includes the final pixel
 	// and the DOS player fills a rectangle nine pixels wide.
-	const int width = cell + (_game == kGameOrpheo && _platform == Common::kPlatformMacintosh ? 1 : 0);
+	const int width = cell + (_orpheoEdition == kOrpheoMac ? 1 : 0);
 	_scene.paintArea(_slotNamePos.x + caret * cell, _slotNamePos.y + 13, width, 1, color);
 }
 

@@ -42,8 +42,8 @@
 
 namespace VNM {
 
-VNMEngine::VNMEngine(OSystem *system, GameId game, bool alphaDissolves, Common::Platform platform)
-	: Engine(system), _game(game), _platform(platform), _alphaDissolves(alphaDissolves), _clock(nullptr), _script(nullptr) {
+VNMEngine::VNMEngine(OSystem *system, GameId game, bool alphaDissolves, OrpheoEdition edition)
+	: Engine(system), _game(game), _orpheoEdition(edition), _alphaDissolves(alphaDissolves), _clock(nullptr), _script(nullptr) {
 }
 
 bool VNMEngine::hasFeature(EngineFeature feature) const {
@@ -96,7 +96,7 @@ static Common::SeekableReadStream *openGameFile(const char *name, bool mac) {
 }
 
 Common::Error VNMEngine::run() {
-	const bool mac = _platform == Common::kPlatformMacintosh;
+	const bool mac = _orpheoEdition == kOrpheoMac;
 	const bool wiener = _game == kGameWiener;
 	const bool orpheo = _game == kGameOrpheo;
 	if (orpheo)
@@ -159,7 +159,7 @@ Common::Error VNMEngine::run() {
 	Wiener::AnimationPlayer animations(program, gameClock, scene, sound);
 	Wiener::Text text(data, scene, gameClock);
 	Script script(_game, program, data, gameClock, scene, sound, animations, text,
-			wiener ? Wiener::readQuizTimeoutPercent(_targetName) : 100, _platform, soundEvents.get());
+			wiener ? Wiener::readQuizTimeoutPercent(_targetName) : 100, _orpheoEdition, soundEvents.get());
 	_script = &script;
 	_clock = &gameClock;
 	gameClock.pause(isPaused());

@@ -42,7 +42,7 @@ static Common::InSaveFile *openSlot(uint32 slot, uint32 signature, Common::Strin
 	if (slot > kLastNamedSlot)
 		return nullptr;
 	return openGameSlot(slotFilename(ConfMan.getActiveDomainName(), slot, autosave),
-			kIndianSaveFormat, Common::kPlatformWindows, slot, signature, name);
+			kIndianSaveFormat, slot, signature, name);
 }
 
 bool readSaveSlot(uint16 slot, uint32 signature, Common::String &name) {
@@ -143,7 +143,7 @@ uint32 Script::writeIndianSlot(uint32 slotNumber, const Common::String &name, bo
 			slot.timers.push_back(_events[i]);
 	}
 	Common::MemoryWriteStreamDynamic data(DisposeAfterUse::YES);
-	if (!writeSlotHeader(data, kIndianSaveFormat, _platform, slotNumber, _program.saveSignature(), name) ||
+	if (!writeSlotHeader(data, kIndianSaveFormat, slotNumber, _program.saveSignature(), name) ||
 			((slotNumber || autosave) && !_scene.writeSaveThumbnail(data)))
 		return 0;
 	const Common::String path = slotFilename(ConfMan.getActiveDomainName(), slotNumber, autosave);

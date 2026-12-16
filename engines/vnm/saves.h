@@ -22,8 +22,8 @@
 #ifndef VNM_SAVES_H
 #define VNM_SAVES_H
 
-#include "common/platform.h"
 #include "common/savefile.h"
+#include "vnm/game.h"
 
 namespace VNM {
 
@@ -40,10 +40,10 @@ extern const SaveFormat kIndianSaveFormat;
 extern const SaveFormat kOrpheoSaveFormat;
 
 Common::String slotFilename(const Common::String &target, uint16 slot, bool autosave = false);
-Common::InSaveFile *openGameSlot(const Common::String &filename, const SaveFormat &format, Common::Platform platform,
-		uint16 slot, uint32 signature, Common::String &name);
-bool writeSlotHeader(Common::WriteStream &out, const SaveFormat &format, Common::Platform platform,
-		uint16 slot, uint32 signature, const Common::String &name);
+Common::InSaveFile *openGameSlot(const Common::String &filename, const SaveFormat &format, uint16 slot,
+		uint32 signature, Common::String &name, OrpheoEdition edition = kOrpheoDOS10);
+bool writeSlotHeader(Common::WriteStream &out, const SaveFormat &format, uint16 slot,
+		uint32 signature, const Common::String &name, OrpheoEdition edition = kOrpheoDOS10);
 bool writeSlotFile(const Common::String &filename, const byte *data, uint32 size, bool compress = true);
 void showSaveError();
 
