@@ -219,6 +219,11 @@ bool Screen::button(uint16 id, uint action, uint variant, bool disabled) {
 		if (v[1] && !load(button.down, v[1], v[5], v[6]))
 			return false;
 		button.key = words[10] >> 8;
+		// Club Dead stores the Mac arrow characters on both discs.
+		if (button.key == 0x1c)
+			button.key = Common::KEYCODE_LEFT;
+		else if (button.key == 0x1d)
+			button.key = Common::KEYCODE_RIGHT;
 		button.modifiers = (words[11] & 1 ? Common::KBD_SHIFT : 0) |
 				(words[11] & 2 ? Common::KBD_CTRL : 0) | (words[11] & 4 ? Common::KBD_ALT : 0);
 	}
@@ -280,13 +285,13 @@ uint Screen::input(const Common::Event &event) {
 			if (event.type == Common::EVENT_KEYDOWN) {
 				if (!button.key || event.kbdRepeat || !event.kbd.hasFlags(button.modifiers))
 					continue;
-				if (!(button.modifiers & Common::KBD_ALT)) {
+				if (button.key < 256 && !(button.modifiers & Common::KBD_ALT)) {
 					if (button.key == event.kbd.ascii)
 						return button.action;
 					continue;
 				}
-				// Alt can suppress the character. Keep the button down
-				// until the player releases the shortcut letter.
+				// Arrows and Alt shortcuts need a physical key match.
+				// Keep the button pressed until that key is released.
 				if (button.key != event.kbd.keycode)
 					continue;
 			} else if (event.type != Common::EVENT_LBUTTONDOWN || !button.up.hit(event.mouse)) {

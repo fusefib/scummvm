@@ -73,7 +73,8 @@ public:
 private:
 	struct Button {
 		uint action;
-		byte key, modifiers;
+		uint16 key;
+		byte modifiers;
 		bool enabled;
 		Image up, down;
 	};

@@ -268,15 +268,6 @@ uint ClubDeadEngine::filmInput(Screen &screen, Film type, bool &skipPressed, uin
 		} else {
 			if (type == kConversation && last && screen.dragSlider(event, last, target))
 				return event.type == Common::EVENT_LBUTTONUP ? kPlay : kSeek;
-			if (type == kMessage && event.type == Common::EVENT_KEYDOWN &&
-					event.kbd.keycode == Common::KEYCODE_RIGHT && !event.kbdRepeat)
-				return kNextMessage;
-			if (type == kConversation && event.type == Common::EVENT_KEYUP) {
-				if (event.kbd.keycode == Common::KEYCODE_RIGHT)
-					return kForward;
-				if (event.kbd.keycode == Common::KEYCODE_LEFT)
-					return kRewind;
-			}
 			const uint action = roomInput(event);
 			if (action)
 				return action;

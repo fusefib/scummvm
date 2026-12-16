@@ -476,12 +476,6 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice, uint &action) {
 					break;
 				}
 				action = roomInput(event);
-				if (event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat) {
-					if (event.kbd.keycode == Common::KEYCODE_LEFT)
-						action = kPrevious;
-					if (event.kbd.keycode == Common::KEYCODE_RIGHT)
-						action = kNext;
-				}
 				if (!action || (action == kPlay && pending) || (action == kPrevious && !page) ||
 						(action == kNext && page + 1 >= count))
 					continue;
@@ -610,8 +604,6 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice, uint &action) {
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
 			action = roomInput(event);
-			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_RIGHT && !event.kbdRepeat)
-				action = kNextMessage;
 			if (action)
 				break;
 		}
