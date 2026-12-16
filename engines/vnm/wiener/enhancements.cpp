@@ -40,7 +40,8 @@ uint32 Script::quizTimeoutDuration(uint32 duration) const {
 	case 0x3c602: // Bonus: first player's answer
 	case 0x3cd54: // Bonus: next player's buzz
 	case 0x3cf0e: // Bonus: next player's answer
-		return uint32(uint64(duration) * _quizTimeoutPercent / 100);
+		// The longest of these literals is 12000 ms at up to 250%.
+		return duration * _quizTimeoutPercent / 100;
 	default:
 		return duration;
 	}
