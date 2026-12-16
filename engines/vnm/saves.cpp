@@ -104,6 +104,16 @@ void showSaveError() {
 	GUI::displayErrorDialog(_("Failed to save game to file."));
 }
 
+void Script::discardExecutionContext() {
+	_mouseEvents.clear();
+	_transitionEvents.clear();
+	_returns.clear();
+	_selectedHotspot = _capturedHotspot = 0;
+	_queuedInputCount = _removedInputCount = 0;
+	_eventLockDepth = _delayUntil = 0;
+	_leftDown = false;
+}
+
 bool Script::canLoadGame() const {
 	uint32 pc = _pc;
 	uint16 op;

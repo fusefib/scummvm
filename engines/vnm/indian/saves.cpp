@@ -174,13 +174,7 @@ bool Script::loadIndianSlot(uint32 number, bool loadAutosave, Engine *autosaver)
 	_keys.swap(slot.keys);
 	_events.swap(slot.timers);
 	_hotspots.clear();
-	_mouseEvents.clear();
-	_transitionEvents.clear();
-	_returns.clear();
-	_queuedInputCount = _removedInputCount = 0;
-	_selectedHotspot = _capturedHotspot = 0;
-	_leftDown = false;
-	_eventLockDepth = _delayUntil = 0;
+	discardExecutionContext();
 	_saveTag = slot.tag;
 	_saveSlotName = name;
 	if (!_scene.drawIndianRegion(0, 0, 640, 480, 10, 0))

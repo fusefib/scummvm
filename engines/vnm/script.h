@@ -363,6 +363,7 @@ private:
 	const uint _quizTimeoutPercent;
 
 	bool fail(State state, const char *message);
+	void discardExecutionContext();
 	bool handleIndianOpcode();
 	bool handleOrpheoOpcode();
 	bool declareOrpheoMenu(uint32 pc);
