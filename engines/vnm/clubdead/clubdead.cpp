@@ -62,6 +62,18 @@ bool ClubDeadEngine::drawRoom() {
 	return _screen.button(routes[1], kNone) && drawClock(root[5]);
 }
 
+bool ClubDeadEngine::playButtons(bool playing) {
+	return _screen.button(_player[11], kPlay, 0, playing) && _screen.button(_player[12], kPause);
+}
+
+bool ClubDeadEngine::transport() {
+	return _screen.still(_player[7], true) && _screen.still(_player[8], true) &&
+			_screen.button(_player[9], kClose) && _screen.button(_player[10], kRestart) &&
+			playButtons(true) && _screen.button(_player[13], kNone) &&
+			_screen.button(_player[14], kNone) && _screen.button(_player[15], kNone) &&
+			_screen.slider(0, _player[16]);
+}
+
 } // End of namespace ClubDead
 
 } // End of namespace VNM
