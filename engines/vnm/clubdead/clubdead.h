@@ -54,6 +54,7 @@ private:
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text);
 	bool drawClock(uint16 id);
 	bool elevator();
+	bool waitForLiftButton(uint16 id, uint &action);
 	bool pickFloor(const uint16 *lift, uint &action);
 
 	struct Frame {

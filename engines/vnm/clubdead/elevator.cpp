@@ -69,6 +69,37 @@ bool ClubDeadEngine::pickFloor(const uint16 *lift, uint &action) {
 	return true;
 }
 
+bool ClubDeadEngine::waitForLiftButton(uint16 id, uint &action) {
+	Common::Array<Frame> lamp;
+	Graphic images[5];
+	if (!readFrames(id, lamp) || lamp.size() != ARRAYSIZE(images))
+		return false;
+	for (uint i = 0; i < lamp.size(); ++i) {
+		if (!lamp[i].readImage(_art, images[i]))
+			return false;
+	}
+
+	uint index = 0;
+	uint32 next = getTotalPlayTime();
+	while (!shouldQuit()) {
+		if ((int32)(getTotalPlayTime() - next) >= 0) {
+			if (!lamp[index].draw(_screen.canvas(), images[index]))
+				return false;
+			next += lamp[index].ticks * 1000 / 60;
+			index = (index + 1) % lamp.size();
+		}
+		Common::Event event;
+		while (_eventMan->pollEvent(event)) {
+			action = _screen.input(event);
+			if (action)
+				return true;
+		}
+		_screen.present();
+		_system->delayMillis(5);
+	}
+	return true;
+}
+
 bool ClubDeadEngine::elevator() {
 	uint16 lift[32];
 	if (!readWords(_catalog, _nav[2], lift, ARRAYSIZE(lift)))
@@ -87,16 +118,8 @@ bool ClubDeadEngine::elevator() {
 				!animate(lift[26], !open, cabin.rawSurface()))
 			return false;
 		uint action = kNone;
-		while (!action && !shouldQuit()) {
-			Common::Event event;
-			while (_eventMan->pollEvent(event)) {
-				action = _screen.input(event);
-				if (action)
-					break;
-			}
-			_screen.present();
-			_system->delayMillis(10);
-		}
+		if (!waitForLiftButton(lift[24], action))
+			return false;
 		if (action == kDoor || shouldQuit())
 			return true;
 		if (open && !animate(lift[26], true, cabin.rawSurface()))
