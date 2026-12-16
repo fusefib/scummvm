@@ -1458,7 +1458,9 @@ bool Script::clearView() {
 		return fail(kInvalidData, _scene.getError().c_str());
 	if (!_animations.clear())
 		return fail(kInvalidData, _animations.getError().c_str());
-	_sound.stop(0);
+	// Indian carries its background music into the next view.
+	if (_game == kGameWiener)
+		_sound.stop(0);
 	// Closing records must not erase their already-presented pixels.
 	_scene.clear();
 	_clock.exclude(_closeStarted);

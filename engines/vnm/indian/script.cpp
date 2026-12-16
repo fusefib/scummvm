@@ -94,9 +94,23 @@ bool Script::handleIndianOpcode() {
 		}
 		break;
 	}
+	case kOpPlaySound0:
+	case kOpPlaySound0Alias: {
+		uint32 resource;
+		if (readValue(resource)) {
+			// Only 0xEE also interrupts the other background channel.
+			if (_opcode == kOpPlaySound0)
+				_sound.stop(1);
+			_sound.setVolume(0, 50);
+			if (!_sound.play(resource, 0))
+				fail(_sound.unsupported() ? kUnsupported : kInvalidData, _sound.getError().c_str());
+		}
+		break;
+	}
 	case kOpStopSound2:
+	case kOpStopSound0Alias:
 	case kOpStopSound0: {
-		// Indian stops channel pairs with 0x8D (2, 3) and 0xF2 (0, 1).
+		// Indian stops channel pairs with 0x8D (2, 3) and 0xF2/0xF4 (0, 1).
 		const uint channel = _opcode == kOpStopSound2 ? 2 : 0;
 		_sound.stop(channel);
 		_sound.stop(channel + 1);
