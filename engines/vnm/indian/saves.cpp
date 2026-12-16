@@ -20,9 +20,11 @@
  */
 
 #include "vnm/indian/saves.h"
-#include "vnm/program.h"
+#include "vnm/clock.h"
+#include "vnm/script.h"
 #include "common/config-manager.h"
 #include "common/file.h"
+#include "common/memstream.h"
 #include "common/ptr.h"
 #include "common/savefile.h"
 #include "common/system.h"
@@ -87,7 +89,7 @@ static bool copyFrom(Common::SeekableReadStream &in, Common::WriteStream &out, u
 }
 
 static uint32 writeContainer(Common::OutSaveFile &out, Common::SeekableReadStream *seed,
-		const Program &program, const Common::String &name, uint32 view, uint32 eventTime) {
+		uint32 signature, uint16 slot, Common::MemoryWriteStreamDynamic &record) {
 	// Commit the magic word last. A partial write must not look like an
 	// occupied slot just because its number and name made it to disk.
 	out.writeUint16BE(0);
@@ -95,47 +97,27 @@ static uint32 writeContainer(Common::OutSaveFile &out, Common::SeekableReadStrea
 		if (!copyFrom(*seed, out, 2))
 			return 0;
 	} else {
-		out.writeUint32BE(program.saveSignature());
+		out.writeUint32BE(signature);
 		out.writeUint32BE(0);
-		for (uint i = 1; i < kSlotCount; ++i) {
+		for (uint i = 0; i < kSlotCount; ++i) {
 			if (!out.seek((i + 1) * kSlotSize, SEEK_SET))
 				return 0;
 			out.writeUint16BE(0xffff);
 		}
 	}
 
-	if (!out.seek(kSlotSize, SEEK_SET))
+	if (!out.seek((slot + 1) * kSlotSize, SEEK_SET) ||
+			out.write(record.getData(), record.size()) != record.size())
 		return 0;
-	out.writeUint16BE(0);
-	char label[20] = {};
-	Common::strlcpy(label, name.c_str(), sizeof(label));
-	out.write(label, sizeof(label));
-	out.writeUint32BE(0); // Save tag at the agreement.
-	out.writeUint32BE(view);
-	out.writeUint32BE(eventTime);
-	const uint32 variableBytes = program.variableCount() * 4;
-	out.writeUint32BE(10 + variableBytes);
-	out.writeUint16BE(0); // Global hotspots
-	out.writeUint16BE(0); // Global key handlers
-	out.writeUint16BE(0); // Global timers
-	out.writeUint32BE(variableBytes);
-	// Windows dumps the live variable words directly from x86 memory.
-	for (uint i = 0; i < program.variableCount(); ++i) {
-		uint32 value = 0;
-		program.getVariable(i, value);
-		out.writeUint32LE(value);
-	}
 	if (out.err() || !out.flush() || !out.seek(0, SEEK_SET))
 		return 0;
 	out.writeUint16BE(kSaveMagic);
 	out.finalize();
 	// The native result counts the record starting just after the slot number.
-	return out.err() ? 0 : 46 + variableBytes;
+	return out.err() ? 0 : uint32(record.size()) - 2;
 }
 
-uint32 writeStartupSlot(const Program &program, const Common::String &name, uint32 view, uint32 eventTime) {
-	if (program.variableCount() > (kSlotSize - 48) / 4)
-		return 0;
+static uint32 storeSlot(uint16 slot, uint32 signature, Common::MemoryWriteStreamDynamic &record) {
 	// A target named "indian" would overwrite the installed Windows file
 	// if the user selected the game directory as the save directory.
 	const Common::Path savePath = ConfMan.getPath("savepath");
@@ -145,7 +127,7 @@ uint32 writeStartupSlot(const Program &program, const Common::String &name, uint
 	const Common::String filename = ConfMan.getActiveDomainName() + ".svg";
 	const Common::String backup = filename + ".bak";
 	bool fromTarget;
-	Common::ScopedPtr<Common::SeekableReadStream> seed(openContainer(saves, filename, program.saveSignature(), fromTarget));
+	Common::ScopedPtr<Common::SeekableReadStream> seed(openContainer(saves, filename, signature, fromTarget));
 	if (fromTarget) {
 		// SaveFileManager replaces a whole file. Keep the other occupied slots
 		// readable while rebuilding a target which already contains them.
@@ -163,13 +145,13 @@ uint32 writeStartupSlot(const Program &program, const Common::String &name, uint
 		seed.reset(saves.openForLoading(backup));
 		if (!seed)
 			return 0;
-	} else if (seed && !matchesProgram(*seed, program.saveSignature())) {
+	} else if (seed && !matchesProgram(*seed, signature)) {
 		seed.reset();
 	}
 	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename, false));
 	if (!out)
 		return 0;
-	const uint32 written = writeContainer(*out, seed.get(), program, name, view, eventTime);
+	const uint32 written = writeContainer(*out, seed.get(), signature, slot, record);
 	out.reset();
 	seed.reset();
 	if (!written)
@@ -180,5 +162,58 @@ uint32 writeStartupSlot(const Program &program, const Common::String &name, uint
 }
 
 } // End of namespace Indian
+
+uint32 Script::writeIndianSlot(uint32 slot) {
+	if (slot >= Indian::kSlotCount || _program.variableCount() > (Indian::kSlotSize - 48) / 4)
+		return 0;
+	// INDIAN.GNC registers its hotspots locally. On load each view rebuilds
+	// them, while global key handlers and timers survive the view change.
+	for (uint i = 0; i < _hotspots.size(); ++i) {
+		if (!_hotspots[i].owner)
+			return 0;
+	}
+	Common::Array<uint32> keys;
+	for (uint i = 0; i < _keys.size(); ++i) {
+		if (!_keys[i].owner)
+			keys.push_back(_keys[i].descriptor);
+	}
+	Common::Array<Event> timers;
+	for (uint i = 0; i < _events.size(); ++i) {
+		if (_events[i].kind == 1 && !_events[i].owner)
+			timers.push_back(_events[i]);
+	}
+	const uint32 variableBytes = _program.variableCount() * 4;
+	const uint64 payload = 10 + uint64(keys.size()) * 4 + uint64(timers.size()) * 10 + variableBytes;
+	if (payload > Indian::kSlotSize - 38)
+		return 0;
+
+	Common::MemoryWriteStreamDynamic record(DisposeAfterUse::YES);
+	record.writeUint16BE(slot);
+	char label[20] = {};
+	Common::strlcpy(label, _saveSlotName.c_str(), sizeof(label));
+	record.write(label, sizeof(label));
+	record.writeUint32BE(_indianSaveTag);
+	record.writeUint32BE(_viewPC);
+	record.writeUint32BE(_clock.eventTime());
+	record.writeUint32BE(uint32(payload));
+	record.writeUint16BE(0); // Global hotspots
+	record.writeUint16BE(keys.size());
+	for (uint i = 0; i < keys.size(); ++i)
+		record.writeUint32BE(keys[i]);
+	record.writeUint16BE(timers.size());
+	for (uint i = 0; i < timers.size(); ++i) {
+		record.writeUint16BE(timers[i].priority);
+		record.writeUint32BE(timers[i].handler);
+		record.writeUint32BE(timers[i].time);
+	}
+	record.writeUint32BE(variableBytes);
+	// Windows writes the live variable words directly from x86 memory.
+	for (uint i = 0; i < _program.variableCount(); ++i) {
+		uint32 value = 0;
+		_program.getVariable(i, value);
+		record.writeUint32LE(value);
+	}
+	return Indian::storeSlot(slot, _program.saveSignature(), record);
+}
 
 } // End of namespace VNM

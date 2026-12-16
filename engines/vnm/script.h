@@ -124,6 +124,7 @@ private:
 		kOpEmptyArray = 0xb2,
 		kOpRemoveKey = 0xb4,
 		kOpRemoveAllKeys = 0xb5,
+		kOpSetSaveTag = 0xba,
 		kOpSetInputFlag0 = 0xbb,
 		kOpSetInputFlag1 = 0xbc,
 		kOpSetInputFlag2 = 0xbd,
@@ -185,6 +186,7 @@ private:
 	Wiener::Text &_text;
 	uint32 _lastResult;
 	Common::String _saveSlotName;
+	uint32 _indianSaveTag;
 	Common::String _previousSlotName;
 	Common::Point _slotNamePos;
 	int _slotCaret;
@@ -288,6 +290,7 @@ private:
 	bool handleIndianOpcode();
 	bool openIndianMovie(uint32 address, bool afterSetup);
 	bool waitingForIndianSound(bool interrupted);
+	uint32 writeIndianSlot(uint32 slot);
 	void drawSlotName(int16 x, int16 y, bool editing);
 	void startSlotName(int16 x, int16 y);
 	void editSlotName(byte key);

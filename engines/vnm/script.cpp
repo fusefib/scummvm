@@ -32,7 +32,8 @@ namespace VNM {
 Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
 		Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent)
 	: _game(game), _program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
-	_animations(animations), _text(text), _lastResult(0), _slotCaret(-1), _slotEditStarted(0), _pc(0), _instruction(0),
+	_animations(animations), _text(text), _lastResult(0), _indianSaveTag(0), _slotCaret(-1), _slotEditStarted(0),
+	_pc(0), _instruction(0),
 	_opcode(0), _state(kRunning),
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
 	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
@@ -274,6 +275,10 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 		return !count || _program.getVariable(item.value + 3 + cursor, value);
 	}
 	case kItemSystem:
+		if (_game == kGameIndian && item.value == 0xb9) {
+			value = _indianSaveTag;
+			return true;
+		}
 		if (_game == kGameIndian && (item.value == 0xc3 || item.value == 0xc4)) {
 			value = _sound.indianVolume();
 			return true;

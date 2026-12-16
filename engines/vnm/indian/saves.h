@@ -26,12 +26,9 @@
 
 namespace VNM {
 
-class Program;
-
 namespace Indian {
 
 bool readSaveSlot(uint16 slot, uint32 programSignature, Common::String &name);
-uint32 writeStartupSlot(const Program &program, const Common::String &name, uint32 view, uint32 eventTime);
 
 } // End of namespace Indian
 
