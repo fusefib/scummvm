@@ -126,6 +126,18 @@ bool ClubDeadEngine::elevator() {
 	const Common::Rect clockRect(104, 84);
 	Graphics::ManagedSurface blank;
 	blank.copyFrom(_screen.canvas().getSubArea(clockRect));
+	// The night encounter plays inside the lift, before Sam can
+	// choose a floor. Its jump to morning can light new buttons.
+	if (_scenario.clip >= 0) {
+		uint action = kNone;
+		if (!drawTools(kNone, true) ||
+				!playFilm(_screen, readPath(_scenes, _scenario.clip), kConversation, action))
+			return false;
+		_scenario.clip = -1;
+		_screen.clear();
+		if (!_screen.still(lift[3]))
+			return false;
+	}
 	if (!drawTools())
 		return false;
 	Graphics::ManagedSurface cabin;

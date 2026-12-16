@@ -100,15 +100,15 @@ bool ClubDeadEngine::playAmbience(const uint16 *sounds) {
 			playSound(sounds[_rng.getRandomNumberRng(1, sounds[0])], &_ambience);
 }
 
-bool ClubDeadEngine::drawTools(uint tool) {
+bool ClubDeadEngine::drawTools(uint tool, bool locked) {
 	const Action actions[] = {kNone, kJournal, kMail, kNone, kNone, kBag, kChips};
 	for (uint i = 0; i < ARRAYSIZE(actions); ++i) {
-		const bool dim = (actions[i] == kJournal && !_scenario.hintsEnabled) ||
+		const bool dim = locked || (actions[i] == kJournal && !_scenario.hintsEnabled) ||
 				(actions[i] == kMail && _scenario.messages.empty()) || (tool && tool == actions[i]);
 		if (!_screen.button(_tools[10 + i], tool ? kNone : actions[i], 0, dim))
 			return false;
 	}
-	return drawClock(_root[5], !tool && _scenario.clip < 0);
+	return drawClock(_root[5], !locked && !tool && _scenario.clip < 0);
 }
 
 static uint elapsedMinutes(uint hhmm) {

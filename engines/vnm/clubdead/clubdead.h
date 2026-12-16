@@ -56,7 +56,7 @@ private:
 	bool playSound(uint16 id, Audio::SoundHandle *handle, Audio::Mixer::SoundType type = Audio::Mixer::kSFXSoundType);
 	bool playAmbience(const uint16 *sounds);
 	bool drawRoom(uint tool = kNone);
-	bool drawTools(uint tool = kNone);
+	bool drawTools(uint tool = kNone, bool locked = false);
 	bool openPanel(uint16 animation, uint16 still);
 	bool inventory();
 	bool mail(Audio::SoundHandle &voice);
