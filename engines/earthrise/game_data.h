@@ -22,6 +22,7 @@
 #ifndef EARTHRISE_GAME_DATA_H
 #define EARTHRISE_GAME_DATA_H
 
+#include "common/array.h"
 #include "common/scummsys.h"
 #include "common/str.h"
 
@@ -31,6 +32,16 @@ namespace Earthrise {
 // selects data locations, not graphics support or gameplay behavior.
 enum GameDataProfile {
 	kGameDataDosEnglish
+};
+
+// Shared resident identities precede overlay-owned identities in native module
+// and numeric room order. These keys are independent of text bytes/lengths.
+enum GameTextId {
+	kTextInvalid = -1, // Unselected cells in conditional text tables.
+
+#define GAME_TEXT(id, module, offset, exactLength) id,
+#include "earthrise/game_text_entries.inc"
+#undef GAME_TEXT
 };
 
 // Resident archive/image classifiers for the reference DOS data. Room numbers
@@ -50,6 +61,21 @@ Common::String resourceNameForRoom(uint16 room, const HallwayOverlayContract *&h
 
 // Resource prefix followed by an unpadded decimal frame index.
 Common::String numberedResourceName(const char *prefix, uint16 index);
+
+class GameTextCatalog {
+public:
+	bool load(GameDataProfile profile);
+
+	// Bad records fail when reached. An exact-length mismatch leaves the
+	// decoded bytes available, as in the original text reader.
+	bool read(GameTextId id, Common::Array<byte> &text) const;
+	bool read(GameTextId id, Common::String &text) const;
+
+private:
+	bool findRecord(GameTextId id, const byte *&record) const;
+	Common::Array<byte> _records;
+	Common::Array<uint32> _offsets;
+};
 
 } // End of namespace Earthrise
 
