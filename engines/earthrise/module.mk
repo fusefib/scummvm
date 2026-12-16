@@ -1,6 +1,8 @@
 MODULE := engines/earthrise
 
 MODULE_OBJS := \
+	game_data.o \
+	graphics_profile.o \
 	metaengine.o
 
 # This module can be built as a plugin
