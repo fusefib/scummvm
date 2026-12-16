@@ -119,6 +119,15 @@ void Screen::setPalette(const Graphic &graphic) {
 	}
 }
 
+bool Screen::palette(uint16 id) {
+	Common::ScopedPtr<Common::SeekableReadStream> in(_art.readResource(id));
+	Graphic colors = {};
+	if (!in || colors.readPalette(*in) || in->pos() != in->size())
+		return false;
+	setPalette(colors);
+	return true;
+}
+
 bool Screen::still(uint16 id, bool keyed) {
 	// Club Dead's overlays carry two extra words, including the
 	// packet flag. The PDA has a packet frame and raw pages.
@@ -127,13 +136,8 @@ bool Screen::still(uint16 id, bool keyed) {
 	if (!readWords(_catalog, id, words, keyed ? 9 : 7) || words[1] != 1 ||
 			!load(image, words[3], words[4], words[5], keyed && words[8]))
 		return false;
-	if (words[2]) {
-		Common::ScopedPtr<Common::SeekableReadStream> in(_art.readResource(words[2]));
-		memset(image.bitmap.paletteWrites, 0, sizeof(image.bitmap.paletteWrites));
-		if (!in || image.bitmap.readPalette(*in) || in->pos() != in->size())
-			return false;
-		setPalette(image.bitmap);
-	}
+	if (words[2] && !palette(words[2]))
+		return false;
 	draw(image, keyed);
 	return true;
 }

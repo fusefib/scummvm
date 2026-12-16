@@ -79,6 +79,7 @@ bool ClubDeadEngine::readRoom() {
 			_scenes.open(SearchMan.createReadStreamForMember(readPath(_catalog, 4))) &&
 			readWords(_catalog, 6, _root, ARRAYSIZE(_root)) &&
 			readWords(_catalog, _root[2], _nav, ARRAYSIZE(_nav)) &&
+			readWords(_catalog, _root[3], _tools, ARRAYSIZE(_tools)) &&
 			readWords(_catalog, _nav[3], _room, ARRAYSIZE(_room)) &&
 			_sounds.open(SearchMan.createReadStreamForMember(readPath(_catalog, _room[2])));
 }
@@ -99,12 +100,11 @@ bool ClubDeadEngine::playAmbience(const uint16 *sounds) {
 			playSound(sounds[_rng.getRandomNumberRng(1, sounds[0])], &_ambience);
 }
 
-bool ClubDeadEngine::drawTools() {
-	uint16 tools[17];
-	if (!readWords(_catalog, _root[3], tools, ARRAYSIZE(tools)))
-		return false;
-	for (int i = 0; i < 7; ++i) {
-		if (!_screen.button(tools[10 + i], kNone, 0, i == 1 && !_scenario.hintsEnabled))
+bool ClubDeadEngine::drawTools(uint tool) {
+	const Action actions[] = {kNone, kNone, kNone, kNone, kNone, kBag, kNone};
+	for (uint i = 0; i < ARRAYSIZE(actions); ++i) {
+		const bool dim = (i == 1 && !_scenario.hintsEnabled) || (tool && tool == actions[i]);
+		if (!_screen.button(_tools[10 + i], tool ? kNone : actions[i], 0, dim))
 			return false;
 	}
 	return drawClock(_root[5]);
@@ -139,7 +139,7 @@ static bool selectRoom(Common::SeekableReadStream &in, uint32 elapsed, uint16 &s
 	return false;
 }
 
-bool ClubDeadEngine::drawRoom() {
+bool ClubDeadEngine::drawRoom(uint tool) {
 	uint16 locations[42];
 	uint16 descriptor, still, exits;
 	if (!readWords(_catalog, _room[3], locations, ARRAYSIZE(locations)) ||
@@ -167,11 +167,11 @@ bool ClubDeadEngine::drawRoom() {
 			return false;
 		// Floor access controls the lift panel. Even after the last
 		// deadline Sam can still leave the room and enter the lift.
-		const uint action = kRoute + destination;
+		const uint action = !tool ? kRoute + destination : kNone;
 		if (!_screen.button(control, action))
 			return false;
 	}
-	return !routes->err() && !routes->eos() && drawTools();
+	return !routes->err() && !routes->eos() && drawTools(tool);
 }
 
 bool ClubDeadEngine::playButtons(bool playing) {
@@ -262,7 +262,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool tit
 				if (action != kNone)
 					break;
 			}
-			if (action == kClose || action >= kRoute)
+			if (action == kClose || action >= kBag)
 				break;
 			if (action == kRestart || (ended && action == kPlay)) {
 				restart = true;
@@ -372,7 +372,10 @@ Common::Error ClubDeadEngine::run() {
 			}
 			_mixer->stopHandle(_ambience);
 		}
-		if (action >= kRoute) {
+		if (action == kBag) {
+			if (!drawRoom(action) || !inventory())
+				return Common::kReadingFailed;
+		} else if (action >= kRoute) {
 			if (!playSound(_room[6], nullptr))
 				return Common::kReadingFailed;
 			const uint16 destination = action - kRoute;

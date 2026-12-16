@@ -43,6 +43,7 @@ public:
 	Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, DisplayMode mode);
 
 	void clear();
+	bool palette(uint16 id);
 	bool still(uint16 id, bool keyed = false);
 	Graphics::Surface &canvas() {
 		_dirty = true;

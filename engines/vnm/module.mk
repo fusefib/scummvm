@@ -6,6 +6,7 @@ MODULE_OBJS := \
 	clubdead/clubdead.o \
 	clubdead/elevator.o \
 	clubdead/font.o \
+	clubdead/panels.o \
 	clubdead/scenario.o \
 	clubdead/scn.o \
 	dracula/dracula.o \

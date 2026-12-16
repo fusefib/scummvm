@@ -1,0 +1,126 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "vnm/clubdead/clubdead.h"
+#include "common/events.h"
+#include "common/stream.h"
+#include "common/system.h"
+
+namespace VNM {
+
+namespace ClubDead {
+
+bool ClubDeadEngine::openPanel(uint16 animation, uint16 still) {
+	Graphics::ManagedSurface background;
+	background.copyFrom(_screen.canvas());
+	uint16 palette;
+	if (!readWords(_art, animation, &palette, 1) || !_screen.palette(palette) ||
+			!animate(animation, false, 0, background.rawSurface()))
+		return false;
+	_screen.canvas().copyRectToSurface(background.rawSurface(), 0, 0, Common::Rect(background.w, background.h));
+	return _screen.still(still, true);
+}
+
+bool ClubDeadEngine::inventory() {
+	uint16 bag[19], icons[5], clock[4];
+	if (!readWords(_catalog, _tools[8], bag, ARRAYSIZE(bag)) ||
+			!readWords(_catalog, bag[12], icons, ARRAYSIZE(icons)) ||
+			!readWords(_catalog, _root[5], clock, ARRAYSIZE(clock)) ||
+			!openPanel(bag[17], bag[4]) || !_screen.button(bag[5], kClose) ||
+			!_screen.button(bag[6], kNone) || !_screen.button(bag[7], kNone) ||
+			!_screen.button(bag[8], kNone) || !_screen.button(bag[14], kNone))
+		return false;
+
+	// The panel shows 28 of the 30 ordinary slots, plus Ready, In and Out.
+	uint16 slots[1 + 31 * 5];
+	if (!readWords(_catalog, icons[4], slots, ARRAYSIZE(slots)) || slots[0] != 31)
+		return false;
+	uint next = 0;
+	for (uint i = 0; i < slots[0]; ++i) {
+		const uint16 *cell = slots + 1 + i * 5;
+		uint16 item;
+		switch (cell[0]) {
+		case 0:
+			item = _scenario.readyItem;
+			break;
+		case 1:
+			item = _scenario.inItem;
+			break;
+		case 2:
+			item = _scenario.outItem;
+			break;
+		case 3:
+			if (next >= ARRAYSIZE(_scenario.items))
+				return false;
+			item = _scenario.items[next++];
+			break;
+		default:
+			return false;
+		}
+		if (item) {
+			Common::ScopedPtr<Common::SeekableReadStream> data(_art.readResource(icons[3] + item));
+			Graphic image;
+			Graphics::Surface &dst = _screen.canvas();
+			if (!data || image.readRaster(*data, false) || cell[1] + image.width > dst.w ||
+					cell[2] + image.height > dst.h)
+				return false;
+			dst.copyRectToSurfaceWithKey(image.pixels.data(), image.width, cell[1], cell[2],
+					image.width, image.height, 1);
+		}
+	}
+
+	Common::Array<Frame> clamp, lamp;
+	Graphic image;
+	if (!readFrames(bag[9], clamp))
+		return false;
+	const Frame &jaw = _scenario.readyItem ? clamp.back() : clamp.front();
+	if (!jaw.readImage(_art, image) || !jaw.draw(_screen.canvas(), image))
+		return false;
+	if (!_screen.button(clock[3], kNone) || (_scenario.inItem && !readFrames(bag[11], lamp)))
+		return false;
+
+	uint index = 0;
+	uint32 start = getTotalPlayTime();
+	while (!shouldQuit()) {
+		if (!lamp.empty() && (int32)(getTotalPlayTime() - start) >= 0) {
+			const Frame &frame = lamp[index];
+			if (!frame.readImage(_art, image) || !frame.draw(_screen.canvas(), image))
+				return false;
+			start += frame.ticks * 1000 / 60;
+			index = (index + 1) % lamp.size();
+			// The spinner overlaps the top of the In arrows.
+			if (!_screen.button(clock[3], kNone))
+				return false;
+		}
+		Common::Event event;
+		while (_eventMan->pollEvent(event)) {
+			if (_screen.input(event) == kClose)
+				return true;
+		}
+		_screen.present();
+		_system->delayMillis(10);
+	}
+	return true;
+}
+
+} // End of namespace ClubDead
+
+} // End of namespace VNM
