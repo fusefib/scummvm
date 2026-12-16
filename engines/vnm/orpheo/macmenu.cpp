@@ -45,11 +45,11 @@ struct MacMenuState {
 	Common::Queue<Common::Event> input;
 	uint32 started;
 	int selection;
-	bool updating, tracking, about;
+	bool updating, tracking, about, saveAllowed;
 
 	MacMenuState() : wm(Graphics::kWMModeNoDesktop | Graphics::kWMModeAutohideMenu |
 			Graphics::kWMNoScummVMWallpaper | Graphics::kWMModeNoCursorOverride),
-			started(0), selection(0), updating(false), tracking(false), about(false) {
+			started(0), selection(0), updating(false), tracking(false), about(false), saveAllowed(true) {
 		screen.create(640, 480, Graphics::PixelFormat::createFormatCLUT8());
 		wm.setScreen(&screen);
 		Graphics::MacMenu *menu = wm.addMenu();
@@ -153,6 +153,8 @@ bool Script::declareOrpheoMenu(uint32 pc) {
 			label.erase(label.size() - 2);
 		}
 		label.trim();
+		if (shortcut == 'S' && !_orpheoMenu->saveAllowed)
+			enabled = 0;
 		menu->addMenuItem(parent->submenu, label, handler, 0, shortcut, enabled != 0);
 	}
 	return fail(kInvalidData, "Truncated Mac menu items");
@@ -251,6 +253,11 @@ bool Script::handleOrpheoMenuEvent(const Common::Event &input) {
 	// any drag and release already waiting for that menu.
 	state.openingEvent = input;
 	state.started = _clock.ticks();
+	// The retail Mac menu permits Save during view entry, but named packets
+	// resume at its start and corrupt handoffs such as the red-door transfer.
+	uint32 pc = _pc;
+	uint16 opcode;
+	state.saveAllowed = _program.readUint16(pc, opcode) && opcode == kOpWait;
 	if (_orpheoMenuUpdate) {
 		if (pushReturn(_pc, kMacMenuUpdate) && jump(_orpheoMenuUpdate)) {
 			++_eventLockDepth;
