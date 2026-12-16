@@ -88,14 +88,16 @@ bool ClubDeadEngine::newGame() {
 }
 
 bool ClubDeadEngine::readRoom() {
+	uint16 root[6];
 	return newGame() && _catalog.open(SearchMan.createReadStreamForMember("RESOURCE.DTA")) &&
 			_art.open(SearchMan.createReadStreamForMember(readPath(_catalog, 0))) &&
 			_scenes.open(SearchMan.createReadStreamForMember(readPath(_catalog, 4))) &&
-			readWords(_catalog, 6, _root, ARRAYSIZE(_root)) &&
-			readWords(_catalog, _root[2], _nav, ARRAYSIZE(_nav)) &&
-			readWords(_catalog, _root[3], _tools, ARRAYSIZE(_tools)) &&
-			readWords(_catalog, _root[5], _clock, ARRAYSIZE(_clock)) &&
+			readWords(_catalog, 6, root, ARRAYSIZE(root)) &&
+			readWords(_catalog, root[2], _nav, ARRAYSIZE(_nav)) &&
+			readWords(_catalog, root[3], _tools, ARRAYSIZE(_tools)) &&
+			readWords(_catalog, root[5], _clock, ARRAYSIZE(_clock)) &&
 			readWords(_catalog, _nav[3], _room, ARRAYSIZE(_room)) &&
+			readWords(_catalog, _room[4], _player, ARRAYSIZE(_player)) &&
 			_sounds.open(SearchMan.createReadStreamForMember(readPath(_catalog, _room[2])));
 }
 
@@ -195,7 +197,7 @@ bool ClubDeadEngine::roomResources(const Scenario &state, uint16 &still, uint16 
 
 bool ClubDeadEngine::drawRoom(uint tool) {
 	uint16 still, exits;
-	if (!roomResources(_scenario, still, exits) || !readWords(_catalog, _room[4], _player, ARRAYSIZE(_player)))
+	if (!roomResources(_scenario, still, exits))
 		return false;
 	_screen.clear();
 	if (!_screen.still(still))
