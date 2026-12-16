@@ -22,6 +22,7 @@
 #include "vnm/vnm.h"
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
+#include "vnm/orpheo/resource.h"
 #include "vnm/orpheo/sound.h"
 #include "vnm/program.h"
 #include "vnm/resource.h"
@@ -110,6 +111,9 @@ Common::Error VNMEngine::run() {
 
 	Program program;
 	if (orpheo) {
+		const char *missing = Orpheo::findMissingFile(_platform == Common::kPlatformMacintosh);
+		if (missing)
+			return Common::Error(Common::kNoGameDataFoundError, Common::String::format("%s is required", missing));
 		if (!program.load(data))
 			return Common::Error(Common::kReadingFailed, program.getError());
 	} else {
