@@ -1494,6 +1494,14 @@ Script::State Script::step() {
 	case kOpWait:
 		_pc = _instruction;
 		break;
+	case kOpSuspendEvents:
+		++_eventLockDepth;
+		break;
+	case kOpResumeEvents:
+		// A callback can release its own lock to allow further input.
+		if (_eventLockDepth)
+			--_eventLockDepth;
+		break;
 	case kOpQuit:
 		_keys.clear();
 		_hotspots.clear();

@@ -229,14 +229,6 @@ bool Script::handleIndianOpcode() {
 			_delayUntil = _clock.ticks() + milliseconds / 17;
 		break;
 	}
-	case kOpSuspendEvents:
-		++_eventLockDepth;
-		break;
-	case kOpResumeEvents:
-		// A room callback can release its own lock to allow further input.
-		if (_eventLockDepth)
-			--_eventLockDepth;
-		break;
 	case kOpSetCursor:
 		if (readValue(address)) {
 			_outsideCursor = uint16(address);
