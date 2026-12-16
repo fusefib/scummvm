@@ -1293,6 +1293,9 @@ void Script::handleEvent(const Common::Event &input) {
 	uint32 key = 0;
 	if (input.type == Common::EVENT_KEYDOWN || input.type == Common::EVENT_KEYUP) {
 		key = encodeKey(input);
+		if (_game == kGameWiener && _text.active() &&
+				(input.kbd.flags & (Common::KBD_CTRL | Common::KBD_ALT | Common::KBD_META)))
+			return;
 		// Orpheo handles typed codes in its script and uses input flag 2
 		// to remember the last ending for its clickable clue.
 		if (key && (_game == kGameWiener || _game == kGameIndian))
