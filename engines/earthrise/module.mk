@@ -4,6 +4,7 @@ MODULE_OBJS := \
 	audio.o \
 	audio_queue.o \
 	audio_stream.o \
+	bee.o \
 	copy_protection.o \
 	earthrise.o \
 	figures.o \
@@ -53,6 +54,11 @@ MODULE_OBJS := \
 	rooms/vol4a_greenhouse.o \
 	rooms/vol4a_karik.o \
 	rooms/vol4a_spider.o \
+	rooms/vol4b_laboratory.o \
+	rooms/vol4b_operations_access.o \
+	rooms/vol4c_torch_cabinet.o \
+	rooms/vol4c_zeld.o \
+	rooms/vol4c_zeld_bee.o \
 	rooms/vol5a_bedrooms.o \
 	rooms/vol5a_residence_passages.o \
 	rooms/vol5b_kitchen.o \

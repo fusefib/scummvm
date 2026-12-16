@@ -105,6 +105,9 @@ private:
 	bool faceKarik(bool shooting);
 	bool shootKarik();
 	bool karikAttack();
+	bool prepareTorchRoom(uint16 from);
+	bool drawTorchRoomEntry();
+	bool torchRoomCommand(const ParsedCommand &parsed);
 	void advanceAirlockStars();
 	bool prepareAirlock(uint16 from);
 	bool drawAirlockEntry(byte code);
@@ -170,10 +173,15 @@ private:
 	bool commonCommand(const ParsedCommand &parsed);
 	bool fallbackReply(const ParsedCommand &parsed);
 	bool selectVolume();
+	class BeeFlight;
 	bool prepareSpiderRoom(uint16 from);
 	bool updateSpider();
 	bool moveSpiderRoom();
 	bool spiderAttack();
+	bool prepareZeldRoom(uint16 from);
+	bool drawZeldRoomEntry();
+	bool updateZeldRoom();
+	bool moveZeldRoom();
 	bool prepareShaftControl(uint16 from);
 	bool drawShaftControlEntry(byte code);
 	bool moveShaftControl();
@@ -191,7 +199,14 @@ private:
 	bool moveMagnetRoom();
 	bool magnetRoomCommand(const ParsedCommand &parsed);
 	bool magnetCommand(const ParsedCommand &parsed, bool &handled);
+	bool prepareOperationsAccess(uint16 from);
+	bool moveOperationsAccess();
 	bool operateTopDoor(int xPacked, int y, bool opening, bool timed);
+	bool operateArchiveDoor(bool opening);
+	bool zeldCommand(const ParsedCommand &parsed);
+	bool releaseBee();
+	bool zeldAttack();
+	bool showZeldFace(const IconData faces[], byte &step, bool final);
 	bool prepareKitchen(uint16 from);
 	bool moveKitchen();
 	bool kitchenCommand(const ParsedCommand &parsed);
@@ -200,6 +215,16 @@ private:
 	bool moveGreenhouse();
 	bool greenhouseCommand(const ParsedCommand &parsed);
 	bool gardenDoorCommand(const ParsedCommand &parsed);
+	enum {
+		kLabCabinetFrames = 6, kLabEmptyCabinetBank = kLabCabinetFrames,
+		kLabFullCabinetOpen = kLabCabinetFrames - 1,
+		kLabEmptyCabinetOpen = kLabEmptyCabinetBank + kLabCabinetFrames - 1
+	};
+	bool prepareLaboratory(uint16 from);
+	bool moveLaboratory();
+	bool finishLaboratoryMove();
+	bool laboratoryCommand(ParsedCommand &parsed);
+	bool runLabCabinet(bool open);
 	bool waitOverRoomWork(int row, bool accent, SoundCueCode cue = kSoundCueNone);
 	enum LaserTarget { kGlass, kDoorLock, kForcefieldPanel };
 	bool fireSecurityLaser(LaserTarget target);
@@ -355,6 +380,8 @@ private:
 	bool outOfOxygen();
 	bool batteryWarning(bool lamp);
 	bool showEquipmentWarning(int row);
+	bool updateBee(bool pressurized);
+	bool beeCommand(const ParsedCommand &parsed, bool &handled);
 	bool examineInventory(const ParsedCommand &parsed, bool &handled);
 	bool examineGlasses();
 	bool showCarriedItem(GameTextId figureNameId, GameTextId first, uint count, int row, bool textFirst = false);
@@ -392,6 +419,8 @@ private:
 	byte _consoleTopPulse;
 	byte _consoleBodyPulse;
 	byte _forcefieldPulse;
+	uint16 _zeldX, _zeldY;
+	byte _zeldPulse;
 	byte _doorCode;
 	BottleAction _bottle;
 	bool _ready;
