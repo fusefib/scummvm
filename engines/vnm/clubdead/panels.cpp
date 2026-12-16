@@ -258,55 +258,60 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice) {
 	uint16 panel[14], sounds[3];
 	if (!readWords(_catalog, _tools[9], panel, ARRAYSIZE(panel)) ||
 			!readWords(_catalog, panel[13], sounds, ARRAYSIZE(sounds)) || sounds[0] != 2 ||
-			!openPanel(panel[12], panel[3]) || !_screen.button(panel[4], kClose) ||
-			!_screen.button(panel[5], kHelp) || !_screen.button(panel[6], kPlay))
+			!openPanel(panel[12], panel[3]))
 		return false;
 
 	const uint first = kPlay + 1;
-	for (uint i = 0; i < _scenario.chips.size(); ++i) {
-		const uint16 id = _scenario.chips[i];
-		if (!_screen.button(panel[8] + id, first + id))
-			return false;
-	}
-
-	bool selected[5] = {};
-	bool playing = false;
+	uint selected = 0;
+	uint queued = 0;
+	bool redraw = true;
 	while (!shouldQuit()) {
+		if (redraw) {
+			if (!_screen.button(panel[4], kClose) || !_screen.button(panel[5], kHelp) ||
+					!_screen.button(panel[6], kPlay))
+				return false;
+			for (uint i = 0; i < _scenario.chips.size(); ++i) {
+				const uint16 id = _scenario.chips[i];
+				if (!_screen.button(panel[8] + id, first + id) ||
+						((selected & (1U << id)) && !_screen.still(panel[7] + id, true)))
+					return false;
+			}
+			redraw = false;
+		}
+
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
 			const uint action = _screen.input(event);
 			if (action == kClose)
 				return playSound(sounds[2], nullptr);
 			if (action == kHelp) {
-				playing = false;
+				queued = 0;
 				_mixer->stopHandle(voice);
 				if (!playSound(panel[10], &voice, Audio::Mixer::kSpeechSoundType))
 					return false;
-			}
-			if (action == kPlay)
-				playing = true;
-			if (action >= first) {
-				if (!playSound(sounds[1], nullptr))
+			} else if (action == kPlay) {
+				// Play takes a copy. Listening never clears a socket's lamp.
+				_mixer->stopHandle(voice);
+				queued = selected;
+			} else if (action >= first) {
+				if (!playSound(sounds[1], nullptr) || !_screen.still(panel[3], true))
 					return false;
-				selected[action - first] = !selected[action - first];
-				_screen.toggleButton(action);
+				selected ^= 1U << (action - first);
+				redraw = true;
+				break;
 			}
 		}
 
-		// Play checked sockets from left to right. Listening to a chip
-		// clears its selection but leaves it in the machine.
-		if (playing && !_mixer->isSoundHandleActive(voice)) {
-			playing = false;
-			for (uint i = 0; i < ARRAYSIZE(selected); ++i) {
-				if (!selected[i])
-					continue;
-				selected[i] = false;
-				_screen.toggleButton(first + i);
-				if (!playSound(panel[9] + i, &voice, Audio::Mixer::kSpeechSoundType))
-					return false;
-				playing = true;
-				break;
-			}
+		if (redraw)
+			continue;
+
+		if (queued && !_mixer->isSoundHandleActive(voice)) {
+			uint id = 0;
+			while (!(queued & (1U << id)))
+				++id;
+			queued &= ~(1U << id);
+			if (!playSound(panel[9] + id, &voice, Audio::Mixer::kSpeechSoundType))
+				return false;
 		}
 		_screen.present();
 		_system->delayMillis(10);

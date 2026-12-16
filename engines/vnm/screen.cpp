@@ -207,17 +207,6 @@ bool Screen::button(uint16 id, uint action, uint variant, bool disabled) {
 	return true;
 }
 
-void Screen::toggleButton(uint action) {
-	for (uint i = 0; i < _buttons.size(); ++i) {
-		Button &button = _buttons[i];
-		if (button.action == action && !button.down.bitmap.pixels.empty()) {
-			SWAP(button.up, button.down);
-			drawButton(button.up);
-			return;
-		}
-	}
-}
-
 uint Screen::buttonAt(const Common::Point &pos) const {
 	for (uint i = 0; i < _buttons.size(); ++i) {
 		if (_buttons[i].enabled && _buttons[i].up.hit(pos))
