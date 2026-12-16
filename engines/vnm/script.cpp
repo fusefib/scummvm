@@ -37,7 +37,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	: _game(game), _platform(platform), _soundEvents(soundEvents), _orpheoDemoFlag(game == kGameOrpheo &&
 			platform == Common::kPlatformMacintosh && SearchMan.hasFile("demo")),
 	_program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
-	_animations(animations), _text(text), _lastResult(0), _indianSaveTag(0), _slotCaret(-1), _slotEditStarted(0),
+	_animations(animations), _text(text), _lastResult(0), _saveTag(0), _slotCaret(-1), _slotEditStarted(0),
 	_pc(0), _instruction(0),
 	_opcode(0), _state(kRunning),
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
@@ -297,8 +297,8 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 			value = _orpheoDemoFlag;
 			return true;
 		}
-		if (_game == kGameIndian && item.value == 0xb9) {
-			value = _indianSaveTag;
+		if ((_game == kGameIndian || _game == kGameOrpheo) && item.value == 0xb9) {
+			value = _saveTag;
 			return true;
 		}
 		if (_game == kGameIndian && (item.value == 0xc3 || item.value == 0xc4)) {

@@ -42,6 +42,7 @@ class Sound;
 namespace Orpheo {
 
 class Song;
+struct SoundState;
 
 struct SampleZone {
 	byte lastNote;
@@ -64,14 +65,18 @@ public:
 	~SoundEvents();
 	bool play(uint16 event);
 	void update();
+	Common::SharedPtr<const SoundState> checkpoint() const { return _checkpoint; }
+	void restoreCheckpoint(const Common::SharedPtr<const SoundState> &state);
 
 private:
+	friend struct SoundState;
 	struct Level {
 		uint from, to;
 		uint32 start, duration;
 		Level() : from(0), to(0), start(0), duration(0) {}
 		uint at(uint32 now) const;
 		void set(uint volume, uint seconds, uint32 now);
+		Level forCheckpoint(uint32 now) const;
 	};
 	struct Effect {
 		Common::Path path;
@@ -95,6 +100,7 @@ private:
 	Instrument _instruments[16];
 	Common::ScopedPtr<MidiDriver> _midi;
 	Common::HashMap<uint16, bool> _enabled;
+	Common::SharedPtr<const SoundState> _checkpoint;
 	Common::Array<byte> _playlist;
 	uint _nextSong;
 	int _segueIndex;
@@ -111,6 +117,8 @@ private:
 	void pause(bool paused);
 	uint32 soundTime() const;
 	bool startSong(uint slot);
+	bool startEffect(uint slot);
+	bool playCue(uint16 event);
 	enum EventResult { kEventError, kEventEnd, kNextHeader };
 	EventResult readEvent(Common::SeekableReadStream &code);
 	Common::Path readPath(Common::SeekableReadStream &code) const;

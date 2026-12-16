@@ -39,6 +39,7 @@ class Sound;
 
 namespace Orpheo {
 class SoundEvents;
+struct SoundState;
 }
 
 namespace Wiener {
@@ -198,7 +199,6 @@ private:
 	const Common::Platform _platform;
 	Orpheo::SoundEvents *_soundEvents;
 	uint32 _orpheoDemoFlag;
-	Common::HashMap<uint16, uint32> _orpheoPackets;
 	Program &_program;
 	ResourceFile &_resources;
 	Clock &_clock;
@@ -208,7 +208,7 @@ private:
 	Wiener::Text &_text;
 	uint32 _lastResult;
 	Common::String _saveSlotName;
-	uint32 _indianSaveTag;
+	uint32 _saveTag;
 	Common::String _previousSlotName;
 	Common::Point _slotNamePos;
 	int _slotCaret;
@@ -274,6 +274,15 @@ private:
 		Common::Array<HotRect> rects;
 	};
 	Common::Array<Hotspot> _hotspots;
+	struct OrpheoPacket {
+		uint32 view, clock, tag;
+		Common::Array<uint32> variables;
+		Common::Array<Hotspot> hotspots;
+		Common::Array<KeyHandler> keys;
+		Common::Array<Event> timers;
+		Common::SharedPtr<const Orpheo::SoundState> sound;
+	};
+	Common::HashMap<uint16, OrpheoPacket> _orpheoPackets;
 	Common::Queue<Common::Event> _mouseEvents;
 	Common::Point _mouse;
 	Common::Point _indianPointer;
@@ -324,6 +333,8 @@ private:
 	bool fail(State state, const char *message);
 	bool handleIndianOpcode();
 	bool handleOrpheoOpcode();
+	void recordOrpheoPacket(uint16 id);
+	bool loadOrpheoPacket(uint16 id);
 	bool playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup);
 	bool openIndianMovie(uint32 address, bool afterSetup);
 	uint32 writeIndianSlot(uint32 slot);

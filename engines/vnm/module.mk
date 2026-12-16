@@ -12,6 +12,7 @@ MODULE_OBJS := \
 	metaengine.o \
 	orpheo/cursor.o \
 	orpheo/movie.o \
+	orpheo/packets.o \
 	orpheo/resource.o \
 	orpheo/script.o \
 	orpheo/sound.o \

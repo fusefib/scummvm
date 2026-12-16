@@ -51,6 +51,10 @@ public:
 		const uint32 time = (_eventPausedAt ? _eventPausedAt : ticks()) + _eventOffset;
 		return int32(time) < 0 ? 0 : time;
 	}
+	void setEventTime(uint32 time) {
+		_eventPausedAt = 0;
+		_eventOffset = time - ticks();
+	}
 
 	// Direct drawing and loading exclude time from script timers, not animation.
 	void exclude(uint32 started) {

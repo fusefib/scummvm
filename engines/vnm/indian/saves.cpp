@@ -210,7 +210,7 @@ uint32 Script::writeIndianSlot(uint32 slot) {
 	char label[20] = {};
 	Common::strlcpy(label, _saveSlotName.c_str(), sizeof(label));
 	record.write(label, sizeof(label));
-	record.writeUint32BE(_indianSaveTag);
+	record.writeUint32BE(_saveTag);
 	record.writeUint32BE(_viewPC);
 	record.writeUint32BE(_clock.eventTime());
 	record.writeUint32BE(uint32(payload));
@@ -312,7 +312,7 @@ bool Script::loadIndianSlot(uint32 slot) {
 	_selectedHotspot = _capturedHotspot = 0;
 	_leftDown = false;
 	_eventLockDepth = _delayUntil = 0;
-	_indianSaveTag = tag;
+	_saveTag = tag;
 	_saveSlotName = name;
 	return enterView(address, 0x01000001, view);
 }

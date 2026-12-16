@@ -172,15 +172,25 @@ bool Script::handleOrpheoOpcode() {
 			return false;
 		readValue(_orpheoDemoFlag);
 		break;
-	case 0xb3:
-		if (readValue(value))
-			_lastResult = _orpheoPackets.contains(uint16(value));
-		break;
 	case 0x99:
-		// GM0 packets identify places already recorded within the game.
-		// The opening checks for a packet before recording the current view.
 		if (readValue(value))
-			_orpheoPackets[uint16(value)] = _viewPC;
+			recordOrpheoPacket(uint16(value));
+		break;
+	case 0x9a:
+		if (readValue(value))
+			_lastResult = loadOrpheoPacket(uint16(value));
+		break;
+	case 0xb3:
+		if (readValue(value)) {
+			// FindPacket returns a file offset. Both GNCs test it for
+			// presence and use the tag to select the saved chapter.
+			_lastResult = _orpheoPackets.contains(uint16(value));
+			if (_lastResult)
+				_saveTag = _orpheoPackets[uint16(value)].tag;
+		}
+		break;
+	case kOpSetSaveTag:
+		readValue(_saveTag);
 		break;
 	case 0xcb: {
 		Item item;

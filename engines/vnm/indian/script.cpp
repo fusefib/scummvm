@@ -397,7 +397,7 @@ bool Script::handleIndianOpcode() {
 		break;
 	}
 	case kOpSetSaveTag:
-		readValue(_indianSaveTag);
+		readValue(_saveTag);
 		break;
 	case kOpSaveTable:
 	case kOpLoadTable:

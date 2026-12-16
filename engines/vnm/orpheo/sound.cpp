@@ -253,6 +253,37 @@ void SoundEvents::Level::set(uint volume, uint seconds, uint32 now) {
 	start = now;
 }
 
+SoundEvents::Level SoundEvents::Level::forCheckpoint(uint32 now) const {
+	Level saved;
+	saved.from = at(now);
+	saved.to = to;
+	// Cue 9999 encodes the remaining fade in whole seconds. The slope
+	// used by the native mixer is a 12-bit fraction per 120 Hz tick.
+	const uint ticks = duration * 120 / 1000;
+	if (saved.from != to && ticks) {
+		const uint slope = ABS(int(to) - int(from)) * 4096U / (127 * ticks);
+		if (slope)
+			saved.duration = byte(ABS(int(to) - int(saved.from)) * 4096U / (127 * 120 * slope)) * 1000U;
+	}
+	return saved;
+}
+
+struct SoundState {
+	struct Slot {
+		Common::Path path;
+		SoundEvents::Level level;
+		bool playing, loop;
+	};
+	Slot effects[32], sequences[32];
+	Instrument instruments[16];
+	Common::HashMap<uint16, bool> enabled;
+	Common::Array<byte> playlist;
+	SoundEvents::Level playlistLevel;
+	int playlistSong, segueIndex;
+	uint nextSong;
+	bool loopPlaylist;
+};
+
 SoundEvents::SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool mac)
 	: _sound(sound), _mixer(mixer), _clock(clock), _mac(mac), _nextSong(0), _segueIndex(-1), _playlistSong(-1),
 	_loopPlaylist(false), _lastTick(clock.animationTime()), _paused(false), _pauseStart(0), _pauseTime(0) {
@@ -318,6 +349,18 @@ bool SoundEvents::startSong(uint slot) {
 	return false;
 }
 
+bool SoundEvents::startEffect(uint slot) {
+	Effect &effect = _effects[slot];
+	Common::SeekableReadStream *file = _mac ? Common::MacResManager::openFileOrDataFork(effect.path)
+			: SearchMan.createReadStreamForMember(effect.path);
+	Audio::AudioStream *sample = _sound.loadStream(file);
+	if (!sample)
+		return false;
+	_mixer.stopHandle(effect.handle);
+	_mixer.playStream(Audio::Mixer::kSFXSoundType, &effect.handle, sample, -1, effect.level.at(soundTime()) * 255 / 127);
+	return true;
+}
+
 uint32 SoundEvents::soundTime() const {
 	return (_paused ? _pauseStart : _clock.animationTime()) - _pauseTime;
 }
@@ -380,6 +423,88 @@ Common::Path SoundEvents::readPath(Common::SeekableReadStream &code) const {
 }
 
 bool SoundEvents::play(uint16 event) {
+	if (!playCue(event))
+		return false;
+
+	// Both players regenerate cue 9999 after each ordinary sound event.
+	// A checkpoint taken later must still restart the voices that were
+	// playing then, even if a one-shot sample has since finished.
+	SoundState *state = new SoundState();
+	_checkpoint.reset(state);
+	const uint32 now = soundTime();
+	for (uint i = 0; i < ARRAYSIZE(_effects); ++i) {
+		state->effects[i].path = _effects[i].path;
+		state->effects[i].level = _effects[i].level.forCheckpoint(now);
+		state->effects[i].playing = _mixer.isSoundHandleActive(_effects[i].handle);
+	}
+	for (uint i = 0; i < ARRAYSIZE(_sequences); ++i) {
+		state->sequences[i].path = _sequences[i].path;
+		state->sequences[i].level = _sequences[i].level.forCheckpoint(now);
+		state->sequences[i].loop = _sequences[i].loop;
+		state->sequences[i].playing = _sequences[i].song != nullptr;
+	}
+	for (uint i = 0; i < ARRAYSIZE(_instruments); ++i)
+		state->instruments[i] = _instruments[i];
+	state->enabled = _enabled;
+	state->playlist = _playlist;
+	state->playlistSong = _playlistSong;
+	state->nextSong = _nextSong;
+	state->segueIndex = _segueIndex;
+	state->loopPlaylist = _loopPlaylist;
+	state->playlistLevel = _playlistLevel.forCheckpoint(now);
+	return true;
+}
+
+void SoundEvents::restoreCheckpoint(const Common::SharedPtr<const SoundState> &saved) {
+	// The opening packet predates the sound bank. In that case the
+	// native loader issues the recovery cue in the currently loaded bank.
+	if (saved)
+		_checkpoint = saved;
+	if (!_checkpoint)
+		return;
+	const SoundState &state = *_checkpoint;
+	_enabled = state.enabled;
+	const bool panel = _paused;
+	if (panel) {
+		_enabled[4] = true;
+		playCue(4);
+	}
+	reset();
+	const uint32 now = soundTime();
+	for (uint i = 0; i < ARRAYSIZE(_instruments); ++i)
+		_instruments[i] = state.instruments[i];
+	for (uint i = 0; i < ARRAYSIZE(_effects); ++i) {
+		_effects[i].path = state.effects[i].path;
+		_effects[i].level = state.effects[i].level;
+		_effects[i].level.start = now;
+		if (state.effects[i].playing)
+			startEffect(i);
+	}
+	for (uint i = 0; i < ARRAYSIZE(_sequences); ++i) {
+		_sequences[i].path = state.sequences[i].path;
+		_sequences[i].level = state.sequences[i].level;
+		_sequences[i].level.start = now;
+		_sequences[i].loop = state.sequences[i].loop;
+		if (state.sequences[i].playing)
+			startSong(i);
+	}
+	_playlist = state.playlist;
+	_playlistSong = state.playlistSong;
+	_nextSong = state.nextSong;
+	_segueIndex = state.segueIndex;
+	_loopPlaylist = state.loopPlaylist;
+	_playlistLevel = state.playlistLevel;
+	_playlistLevel.start = now;
+	if (panel) {
+		// The panel's resume cue changes the bank's enable flags. A
+		// packet saved immediately on entry must see those changes too.
+		SoundState *resumed = new SoundState(state);
+		resumed->enabled = _enabled;
+		_checkpoint.reset(resumed);
+	}
+}
+
+bool SoundEvents::playCue(uint16 event) {
 	if (!_bank) {
 		_bank.reset(_mac ? Common::MacResManager::openFileOrDataFork(Common::Path("music/music.bin"))
 				: SearchMan.createReadStreamForMember("MUSIC.BIN"));
@@ -554,13 +679,8 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 				const uint level = code.readByte();
 				effect.level.set(level, code.readByte(), now);
 			} else if (op == 27) {
-				Common::SeekableReadStream *file = _mac ? Common::MacResManager::openFileOrDataFork(effect.path)
-						: SearchMan.createReadStreamForMember(effect.path);
-				Audio::AudioStream *sample = _sound.loadStream(file);
-				if (!sample)
+				if (!startEffect(slot))
 					return kEventError;
-				_mixer.stopHandle(effect.handle);
-				_mixer.playStream(Audio::Mixer::kSFXSoundType, &effect.handle, sample, -1, effect.level.at(now) * 255 / 127);
 			} else {
 				_mixer.stopHandle(effect.handle);
 				if (op == 26)
