@@ -26,6 +26,10 @@
 #include "vnm/resource.h"
 #include "graphics/managed_surface.h"
 
+namespace Common {
+struct Event;
+}
+
 namespace VNM {
 
 namespace Dracula {
@@ -39,18 +43,29 @@ public:
 
 	void clear();
 	bool still(uint16 id);
+	bool button(uint16 id, uint action, uint variant = 0, bool disabled = false);
+	uint input(const Common::Event &event);
 	void present();
 
 private:
 	struct Image {
 		Graphic bitmap;
 		int16 x, y;
-		};
+		bool hit(const Common::Point &pos) const;
+	};
+	struct Button {
+		uint action;
+		byte key;
+		Image up, down;
+	};
 
 	OSystem &_system;
 	ResourceFile &_catalog;
 	ResourceFile &_art;
 	Graphics::ManagedSurface _canvas;
+	Common::Array<Button> _buttons;
+	int _capture;
+	bool _pressed;
 	bool _dirty;
 
 	bool load(Image &image, uint16 bitmap, int16 x, int16 y);

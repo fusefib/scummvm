@@ -20,6 +20,7 @@
  */
 
 #include "vnm/dracula/screen.h"
+#include "common/events.h"
 #include "common/ptr.h"
 #include "common/stream.h"
 #include "common/system.h"
@@ -56,6 +57,9 @@ Screen::Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, bool v
 }
 
 void Screen::clear() {
+	_buttons.resize(0);
+	_capture = -1;
+	_pressed = false;
 	_canvas.clear(0);
 	_dirty = true;
 }
@@ -113,6 +117,75 @@ bool Screen::still(uint16 id) {
 	}
 	draw(image, false);
 	return true;
+}
+
+bool Screen::Image::hit(const Common::Point &pos) const {
+	const int col = pos.x - x;
+	const int row = pos.y - y;
+	return col >= 0 && col < bitmap.width && row >= 0 && row < bitmap.height &&
+			bitmap.pixels[row * bitmap.width + col] != 1;
+}
+
+bool Screen::button(uint16 id, uint action, uint variant, bool disabled) {
+	// Each variant has three bitmap IDs followed by their coordinate pairs.
+	uint16 words[12 + 4 * 9];
+	if (variant >= 4 || !readWords(_catalog, id, words, 12 + (variant + 1) * 9) ||
+			words[1] >= 4 || variant > words[1] || words[8] != 1)
+		return false;
+	const uint16 *v = words + 12 + variant * 9;
+	const uint phase = (disabled || words[3]) && v[2] ? 2 : 0;
+	Button button = {};
+	if (!load(button.up, v[phase], v[3 + phase * 2], v[4 + phase * 2]))
+		return false;
+	draw(button.up, true);
+	if (!action)
+		return true;
+	button.action = action;
+	if (!disabled && !words[3]) {
+		if (!load(button.down, v[1], v[5], v[6]))
+			return false;
+		button.key = words[10] >> 8;
+	}
+	// The transport changes its Play and Pause buttons in place.
+	for (uint i = 0; i < _buttons.size(); ++i) {
+		if (_buttons[i].action == action) {
+			_buttons[i] = Common::move(button);
+			return true;
+		}
+	}
+	_buttons.push_back(Common::move(button));
+	return true;
+}
+
+uint Screen::input(const Common::Event &event) {
+	if (_capture < 0) {
+		for (uint i = 0; i < _buttons.size(); ++i) {
+			const Button &button = _buttons[i];
+			if (button.down.bitmap.pixels.empty())
+				continue;
+			if (event.type == Common::EVENT_KEYDOWN && button.key && button.key == event.kbd.ascii && !event.kbdRepeat)
+				return button.action;
+			if (event.type == Common::EVENT_LBUTTONDOWN && button.up.hit(event.mouse)) {
+				_capture = i;
+				_pressed = true;
+				draw(button.down, true);
+				break;
+			}
+		}
+	} else if (event.type == Common::EVENT_MOUSEMOVE || event.type == Common::EVENT_LBUTTONUP) {
+		const Button &button = _buttons[_capture];
+		const bool hit = button.up.hit(event.mouse) || (_pressed && button.down.hit(event.mouse));
+		const bool release = event.type == Common::EVENT_LBUTTONUP;
+		if (_pressed != (hit && !release)) {
+			_pressed = hit && !release;
+			draw(_pressed ? button.down : button.up, true);
+		}
+		if (release) {
+			_capture = -1;
+			return hit ? button.action : 0;
+		}
+	}
+	return 0;
 }
 
 void Screen::present() {
