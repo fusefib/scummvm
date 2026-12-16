@@ -753,8 +753,12 @@ bool Script::still(bool open) {
 		if (background) {
 			// Only the first background uses the cached view argument as its effect.
 			values[4] = _cachedParameter | 0x00100000;
-			if (!_transitionMode)
+			if (!_transitionMode) {
 				values[4] &= 0xffffff00;
+				// Fast also drops the through-black flag on Orpheo's first draw.
+				if (_game == kGameOrpheo && values[4] == 0x01100000)
+					values[4] = 0x00100000;
+			}
 		}
 		if (background && _transitionMode &&
 				((_navigation && address == (_platform == Common::kPlatformMacintosh ? 0xecU : 0xb0U)) ||
