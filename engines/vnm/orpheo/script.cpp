@@ -120,6 +120,10 @@ bool Script::playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup
 	return true;
 }
 
+bool Script::isOrpheoCopyrightDraw() const {
+	return _instruction == (_platform == Common::kPlatformMacintosh ? 0x00b290U : 0x00a518U);
+}
+
 bool Script::handleOrpheoOpcode() {
 	uint32 value;
 	switch (_opcode) {
@@ -346,9 +350,15 @@ bool Script::handleOrpheoOpcode() {
 	case kOpDrawGraphic: {
 		uint32 x, y;
 		uint32 effect;
-		if (readValue(value) && readValue(x) && readValue(y) && readValue(effect) && value &&
-				!_scene.drawGraphic(uint16(value), int16(x), int16(y), effect))
-			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		if (readValue(value) && readValue(x) && readValue(y) && readValue(effect) && value) {
+			if (!_scene.drawGraphic(uint16(value), int16(x), int16(y), effect)) {
+				fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+			} else if (value == 298 && isOrpheoCopyrightDraw()) {
+				// Both discs clear the copyright image on the next draw.
+				// Leave it readable for three seconds, or until Space.
+				_delayUntil = _clock.ticks() + 180;
+			}
+		}
 		break;
 	}
 	case 0x91:

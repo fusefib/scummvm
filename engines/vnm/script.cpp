@@ -1298,6 +1298,11 @@ void Script::handleEvent(const Common::Event &input) {
 }
 
 void Script::deliverInput(const Common::Event &input) {
+	if (_game == kGameOrpheo && _delayUntil && isOrpheoCopyrightDraw() &&
+			input.type == Common::EVENT_KEYDOWN && input.kbd.keycode == Common::KEYCODE_SPACE && !input.kbdRepeat) {
+		_delayUntil = 0;
+		return;
+	}
 	if (_orpheoMovie.playing()) {
 		if (input.type == Common::EVENT_MOUSEMOVE) {
 			// Both players sample the current pointer when playback returns.

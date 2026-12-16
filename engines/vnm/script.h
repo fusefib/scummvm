@@ -390,6 +390,7 @@ private:
 	bool isOrpheoNavigationGoto() const;
 	bool isIndianNavigationBackground(uint32 descriptor) const;
 	bool isIndianSkyStory() const;
+	bool isOrpheoCopyrightDraw() const;
 	void deliverInput(const Common::Event &input);
 	bool openView(uint32 operands);
 	State readView(uint32 pc, View &view) const;
