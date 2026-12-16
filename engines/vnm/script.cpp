@@ -42,6 +42,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Wiener::C
 	_lastKey(0), _keyModifiers(0), _bonusChoiceX(0), _quizTimeoutPercent(quizTimeoutPercent) {
 	for (uint i = 0; i < ARRAYSIZE(_inputFlags); ++i)
 		_inputFlags[i] = 0;
+	_delayUntil[0] = _delayUntil[1] = 0;
 }
 
 bool Script::fail(State state, const char *message) {
@@ -523,6 +524,7 @@ bool Script::conditional() {
 bool Script::changeView() {
 	if (_closingView)
 		return fail(kUnsupported, "View changes from exit callbacks are not implemented");
+	_delayUntil[0] = _delayUntil[1] = 0;
 	_returns.clear();
 	_closeStarted = _clock.ticks();
 	if (_viewPC && _viewExit) {
@@ -1171,6 +1173,14 @@ Script::State Script::step() {
 		return _state;
 	if (!dispatchEvent())
 		return _state;
+	// Windows keeps a delay local to each interpreter invocation. An input
+	// callback can run and wait while its caller's deadline keeps counting.
+	uint32 &deadline = _delayUntil[_inEvent];
+	if (deadline) {
+		if (_clock.ticks() >= deadline)
+			deadline = 0;
+		return _state;
+	}
 	_instruction = _pc;
 	_opcode = 0;
 	if (!_program.readUint16(_pc, _opcode)) {

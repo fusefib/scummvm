@@ -85,6 +85,7 @@ private:
 		kOpOnScreen = 0x55,
 		kOpOpenStill = 0x56,
 		kOpCloseStill = 0x57,
+		kOpDelay = 0x5f,
 		kOpLocalTimer = 0x61,
 		kOpGlobalTimer = 0x62,
 		kOpRemoveTimer = 0x63,
@@ -228,6 +229,7 @@ private:
 	uint32 _removedInputCount;
 	uint16 _serviceInterval;
 	bool _inEvent;
+	uint32 _delayUntil[2];
 	bool _closingView;
 	uint32 _viewPC;
 	uint32 _viewExit;

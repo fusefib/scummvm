@@ -56,6 +56,12 @@ bool Script::handleIndianOpcode() {
 	case kOpPlaySound2: // Indian uses channel two at its default full volume.
 	case kOpPreloadResource:
 		return false; // Use the shared GNC handler.
+	case kOpDelay: {
+		uint32 milliseconds;
+		if (readValue(milliseconds) && milliseconds)
+			_delayUntil[_inEvent] = _clock.ticks() + milliseconds / 17;
+		break;
+	}
 	case kOpShowCursor:
 		if (_cursorHideDepth && --_cursorHideDepth == 0)
 			CursorMan.showMouse(true);
