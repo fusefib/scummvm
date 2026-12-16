@@ -22,12 +22,27 @@
 #include "vnm/clubdead/font.h"
 #include "vnm/clubdead/clubdead.h"
 #include "common/archive.h"
+#include "common/macresman.h"
+#include "graphics/fontman.h"
 
 namespace VNM {
 
 namespace ClubDead {
 
-bool PanelFont::open(ResourceFile &catalog, uint16 dosId) {
+bool PanelFont::open(ResourceFile &catalog, bool mac, uint16 dosId, uint16 macId) {
+	_macFont = nullptr;
+	if (mac) {
+		Common::MacResManager app;
+		if (app.open("Club Dead") && app.hasResFork()) {
+			Common::ScopedPtr<Common::SeekableReadStream> font(app.getResource(MKTAG('N', 'F', 'N', 'T'), macId));
+			if (font && _face.loadFont(*font))
+				_macFont = &_face;
+		}
+		if (!_macFont)
+			_macFont = FontMan.getFontByUsage(Graphics::FontManager::kGUIFont);
+		return _macFont != nullptr;
+	}
+
 	ResourceFile fonts;
 	if (!fonts.open(SearchMan.createReadStreamForMember(readPath(catalog, 2))))
 		return false;
@@ -37,6 +52,18 @@ bool PanelFont::open(ResourceFile &catalog, uint16 dosId) {
 
 bool PanelFont::draw(Graphics::Surface &dst, const char *text, uint length, int left, int top,
 		byte ink, int centerWidth) const {
+	if (_macFont) {
+		int width = 0;
+		for (uint i = 0; i < length && centerWidth; ++i)
+			width += _macFont->getCharWidth(text[i]);
+		int x = left + (centerWidth - width) / 2;
+		for (uint i = 0; i < length; ++i) {
+			_macFont->drawChar(&dst, text[i], x, top, ink);
+			x += _macFont->getCharWidth(text[i]);
+		}
+		return true;
+	}
+
 	Common::SeekableReadStream &font = *_dosFont;
 	if (!font.seek(0))
 		return false;
@@ -85,17 +112,19 @@ bool PanelFont::draw(Graphics::Surface &dst, const char *text, uint length, int 
 
 bool ClubDeadEngine::drawFields(const uint16 *fields, uint count, const Common::String &text) {
 	PanelFont font;
-	if (!font.open(_catalog, 4))
+	if (!font.open(_catalog, _mac, 4, 1769))
 		return false;
 
 	Graphics::Surface &dst = _screen.canvas();
 	const uint length = text.size() / count;
 	for (uint i = 0; i < count; ++i) {
-		uint16 field[11];
-		if (!readWords(_catalog, fields[i], field, ARRAYSIZE(field)))
+		uint16 label[11];
+		if (!readWords(_catalog, fields[i], label, ARRAYSIZE(label)))
 			return false;
+		const uint16 *field = label;
 		const char *line = text.c_str() + i * length;
-		if (!font.draw(dst, line, length, field[7], field[8], field[2], field[9]))
+		if (!font.draw(dst, line, length, field[7], field[8],
+				field[2], field[9]))
 			return false;
 	}
 	return true;

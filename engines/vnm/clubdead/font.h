@@ -24,7 +24,7 @@
 
 #include "common/ptr.h"
 #include "common/stream.h"
-#include "graphics/surface.h"
+#include "graphics/fonts/macfont.h"
 
 namespace VNM {
 
@@ -34,11 +34,13 @@ namespace ClubDead {
 
 class PanelFont {
 public:
-	bool open(ResourceFile &catalog, uint16 dosId);
+	bool open(ResourceFile &catalog, bool mac, uint16 dosId, uint16 macId);
 	bool draw(Graphics::Surface &dst, const char *text, uint length, int left, int top,
 			byte ink, int centerWidth = 0) const;
 
 private:
+	Graphics::MacFONTFont _face;
+	const Graphics::Font *_macFont;
 	Common::ScopedPtr<Common::SeekableReadStream> _dosFont;
 };
 
