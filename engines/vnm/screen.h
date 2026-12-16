@@ -43,7 +43,7 @@ public:
 	Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, DisplayMode mode);
 
 	void clear();
-	bool still(uint16 id);
+	bool still(uint16 id, bool keyed = false);
 	bool button(uint16 id, uint action, uint variant = 0, bool disabled = false);
 	uint input(const Common::Event &event);
 	bool movieFrame(const Graphic &frame, int x, int y, bool doubled, bool border);

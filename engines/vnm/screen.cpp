@@ -116,7 +116,7 @@ void Screen::setPalette(const Graphic &graphic) {
 	}
 }
 
-bool Screen::still(uint16 id) {
+bool Screen::still(uint16 id, bool keyed) {
 	uint16 words[7];
 	Image image;
 	if (!readWords(_catalog, id, words, ARRAYSIZE(words)) || words[1] != 1 ||
@@ -129,7 +129,7 @@ bool Screen::still(uint16 id) {
 			return false;
 		setPalette(image.bitmap);
 	}
-	draw(image, false);
+	draw(image, keyed);
 	return true;
 }
 
