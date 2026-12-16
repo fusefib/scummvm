@@ -968,14 +968,6 @@ void Scene::advanceTransition() {
 		advanceDissolve();
 }
 
-void Scene::finishTransition() {
-	while (transitioning()) {
-		advanceTransition();
-		if (transitioning())
-			_system.delayMillis(1);
-	}
-}
-
 void Scene::completeTransition() {
 	if (_excludeTransitionTime)
 		_clock.exclude(_drawEventStart);

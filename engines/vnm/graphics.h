@@ -67,7 +67,6 @@ public:
 	void preserveOrderedDissolves(bool preserve) { _preserveOrderedDissolves = preserve; }
 	bool transitioning() const { return _dissolve.passes || _slide.kind; }
 	void advanceTransition();
-	void finishTransition();
 	void excludeDrawTime(uint32 started);
 
 	Graphic *loadGraphic(uint16 id);

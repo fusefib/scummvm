@@ -82,8 +82,18 @@ bool Script::loadOrpheoPacket(uint16 id) {
 	_scene.paintArea(0, 0, 640, 480, 255);
 	if (!_scene.present(1))
 		return fail(kInvalidData, _scene.getError().c_str());
-	// Finish blacking out the old view before restoring the saved clock and audio.
-	_scene.finishTransition();
+
+	// Restore the clock, sound and callbacks only after the blackout.
+	_pendingOrpheoPacket = id;
+	return _scene.transitioning() || finishOrpheoPacketLoad();
+}
+
+bool Script::finishOrpheoPacketLoad() {
+	const OrpheoPacket &packet = _orpheoPackets[uint16(_pendingOrpheoPacket)];
+	_pendingOrpheoPacket = -1;
+	View view = {};
+	if (readView(packet.view, view) != kRunning || !view.entry)
+		return false;
 	if (!_orpheoCursor.set(_defaultCursor))
 		return fail(kInvalidData, _scene.getError().c_str());
 

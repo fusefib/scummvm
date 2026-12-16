@@ -41,7 +41,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	_animations(animations), _text(text), _lastResult(0), _saveTag(0), _slotFont(nullptr, DisposeAfterUse::NO),
 	_slotCaret(-1), _slotEditStarted(0),
 	_pc(0), _instruction(0),
-	_opcode(0), _state(kRunning),
+	_opcode(0), _state(kRunning), _pendingOrpheoPacket(-1),
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
 	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
 	_indianCursor(scene), _orpheoCursor(scene, platform),
@@ -1298,7 +1298,7 @@ static void queueInput(Common::Queue<Common::Event> &queue, const Common::Event 
 void Script::handleEvent(const Common::Event &input) {
 	if (_state != kRunning)
 		return;
-	if (_scene.transitioning() || _orpheoSpeech.resource || !_transitionEvents.empty()) {
+	if (_scene.transitioning() || _pendingOrpheoPacket >= 0 || _orpheoSpeech.resource || !_transitionEvents.empty()) {
 		// The backend moves the cursor now. Defer clicks and keys until the
 		// draw or speech handoff has completed.
 		queueInput(_transitionEvents, input);
@@ -1468,6 +1468,10 @@ Script::State Script::step() {
 		return _state;
 	if (_scene.transitioning()) {
 		_scene.advanceTransition();
+		return _state;
+	}
+	if (_pendingOrpheoPacket >= 0) {
+		_lastResult = finishOrpheoPacketLoad();
 		return _state;
 	}
 	if (_orpheoSpeech.resource) {

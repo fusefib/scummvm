@@ -293,6 +293,7 @@ private:
 		Common::SharedPtr<const Orpheo::SoundState> sound;
 	};
 	Common::HashMap<uint16, OrpheoPacket> _orpheoPackets;
+	int _pendingOrpheoPacket;
 	Common::Queue<Common::Event> _mouseEvents;
 	Common::Queue<Common::Event> _transitionEvents;
 	Common::Point _mouse;
@@ -356,6 +357,7 @@ private:
 	void closeOrpheoMenu();
 	void recordOrpheoPacket(uint16 id);
 	bool loadOrpheoPacket(uint16 id);
+	bool finishOrpheoPacketLoad();
 	bool syncOrpheoPacket(Common::SeekableReadStream *in, Common::WriteStream *out, OrpheoPacket &packet);
 	bool accessOrpheoSlot(uint16 slot);
 	bool writeOrpheoGame(Common::WriteStream &out, uint16 slot);
