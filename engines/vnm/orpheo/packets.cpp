@@ -100,9 +100,9 @@ bool Script::finishOrpheoPacketLoad() {
 
 	for (uint i = 0; i < packet.variables.size(); ++i)
 		_program.setVariable(i, packet.variables[i]);
-	// The load blackout erases both illustrated-page arrows. DOS skips
-	// painting them if its "already drawn" flag survives. Mac always draws them.
-	if (_orpheoEdition != kOrpheoMac)
+	// Only DOS 1.0 skips repainting the arrows erased by the blackout.
+	// In DOS 1.1 variable 382 controls a speech hotspot instead.
+	if (_orpheoEdition == kOrpheoDOS10)
 		_program.setVariable(382, 0);
 	_hotspots = packet.hotspots;
 	_keys = packet.keys;

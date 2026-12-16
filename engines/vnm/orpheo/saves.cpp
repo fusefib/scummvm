@@ -256,44 +256,39 @@ bool Script::atOrpheoChoice() const {
 	// These paired waits follow the last reveal in the theatre, orchestra
 	// and passage. The campfire installs two hotspots too, but times out
 	// into its next view before ever reaching its wait instruction.
-	static const uint32 kChoiceWaitAddresses[][2] = {
-		{0x1026a, 0x11054}, {0x107e0, 0x11604},
-		{0x355a2, 0x364da}, {0x3580c, 0x36744},
-		{0x5f716, 0x60714}, {0x5fc1c, 0x60c1a}
-	};
-	for (uint i = 0; i < ARRAYSIZE(kChoiceWaitAddresses); ++i) {
-		if (_pc == kChoiceWaitAddresses[i][_orpheoEdition == kOrpheoMac])
-			return true;
-	}
-	return false;
+	return _pc == orpheoSite(0x1026a, 0x10910, 0x11054) ||
+			_pc == orpheoSite(0x107e0, 0x10ec0, 0x11604) ||
+			_pc == orpheoSite(0x355a2, 0x35d70, 0x364da) ||
+			_pc == orpheoSite(0x3580c, 0x35fda, 0x36744) ||
+			_pc == orpheoSite(0x5f716, 0x5ffaa, 0x60714) ||
+			_pc == orpheoSite(0x5fc1c, 0x604b0, 0x60c1a);
 }
 
 bool Script::hasOrpheoDisc() const {
-	const bool mac = _orpheoEdition == kOrpheoMac;
 	uint32 disabled;
-	return _program.getVariable(mac ? 270 : 259, disabled) && !disabled && findHotspot(mac ? 0xe0a : 0xa98) >= 0;
+	return _program.getVariable(_orpheoEdition == kOrpheoDOS10 ? 259 : 270, disabled) && !disabled &&
+			findHotspot(orpheoSite(0xa98, 0xbbe, 0xe0a)) >= 0;
 }
 
 bool Script::atOrpheoStaircase() const {
-	const bool mac = _orpheoEdition == kOrpheoMac;
 	// All twelve stairs poll the same deadline in an empty while loop.
 	// The disc can save here and the room entry resumes the saved deadline.
-	if (_pc != (mac ? 0x21aa2U : 0x20bf6U) && _pc != (mac ? 0x21ac2U : 0x20c16U))
+	const uint32 loop = orpheoSite(0x20bf6, 0x21338, 0x21aa2);
+	if (_pc != loop && _pc != loop + 0x20)
 		return false;
 	uint32 deadline;
-	return _program.getVariable(mac ? 217 : 206, deadline) && deadline > _clock.eventMillis() &&
+	return _program.getVariable(_orpheoEdition == kOrpheoDOS10 ? 206 : 217, deadline) && deadline > _clock.eventMillis() &&
 			_orpheoSavedHotspots.empty() && hasOrpheoDisc();
 }
 
 bool Script::canSaveOrpheo(bool autosave) const {
-	const bool mac = _orpheoEdition == kOrpheoMac;
 	if (!_orpheoSavedHotspots.empty() || (!atOrpheoChoice() && !hasOrpheoDisc()))
 		return false;
 	for (uint i = 0; i < _events.size(); ++i) {
 		const Event &event = _events[i];
 		// Packets carry global timers. The picture-cue callback just marks
 		// the narration ready. Other deadlines can take the decision away.
-		if (event.kind != 1 || event.owner || (autosave && event.handler != (mac ? 0xb14eU : 0xa3e4U)))
+		if (event.kind != 1 || event.owner || (autosave && event.handler != orpheoSite(0xa3e4, 0xaa0a, 0xb14e)))
 			return false;
 	}
 	return true;
@@ -302,26 +297,29 @@ bool Script::canSaveOrpheo(bool autosave) const {
 bool Script::saveOrpheoDecision(uint16 slot, const Common::String &name) {
 	OrpheoPacket current;
 	captureOrpheoPacket(current);
-	const bool mac = _orpheoEdition == kOrpheoMac;
+	const bool dos10 = _orpheoEdition == kOrpheoDOS10;
 	Common::Array<uint32> &v = current.variables;
-	// Both Save panels choose a gallery chapter just before recording packet 0.
-	if (v.size() <= (mac ? 594U : 568U))
+	// The Save panel chooses a gallery chapter just before recording packet 0.
+	// DOS 1.1 shares the Mac story flags but lacks its seven menu variables.
+	const uint gallery = orpheoSite(566, 585, 592);
+	if (v.size() <= gallery + 2)
 		return false;
-	if (v[mac ? 367 : 356] && v[mac ? 361 : 350] && v[mac ? 377 : 366] && v[mac ? 370 : 359] && v[mac ? 363 : 352])
+	const uint shift = dos10 ? 0 : 11;
+	if (v[356 + shift] && v[350 + shift] && v[366 + shift] && v[359 + shift] && v[352 + shift]) {
 		current.tag = 1;
-	else if (v[mac ? 592 : 566] == v[mac ? 593 : 567])
+	} else if (v[gallery] == v[gallery + 1]) {
 		current.tag = 2;
-	else if (!v[mac ? 278 : 267])
-		current.tag = 4;
-	else if (!v[14] || (v[mac ? 365 : 354] && v[mac ? 592 : 566] == v[mac ? 594 : 568]))
-		current.tag = 0;
-	else
-		current.tag = 3;
+	} else {
+		// Only DOS 1.0 nests the tag-zero overrides inside the tag-3 test.
+		current.tag = v[267 + shift] ? 3 : 4;
+		if ((!dos10 || current.tag == 3) && (!v[14] || (v[354 + shift] && v[gallery] == v[gallery + 2])))
+			current.tag = 0;
+	}
 	// The native Next arrow redraws a completed page with its pictures lit.
 	// Set its skip flag only in the packet so loading bypasses narration.
 	if (atOrpheoChoice())
-		v[mac ? 392 : 381] = 1;
-	if (mac)
+		v[381 + shift] = 1;
+	if (_orpheoEdition == kOrpheoMac)
 		v[417] = 1; // The Mac panel sets this menu flag only in the saved copy.
 	return writeOrpheoSlot(slot, name, &current);
 }
