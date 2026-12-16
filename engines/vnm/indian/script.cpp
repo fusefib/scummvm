@@ -426,12 +426,16 @@ bool Script::handleIndianOpcode() {
 		}
 		break;
 	}
-	case kOpWriteSaveSlot: {
+	case kOpWriteSaveSlot:
+	case kOpReadSaveSlot: {
 		uint32 slot;
 		if (!readValue(slot))
 			break;
 		const uint32 started = _clock.ticks();
-		_lastResult = writeIndianSlot(slot);
+		if (_opcode == kOpWriteSaveSlot)
+			_lastResult = writeIndianSlot(slot);
+		else
+			_lastResult = loadIndianSlot(slot);
 		_clock.exclude(started);
 		break;
 	}

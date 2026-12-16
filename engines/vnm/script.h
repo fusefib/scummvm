@@ -112,6 +112,7 @@ private:
 		kOpSoundCursor = 0x90,
 		kOpPlaySoundAndWait = 0x95,
 		kOpWriteSaveSlot = 0x97,
+		kOpReadSaveSlot = 0x98,
 		kOpSuspendEvents = 0x9d,
 		kOpResumeEvents = 0x9e,
 		kOpSetVolume2 = 0xa4,
@@ -271,10 +272,14 @@ private:
 	uint32 _delayUntil;
 	bool _closingView;
 	uint32 _viewPC;
-	uint32 _viewExit;
+	struct View {
+		uint32 entry;
+		uint32 exit;
+		uint32 items;
+		uint16 itemCount;
+	};
+	View _view;
 	uint32 _closeStarted;
-	uint32 _viewItems;
-	uint16 _viewItemCount;
 	uint32 _cachedParameter;
 	uint32 _transitionMode;
 	bool _firstBackground;
@@ -291,6 +296,7 @@ private:
 	bool openIndianMovie(uint32 address, bool afterSetup);
 	bool waitingForIndianSound(bool interrupted);
 	uint32 writeIndianSlot(uint32 slot);
+	bool loadIndianSlot(uint32 slot);
 	void drawSlotName(int16 x, int16 y, bool editing);
 	void startSlotName(int16 x, int16 y);
 	void editSlotName(byte key);
@@ -313,6 +319,8 @@ private:
 	bool conditional();
 	bool changeView();
 	bool openView(uint32 operands);
+	State readView(uint32 pc, View &view) const;
+	bool enterView(uint32 address, uint32 parameter, const View &view);
 	void closeView();
 	bool clearView();
 	bool preloadResource(uint32 resource);

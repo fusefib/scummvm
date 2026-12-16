@@ -41,8 +41,8 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	_movies(resources, scene, sound, clock), _waitingMovie(0), _indianRandomSeed(0x5555),
 	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _mouseSuspendDepth(0), _soundWaitOpcode(0), _soundWaitStarted(0),
 	_queuedInputCount(0), _removedInputCount(0), _serviceInterval(1),
-	_eventLockDepth(0), _delayUntil(0), _closingView(false), _viewPC(0), _viewExit(0),
-	_closeStarted(0), _viewItems(0), _viewItemCount(0), _cachedParameter(0),
+	_eventLockDepth(0), _delayUntil(0), _closingView(false), _viewPC(0), _view(),
+	_closeStarted(0), _cachedParameter(0),
 	_transitionMode(1), _firstBackground(false), _keySequence(0), _keyboardArray(0),
 	_lastKey(0), _keyModifiers(0), _bonusChoiceX(0), _quizTimeoutPercent(quizTimeoutPercent) {
 	for (uint i = 0; i < ARRAYSIZE(_inputFlags); ++i)
@@ -330,8 +330,8 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 		}
 	case kItemViewProperty:
 		value = 0;
-		for (uint i = _viewItemCount; i; --i) {
-			uint32 pc = _viewItems + (i - 1) * 6;
+		for (uint i = _view.itemCount; i; --i) {
+			uint32 pc = _view.items + (i - 1) * 6;
 			Item entry;
 			if (!_program.readItem(pc, entry))
 				return fail(kInvalidData, "Truncated view item table");
@@ -551,9 +551,9 @@ bool Script::changeView() {
 	_delayUntil = 0;
 	_returns.clear();
 	_closeStarted = _clock.ticks();
-	if (_viewPC && _viewExit) {
+	if (_viewPC && _view.exit) {
 		_closingView = true;
-		return pushReturn(_pc, kViewChange) && jump(_viewExit);
+		return pushReturn(_pc, kViewChange) && jump(_view.exit);
 	}
 	const uint32 operands = _pc;
 	closeView();
@@ -581,8 +581,8 @@ void Script::closeView() {
 	}
 	if (!clearView())
 		return;
-	_viewPC = _viewExit = 0;
-	_viewItemCount = 0;
+	_viewPC = 0;
+	_view = View();
 	_closingView = false;
 }
 
@@ -601,39 +601,50 @@ bool Script::openView(uint32 operands) {
 	if (!readItem(item))
 		return false;
 	_viewPC = address;
+	if (!evaluateItem(item, parameter))
+		return false;
+	View view = {};
+	const State state = readView(address, view);
+	if (state != kRunning)
+		return fail(state, state == kUnsupported ? "View descriptor flags are not implemented" : "Invalid view descriptor");
+	return enterView(address, parameter, view);
+}
+
+Script::State Script::readView(uint32 pc, View &view) const {
+	uint16 flags;
+	uint16 word;
+	uint32 ignored;
+	if (!_program.readUint16(pc, flags))
+		return kInvalidData;
+	if (flags & ~0x1f)
+		return kUnsupported;
+	if (((flags & 1) && !_program.readUint16(pc, view.itemCount)) ||
+		((flags & 2) && !_program.readUint16(pc, word)) ||
+		((flags & 4) && !_program.readUint32(pc, ignored)) ||
+		((flags & 8) && !_program.readUint32(pc, view.entry)) ||
+		((flags & 16) && !_program.readUint32(pc, view.exit)) ||
+		(view.itemCount && !_program.contains(pc, uint32(view.itemCount) * 6)) ||
+		(view.entry && !_program.contains(view.entry, 2)) || (view.exit && !_program.contains(view.exit, 2)))
+		return kInvalidData;
+	view.items = pc;
+	return kRunning;
+}
+
+bool Script::enterView(uint32 address, uint32 parameter, const View &view) {
+	_viewPC = address;
+	_view = view;
 	if (_mouseSuspendDepth) {
 		_mouseSuspendDepth = 0;
 		_leftDown = false;
 	}
-	if (!evaluateItem(item, parameter))
-		return false;
-	uint32 pc = address;
-	uint16 flags = 0;
-	uint16 count = 0;
-	uint16 word = 0;
-	uint32 ignored = 0;
-	uint32 entry = 0;
-	if (!_program.readUint16(pc, flags))
-		return fail(kInvalidData, "Truncated view descriptor");
-	if (flags & ~0x1f)
-		return fail(kUnsupported, "View descriptor flags are not implemented");
-	if (((flags & 1) && !_program.readUint16(pc, count)) ||
-		((flags & 2) && !_program.readUint16(pc, word)) ||
-		((flags & 4) && !_program.readUint32(pc, ignored)) ||
-		((flags & 8) && !_program.readUint32(pc, entry)) ||
-		((flags & 16) && !_program.readUint32(pc, _viewExit)) ||
-		(count && !_program.contains(pc, uint32(count) * 6)))
-		return fail(kInvalidData, "Truncated view fields");
-	_viewItems = pc;
-	_viewItemCount = count;
 	_cachedParameter = parameter;
 	_firstBackground = true;
 	_lockCapture = _refreshHotspots = true;
-	if (!entry) {
+	if (!view.entry) {
 		_state = kFinished;
 		return true;
 	}
-	return jump(entry);
+	return jump(view.entry);
 }
 
 bool Script::still(bool open) {

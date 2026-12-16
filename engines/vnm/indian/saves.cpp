@@ -21,6 +21,7 @@
 
 #include "vnm/indian/saves.h"
 #include "vnm/clock.h"
+#include "vnm/graphics.h"
 #include "vnm/script.h"
 #include "common/config-manager.h"
 #include "common/file.h"
@@ -59,27 +60,32 @@ static Common::SeekableReadStream *openContainer(Common::SaveFileManager &saves,
 	return target.release();
 }
 
-bool readSaveSlot(uint16 slot, uint32 programSignature, Common::String &name) {
+static Common::SeekableReadStream *openSlot(uint32 slot, uint32 programSignature, Common::String &name) {
 	const Common::String filename = ConfMan.getActiveDomainName() + ".svg";
 	bool fromTarget;
 	Common::ScopedPtr<Common::SeekableReadStream> in(openContainer(*g_system->getSavefileManager(),
 			filename, programSignature, fromTarget));
 	if (!in)
-		return false;
+		return nullptr;
 
 	name.clear();
 	// The first block holds the save header. Blocks 1 through 9 hold slots
 	// 0 through 8, each beginning with its own slot number and display name.
 	if (slot >= kSlotCount || !matchesProgram(*in, programSignature))
-		return false;
+		return nullptr;
 	if (!in->seek((slot + 1) * kSlotSize) || in->readUint16BE() != slot)
-		return false;
+		return nullptr;
 
 	char label[21] = {};
 	if (in->read(label, sizeof(label) - 1) != sizeof(label) - 1 || in->err())
-		return false;
+		return nullptr;
 	name = label;
-	return true;
+	return in.release();
+}
+
+bool readSaveSlot(uint16 slot, uint32 programSignature, Common::String &name) {
+	Common::ScopedPtr<Common::SeekableReadStream> in(openSlot(slot, programSignature, name));
+	return in.get() != nullptr;
 }
 
 static bool copyFrom(Common::SeekableReadStream &in, Common::WriteStream &out, uint offset) {
@@ -214,6 +220,86 @@ uint32 Script::writeIndianSlot(uint32 slot) {
 		record.writeUint32LE(value);
 	}
 	return Indian::storeSlot(slot, _program.saveSignature(), record);
+}
+
+bool Script::loadIndianSlot(uint32 slot) {
+	Common::String name;
+	Common::ScopedPtr<Common::SeekableReadStream> in(Indian::openSlot(slot, _program.saveSignature(), name));
+	if (!in || in->size() - in->pos() < 16)
+		return false;
+	const uint32 tag = in->readUint32BE();
+	const uint32 address = in->readUint32BE();
+	in->readUint32BE(); // The Windows loader also discards the saved clock.
+	const uint32 payload = in->readUint32BE();
+	if (payload < 10 || payload > Indian::kSlotSize - 38 || in->size() - in->pos() < payload)
+		return false;
+	const int64 end = in->pos() + payload;
+	View view = {};
+	if (readView(address, view) != kRunning || !view.entry)
+		return false;
+	if (in->readUint16BE() != 0) // Global hotspots
+		return false;
+
+	const uint16 keyCount = in->readUint16BE();
+	if (end - in->pos() < keyCount * 4 + 6)
+		return false;
+	Common::Array<KeyHandler> keys;
+	for (uint i = 0; i < keyCount; ++i) {
+		KeyHandler key;
+		key.descriptor = in->readUint32BE();
+		key.owner = 0;
+		uint32 pc = key.descriptor;
+		uint32 handler;
+		if (!_program.contains(pc, 14) || !_program.readUint32(pc, handler) || !_program.contains(handler, 2))
+			return false;
+		keys.push_back(key);
+	}
+	const uint16 timerCount = in->readUint16BE();
+	if (end - in->pos() < timerCount * 10 + 4)
+		return false;
+	Common::Array<Event> timers;
+	for (uint i = 0; i < timerCount; ++i) {
+		Event timer;
+		timer.kind = 1;
+		timer.owner = 0;
+		const uint16 priority = in->readUint16BE();
+		timer.handler = in->readUint32BE();
+		timer.time = in->readUint32BE();
+		if (priority > 255 || !_program.contains(timer.handler, 2))
+			return false;
+		timer.priority = byte(priority);
+		timers.push_back(timer);
+	}
+	const uint32 size = in->readUint32BE();
+	if (size != uint64(_program.variableCount()) * 4 || end - in->pos() != size)
+		return false;
+	Common::Array<byte> variables;
+	variables.resize(size);
+	if (in->read(variables.data(), size) != size || in->err())
+		return false;
+
+	// The original drops the open panel and enters the stored room with a
+	// load parameter. Validate the whole slot before replacing the live room.
+	_closeStarted = _clock.ticks();
+	if (!clearView())
+		return false;
+	_clock.exclude(0);
+	if (!_scene.drawRegion(0, 0, 640, 480, 10, 1))
+		return false;
+	for (uint i = 0; i < _program.variableCount(); ++i)
+		_program.setVariable(i, READ_LE_UINT32(variables.data() + i * 4));
+	_keys.swap(keys);
+	_events.swap(timers);
+	_hotspots.clear();
+	_mouseEvents.clear();
+	_returns.clear();
+	_queuedInputCount = _removedInputCount = 0;
+	_selectedHotspot = _capturedHotspot = 0;
+	_leftDown = _closingView = false;
+	_eventLockDepth = _delayUntil = 0;
+	_indianSaveTag = tag;
+	_saveSlotName = name;
+	return enterView(address, 0x01000001, view);
 }
 
 } // End of namespace VNM
