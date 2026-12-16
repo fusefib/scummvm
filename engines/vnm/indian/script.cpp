@@ -31,11 +31,14 @@ bool Script::handleIndianOpcode() {
 	// numbers. Share only the instructions traced through Indian's startup.
 	switch (_opcode) {
 	case kOpIf:
+	case kOpWhile:
 	case kOpAssign:
+	case kOpAdd:
 	case kOpInitializeArray:
 	case kOpRewindArray:
 	case kOpNextArray:
 	case kOpLocalHotspot:
+	case kOpRemoveHotspot:
 	case kOpGotoView:
 	case kOpReturn:
 	case kOpWait:
@@ -44,9 +47,11 @@ bool Script::handleIndianOpcode() {
 	case kOpOffScreen:
 	case kOpOnScreen:
 	case kOpOpenStill:
+	case kOpCloseStill:
 	case 0x5b: // Call
 	case kOpGlobalKey:
 	case kOpOpenGraphic:
+	case kOpPlaySound2: // Indian uses channel two at its default full volume.
 	case kOpPreloadResource:
 		return false; // Use the shared GNC handler.
 	case kOpStopSound2:
