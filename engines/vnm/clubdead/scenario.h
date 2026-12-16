@@ -46,6 +46,12 @@ struct Scenario {
 	Common::Array<uint16> chips;
 	Common::Array<uint16> journal, hotspots;
 	int pendingEntry;
+	uint32 journalDates[127];
+	struct Link {
+		int16 voice, overlay;
+	};
+	Link links[203];
+	Common::Array<uint16> pageLinks[127];
 	Common::Array<uint16> messages;
 	bool readMessages[34], visited[203];
 	uint32 minutes; // Game calendar, in minutes since 1970.
@@ -53,6 +59,7 @@ struct Scenario {
 
 	bool read(Common::SeekableReadStream &file, bool mac);
 	void enter(uint16 destination);
+	void download();
 	void changeFloor(uint16 landing);
 
 private:
@@ -85,7 +92,6 @@ private:
 	uint32 _start;
 	Rule _rules[182];
 	TimedEvent _events[34];
-	Common::Array<uint16> _links[127];
 	Common::Array<Appointment> _schedule;
 
 	bool readRules(Common::SeekableReadStreamEndian &in, bool mac);

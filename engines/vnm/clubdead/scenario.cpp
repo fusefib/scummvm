@@ -153,13 +153,33 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 	}
 	Common::Array<uint16> pending;
 	if (!readSlots(in, chips, 5) || !readSlots(in, hotspots, ARRAYSIZE(visited)) ||
-			!readSlots(in, pending, ARRAYSIZE(_links)) || pending.size() > 1 ||
-			!readSlots(in, journal, ARRAYSIZE(_links)))
+			!readSlots(in, pending, ARRAYSIZE(pageLinks)) || pending.size() > 1 ||
+			!readSlots(in, journal, ARRAYSIZE(pageLinks)))
 		return false;
 	pendingEntry = pending.empty() ? -1 : pending.front();
 
 	if (!readRules(in, mac) || !readEvents(in, mac))
 		return false;
+	if (in.readUint32() != ARRAYSIZE(links))
+		return false;
+	for (uint i = 0; i < ARRAYSIZE(links); ++i) {
+		links[i].voice = in.readSint16();
+		links[i].overlay = in.readSint16();
+	}
+
+	// The journal timestamps precede the ending latch, location and
+	// calendar. They belong to recorded slots, in download order.
+	const int tail = (ARRAYSIZE(journalDates) + 1) * dateSize + 6;
+	if (in.err() || in.eos() || in.size() - in.pos() < tail || !in.seek(-tail, SEEK_END))
+		return false;
+	for (uint i = 0; i < journal.size(); ++i) {
+		journalDates[i] = readDate(in, mac);
+		if (!journalDates[i])
+			return false;
+	}
+	if (in.err() || in.eos())
+		return false;
+
 	_start = minutes;
 	messages.clear();
 	hintsEnabled = false;
@@ -214,7 +234,7 @@ bool Scenario::readRules(Common::SeekableReadStreamEndian &in, bool mac) {
 				!readIndices(in, rule.added, ARRAYSIZE(available)) ||
 				!readIndices(in, rule.removed, ARRAYSIZE(available)) ||
 				!readIndex(in, rule.clip, 139) ||
-				!readIndex(in, rule.entry, ARRAYSIZE(_links)) ||
+				!readIndex(in, rule.entry, ARRAYSIZE(pageLinks)) ||
 				!readIndex(in, rule.needMessage, ARRAYSIZE(readMessages)) ||
 				!readIndex(in, rule.needLink, ARRAYSIZE(visited)))
 			return false;
@@ -259,10 +279,10 @@ bool Scenario::readEvents(Common::SeekableReadStreamEndian &in, bool mac) {
 			return false;
 	}
 
-	if (in.readUint32() != ARRAYSIZE(_links))
+	if (in.readUint32() != ARRAYSIZE(pageLinks))
 		return false;
-	for (uint i = 0; i < ARRAYSIZE(_links); ++i) {
-		if (!readIndices(in, _links[i], ARRAYSIZE(visited)))
+	for (uint i = 0; i < ARRAYSIZE(pageLinks); ++i) {
+		if (!readIndices(in, pageLinks[i], ARRAYSIZE(visited)))
 			return false;
 	}
 
@@ -314,9 +334,16 @@ void Scenario::stageEntry(uint16 entry) {
 	if (Common::find(journal.begin(), journal.end(), entry) != journal.end())
 		return;
 	pendingEntry = entry;
-	const Common::Array<uint16> &links = _links[entry];
-	for (uint i = 0; i < links.size(); ++i)
-		addUnique(hotspots, links[i]);
+	for (uint i = 0; i < pageLinks[entry].size(); ++i)
+		addUnique(hotspots, pageLinks[entry][i]);
+}
+
+void Scenario::download() {
+	if (pendingEntry >= 0 && journal.size() < ARRAYSIZE(journalDates)) {
+		journalDates[journal.size()] = minutes;
+		journal.push_back(pendingEntry);
+		pendingEntry = -1;
+	}
 }
 
 bool Scenario::matchScenes(const Common::Array<uint16> &scenes, bool played) const {
