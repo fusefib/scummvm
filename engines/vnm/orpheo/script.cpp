@@ -69,6 +69,7 @@ bool Script::playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup
 	}
 	if (fields[0] > 0xffff)
 		return fail(kInvalidData, "Invalid movie resource");
+	_movieStarted = _clock.ticks();
 	if (kind == kPlayAnimation) {
 		if (!_orpheoMovie.openAnimation(_resources.readResource(fields[0]), int16(fields[1]), int16(fields[2])))
 			return fail(kInvalidData, "Cannot open DTA animation");
@@ -93,6 +94,12 @@ bool Script::playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup
 bool Script::handleOrpheoOpcode() {
 	uint32 value;
 	switch (_opcode) {
+	case 0x9f:
+	case 0xa0:
+		// The illustrated sequence resumes this clock even on a fresh
+		// entry. Speech, movie playback and the elapsed-time item run on.
+		_clock.pauseEventClock(_opcode == 0x9f);
+		break;
 	case 0x93:
 		if (readValue(value) && (!_soundEvents || !_soundEvents->play(value)))
 			fail(kUnsupported, Common::String::format("Cannot play MUSIC.BIN event %u", value).c_str());

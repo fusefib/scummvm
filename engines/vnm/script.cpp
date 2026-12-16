@@ -43,7 +43,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
 	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
 	_indianCursor(scene), _orpheoCursor(scene, platform),
-	_orpheoMovie(scene, sound, clock), _afterVideo(0),
+	_orpheoMovie(scene, sound, clock), _movieStarted(0), _afterVideo(0),
 	_movies(resources, scene, sound, clock), _waitingMovie(0), _indianRandomSeed(0x5555),
 	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _outsideCursor(0), _mouseSuspendDepth(0),
 	_soundWaitOpcode(0), _soundWaitStarted(0),
@@ -1322,8 +1322,8 @@ Script::State Script::step() {
 		if (!_orpheoMovie.update()) {
 			fail(kInvalidData, animation ? "Invalid DTA animation frame" : "Invalid UMV frame");
 		} else if (!_orpheoMovie.playing()) {
-			if (animation)
-				_lastResult = 1;
+			_clock.exclude(_movieStarted);
+			_lastResult = 1;
 			if (!_orpheoMovie.enlarged())
 				_orpheoCursor.show(true);
 			if (_afterVideo)

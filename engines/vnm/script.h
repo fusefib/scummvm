@@ -285,6 +285,7 @@ private:
 	Indian::Cursor _indianCursor;
 	Orpheo::Cursor _orpheoCursor;
 	Orpheo::Movie _orpheoMovie;
+	uint32 _movieStarted;
 	uint32 _afterVideo;
 	Indian::MoviePlayer _movies;
 	uint32 _waitingMovie;

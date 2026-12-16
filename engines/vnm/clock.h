@@ -29,7 +29,8 @@ namespace VNM {
 class Clock {
 public:
 	explicit Clock(OSystem &system)
-		: _system(system), _pausedMillis(0), _pauseStarted(0), _paused(false), _eventOffset(0), _start(ticks()) {}
+		: _system(system), _pausedMillis(0), _pauseStarted(0), _paused(false), _eventOffset(0),
+		_eventPausedAt(0), _start(ticks()) {}
 
 	uint32 ticks() const {
 		const uint32 time = (_paused ? _pauseStarted : _system.getMillis()) - _pausedMillis;
@@ -47,12 +48,23 @@ public:
 	uint32 animationTime() const { return (ticks() * 1000U) / 60; }
 	uint32 elapsedTime() const { return ((ticks() - _start) * 1000U) / 60; }
 	uint32 eventTime() const {
-		const uint32 time = ticks() + _eventOffset;
+		const uint32 time = (_eventPausedAt ? _eventPausedAt : ticks()) + _eventOffset;
 		return int32(time) < 0 ? 0 : time;
 	}
 
 	// Direct drawing and loading exclude time from script timers, not animation.
-	void exclude(uint32 started) { _eventOffset -= ticks() - started; }
+	void exclude(uint32 started) {
+		if (!_eventPausedAt)
+			_eventOffset -= ticks() - started;
+	}
+	void pauseEventClock(bool pause) {
+		if (pause && !_eventPausedAt) {
+			_eventPausedAt = ticks();
+		} else if (!pause && _eventPausedAt) {
+			_eventOffset -= ticks() - _eventPausedAt;
+			_eventPausedAt = 0;
+		}
+	}
 	void wait(uint32 duration) {
 		const uint32 started = ticks();
 		while (ticks() - started < duration)
@@ -65,6 +77,7 @@ private:
 	uint32 _pauseStarted;
 	bool _paused;
 	uint32 _eventOffset;
+	uint32 _eventPausedAt;
 	uint32 _start;
 };
 
