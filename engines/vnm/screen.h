@@ -73,7 +73,8 @@ private:
 	const bool _mac;
 	Graphics::ManagedSurface _canvas;
 	Common::Array<Button> _buttons;
-	Image _track, _thumb;
+	Graphics::ManagedSurface _track;
+	Image _thumb;
 	int _origin, _travel;
 	int _capture;
 	bool _pressed;

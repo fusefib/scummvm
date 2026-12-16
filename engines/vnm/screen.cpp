@@ -203,17 +203,19 @@ uint Screen::input(const Common::Event &event) {
 }
 
 bool Screen::slider(uint16 track, uint16 thumb) {
-	uint16 bar[7];
 	uint16 knob[11];
-	if (!readWords(_catalog, track, bar, ARRAYSIZE(bar)) || !readWords(_catalog, thumb, knob, ARRAYSIZE(knob)) ||
-			!load(_track, bar[3], bar[4], bar[5]) || !load(_thumb, knob[3], knob[6], knob[7]))
+	if ((track && !still(track)) || !readWords(_catalog, thumb, knob, ARRAYSIZE(knob)) ||
+			!load(_thumb, knob[3], knob[6], knob[7]))
 		return false;
 	_origin = _thumb.x;
 	_travel = knob[10] - _thumb.bitmap.width;
 	if (_travel < 0 || _origin + knob[10] > _canvas.w)
 		return false;
-	draw(_track, false);
-	draw(_thumb, false);
+	// Club Dead's track is part of the player artwork. Save just the
+	// strip under the thumb so moving it leaves adjacent buttons alone.
+	_track.copyFrom(_canvas.getSubArea(Common::Rect(_origin, _thumb.y,
+			_origin + knob[10], _thumb.y + _thumb.bitmap.height)));
+	draw(_thumb, true);
 	return true;
 }
 
@@ -224,8 +226,8 @@ void Screen::progress(uint frame, uint last) {
 	const int x = _origin + ((((_travel << 15) / last) * MIN(frame, last) + 0x3fff) >> 15);
 	if (x != _thumb.x) {
 		_thumb.x = x;
-		draw(_track, false);
-		draw(_thumb, false);
+		_canvas.blitFrom(_track, Common::Point(_origin, _thumb.y));
+		draw(_thumb, true);
 	}
 }
 
