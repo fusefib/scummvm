@@ -1272,8 +1272,15 @@ void Script::handleEvent(const Common::Event &input) {
 	if (_state != kRunning)
 		return;
 	if (_orpheoMovie.playing()) {
-		if (input.type == Common::EVENT_LBUTTONDOWN)
+		if (input.type == Common::EVENT_MOUSEMOVE) {
+			// Both players sample the current pointer when playback returns.
+			if (!_mouseEvents.empty() && _mouseEvents.back().type == Common::EVENT_MOUSEMOVE)
+				_mouseEvents.back().mouse = input.mouse;
+			else
+				_mouseEvents.push(input);
+		} else if (input.type == Common::EVENT_LBUTTONDOWN) {
 			_orpheoMovie.click(input.mouse);
+		}
 		return;
 	}
 	// Native key consumers request fresh key-downs, not repeat events.
