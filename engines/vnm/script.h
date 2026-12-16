@@ -134,6 +134,7 @@ private:
 		kOpSetInputFlag3 = 0xbe,
 		kOpShowCursor = 0xc8,
 		kOpHideCursor = 0xc9,
+		kOpClearSaveSlot = 0xca,
 		kOpSuspendMouse = 0xcc,
 		kOpResumeMouse = 0xcd,
 		kOpOpenMovieAlias = 0xda,

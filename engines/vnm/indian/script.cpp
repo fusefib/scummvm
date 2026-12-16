@@ -374,11 +374,15 @@ bool Script::handleIndianOpcode() {
 		drawIndianText(text, int16(x), int16(y), 11, 10);
 		break;
 	}
-	case kOpQuerySaveSlot: {
+	case kOpQuerySaveSlot:
+	case kOpClearSaveSlot: {
 		uint32 slot;
 		if (readValue(slot)) {
 			const uint32 started = _clock.ticks();
-			_lastResult = Indian::readSaveSlot(uint16(slot), _program.saveSignature(), _saveSlotName);
+			if (_opcode == kOpClearSaveSlot)
+				Indian::clearSaveSlot(uint16(slot), _program.saveSignature());
+			else
+				_lastResult = Indian::readSaveSlot(uint16(slot), _program.saveSignature(), _saveSlotName);
 			_clock.exclude(started);
 		}
 		break;

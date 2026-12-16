@@ -94,43 +94,42 @@ static bool copyFrom(Common::SeekableReadStream &in, Common::WriteStream &out, u
 			out.writeStream(&in) == uint32(size) && !in.err() && !out.err();
 }
 
-static uint32 writeContainer(Common::OutSaveFile &out, Common::SeekableReadStream *seed,
-		uint32 signature, uint16 slot, Common::MemoryWriteStreamDynamic &record) {
+static bool writeContainer(Common::OutSaveFile &out, Common::SeekableReadStream *seed,
+		uint32 signature, uint16 slot, const byte *data, uint32 size) {
 	// Commit the magic word last. A partial write must not look like an
 	// occupied slot just because its number and name made it to disk.
 	out.writeUint16BE(0);
 	if (seed) {
 		if (!copyFrom(*seed, out, 2))
-			return 0;
+			return false;
 	} else {
 		out.writeUint32BE(signature);
 		out.writeUint32BE(0);
 		for (uint i = 0; i < kSlotCount; ++i) {
 			if (!out.seek((i + 1) * kSlotSize, SEEK_SET))
-				return 0;
+				return false;
 			out.writeUint16BE(0xffff);
 		}
 	}
 
 	if (!out.seek((slot + 1) * kSlotSize, SEEK_SET) ||
-			out.write(record.getData(), record.size()) != record.size())
-		return 0;
+			out.write(data, size) != size)
+		return false;
 	if (out.err() || !out.flush() || !out.seek(0, SEEK_SET))
-		return 0;
+		return false;
 	out.writeUint16BE(kSaveMagic);
 	out.finalize();
-	// The native result counts the record starting just after the slot number.
-	return out.err() ? 0 : uint32(record.size()) - 2;
+	return !out.err();
 }
 
-static uint32 storeSlot(uint16 slot, uint32 signature, Common::MemoryWriteStreamDynamic &record) {
+static bool storeSlot(uint16 slot, uint32 signature, const byte *data, uint32 size) {
 	// A target named "indian" would overwrite the installed Windows file
 	// if the user selected the game directory as the save directory.
 	const Common::String filename = ConfMan.getActiveDomainName() + ".svg";
 	const Common::Path savePath = ConfMan.getPath("savepath");
 	if (filename.equalsIgnoreCase("INDIAN.svg") && !savePath.empty() &&
 			savePath.normalize().equalsIgnoreCase(ConfMan.getPath("path").normalize()))
-		return 0;
+		return false;
 	Common::SaveFileManager &saves = *g_system->getSavefileManager();
 	const Common::String backup = filename + ".bak";
 	bool fromTarget;
@@ -140,25 +139,25 @@ static uint32 storeSlot(uint16 slot, uint32 signature, Common::MemoryWriteStream
 		// readable while rebuilding a target which already contains them.
 		Common::ScopedPtr<Common::OutSaveFile> previous(saves.openForSaving(backup, false));
 		if (!previous)
-			return 0;
+			return false;
 		const bool copied = copyFrom(*seed, *previous, 0);
 		previous->finalize();
 		const bool complete = copied && !previous->err();
 		previous.reset();
 		if (!complete) {
 			saves.removeSavefile(backup);
-			return 0;
+			return false;
 		}
 		seed.reset(saves.openForLoading(backup));
 		if (!seed)
-			return 0;
+			return false;
 	} else if (seed && !matchesProgram(*seed, signature)) {
 		seed.reset();
 	}
 	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename, false));
 	if (!out)
-		return 0;
-	const uint32 written = writeContainer(*out, seed.get(), signature, slot, record);
+		return false;
+	const bool written = writeContainer(*out, seed.get(), signature, slot, data, size);
 	out.reset();
 	seed.reset();
 	if (!written)
@@ -166,6 +165,16 @@ static uint32 storeSlot(uint16 slot, uint32 signature, Common::MemoryWriteStream
 	else if (saves.exists(backup))
 		saves.removeSavefile(backup);
 	return written;
+}
+
+void clearSaveSlot(uint16 slot, uint32 signature) {
+	Common::String name;
+	if (readSaveSlot(slot, signature, name)) {
+		// Windows clears only the slot number. The other slots, and even
+		// the old payload behind this marker, stay intact.
+		const byte empty[2] = {0, 0};
+		storeSlot(slot, signature, empty, sizeof(empty));
+	}
 }
 
 } // End of namespace Indian
@@ -194,7 +203,9 @@ uint32 Script::writeIndianSlot(uint32 slot) {
 	if (payload > Indian::kSlotSize - 38)
 		return 0;
 
-	Common::MemoryWriteStreamDynamic record(DisposeAfterUse::YES);
+	Common::Array<byte> bytes;
+	bytes.resize(38 + uint32(payload));
+	Common::MemoryWriteStream record(bytes.data(), bytes.size());
 	record.writeUint16BE(slot);
 	char label[20] = {};
 	Common::strlcpy(label, _saveSlotName.c_str(), sizeof(label));
@@ -220,7 +231,10 @@ uint32 Script::writeIndianSlot(uint32 slot) {
 		_program.getVariable(i, value);
 		record.writeUint32LE(value);
 	}
-	return Indian::storeSlot(slot, _program.saveSignature(), record);
+	// The native result counts the bytes following the slot number.
+	if (record.err() || !Indian::storeSlot(slot, _program.saveSignature(), bytes.data(), bytes.size()))
+		return 0;
+	return bytes.size() - 2;
 }
 
 bool Script::loadIndianSlot(uint32 slot) {

@@ -29,6 +29,7 @@ namespace VNM {
 namespace Indian {
 
 bool readSaveSlot(uint16 slot, uint32 programSignature, Common::String &name);
+void clearSaveSlot(uint16 slot, uint32 signature);
 
 } // End of namespace Indian
 
