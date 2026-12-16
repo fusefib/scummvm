@@ -96,6 +96,8 @@ bool Route::flyPodArc(bool down) {
 }
 
 bool Route::playEntrySequence() {
+	if (_state.roomNumber == 78)
+		return faceBrelt();
 	if (_state.roomNumber == 130)
 		return landInCave();
 	if (_state.roomNumber == 139)

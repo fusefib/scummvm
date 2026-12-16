@@ -34,6 +34,7 @@ MODULE_OBJS := \
 	rooms/engine_pit.o \
 	rooms/hub.o \
 	rooms/maintenance_passage.o \
+	rooms/projection_rooms.o \
 	rooms/quarters.o \
 	rooms/shore.o \
 	rooms/surface.o \
@@ -53,6 +54,8 @@ MODULE_OBJS := \
 	rooms/vol2b_station_access.o \
 	rooms/vol2b_station_gate.o \
 	rooms/vol3a_radio_room.o \
+	rooms/vol3b_brelt.o \
+	rooms/vol3c_motor_room.o \
 	rooms/vol3d_observatory.o \
 	rooms/vol3d_security_office.o \
 	rooms/vol3d_security_terminal.o \

@@ -84,6 +84,7 @@ enum GameFlag {
 	kFlagKarikAlive = 2,
 	kFlagTymakAlive = 3,
 	kFlagGlittenAlive = 4, // Also cleared by the oxygen valve and checked by the tunnel oxygen warning.
+	kFlagBreltPresent = 5,
 	kFlagZeldAlive = 6,
 	kFlagAntennaPowered = 8,
 	kFlagAntennaBoxLocked = 9,
@@ -91,6 +92,7 @@ enum GameFlag {
 	kFlagForcefieldsActive = 11,
 	kFlagEngineCableRepaired = 12,
 	kFlagSecurityDoorDamaged = 15,
+	kFlagNavigationRepaired = 16,
 	kFlagUnknown17 = 17, // Initialized by DOS; purpose unknown.
 	kFlagLampOn = 19,
 	kFlagMagnetOn = 20,
@@ -105,6 +107,7 @@ enum GameFlag {
 	kFlagHelmetWorn = 31,
 	kFlagShuttleBayOpen = 32,
 	kFlagBeeUnavailable = 35, // Blocks bee transfers and examination; no known setter.
+	kFlagProjectionMotorStopped = 36,
 	kFlagWireStripped = 37,
 	kFlagBadgeCabinetOpen = 40,
 	kFlagMultiuse41 = 41, // Seating, pod occupancy, shuttle travel and hub elevation.
@@ -125,6 +128,7 @@ enum GameFlag {
 	kFlagMineHatchOpen = 57,
 	kFlagRoom137DoorOpen = 58,
 	kFlagMainEngineStarted = 59,
+	kFlagMotorPanelOpen = 60,
 	kFlagCakeEaten = 61,
 	kFlagReturnToEarthActive = 62,
 	kFlagSlimeAlive = 63
@@ -182,6 +186,7 @@ enum ScoreFlag {
 	kScoreTakeGlasses = 20,
 	kScoreTakeBee = 21,
 	kScoreDefeatKarik = 22,
+	kScoreDriveOffBrelt = 23,
 	kScoreReleaseOxygenValve = 24,
 	kScoreLaunchShuttle = 25,
 	kScoreTakeOxygenBottle = 26,
@@ -198,6 +203,7 @@ enum ScoreFlag {
 	kScoreTakeLadder = 37,
 	kScoreTakeWrench = 38,
 	kScoreCutLadderChains = 39,
+	kScoreStopProjectionMotor = 40,
 	kScoreRepairEngineCable = 41,
 	kScoreRadioReport = 42,
 	kScoreCutVines = 43,
@@ -210,6 +216,7 @@ enum ScoreFlag {
 	kScoreTakeCylinder = 51,
 	kScoreRemoveAntennaScrew = 53,
 	kScoreReadLabFiles = 54,
+	kScoreOpenMotorPanel = 55,
 	kScoreTakeCake = 56,
 	kScoreEatCake = 57,
 	kScoreInitiateReturnToEarth = 58,

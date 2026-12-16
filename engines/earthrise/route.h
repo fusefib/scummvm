@@ -52,7 +52,7 @@ public:
 	bool moveActor();
 	bool decompressing() const { return _state.decompressionCount >= 30; }
 	bool decompress();
-	bool hasEntrySequence() const { return inTransit() || _state.falling || _state.roomNumber == 139 || _state.roomNumber == 146; }
+	bool hasEntrySequence() const { return inTransit() || _state.falling || (_state.roomNumber == 78 && _state.flags[kFlagBreltPresent]) || _state.roomNumber == 139 || _state.roomNumber == 146; }
 	bool playEntrySequence();
 	bool busy() const { return hasEntrySequence() || _door || _bottle != kNoBottleAction || _tunnelPhase != kTunnelNoDoor; }
 	int sayTopRow() const { return _bottle != kNoBottleAction ? 2 : -1; }
@@ -106,6 +106,19 @@ private:
 	bool shootKarik();
 	bool karikAttack();
 	bool prepareTorchRoom(uint16 from);
+	bool prepareDarkProjection(uint16 from);
+	bool prepareBreltPassage();
+	bool drawBreltPassage();
+	bool enterBreltPassage(uint16 from, bool restore);
+	bool moveBreltPassage();
+	bool breltPassageCommand(ParsedCommand &parsed);
+	bool faceBrelt();
+	bool driveOffBrelt();
+	bool dieFromDarts();
+	bool prepareProjection(uint16 from);
+	bool moveProjection();
+	bool drawProjectionWater(bool publish);
+	bool moveDarkProjection();
 	bool drawTorchRoomEntry();
 	bool torchRoomCommand(const ParsedCommand &parsed);
 	void advanceAirlockStars();
@@ -220,11 +233,18 @@ private:
 	bool cableCommand(const ParsedCommand &parsed);
 	void advanceComputerSound(bool powered);
 	bool oxygenValveCommand(const ParsedCommand &parsed);
+	bool prepareMotorRoom(uint16 from);
 	bool prepareMagnetRoom(uint16 from);
 	bool drawMagnetRoomEntry(byte code);
 	bool moveMagnetRoom();
 	bool magnetRoomCommand(const ParsedCommand &parsed);
 	bool magnetCommand(const ParsedCommand &parsed, bool &handled);
+	bool drawMotorRoomEntry(byte code);
+	bool drawMotorTile(uint tile, bool publish);
+	bool moveMotorRoom();
+	bool openMotorPanel();
+	bool cutMotorWire();
+	bool motorRoomCommand(ParsedCommand &parsed);
 	bool prepareOperationsAccess(uint16 from);
 	bool moveOperationsAccess();
 	bool operateTopDoor(int xPacked, int y, bool opening, bool timed);
@@ -467,6 +487,8 @@ private:
 	byte _zeldPulse;
 	int _radiationFrame, _radiationStep;
 	byte _doorCode;
+	bool _projectionWaterNotice;
+	bool _breltPanel;
 	BottleAction _bottle;
 	bool _ready;
 	bool _clearTunes;
