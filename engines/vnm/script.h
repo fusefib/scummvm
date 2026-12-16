@@ -110,6 +110,8 @@ private:
 		kOpSoundCursor = 0x90,
 		kOpPlaySoundAndWait = 0x95,
 		kOpWriteSaveSlot = 0x97,
+		kOpSuspendEvents = 0x9d,
+		kOpResumeEvents = 0x9e,
 		kOpSetVolume2 = 0xa4,
 		kOpSetVolume0 = 0xa5,
 		kOpTransitionMode = 0xa6,
@@ -192,6 +194,7 @@ private:
 	};
 	struct ReturnPoint {
 		uint32 address;
+		uint32 deadline;
 		ReturnKind kind;
 	};
 	Common::Array<ReturnPoint> _returns;
@@ -252,8 +255,8 @@ private:
 	uint32 _queuedInputCount;
 	uint32 _removedInputCount;
 	uint16 _serviceInterval;
-	bool _inEvent;
-	uint32 _delayUntil[2];
+	uint32 _eventLockDepth;
+	uint32 _delayUntil;
 	bool _closingView;
 	uint32 _viewPC;
 	uint32 _viewExit;

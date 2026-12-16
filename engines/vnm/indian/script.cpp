@@ -155,9 +155,17 @@ bool Script::handleIndianOpcode() {
 	case kOpDelay: {
 		uint32 milliseconds;
 		if (readValue(milliseconds) && milliseconds)
-			_delayUntil[_inEvent] = _clock.ticks() + milliseconds / 17;
+			_delayUntil = _clock.ticks() + milliseconds / 17;
 		break;
 	}
+	case kOpSuspendEvents:
+		++_eventLockDepth;
+		break;
+	case kOpResumeEvents:
+		// A room callback can release its own lock to allow further input.
+		if (_eventLockDepth)
+			--_eventLockDepth;
+		break;
 	case kOpShowCursor:
 	case kOpHideCursor:
 		_indianCursor.show(_opcode == kOpShowCursor);

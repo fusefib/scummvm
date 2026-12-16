@@ -39,13 +39,12 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Wiener::C
 	_movies(resources, scene, sound, clock), _waitingMovie(0),
 	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _mouseSuspendDepth(0), _soundWaitOpcode(0), _soundWaitStarted(0),
 	_queuedInputCount(0), _removedInputCount(0), _serviceInterval(1),
-	_inEvent(false), _closingView(false), _viewPC(0), _viewExit(0),
+	_eventLockDepth(0), _delayUntil(0), _closingView(false), _viewPC(0), _viewExit(0),
 	_closeStarted(0), _viewItems(0), _viewItemCount(0), _cachedParameter(0),
 	_transitionMode(1), _firstBackground(false), _keySequence(0), _keyboardArray(0),
 	_lastKey(0), _keyModifiers(0), _bonusChoiceX(0), _quizTimeoutPercent(quizTimeoutPercent) {
 	for (uint i = 0; i < ARRAYSIZE(_inputFlags); ++i)
 		_inputFlags[i] = 0;
-	_delayUntil[0] = _delayUntil[1] = 0;
 	if (_game == kGameIndian)
 		_indianCursor.set(0);
 }
@@ -469,6 +468,7 @@ bool Script::pushReturn(uint32 address, ReturnKind kind) {
 		return fail(kInvalidData, "Script call nesting limit exceeded");
 	ReturnPoint point;
 	point.address = address;
+	point.deadline = _delayUntil;
 	point.kind = kind;
 	_returns.push_back(point);
 	return true;
@@ -495,8 +495,11 @@ void Script::finishBlock() {
 				openView(next.address);
 			return;
 		}
-		if (next.kind == kEvent)
-			_inEvent = false;
+		if (next.kind == kEvent) {
+			if (_eventLockDepth)
+				--_eventLockDepth;
+			_delayUntil = next.deadline;
+		}
 		// Zero can be a loop header, but denotes an absent continuation.
 		if (next.address || next.kind == kLoop || next.kind == kEvent) {
 			jump(next.address);
@@ -533,7 +536,7 @@ bool Script::conditional() {
 bool Script::changeView() {
 	if (_closingView)
 		return fail(kUnsupported, "View changes from exit callbacks are not implemented");
-	_delayUntil[0] = _delayUntil[1] = 0;
+	_delayUntil = 0;
 	_returns.clear();
 	_closeStarted = _clock.ticks();
 	if (_viewPC && _viewExit) {
@@ -573,7 +576,7 @@ void Script::closeView() {
 
 bool Script::openView(uint32 operands) {
 	_pc = operands;
-	_inEvent = false;
+	_eventLockDepth = 0;
 	uint32 address = 0;
 	uint32 parameter = 0;
 	Item item;
@@ -1184,7 +1187,7 @@ void Script::handleEvent(const Common::Event &input) {
 }
 
 bool Script::dispatchEvent() {
-	if (_inEvent)
+	if (_eventLockDepth)
 		return true;
 	processMouse();
 	for (uint i = 0; i < _events.size(); ++i) {
@@ -1195,8 +1198,11 @@ bool Script::dispatchEvent() {
 		removeEvent(i);
 		if (!event.handler)
 			return true;
-		_inEvent = true;
-		return pushReturn(_pc, kEvent) && jump(event.handler);
+		if (!pushReturn(_pc, kEvent))
+			return false;
+		++_eventLockDepth;
+		_delayUntil = 0;
+		return jump(event.handler);
 	}
 	return true;
 }
@@ -1220,10 +1226,9 @@ Script::State Script::step() {
 		return _state;
 	// Windows keeps a delay local to each interpreter invocation. An input
 	// callback can run and wait while its caller's deadline keeps counting.
-	uint32 &deadline = _delayUntil[_inEvent];
-	if (deadline) {
-		if (_clock.ticks() >= deadline)
-			deadline = 0;
+	if (_delayUntil) {
+		if (_clock.ticks() >= _delayUntil)
+			_delayUntil = 0;
 		return _state;
 	}
 	_instruction = _pc;
