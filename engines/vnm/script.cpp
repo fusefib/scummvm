@@ -38,7 +38,8 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	: _game(game), _platform(platform), _soundEvents(soundEvents), _orpheoDemoFlag(game == kGameOrpheo &&
 			platform == Common::kPlatformMacintosh && SearchMan.hasFile("demo")),
 	_program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
-	_animations(animations), _text(text), _lastResult(0), _saveTag(0), _slotCaret(-1), _slotEditStarted(0),
+	_animations(animations), _text(text), _lastResult(0), _saveTag(0), _slotFont(nullptr, DisposeAfterUse::NO),
+	_slotCaret(-1), _slotEditStarted(0),
 	_pc(0), _instruction(0),
 	_opcode(0), _state(kRunning),
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),

@@ -337,16 +337,9 @@ bool Script::handleIndianOpcode() {
 		_saveSlotName = Common::String(19, ' ');
 		break;
 	case kOpDrawSlotName:
-	case kOpEditSlotName: {
-		uint32 x, y;
-		if (readValue(x) && readValue(y)) {
-			if (_opcode == kOpEditSlotName)
-				startSlotName(int16(x), int16(y));
-			else
-				drawIndianText(_saveSlotName, int16(x), int16(y), 10, 0);
-		}
+	case kOpEditSlotName:
+		slotName();
 		break;
-	}
 	case kOpPrint:
 	case kOpPrintAt: {
 		uint32 x = 40, y = 460;
@@ -367,7 +360,7 @@ bool Script::handleIndianOpcode() {
 				break;
 			text = Common::String::format("%d", int32(number));
 		}
-		drawIndianText(text, int16(x), int16(y), 11, 10);
+		drawFixedText(text, int16(x), int16(y), 11, 10);
 		break;
 	}
 	case kOpQuerySaveSlot:

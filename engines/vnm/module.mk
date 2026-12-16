@@ -8,17 +8,18 @@ MODULE_OBJS := \
 	indian/saves.o \
 	indian/script.o \
 	indian/tables.o \
-	indian/text.o \
 	metaengine.o \
 	orpheo/cursor.o \
 	orpheo/movie.o \
 	orpheo/packets.o \
 	orpheo/resource.o \
 	orpheo/script.o \
+	orpheo/slot_font.o \
 	orpheo/sound.o \
 	program.o \
 	resource.o \
 	script.o \
+	slot_name.o \
 	sound.o \
 	vnm.o \
 	wiener/animation.o \

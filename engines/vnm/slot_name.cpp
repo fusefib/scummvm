@@ -27,31 +27,59 @@
 
 namespace VNM {
 
-void Script::drawIndianText(const Common::String &text, int16 x, int16 y, byte ink, byte background, bool editing) {
-	// Windows draws its System font in 11-pixel cells, on a baseline at
-	// y + 11. The disc supplies the panel artwork but no system font.
-	const Graphics::Font *font = FontMan.getFontByUsage(Graphics::FontManager::kBigGUIFont);
+void Script::drawFixedText(const Common::String &text, int16 x, int16 y, byte ink, byte background, bool editing) {
+	const bool indian = _game == kGameIndian;
+	const int cell = indian ? 11 : 9;
+	if (!_slotFont) {
+		if (!indian)
+			loadOrpheoSlotFont();
+		if (!_slotFont) {
+			// Indian uses the Windows System font, which the disc does not supply.
+			_slotFont.reset(FontMan.getFontByUsage(Graphics::FontManager::kBigGUIFont), DisposeAfterUse::NO);
+		}
+	}
 	// Repaint the lower hook of an initial 'j' on the transparent slot labels.
 	const int margin = background ? 0 : 1;
-	const uint chars = MIN<uint>(text.size(), MAX(0, (640 - x + 10) / 11));
-	const uint width = (chars + (editing ? 1 : 0)) * 11;
+	const uint chars = MIN<uint>(text.size(), MAX(0, (640 - x + cell - 1) / cell));
+	const uint width = (chars + (indian && editing ? 1 : 0)) * cell;
 	Graphics::Surface *surface = _scene.paintArea(x - margin, y, width + margin, 14, background);
 	if (!surface)
 		return;
 	for (uint i = 0; i < chars; ++i)
-		font->drawChar(surface, byte(text[i]), x + int(i) * 11, y + 11 - font->getFontAscent(), ink);
-	if (editing && _slotCaret >= 0) {
-		const int left = x + _slotCaret * 11;
-		surface->hLine(left, y + 13, left + 10, ink);
-	}
+		_slotFont->drawChar(surface, byte(text[i]), x + int(i) * cell, y + 11 - _slotFont->getFontAscent(), ink);
+	if (editing && _slotCaret >= 0)
+		drawSlotCaret(_slotCaret, ink);
 	_scene.present();
 }
 
-void Script::startSlotName(int16 x, int16 y) {
+void Script::drawSlotCaret(int caret, byte color) {
+	const int cell = _game == kGameIndian ? 11 : 9;
+	// With the same x + 9 endpoint, QuickDraw includes the final pixel
+	// and the DOS player fills a rectangle nine pixels wide.
+	const int width = cell + (_game == kGameOrpheo && _platform == Common::kPlatformMacintosh ? 1 : 0);
+	_scene.paintArea(_slotNamePos.x + caret * cell, _slotNamePos.y + 13, width, 1, color);
+}
+
+void Script::drawSlotName(bool editing) {
+	const bool indian = _game == kGameIndian;
+	drawFixedText(_saveSlotName, _slotNamePos.x, _slotNamePos.y, indian ? 10 : 2, indian ? 0 : 255, editing);
+}
+
+void Script::slotName() {
+	uint32 x, y;
+	if (!readValue(x) || !readValue(y))
+		return;
+	_slotNamePos = Common::Point(int16(x), int16(y));
+	if (_opcode == kOpDrawSlotName) {
+		drawSlotName(false);
+		return;
+	}
 	_slotEditStarted = _clock.ticks();
-	_indianCursor.show(false);
-	_slotNamePos = Common::Point(x, y);
-	_saveSlotName = Common::String::format("%-12.12s", _saveSlotName.c_str());
+	const bool indian = _game == kGameIndian;
+	if (indian)
+		_indianCursor.show(false);
+	const int length = indian ? 12 : 15;
+	_saveSlotName = Common::String::format("%-*.*s", length, length, _saveSlotName.c_str());
 	_previousSlotName = _saveSlotName;
 	// A name with only its first cell occupied opens with the caret on it.
 	_slotCaret = 0;
@@ -59,10 +87,11 @@ void Script::startSlotName(int16 x, int16 y) {
 		if (_saveSlotName[i] > ' ')
 			_slotCaret = i + 1;
 	}
-	drawIndianText(_saveSlotName, x, y, 10, 0, true);
+	drawSlotName(true);
 }
 
 void Script::editSlotName(byte key) {
+	const int oldCaret = _slotCaret;
 	switch (key) {
 	case 8: // Backspace blanks the cell to the left, keeping the rest in place.
 		if (_slotCaret)
@@ -89,9 +118,13 @@ void Script::editSlotName(byte key) {
 		_saveSlotName.setChar(key, _slotCaret++);
 		break;
 	}
-	drawIndianText(_saveSlotName, _slotNamePos.x, _slotNamePos.y, 10, 0, true);
+	// At the end of an Orpheo name only the underline extends past the field.
+	if (_game == kGameOrpheo)
+		drawSlotCaret(oldCaret, 255);
+	drawSlotName(true);
 	if (_slotCaret < 0) {
-		_indianCursor.show(true);
+		if (_game == kGameIndian)
+			_indianCursor.show(true);
 		_clock.exclude(_slotEditStarted);
 	}
 }

@@ -29,7 +29,9 @@
 #include "vnm/orpheo/movie.h"
 #include "vnm/vnm.h"
 #include "common/events.h"
+#include "common/ptr.h"
 #include "common/queue.h"
+#include "graphics/macgui/macfontmanager.h"
 
 namespace VNM {
 
@@ -211,6 +213,8 @@ private:
 	uint32 _saveTag;
 	Common::String _previousSlotName;
 	Common::Point _slotNamePos;
+	Common::ScopedPtr<Graphics::MacFontManager> _macSlotFonts;
+	Common::DisposablePtr<const Graphics::Font> _slotFont;
 	int _slotCaret;
 	uint32 _slotEditStarted;
 	uint32 _pc;
@@ -341,8 +345,11 @@ private:
 	bool openIndianMovie(uint32 address, bool afterSetup);
 	uint32 writeIndianSlot(uint32 slot);
 	bool loadIndianSlot(uint32 slot);
-	void drawIndianText(const Common::String &text, int16 x, int16 y, byte ink, byte background, bool editing = false);
-	void startSlotName(int16 x, int16 y);
+	void drawFixedText(const Common::String &text, int16 x, int16 y, byte ink, byte background, bool editing = false);
+	void loadOrpheoSlotFont();
+	void slotName();
+	void drawSlotName(bool editing);
+	void drawSlotCaret(int caret, byte color);
 	void editSlotName(byte key);
 	void executeWienerOpcode();
 	bool wienerInput(const Common::Event &input, uint32 &key);

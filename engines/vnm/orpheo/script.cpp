@@ -160,6 +160,10 @@ bool Script::handleOrpheoOpcode() {
 			_keys.clear();
 		_keys.swap(_orpheoSavedKeys);
 		break;
+	case kOpDrawSlotName:
+	case kOpEditSlotName:
+		slotName();
+		break;
 	case 0x9f:
 	case 0xa0:
 		// The illustrated sequence resumes this clock even on a fresh
