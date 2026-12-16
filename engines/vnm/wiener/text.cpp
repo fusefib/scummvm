@@ -213,7 +213,6 @@ bool BitmapFont::render(const Common::String &text, Graphic &graphic, uint32 *te
 	graphic.height = height;
 	graphic.hasPalette = graphic.packet = false;
 	graphic.pixels.resize(area);
-	graphic.coverage.resize(area);
 	memset(graphic.pixels.data(), 0, graphic.pixels.size());
 	Graphics::Surface surface;
 	surface.init(width, height, width, graphic.pixels.data(), Graphics::PixelFormat::createFormatCLUT8());
@@ -232,8 +231,6 @@ bool BitmapFont::render(const Common::String &text, Graphic &graphic, uint32 *te
 			x += glyph->advance;
 		}
 	}
-	for (uint i = 0; i < graphic.pixels.size(); ++i)
-		graphic.coverage[i] = graphic.pixels[i] != 0;
 	return true;
 }
 
@@ -298,10 +295,10 @@ bool Text::drawWindow(uint64 id, BitmapFont &font, const Common::String &text,
 		graphic->width = maxWidth;
 		graphic->height = height;
 		graphic->pixels.swap(pixels);
-		graphic->coverage.resize(graphic->pixels.size());
-		for (uint i = 0; i < graphic->pixels.size(); ++i)
-			graphic->coverage[i] = graphic->pixels[i] != 0;
 	}
+	graphic->coverage.resize(graphic->pixels.size());
+	for (uint i = 0; i < graphic->pixels.size(); ++i)
+		graphic->coverage[i] = graphic->pixels[i] != 0;
 	Common::Array<GraphicPart> parts;
 	GraphicPart part;
 	part.graphic = graphic;
