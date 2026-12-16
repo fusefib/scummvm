@@ -109,14 +109,6 @@ bool Route::prepareSurface() {
 	return loadHeldImages("R12OP1", 1, 32, 36, 1, true);
 }
 
-uint Route::antennaBoxStage() const {
-	if (!_state.flags[kFlagAntennaPowered])
-		return kCutWires;
-	if (!_state.flags[kFlagAntennaBoxCoverAttached])
-		return kRemoveCover;
-	return _state.flags[kFlagAntennaBoxLocked] ? 0 : kUnlockBox;
-}
-
 bool Route::drawSurfaceEntry() {
 	IconData icon;
 	const uint16 room = _state.roomNumber;

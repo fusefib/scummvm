@@ -94,7 +94,8 @@ bool Route::supportsRoom(uint16 room) {
 			(room >= 125 && room <= 126) || room == 149 ||
 			room == 37 || (room >= 129 && room <= 131) ||
 			(room >= 62 && room <= 63) || room == 68 || (room >= 70 && room <= 71) || room == 73 ||
-			room == 115 || (room >= 117 && room <= 122) || room == 139;
+			room == 115 || (room >= 117 && room <= 122) || room == 139 ||
+			(room >= 35 && room <= 36) || (room >= 38 && room <= 39);
 }
 
 const IconData *Route::held(const Common::String &name) const {
@@ -269,12 +270,27 @@ bool Route::prepareRoom(uint16 from, bool restore) {
 			actor.setPosition(89, 39);
 	} else if (room == 86) {
 		setDepthBands(0, 112, 124);
+	} else if (room == 39) {
+		return prepareAntenna(entryFrom);
 	} else if (_bedroom) {
 		return prepareBedroom(entryFrom);
 	} else if (isCrewQuarters(room)) {
 		return prepareQuarters(entryFrom);
 	} else if (room == 99 || room == 100) {
 		return prepareResidencePassage(entryFrom);
+	} else if (room == 36) {
+		setDepthBands(1, 128, 131, 138);
+		if (!loadHeldImages("R36D", 10, 22, 61, 1, true) || !loadHeldImages("R36S", 4, 6, 14, 1, true))
+			return false;
+		_state.top = 21;
+		_state.right = 113;
+		if (!restore && (from == 15 || from == 35))
+			actor.setPosition(from == 15 ? 74 : 113, from == 15 ? 22 : 97);
+	} else if (room == 38) {
+		memset(_state.depth, 7, sizeof(_state.depth));
+		_state.top = 4;
+		if (!restore && (from == 15 || from == 39))
+			actor.setPosition(77, from == 15 ? 142 : 5);
 	} else if (room == 149) {
 		_state.top = 4;
 		_state.bottom = 146;
@@ -334,6 +350,8 @@ bool Route::prepareRoom(uint16 from, bool restore) {
 		return prepareMagnetRoom(entryFrom);
 	} else if (room == 68) {
 		return prepareOperationsAccess(entryFrom);
+	} else if (room == 35) {
+		return prepareRadioRoom(entryFrom);
 	} else if (room == 70 || room == 71) {
 		return prepareZeldRoom(entryFrom);
 	} else if (room >= 136 && room <= 138) {
@@ -407,6 +425,8 @@ bool Route::drawRoomEntry(byte code) {
 	const uint16 room = _state.roomNumber;
 	if (_surface) {
 		return drawSurfaceEntry();
+	} else if (room == 39) {
+		return drawAntennaEntry();
 	} else if (_bedroom) {
 		return drawBedroomEntry();
 	} else if (isCrewQuarters(room)) {
@@ -416,6 +436,13 @@ bool Route::drawRoomEntry(byte code) {
 		if (((west ? code != kRoom99DoorApproachCode : code == kSpecialNone) && !draw(_room.pixels, _images[5].icon, west ? 36 : 78, west ? 68 : 79)) ||
 				!draw(_room.pixels, _images[6].icon, west ? 96 : 54, west ? 88 : 83))
 			return false;
+	} else if (room == 36) {
+		if (!_state.inventory[kInventoryBadge]) {
+			if (!loadRoomAttributes("R36ATRL"))
+				return false;
+		} else if (code == kDoorApproachCode && !draw(_room.pixels, _images[0].icon, 104, 74)) {
+			return false;
+		}
 	} else if (room == 75) {
 		return draw(_room.pixels, _images[_state.flags[kFlagMultiuse41] ? 6 : 7].icon, 61, 86);
 	} else if (room == 37) {
@@ -455,6 +482,10 @@ bool Route::drawRoomEntry(byte code) {
 	} else if (room == 68) {
 		if ((code != kFirstDoorCode && !draw(_room.pixels, _images[5].icon, 138, 98)) ||
 				!draw(_room.pixels, _images.back().icon, 10, 72) || !draw(_room.pixels, _images[6].icon, 54, 83))
+			return false;
+	} else if (room == 35) {
+		if ((code == kFirstDoorCode && !draw(_room.pixels, _images[kRadioLeftDoorBank].icon, 22, 81)) ||
+				(code == kSecondDoorCode && !draw(_room.pixels, _images[kRadioRightDoorBank].icon, 123, 80)))
 			return false;
 	} else if (room == 70 || room == 71) {
 		return drawZeldRoomEntry();
@@ -612,6 +643,13 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 	if (room == 86 && from == 4 && !restore) {
 		_host._status.clear();
 		return landInEngineBay();
+	} else if (room == 36) {
+		if (!restore && from == 15) {
+			_host._status.clear();
+			if (!sayOverRoomWork(kTextRoom36VerticalAirlockFirst, 2))
+				return false;
+		}
+		_doorCode = actorSpecial();
 	} else if (room == 88) {
 		if (!enterApartmentHall(entryFrom))
 			return false;
@@ -687,6 +725,8 @@ bool Route::updateScenery(Common::Rect &panel) {
 		return drawPanel(panel, nextStationPanel(), 110, 90, 12, 10);
 	if (_state.roomNumber == 117)
 		return updateMachinery();
+	if (_state.roomNumber == 39)
+		return updateAntennaWork();
 	if (_bedroom)
 		return drawBedroomMirror();
 	if (_state.roomNumber == 88 || _state.roomNumber == 95) {
@@ -697,6 +737,8 @@ bool Route::updateScenery(Common::Rect &panel) {
 		const bool west = _state.roomNumber == 99;
 		return drawPanel(panel, 6 + nextStationPanel(), west ? 96 : 54, west ? 88 : 83, 11, 9);
 	}
+	if (_state.roomNumber == 36)
+		return drawPanel(panel, 10 + advancePanel(5, 4, 1), 115, 100, 3, 14);
 	if (_state.roomNumber == 31)
 		return drawPanel(panel, advancePanel(5, 4), 100, 130, 25, 21);
 	if (_state.roomNumber == 130)
@@ -705,6 +747,8 @@ bool Route::updateScenery(Common::Rect &panel) {
 		return drawPanel(panel, advancePanel(5, 5), 31, 95, 7, 14);
 	if (_state.roomNumber == 19 && _state.flags[kFlagForcefieldsActive])
 		return drawExcavationField();
+	if (_state.roomNumber == 35)
+		return updateRadioRoom();
 	if (_state.roomNumber == 57)
 		return updateSpider();
 	if (_state.roomNumber == 70 || _state.roomNumber == 71)
@@ -815,6 +859,10 @@ bool Route::moveActor() {
 		publishBridge();
 	} else if (_bedroom) {
 		copy(_work, _live, _bedroom->mirrorX, _bedroom->mirrorY, _bedroom->sideMirror() ? 7 : 10, _bedroom->sideMirror() ? 31 : 24);
+	} else if (_state.roomNumber == 39 && _state.flags[kFlagAntennaPowered]) {
+		copy(_work, _live, 94, 109, 11, 14);
+		if (_state.flags[kFlagMultiuse42])
+			copy(_work, _live, 35, 100, 24, 46);
 	} else if (_state.roomNumber == 19 && _state.flags[kFlagForcefieldsActive]) {
 		publishExcavationField();
 	} else if (_state.roomNumber == 48) {
@@ -837,6 +885,10 @@ bool Route::moveActor() {
 	} else if (_state.roomNumber == 52) {
 		copy(_work, _live, 122, 122, 15, 4);
 		copy(_work, _live, 131, 129, 6, 6);
+	} else if (_state.roomNumber == 35) {
+		copy(_work, _live, 75, 75, 8, 18);
+		copy(_work, _live, 42, 98, 3, 21);
+		copy(_work, _live, 11, 120, 9, 26);
 	} else if (_state.roomNumber == 6) {
 		copy(_work, _live, 89, 110, 8, 7);
 		copy(_work, _live, 72, 86, 46, 14);
@@ -1140,6 +1192,8 @@ bool Route::move(bool voiceActive) {
 		}
 		return daemon();
 	}
+	if (_state.roomNumber == 39)
+		return moveAntenna();
 	if (_bedroom) {
 		const int16 y = _state.character.y;
 		if (_bedroom->exitsAtTop() ? y < (int16)_state.top : y > (int16)_state.bottom)
@@ -1150,6 +1204,14 @@ bool Route::move(bool voiceActive) {
 		return moveQuarters();
 	if (_state.roomNumber == 99 || _state.roomNumber == 100)
 		return moveResidencePassage();
+	if (_state.roomNumber == 36)
+		return moveCommunicationsAirlock();
+	if (_state.roomNumber == 38) {
+		CharacterState &actor = _state.character;
+		if (actor.y > _state.bottom || actor.y < _state.top)
+			return changeRoom(actor.y > _state.bottom ? 15 : 39);
+		return daemon();
+	}
 	if (_state.roomNumber == 31) {
 		if (_state.character.y <= _state.top)
 			return changeRoom(29);
@@ -1212,6 +1274,8 @@ bool Route::move(bool voiceActive) {
 		return finishAirlockMove();
 	if (room == 4)
 		return moveEnginePit();
+	if (room == 35)
+		return moveRadioRoom();
 	if (room == 55 || room == 56 || room == 59)
 		return moveGreenhouse();
 	if (room == 57)
@@ -1332,6 +1396,10 @@ bool Route::command(ParsedCommand &parsed) {
 		return podCommand(parsed);
 	} else if (_state.roomNumber == 12) {
 		return landingCommand(parsed);
+	} else if (_state.roomNumber == 39) {
+		return antennaCommand(parsed);
+	} else if (_state.roomNumber == 15) {
+		return antennaBoxCommand(parsed);
 	} else if (_state.roomNumber == 3) {
 		return shuttleCommand(parsed);
 	} else if (_state.roomNumber == 4) {
@@ -1393,6 +1461,8 @@ bool Route::command(ParsedCommand &parsed) {
 		return oxygenValveCommand(parsed);
 	} else if (_state.roomNumber == 105) {
 		return magnetRoomCommand(parsed);
+	} else if (_state.roomNumber == 35) {
+		return radioRoomCommand(parsed);
 	} else if (_state.roomNumber == 70 || _state.roomNumber == 71) {
 		return zeldCommand(parsed);
 	} else if (_state.roomNumber >= 136 && _state.roomNumber <= 138) {

@@ -160,9 +160,14 @@ enum InventoryItem {
 
 // Original one-based SCORE indices; index 0 is unused.
 enum ScoreFlag {
+	kScoreRemoveAntennaBoxCover = 1,
+	kScoreCutAntennaWires = 2,
+	kScoreUnlockAntennaBox = 3,
 	kScoreTakeRegularScrewdriver = 4,
 	kScoreTakeNugget = 5,
 	kScoreBreakSkylight = 6,
+	kScoreOpenAntennaPanel = 7,
+	kScoreTakePhillipsScrewdriver = 8,
 	kScorePersonnelDecontamination = 9,
 	kScoreTakeBadge = 10,
 	kScoreOpenStationGate = 11,
@@ -194,6 +199,7 @@ enum ScoreFlag {
 	kScoreTakeWrench = 38,
 	kScoreCutLadderChains = 39,
 	kScoreRepairEngineCable = 41,
+	kScoreRadioReport = 42,
 	kScoreCutVines = 43,
 	kScoreTakeLamp = 44,
 	kScoreTakeCutters = 46,
@@ -202,6 +208,7 @@ enum ScoreFlag {
 	kScoreTakeMagnet = 49,
 	kScoreTakeKnife = 50,
 	kScoreTakeCylinder = 51,
+	kScoreRemoveAntennaScrew = 53,
 	kScoreReadLabFiles = 54,
 	kScoreTakeCake = 56,
 	kScoreEatCake = 57,

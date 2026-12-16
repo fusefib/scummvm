@@ -28,6 +28,7 @@ MODULE_OBJS := \
 	sol_intro.o \
 	user_keys.o \
 	winter_score.o \
+	rooms/antenna_box.o \
 	rooms/cracked_passage.o \
 	rooms/disintegrator.o \
 	rooms/engine_pit.o \
@@ -45,11 +46,13 @@ MODULE_OBJS := \
 	rooms/vol0d_bridge.o \
 	rooms/vol0d_bridge_controls.o \
 	rooms/vol1a_slime.o \
+	rooms/vol1c_antenna.o \
 	rooms/vol2a_excavation.o \
 	rooms/vol2a_skylight.o \
 	rooms/vol2b_personnel_office.o \
 	rooms/vol2b_station_access.o \
 	rooms/vol2b_station_gate.o \
+	rooms/vol3a_radio_room.o \
 	rooms/vol3d_observatory.o \
 	rooms/vol3d_security_office.o \
 	rooms/vol3d_security_terminal.o \

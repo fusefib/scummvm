@@ -174,6 +174,14 @@ private:
 	bool fallbackReply(const ParsedCommand &parsed);
 	bool selectVolume();
 	class BeeFlight;
+	enum {
+		kRadioDisplayFrames = 8, kRadioDoorFrames = 9,
+		kRadioLeftDoorBank = 3 * kRadioDisplayFrames, kRadioRightDoorBank = kRadioLeftDoorBank + kRadioDoorFrames
+	};
+	bool prepareRadioRoom(uint16 from);
+	bool updateRadioRoom();
+	bool moveRadioRoom();
+	bool radioRoomCommand(ParsedCommand &parsed);
 	bool prepareSpiderRoom(uint16 from);
 	bool updateSpider();
 	bool moveSpiderRoom();
@@ -273,11 +281,25 @@ private:
 	bool runSurfaceArrival();
 	bool flyShuttle(bool departing);
 	bool prepareSurface();
-	enum BoxAction { kUnlockBox = 1, kRemoveCover, kCutWires };
-	uint antennaBoxStage() const;
 	bool drawSurfaceEntry();
 	bool finishSurfaceEntry(uint16 from, bool restore);
 	bool moveSurface();
+	bool antennaBoxCommand(ParsedCommand &parsed);
+	enum BoxAction { kUnlockBox = 1, kRemoveCover, kCutWires };
+	uint antennaBoxStage() const;
+	bool changeAntennaBox(BoxAction action, GameTextId reply, ScoreFlag award);
+	bool inspectAntennaBox(bool lock);
+	bool moveCommunicationsAirlock();
+	bool prepareAntenna(uint16 from);
+	bool drawAntennaEntry();
+	bool updateAntennaWork();
+	bool moveAntenna();
+	bool showAntennaStatus();
+	bool removeAntennaScrew();
+	bool openAntennaPanel();
+	bool takePhillips();
+	bool caughtInAntenna();
+	bool antennaCommand(ParsedCommand &parsed);
 	bool prepareResidencePassage(uint16 from);
 	bool moveResidencePassage();
 	bool prepareQuarters(uint16 from);
@@ -420,6 +442,10 @@ private:
 	byte _tymakFrame;
 	byte _karikDelay;
 	byte _karikPhase;
+	byte _antennaCount;
+	byte _antennaFrame;
+	byte _antennaSpinner;
+	byte _antennaGear;
 	const Door *_door;
 	const Tunnel *_tunnel;
 	uint16 _tunnelRight;
@@ -439,6 +465,7 @@ private:
 	byte _machineAFrame, _machineBFrame;
 	uint16 _zeldX, _zeldY;
 	byte _zeldPulse;
+	int _radiationFrame, _radiationStep;
 	byte _doorCode;
 	BottleAction _bottle;
 	bool _ready;
