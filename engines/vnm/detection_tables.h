@@ -47,6 +47,16 @@ static const ADGameDescription gameDescriptions[] = {
 		GUIO2(GUIO_NOMIDI, GUIO_NOLAUNCHLOAD)
 	},
 	{
+		"clubdead",
+		nullptr,
+		AD_ENTRY2s("RESOURCE.DTA", "4872340071f337b28e4d2952b397ace2", 31702,
+			"_DEFAULT.SAV", "73e81b0f0d0bdf14ca8bb227bf88f0cf", 49561),
+		Common::EN_ANY,
+		Common::kPlatformMacintosh,
+		ADGF_UNSTABLE,
+		GUIO2(GUIO_NOMIDI, GUIO_NOLAUNCHLOAD)
+	},
+	{
 		"dracula",
 		"1.0",
 		AD_ENTRY2s("RESOURCE.DTA", "054a93e1b3cfb00d194b20cd5650e92f", 24082,
