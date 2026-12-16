@@ -35,12 +35,11 @@ class SeekableReadStream;
 
 namespace VNM {
 
-class Clock;
 class ResourceFile;
 
 class Sound {
 public:
-	Sound(ResourceFile &resources, Clock &clock, Audio::Mixer &mixer, bool windowsRate = true);
+	Sound(ResourceFile &resources, Audio::Mixer &mixer, bool windowsRate = true);
 	~Sound();
 
 	bool play(uint32 resource, uint channel, uint32 movie = 0);
@@ -62,7 +61,6 @@ public:
 
 private:
 	ResourceFile &_resources;
-	Clock &_clock;
 	Audio::Mixer &_mixer;
 	const bool _windowsRate;
 	Audio::SoundHandle _sounds[4];

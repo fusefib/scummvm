@@ -108,7 +108,7 @@ Common::Error VNMEngine::run() {
 	// Destruction reverses this order: users before resources, sounds before mixer.
 	Clock gameClock(*_system);
 	Scene scene(data, *_system, gameClock, !orpheo, _alphaDissolves);
-	Sound sound(data, gameClock, *_mixer, !orpheo);
+	Sound sound(data, *_mixer, !orpheo);
 	Common::ScopedPtr<Orpheo::SoundEvents> soundEvents;
 	if (orpheo)
 		soundEvents.reset(new Orpheo::SoundEvents(sound, *_mixer, gameClock, _platform == Common::kPlatformMacintosh));
@@ -130,18 +130,22 @@ Common::Error VNMEngine::run() {
 		if (!pause.isActive()) {
 			for (uint i = 0; i < script.serviceInterval() && state == Script::kRunning; ++i) {
 				state = script.step();
-				if (scene.transitioning())
+				if (scene.transitioning() || script.startingSpeech())
 					break;
 			}
 			if (soundEvents)
 				soundEvents->update();
-			if (wiener && !scene.transitioning()) {
-				animations.update();
-				script.updateGameplayUI();
-			}
-			if (!scene.transitioning() && !scene.present()) {
-				result = Common::Error(Common::kReadingFailed, scene.getError());
-				break;
+			// Wiener resumes its animation with the new voice, as after
+			// the original sound start. The cursor is serviced below.
+			if (!scene.transitioning() && !script.startingSpeech()) {
+				if (wiener) {
+					animations.update();
+					script.updateGameplayUI();
+				}
+				if (!scene.present()) {
+					result = Common::Error(Common::kReadingFailed, scene.getError());
+					break;
+				}
 			}
 		}
 		Common::Event event;

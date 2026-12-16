@@ -20,7 +20,6 @@
  */
 
 #include "vnm/sound.h"
-#include "vnm/clock.h"
 #include "vnm/resource.h"
 #include "audio/audiostream.h"
 #include "audio/decoders/raw.h"
@@ -29,8 +28,8 @@
 
 namespace VNM {
 
-Sound::Sound(ResourceFile &resources, Clock &clock, Audio::Mixer &mixer, bool windowsRate)
-	: _resources(resources), _clock(clock), _mixer(mixer), _windowsRate(windowsRate), _masterVolume(100),
+Sound::Sound(ResourceFile &resources, Audio::Mixer &mixer, bool windowsRate)
+	: _resources(resources), _mixer(mixer), _windowsRate(windowsRate), _masterVolume(100),
 	_orpheoSpeechVolume(-1), _indianVolume(0), _unsupported(false) {
 	for (uint i = 0; i < ARRAYSIZE(_volumes); ++i) {
 		_volumes[i] = 100;
@@ -117,13 +116,9 @@ bool Sound::isStandaloneActive(uint channel) const {
 bool Sound::play(uint32 resource, uint channel, uint32 movie) {
 	if (channel >= ARRAYSIZE(_sounds) || resource > 65535)
 		return fail("Invalid sound channel or resource");
-	const bool replacing = isActive(channel);
 	stop(channel);
 	if (!resource)
 		return true;
-	// Windows leaves a fifteen-tick gap on these channels.
-	if (replacing && channel > 1 && !movie)
-		_clock.wait(15);
 	Audio::AudioStream *stream = load(resource);
 	if (!stream)
 		return false;

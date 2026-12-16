@@ -182,21 +182,6 @@ uint32 Script::orpheoStageDoorCue(uint32 millis) const {
 	}
 }
 
-bool Script::playOrpheoSpeech(uint32 resource, uint32 callback) {
-	if (resource && resource <= 65535 && _sound.isActive(2)) {
-		// Both discs leave 15 ticks of silence before replacing a live
-		// voice. Yield so the backend can keep moving the cursor in that gap.
-		_sound.stop(2);
-		_orpheoSpeech.resource = resource;
-		_orpheoSpeech.started = _clock.ticks();
-		_orpheoSpeech.callback = callback;
-		return true;
-	}
-	if (!_sound.play(resource, 2))
-		return fail(_sound.unsupported() ? kUnsupported : kInvalidData, _sound.getError().c_str());
-	return !callback || (pushReturn(_pc) && jump(callback));
-}
-
 bool Script::handleOrpheoOpcode() {
 	uint32 value;
 	switch (_opcode) {
@@ -223,7 +208,7 @@ bool Script::handleOrpheoOpcode() {
 			break;
 		// Start the sound before the animation returns to its frame loop.
 		// GNRPlaySound uses the same asynchronous channel as GNC speech.
-		playOrpheoSpeech(value, callbacks[1]);
+		playSpeech(value, callbacks[1]);
 		break;
 	}
 	case kOpRandom: {
@@ -465,10 +450,6 @@ bool Script::handleOrpheoOpcode() {
 			_soundCursor = uint16(value);
 		}
 		break;
-	case kOpPlaySound2:
-		if (readValue(value))
-			playOrpheoSpeech(value);
-		break;
 	case kOpPlaySoundAndWait:
 	case kOpWaitSoundWithCursor: {
 		uint32 speech = 0;
@@ -488,7 +469,7 @@ bool Script::handleOrpheoOpcode() {
 			break;
 		}
 		_soundWaitStarted = _clock.ticks();
-		if (speech && !playOrpheoSpeech(speech))
+		if (speech && !playSpeech(speech))
 			break;
 		_soundWaitOpcode = _opcode;
 		break;

@@ -67,11 +67,6 @@ public:
 			_eventPausedAt = 0;
 		}
 	}
-	void wait(uint32 duration) {
-		const uint32 started = ticks();
-		while (ticks() - started < duration)
-			_system.delayMillis(1);
-	}
 
 private:
 	OSystem &_system;

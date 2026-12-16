@@ -48,7 +48,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	_orpheoMovie(scene, sound, clock), _movieStarted(0), _afterVideo(0), _orpheoRandomSeed(1),
 	_movies(resources, scene, sound, clock), _waitingMovie(0), _indianRandomSeed(0x5555),
 	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _outsideCursor(0), _mouseSuspendDepth(0),
-	_soundWaitOpcode(0), _soundWaitStarted(0), _orpheoSpeech(),
+	_soundWaitOpcode(0), _soundWaitStarted(0), _pendingSpeech(),
 	_queuedInputCount(0), _removedInputCount(0), _serviceInterval(1),
 	_eventLockDepth(0), _delayUntil(0), _viewPC(0), _view(),
 	_closeStarted(0), _cachedParameter(0),
@@ -1298,7 +1298,7 @@ static void queueInput(Common::Queue<Common::Event> &queue, const Common::Event 
 void Script::handleEvent(const Common::Event &input) {
 	if (_state != kRunning)
 		return;
-	if (_scene.transitioning() || _pendingOrpheoPacket >= 0 || _orpheoSpeech.resource || !_transitionEvents.empty()) {
+	if (_scene.transitioning() || _pendingOrpheoPacket >= 0 || startingSpeech() || !_transitionEvents.empty()) {
 		// The backend moves the cursor now. Defer clicks and keys until the
 		// draw or speech handoff has completed.
 		queueInput(_transitionEvents, input);
@@ -1443,6 +1443,21 @@ bool Script::dispatchEvent() {
 	return true;
 }
 
+bool Script::playSpeech(uint32 resource, uint32 callback) {
+	if (resource && resource <= 65535 && _sound.isActive(2)) {
+		// The originals leave 15 ticks of silence when replacing an active
+		// voice. Yield the instruction so the backend can move the cursor.
+		_sound.stop(2);
+		_pendingSpeech.resource = resource;
+		_pendingSpeech.started = _clock.ticks();
+		_pendingSpeech.callback = callback;
+		return true;
+	}
+	if (!_sound.play(resource, 2))
+		return fail(_sound.unsupported() ? kUnsupported : kInvalidData, _sound.getError().c_str());
+	return !callback || (pushReturn(_pc) && jump(callback));
+}
+
 bool Script::waitingForSound(bool interrupted) {
 	// Orpheo waits for a single speech voice. Indian's channel waits
 	// also cover the second standalone sound and allow a key to skip.
@@ -1474,11 +1489,11 @@ Script::State Script::step() {
 		_lastResult = finishOrpheoPacketLoad();
 		return _state;
 	}
-	if (_orpheoSpeech.resource) {
-		if (_clock.ticks() - _orpheoSpeech.started >= 15) {
-			const uint32 speech = _orpheoSpeech.resource;
-			_orpheoSpeech.resource = 0;
-			playOrpheoSpeech(speech, _orpheoSpeech.callback);
+	if (startingSpeech()) {
+		if (_clock.ticks() - _pendingSpeech.started >= 15) {
+			const uint32 resource = _pendingSpeech.resource;
+			_pendingSpeech.resource = 0;
+			playSpeech(resource, _pendingSpeech.callback);
 		}
 		return _state;
 	}
@@ -1757,10 +1772,12 @@ Script::State Script::step() {
 	case kOpPlaySound0:
 	case kOpPlaySound0Alias:
 	case kOpPlaySound1:
-	case kOpPlaySound2:
-		if (readValue(target) && !_sound.play(target,
-			_opcode == kOpPlaySound1 ? 1 : _opcode == kOpPlaySound2 ? 2 : 0))
+		if (readValue(target) && !_sound.play(target, _opcode == kOpPlaySound1 ? 1 : 0))
 			fail(_sound.unsupported() ? kUnsupported : kInvalidData, _sound.getError().c_str());
+		break;
+	case kOpPlaySound2:
+		if (readValue(target))
+			playSpeech(target);
 		break;
 	case kOpWaitSound1:
 	case kOpWaitSound2:

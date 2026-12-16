@@ -298,10 +298,8 @@ bool Script::handleIndianOpcode() {
 			break;
 		}
 		const uint32 started = _clock.ticks();
-		if (_opcode == kOpPlaySoundAndWait && !_sound.play(resource, 2)) {
-			fail(_sound.unsupported() ? kUnsupported : kInvalidData, _sound.getError().c_str());
+		if (_opcode == kOpPlaySoundAndWait && !playSpeech(resource))
 			break;
-		}
 		// The original pumps the mixer and allows a key to skip narration.
 		// Script callbacks resume only after the blocking sound service returns.
 		if (waitForSound) {
