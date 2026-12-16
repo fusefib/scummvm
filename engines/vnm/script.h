@@ -262,6 +262,7 @@ private:
 	Common::Array<Hotspot> _hotspots;
 	Common::Queue<Common::Event> _mouseEvents;
 	Common::Point _mouse;
+	Common::Point _indianPointer;
 	uint32 _selectedHotspot;
 	uint32 _capturedHotspot;
 	bool _refreshHotspots;
@@ -356,7 +357,6 @@ private:
 	int findHotspot(uint32 address) const;
 	void queueMouseCallback(uint32 handler, uint32 owner);
 	void processMouse();
-	void discardPendingMouseEvents(Common::Point &position);
 	bool scheduleTimer();
 	void addEvent(Event event);
 	void removeEvent(uint index);

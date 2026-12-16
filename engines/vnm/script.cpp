@@ -644,7 +644,8 @@ bool Script::enterView(uint32 address, uint32 parameter, const View &view) {
 	_view = view;
 	if (_game == kGameIndian) {
 		// The Windows view-entry routine drains input before opening the room.
-		discardPendingMouseEvents(_mouse);
+		_mouse = _indianPointer;
+		_mouseEvents.clear();
 		_outsideCursor = 0;
 		_scene.setDissolveTicks(0);
 	}
@@ -888,33 +889,27 @@ void Script::queueMouseCallback(uint32 handler, uint32 owner) {
 	addEvent(event);
 }
 
-void Script::discardPendingMouseEvents(Common::Point &position) {
-	// Suspended input already updates the pointer directly in handleEvent().
-	if (!_mouseSuspendDepth && !_mouseEvents.empty())
-		position = _mouseEvents.back().mouse;
-	_mouseEvents.clear();
-}
-
 void Script::processMouse() {
 	const bool refreshCursor = _refreshHotspots;
 	Common::Event input;
 	input.type = Common::EVENT_INVALID;
-	if (!_mouseEvents.empty()) {
+	input.mouse = _mouse;
+	if (!_mouseEvents.empty())
 		input = _mouseEvents.pop();
-		// Indian samples the current pointer and drains pending buttons on release.
-		if (_game == kGameIndian && input.type == Common::EVENT_LBUTTONUP && !_mouseSuspendDepth)
-			discardPendingMouseEvents(input.mouse);
-		if (_mouse != input.mouse) {
-			_mouse = input.mouse;
-			_refreshHotspots = true;
-			// Indian paints beads and moves the volume control while the
-			// button is held. Windows queues the captured region's drag
-			// before testing which region is now under the pointer.
-			if (!_mouseSuspendDepth && _capturedHotspot) {
-				const int index = findHotspot(_capturedHotspot);
-				if (index >= 0)
-					queueMouseCallback(_hotspots[index].drag, 0);
-			}
+	if (_game == kGameIndian) {
+		// Windows samples the pointer when dispatching a queued button.
+		input.mouse = _indianPointer;
+		if (input.type == Common::EVENT_LBUTTONUP && !_mouseSuspendDepth)
+			_mouseEvents.clear();
+	}
+	if (_mouse != input.mouse) {
+		_mouse = input.mouse;
+		_refreshHotspots = true;
+		// The volume slider and bead board receive their drag before hit testing.
+		if (!_mouseSuspendDepth && _capturedHotspot) {
+			const int index = findHotspot(_capturedHotspot);
+			if (index >= 0)
+				queueMouseCallback(_hotspots[index].drag, 0);
 		}
 	}
 	uint32 owner = 0;
@@ -1238,16 +1233,12 @@ void Script::handleEvent(const Common::Event &input) {
 	case Common::EVENT_RBUTTONUP:
 	case Common::EVENT_MBUTTONDOWN:
 	case Common::EVENT_MBUTTONUP:
-		if (_mouseSuspendDepth) {
+		if (_game == kGameIndian)
+			_indianPointer = input.mouse;
+		if (_mouseSuspendDepth)
 			_mouse = input.mouse;
-		} else if (_game == kGameIndian && input.type == Common::EVENT_MOUSEMOVE &&
-				!_mouseEvents.empty() && _mouseEvents.back().type == Common::EVENT_MOUSEMOVE) {
-			// Indian samples the current pointer position between callbacks.
-			// Keep the latest move on each side of a button press or release.
-			_mouseEvents.back() = input;
-		} else {
+		else if (_game != kGameIndian || input.type != Common::EVENT_MOUSEMOVE)
 			_mouseEvents.push(input);
-		}
 		return;
 	default:
 		break;
