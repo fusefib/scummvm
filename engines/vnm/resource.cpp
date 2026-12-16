@@ -193,10 +193,9 @@ static void freeResource(byte *data) {
 Common::SharedPtr<byte> ResourceFile::loadGroup(uint16 group) {
 	for (uint i = 0; i < _cache.size(); ++i) {
 		if (_cache[i].group == group) {
-			CacheEntry entry = _cache[i];
-			_cache.remove_at(i);
-			_cache.push_back(entry);
-			return entry.data;
+			if (i + 1 != _cache.size())
+				_cache.push_back(_cache.remove_at(i));
+			return _cache.back().data;
 		}
 	}
 	const uint32 start = _offsets[_boundaries[group]];
