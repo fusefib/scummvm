@@ -192,7 +192,7 @@ bool ClubDeadEngine::transport() {
 	return _screen.still(_player[7], true) && _screen.still(_player[8], true) &&
 			_screen.button(_player[9], kClose) && _screen.button(_player[10], kRestart) &&
 			playButtons(kPlay) && _screen.button(_player[13], kStop) &&
-			_screen.slider(0, _player[16]);
+			_screen.slider(0, _player[16], true);
 }
 
 static SCNReader::Result readFrame(SCNReader &reader, Common::File &file, Graphic &frame,
@@ -214,7 +214,7 @@ static SCNReader::Result readFrame(SCNReader &reader, Common::File &file, Graphi
 	return SCNReader::kFrame;
 }
 
-uint ClubDeadEngine::filmInput(Screen &screen, Film type, bool &skipPressed) {
+uint ClubDeadEngine::filmInput(Screen &screen, Film type, bool &skipPressed, uint last, uint &target) {
 	Common::Event event;
 	while (_eventMan->pollEvent(event)) {
 		if (type == kCredits) {
@@ -227,6 +227,8 @@ uint ClubDeadEngine::filmInput(Screen &screen, Film type, bool &skipPressed) {
 			if (advance(event))
 				return kClose;
 		} else {
+			if (type == kConversation && last && screen.dragSlider(event, last, target))
+				return event.type == Common::EVENT_LBUTTONUP ? kPlay : kSeek;
 			if (type == kMessage && event.type == Common::EVENT_KEYDOWN &&
 					event.kbd.keycode == Common::KEYCODE_RIGHT && !event.kbdRepeat)
 				return kNextMessage;
@@ -282,7 +284,8 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 	bool skipPressed = false;
 	bool valid = true;
 	while (!shouldQuit()) {
-		action = filmInput(screen, type, skipPressed);
+		uint target = 0;
+		action = filmInput(screen, type, skipPressed, reader.snapshotCount() ? reader.last() : 0, target);
 		if (action == kClose || action >= kBag || (type == kMessage && action))
 			break;
 
@@ -305,6 +308,15 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 			snapshot = MIN(snapshot, reader.snapshotCount() - 1);
 			start = now;
 			count = 0;
+		} else if (action == kSeek) {
+			mode = kSeek;
+			// The thumb follows the mouse. Only the preview snaps to the
+			// nearest seek picture, with a tie going to the earlier one.
+			const uint step = reader.spacing();
+			snapshot = target == reader.last() ? reader.snapshotCount() - 1 :
+					MIN((target + (step - 1) / 2) / step, reader.snapshotCount() - 1);
+		} else if (mode == kSeek && position + 1 == reader.last() && action == kPlay) {
+			mode = kHold;
 		} else if (mode != kHold && (action == kPause || action == kPlay)) {
 			mode = action == kPlay || previous == kPause ? kPlay : kPause;
 			if (sound && previous != mode) {
@@ -332,19 +344,31 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 		}
 
 		// Both scan directions run the silent preview track at 3 fps.
-		if ((mode == kForward || mode == kRewind) && !isPaused() && (now - start) * 3 >= count * 1000) {
-			if (!reader.snapshot(file, frame, snapshot, position))
+		const bool scan = mode == kForward || mode == kRewind;
+		if (action == kSeek || (scan && !isPaused() && (now - start) * 3 >= count * 1000)) {
+			if (mode == kSeek && !snapshot) {
+				// A direct seek to zero uses the first main picture.
+				uint32 offset;
+				reader.rewind();
+				if (reader.nextFrame(file, frame, offset) != SCNReader::kFrame)
+					return false;
+				reader.rewind();
+				position = 0;
+			} else if (!reader.snapshot(file, frame, snapshot, position)) {
 				return false;
+			}
 			valid = screen.movieFrame(frame, pos.x, pos.y, false, false);
-			screen.progress(position, reader.last());
-			++count;
-			if (mode == kForward) {
-				if (++snapshot == reader.snapshotCount())
-					mode = kHold;
-			} else if (snapshot) {
-				--snapshot;
-			} else {
-				mode = kPause;
+			if (scan) {
+				screen.progress(position, reader.last());
+				++count;
+				if (mode == kForward) {
+					if (++snapshot == reader.snapshotCount())
+						mode = kHold;
+				} else if (snapshot) {
+					--snapshot;
+				} else {
+					mode = kPause;
+				}
 			}
 		} else if (mode == kPlay && !isPaused() && (now - start) * reader.fps() >= count * 1000) {
 			if (next == SCNReader::kEnd) {

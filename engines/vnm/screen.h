@@ -55,7 +55,8 @@ public:
 	uint buttonAt(const Common::Point &pos) const;
 	uint input(const Common::Event &event);
 	bool movieFrame(const Graphic &frame, int x, int y, bool doubled, bool border);
-	bool slider(uint16 track, uint16 thumb);
+	bool slider(uint16 track, uint16 thumb, bool interactive = false);
+	bool dragSlider(const Common::Event &event, uint last, uint &target);
 	void progress(uint frame, uint last);
 	void present();
 
@@ -79,14 +80,15 @@ private:
 	Graphics::ManagedSurface _canvas;
 	Common::Array<Button> _buttons;
 	Graphics::ManagedSurface _track;
-	Image _thumb;
-	int _origin, _travel;
+	Image _thumb, _thumbDown;
+	int _origin, _travel, _trackHeight, _grip;
 	int _capture;
 	bool _pressed;
 	bool _dirty;
 
 	bool load(Image &image, uint16 bitmap, int16 x, int16 y, bool packet = false);
 	void draw(const Image &image, bool keyed);
+	void moveThumb(int x, bool pressed);
 	void setPalette(const Graphic &graphic);
 };
 

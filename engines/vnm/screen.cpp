@@ -237,10 +237,15 @@ uint Screen::input(const Common::Event &event) {
 	return 0;
 }
 
-bool Screen::slider(uint16 track, uint16 thumb) {
-	uint16 knob[11];
-	if ((track && !still(track)) || !readWords(_catalog, thumb, knob, ARRAYSIZE(knob)) ||
+bool Screen::slider(uint16 track, uint16 thumb, bool interactive) {
+	uint16 knob[12];
+	if ((track && !still(track)) || !readWords(_catalog, thumb, knob, interactive ? 12 : 11) ||
 			!load(_thumb, knob[3], knob[6], knob[7]))
+		return false;
+	_grip = -1;
+	_trackHeight = interactive ? knob[11] : 0;
+	if (interactive && (!load(_thumbDown, knob[4], knob[8], knob[9]) ||
+			_thumbDown.bitmap.width != _thumb.bitmap.width || _thumbDown.bitmap.height != _thumb.bitmap.height))
 		return false;
 	_origin = _thumb.x;
 	_travel = knob[10] - _thumb.bitmap.width;
@@ -254,16 +259,40 @@ bool Screen::slider(uint16 track, uint16 thumb) {
 	return true;
 }
 
+void Screen::moveThumb(int x, bool pressed) {
+	_thumb.x = _thumbDown.x = x;
+	_canvas.blitFrom(_track, Common::Point(_origin, _thumb.y));
+	draw(pressed ? _thumbDown : _thumb, true);
+}
+
+bool Screen::dragSlider(const Common::Event &event, uint last, uint &target) {
+	if (_capture >= 0 || !_trackHeight || !_travel)
+		return false;
+	if (_grip < 0) {
+		if (event.type != Common::EVENT_LBUTTONDOWN ||
+				!Common::Rect(_origin, _thumb.y, _origin + _track.w, _thumb.y + _trackHeight).contains(event.mouse))
+			return false;
+		const int dx = event.mouse.x - _thumb.x;
+		_grip = dx >= 0 && dx < _thumb.bitmap.width ? dx : _thumb.bitmap.width / 2;
+	} else if (event.type != Common::EVENT_MOUSEMOVE && event.type != Common::EVENT_LBUTTONUP) {
+		return false;
+	}
+
+	const int delta = CLIP(event.mouse.x - _origin - _grip, 0, _travel);
+	if (event.type == Common::EVENT_LBUTTONUP)
+		_grip = -1;
+	moveThumb(_origin + delta, _grip >= 0);
+	target = (((last << 13) / _travel) * delta + 0xfff) >> 13;
+	return true;
+}
+
 void Screen::progress(uint frame, uint last) {
 	if (!last)
 		return;
 	// The DOS slider truncates the step before rounding the position.
 	const int x = _origin + ((((_travel << 15) / last) * MIN(frame, last) + 0x3fff) >> 15);
-	if (x != _thumb.x) {
-		_thumb.x = x;
-		_canvas.blitFrom(_track, Common::Point(_origin, _thumb.y));
-		draw(_thumb, true);
-	}
+	if (x != _thumb.x)
+		moveThumb(x, false);
 }
 
 bool Screen::movieFrame(const Graphic &frame, int x, int y, bool doubled, bool border) {

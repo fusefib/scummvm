@@ -40,7 +40,7 @@ public:
 
 private:
 	enum Action {
-		kNone, kClose, kRestart, kPlay, kPause, kStop, kRewind, kForward, kHold,
+		kNone, kClose, kRestart, kPlay, kPause, kStop, kRewind, kForward, kSeek, kHold,
 		kNextMessage, kWait, kBag, kChips, kJournal, kMail, kRoute
 	};
 
@@ -90,7 +90,7 @@ private:
 	bool playButtons(uint mode);
 	enum { kWinningFilm = 112 };
 	enum Film { kTitle, kConversation, kMessage, kCredits };
-	uint filmInput(Screen &screen, Film type, bool &skipPressed);
+	uint filmInput(Screen &screen, Film type, bool &skipPressed, uint last, uint &target);
 	bool playFilm(Screen &screen, const Common::Path &name, Film type, uint &action,
 			Common::Point pos = Common::Point());
 };
