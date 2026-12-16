@@ -27,6 +27,65 @@
 
 namespace VNM {
 
+bool Script::openIndianMovie(uint32 address, bool afterSetup) {
+	uint32 pc = address;
+	uint16 flags;
+	uint32 callbacks[3] = {0, 0, 0};
+	if (!_program.readUint16(pc, flags) || (flags & ~0x0fff))
+		return fail(kInvalidData, "Invalid movie descriptor");
+	for (uint i = 0; i < ARRAYSIZE(callbacks); ++i) {
+		if ((flags & (1 << i)) && !_program.readUint32(pc, callbacks[i]))
+			return fail(kInvalidData, "Truncated movie callback");
+	}
+	// The setup script can change the variables used by the movie fields.
+	if (!afterSetup && callbacks[1])
+		return pushReturn(address, kOpenMovie) && jump(callbacks[1]);
+	uint32 fields[5] = {0, 0, 0, 0, 1};
+	for (uint i = 0; i < ARRAYSIZE(fields); ++i) {
+		if (flags & (8 << i)) {
+			Item item;
+			if (!_program.readItem(pc, item))
+				return fail(kInvalidData, "Truncated movie field");
+			if (!evaluateItem(item, fields[i]))
+				return false;
+		}
+	}
+	uint16 unused;
+	if ((flags & 0x100) && !_program.readUint16(pc, unused))
+		return fail(kInvalidData, "Truncated movie descriptor");
+	Indian::MovieSettings settings;
+	settings.layer = fields[1];
+	settings.x = fields[2];
+	settings.y = fields[3];
+	settings.repeats = fields[4];
+	for (uint i = 0; i < ARRAYSIZE(settings.stops); ++i) {
+		settings.stops[i] = 0xffff;
+		if ((flags & 0x200) && !_program.readUint16(pc, settings.stops[i]))
+			return fail(kInvalidData, "Truncated movie stop list");
+	}
+	for (uint i = 0; i < ARRAYSIZE(settings.sounds); ++i) {
+		settings.sounds[i] = 0;
+		if (flags & 0x800) {
+			Item item;
+			uint32 value;
+			if (!_program.readItem(pc, item))
+				return fail(kInvalidData, "Truncated movie soundtrack");
+			if (!evaluateItem(item, value))
+				return false;
+			settings.sounds[i] = value;
+		}
+	}
+	// Both disk-streamed and preloaded movies carry the same frame records.
+	const uint32 started = _clock.ticks();
+	if (!_movies.open(address, uint16(fields[0]), settings))
+		return fail(kInvalidData, _movies.getError().c_str());
+	_clock.exclude(started);
+	if (callbacks[2])
+		return jump(callbacks[2]);
+	finishBlock();
+	return _state == kRunning;
+}
+
 bool Script::waitingForIndianSound(bool interrupted) {
 	const bool pair = _soundWaitOpcode != kOpPlaySoundAndWait;
 	if (interrupted) {
@@ -44,7 +103,8 @@ bool Script::waitingForIndianSound(bool interrupted) {
 
 bool Script::handleIndianOpcode() {
 	// The Windows interpreters assign different services to some opcode
-	// numbers. Share only the instructions traced through Indian's startup.
+	// numbers. Only the matching instructions use the shared dispatcher.
+	uint32 address;
 	switch (_opcode) {
 	case kOpIf:
 	case kOpWhile:
@@ -70,6 +130,28 @@ bool Script::handleIndianOpcode() {
 	case kOpPlaySound2: // Indian uses channel two at its default full volume.
 	case kOpPreloadResource:
 		return false; // Use the shared GNC handler.
+	case kOpOpenMovie:
+	case kOpOpenMovieAlias:
+		if (readValue(address) && address && pushReturn(_pc))
+			openIndianMovie(address, false);
+		break;
+	case kOpWaitMovie:
+		if (readValue(address) && _movies.playing(address))
+			_waitingMovie = address;
+		break;
+	case kOpCloseMovie:
+		if (readValue(address))
+			_movies.remove(address);
+		break;
+	case kOpPauseMovie:
+	case kOpResumeMovie:
+		if (readValue(address))
+			_movies.pause(address, _opcode == kOpPauseMovie);
+		break;
+	case kOpCheckWindow:
+		if (readValue(address))
+			_lastResult = _scene.hasWindow(address);
+		break;
 	case kOpDelay: {
 		uint32 milliseconds;
 		if (readValue(milliseconds) && milliseconds)

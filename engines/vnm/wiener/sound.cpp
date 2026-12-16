@@ -33,8 +33,10 @@ namespace Wiener {
 
 Sound::Sound(ResourceFile &resources, Clock &clock, Audio::Mixer &mixer)
 	: _resources(resources), _clock(clock), _mixer(mixer), _unsupported(false) {
-	for (uint i = 0; i < ARRAYSIZE(_volumes); ++i)
+	for (uint i = 0; i < ARRAYSIZE(_volumes); ++i) {
 		_volumes[i] = 100;
+		_movies[i] = 0;
+	}
 }
 
 Sound::~Sound() {
@@ -43,12 +45,22 @@ Sound::~Sound() {
 }
 
 void Sound::stop(uint channel) {
-	if (channel < ARRAYSIZE(_sounds))
+	if (channel < ARRAYSIZE(_sounds)) {
 		_mixer.stopHandle(_sounds[channel]);
+		_movies[channel] = 0;
+	}
+}
+
+void Sound::stopMovie(uint32 movie) {
+	for (uint i = 0; i < ARRAYSIZE(_movies); ++i) {
+		if (_movies[i] == movie)
+			stop(i);
+	}
 }
 
 void Sound::start(Audio::AudioStream *stream, uint channel) {
 	assert(channel < ARRAYSIZE(_sounds));
+	_movies[channel] = 0;
 	_mixer.playStream(Audio::Mixer::kSFXSoundType, &_sounds[channel], stream, -1, _volumes[channel] * 255 / 100);
 }
 
@@ -69,7 +81,7 @@ bool Sound::isActive(uint channel) const {
 	return channel < ARRAYSIZE(_sounds) && _mixer.isSoundHandleActive(_sounds[channel]);
 }
 
-bool Sound::play(uint32 resource, uint channel) {
+bool Sound::play(uint32 resource, uint channel, uint32 movie) {
 	if (channel >= ARRAYSIZE(_sounds) || resource > 65535)
 		return fail("Invalid sound channel or resource");
 	const bool replacing = isActive(channel);
@@ -77,12 +89,15 @@ bool Sound::play(uint32 resource, uint channel) {
 	if (!resource)
 		return true;
 	// Windows leaves a fifteen-tick gap on these channels.
-	if (replacing && channel > 1)
+	if (replacing && channel > 1 && !movie)
 		_clock.wait(15);
 	Audio::AudioStream *stream = load(resource);
 	if (!stream)
 		return false;
+	if (movie)
+		setVolume(channel, 100);
 	start(stream, channel);
+	_movies[channel] = movie;
 	return true;
 }
 

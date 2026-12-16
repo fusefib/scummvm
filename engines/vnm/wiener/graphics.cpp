@@ -96,20 +96,19 @@ bool Scene::readPalette(Common::SeekableReadStream &stream, Graphic &graphic) {
 	return !stream.err() || fail("Palette read failed");
 }
 
-bool Scene::decode(Common::SeekableReadStream &stream, Graphic &graphic) {
+bool Scene::readGraphicHeader(Common::SeekableReadStream &stream, Graphic &graphic, uint16 &flags) {
 	graphic.hasPalette = false;
 	memset(graphic.palette, 0, sizeof(graphic.palette));
 	memset(graphic.paletteWrites, 0, sizeof(graphic.paletteWrites));
 	if (stream.size() < 8)
 		return fail("Truncated graphic");
-	uint16 flags = stream.readUint16BE();
+	flags = stream.readUint16BE();
 	if (!(flags & 0x8000)) {
 		flags = 0;
 		stream.seek(0);
-	} else if (flags & ~0x8013) {
+	} else if (flags & ~0x8017) {
 		return fail("Unsupported graphic flags");
 	}
-	graphic.packet = (flags & 0x10) != 0;
 	if (flags & 1) {
 		graphic.hasPalette = true;
 		if (!readPalette(stream, graphic))
@@ -127,6 +126,20 @@ bool Scene::decode(Common::SeekableReadStream &stream, Graphic &graphic) {
 				return fail("Invalid graphic palette");
 		}
 	}
+	return true;
+}
+
+bool Scene::decode(Common::SeekableReadStream &stream, Graphic &graphic) {
+	uint16 flags;
+	if (!readGraphicHeader(stream, graphic, flags))
+		return false;
+	if (flags & 4)
+		return fail("Expected a still graphic, found a movie");
+	return readRaster(stream, graphic, flags & 0x10);
+}
+
+bool Scene::readRaster(Common::SeekableReadStream &stream, Graphic &graphic, bool packet) {
+	graphic.packet = packet;
 	if (stream.size() - stream.pos() < 8)
 		return fail("Truncated raster header");
 	const uint16 stride = stream.readUint16BE();
@@ -144,7 +157,7 @@ bool Scene::decode(Common::SeekableReadStream &stream, Graphic &graphic) {
 	for (uint y = 0; y < graphic.height; ++y) {
 		byte *pixels = graphic.pixels.data() + y * graphic.width;
 		byte *coverage = graphic.coverage.data() + y * graphic.width;
-		if (!(flags & 0x10)) {
+		if (!packet) {
 			if (stream.size() - stream.pos() < stride || stream.read(pixels, graphic.width) != graphic.width)
 				return fail("Truncated raw raster");
 			memset(coverage, 1, graphic.width);
@@ -173,7 +186,7 @@ bool Scene::decode(Common::SeekableReadStream &stream, Graphic &graphic) {
 	if (stream.err())
 		return fail("Graphic read failed");
 	const int64 residual = stream.size() - stream.pos();
-	if (residual > ((flags & 0x10) ? 2 : 0))
+	if (residual > (packet ? 2 : 0))
 		return fail("Unrecognized graphic residual");
 	while (stream.pos() < stream.size()) {
 		byte padding = 0;

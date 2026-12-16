@@ -24,6 +24,7 @@
 
 #include "vnm/program.h"
 #include "vnm/indian/cursor.h"
+#include "vnm/indian/movie.h"
 #include "vnm/vnm.h"
 #include "common/events.h"
 #include "common/queue.h"
@@ -86,6 +87,7 @@ private:
 		kOpOnScreen = 0x55,
 		kOpOpenStill = 0x56,
 		kOpCloseStill = 0x57,
+		kOpOpenMovie = 0x59,
 		kOpDelay = 0x5f,
 		kOpLocalTimer = 0x61,
 		kOpGlobalTimer = 0x62,
@@ -123,10 +125,16 @@ private:
 		kOpHideCursor = 0xc9,
 		kOpSuspendMouse = 0xcc,
 		kOpResumeMouse = 0xcd,
+		kOpOpenMovieAlias = 0xda,
+		kOpWaitMovie = 0xdb,
+		kOpCloseMovie = 0xdc,
+		kOpCheckWindow = 0xdd,
 		kOpCreateTable = 0xe2,
 		kOpDeleteTable = 0xe3,
 		kOpWriteTable = 0xe4,
 		kOpReadTable = 0xe5,
+		kOpPauseMovie = 0xec,
+		kOpResumeMovie = 0xed,
 		kOpPlaySound0 = 0xee,
 		kOpStopSound0 = 0xf2,
 		kOpPlaySound0Alias = 0xf3,
@@ -179,7 +187,8 @@ private:
 		kContinue,
 		kLoop,
 		kViewChange,
-		kEvent
+		kEvent,
+		kOpenMovie
 	};
 	struct ReturnPoint {
 		uint32 address;
@@ -233,6 +242,8 @@ private:
 	bool _lockCapture;
 	bool _leftDown;
 	Indian::Cursor _indianCursor;
+	Indian::MoviePlayer _movies;
+	uint32 _waitingMovie;
 	uint16 _defaultCursor, _busyCursor, _soundCursor;
 	uint32 _mouseSuspendDepth;
 	uint16 _soundWaitOpcode;
@@ -262,6 +273,7 @@ private:
 
 	bool fail(State state, const char *message);
 	bool handleIndianOpcode();
+	bool openIndianMovie(uint32 address, bool afterSetup);
 	bool waitingForIndianSound(bool interrupted);
 	void executeWienerOpcode();
 	bool wienerInput(const Common::Event &input, uint32 &key);

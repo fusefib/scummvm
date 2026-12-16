@@ -36,6 +36,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Wiener::C
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
 	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
 	_indianCursor(scene),
+	_movies(resources, scene, sound, clock), _waitingMovie(0),
 	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _mouseSuspendDepth(0), _soundWaitOpcode(0), _soundWaitStarted(0),
 	_queuedInputCount(0), _removedInputCount(0), _serviceInterval(1),
 	_inEvent(false), _closingView(false), _viewPC(0), _viewExit(0),
@@ -484,6 +485,10 @@ void Script::finishBlock() {
 	while (!_returns.empty()) {
 		const ReturnPoint next = _returns.back();
 		_returns.pop_back();
+		if (next.kind == kOpenMovie) {
+			openIndianMovie(next.address, true);
+			return;
+		}
 		if (next.kind == kViewChange) {
 			closeView();
 			if (_state == kRunning)
@@ -1109,6 +1114,12 @@ void Script::handleEvent(const Common::Event &input) {
 		return;
 	if (key)
 		_lastKey = key;
+	if (_waitingMovie && key) {
+		bufferKey(key);
+		_movies.skip(_waitingMovie);
+		_waitingMovie = 0;
+		return;
+	}
 	if (_soundWaitOpcode && key) {
 		bufferKey(key);
 		waitingForIndianSound(true);
@@ -1193,6 +1204,13 @@ bool Script::dispatchEvent() {
 Script::State Script::step() {
 	if (_state != kRunning)
 		return _state;
+	if (_game == kGameIndian) {
+		if (!_movies.update())
+			fail(kInvalidData, _movies.getError().c_str());
+		if (_state != kRunning || (_waitingMovie && _movies.playing(_waitingMovie)))
+			return _state;
+		_waitingMovie = 0;
+	}
 	// The native editor services audio/animation but does not dispatch script callbacks.
 	if (_text.active())
 		return _state;
@@ -1485,6 +1503,7 @@ bool Script::clearView() {
 		return fail(kInvalidData, _scene.getError().c_str());
 	if (!_animations.clear())
 		return fail(kInvalidData, _animations.getError().c_str());
+	_movies.clear();
 	// Indian carries its background music into the next view.
 	if (_game == kGameWiener)
 		_sound.stop(0);

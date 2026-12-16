@@ -42,8 +42,9 @@ public:
 	Sound(ResourceFile &resources, Clock &clock, Audio::Mixer &mixer);
 	~Sound();
 
-	bool play(uint32 resource, uint channel);
+	bool play(uint32 resource, uint channel, uint32 movie = 0);
 	void stop(uint channel);
+	void stopMovie(uint32 movie);
 	bool isActive(uint channel) const;
 	void setVolume(uint channel, uint32 percent);
 
@@ -58,6 +59,7 @@ private:
 	Clock &_clock;
 	Audio::Mixer &_mixer;
 	Audio::SoundHandle _sounds[4];
+	uint32 _movies[4];
 	uint32 _volumes[4];
 	Common::String _error;
 	bool _unsupported;

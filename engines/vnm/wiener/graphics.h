@@ -67,6 +67,8 @@ public:
 
 	Graphic *loadGraphic(uint16 id);
 	void releaseGraphic(Graphic *graphic);
+	bool readGraphicHeader(Common::SeekableReadStream &stream, Graphic &graphic, uint16 &flags);
+	bool readRaster(Common::SeekableReadStream &stream, Graphic &graphic, bool packet);
 	bool openGraphic(uint64 id, uint16 resource, int16 x, int16 y, uint16 layer, uint32 effect = 0,
 		bool opaque = false, bool hideCursor = false);
 	bool closeGraphic(uint64 id, uint32 effect);
