@@ -58,9 +58,16 @@ bool ClubDeadEngine::pickFloor(const uint16 *lift, uint &action) {
 					shown = floor;
 				}
 			}
+			// The two opaque readouts cover part of the door. Its exposed
+			// pixels still let the player step back onto the landing.
+			const bool covered = (event.type == Common::EVENT_LBUTTONDOWN ||
+					event.type == Common::EVENT_LBUTTONUP) &&
+					(Common::Rect(265, 155, 382, 287).contains(event.mouse) ||
+					Common::Rect(225, 309, 418, 364).contains(event.mouse));
+			if (covered && event.type == Common::EVENT_LBUTTONDOWN)
+				continue;
 			action = _screen.input(event);
-			// The lowered readouts cover all but the foot of the door.
-			if (action >= kFloor || (action == kDoor && event.mouse.y >= 364))
+			if (action >= kFloor || (action == kDoor && !covered))
 				return true;
 		}
 		if (!playAmbience(_liftSounds))
