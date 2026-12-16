@@ -41,6 +41,7 @@ enum { kAbout = -1 };
 struct MacMenuState {
 	Graphics::ManagedSurface screen;
 	Graphics::MacWindowManager wm;
+	Common::Event openingEvent;
 	Common::Queue<Common::Event> input;
 	uint32 started;
 	int selection;
@@ -164,7 +165,7 @@ bool Script::trackingOrpheoMenu() const {
 void Script::showOrpheoMenu() {
 	Orpheo::MacMenuState &state = *_orpheoMenu;
 	state.updating = false;
-	Common::Event event = state.input.pop();
+	Common::Event &event = state.openingEvent;
 	Graphics::MacMenu *menu = state.wm.getMenu();
 	if (event.type == Common::EVENT_LBUTTONDOWN) {
 		byte palette[768];
@@ -246,7 +247,9 @@ bool Script::handleOrpheoMenuEvent(const Common::Event &input) {
 	if (!(input.type == Common::EVENT_LBUTTONDOWN && input.mouse.y < 20) &&
 			!(input.type == Common::EVENT_KEYDOWN && (input.kbd.flags & Common::KBD_META)))
 		return false;
-	state.input.push(input);
+	// A second menu press can arrive during an update. Keep it ahead of
+	// any drag and release already waiting for that menu.
+	state.openingEvent = input;
 	state.started = _clock.ticks();
 	if (_orpheoMenuUpdate) {
 		if (pushReturn(_pc, kMacMenuUpdate) && jump(_orpheoMenuUpdate)) {
