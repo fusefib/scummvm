@@ -44,7 +44,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	_animations(animations), _text(text), _lastResult(0), _saveTag(0), _slotFont(nullptr, DisposeAfterUse::NO),
 	_slotCaret(-1), _slotEditStarted(0),
 	_pc(0), _instruction(0),
-	_opcode(0), _state(kRunning), _pendingOrpheoPacket(-1),
+	_opcode(0), _state(kRunning), _pendingOrpheoPacket(-1), _orpheoReadFailed(false),
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
 	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
 	_indianCursor(scene), _orpheoCursor(scene, platform),

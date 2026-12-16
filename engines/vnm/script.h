@@ -308,6 +308,7 @@ private:
 	};
 	Common::HashMap<uint16, OrpheoPacket> _orpheoPackets;
 	int _pendingOrpheoPacket;
+	bool _orpheoReadFailed;
 	Common::Queue<Common::Event> _mouseEvents;
 	Common::Queue<Common::Event> _transitionEvents;
 	Common::Point _mouse;

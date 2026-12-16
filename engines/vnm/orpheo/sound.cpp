@@ -414,11 +414,11 @@ void SoundEvents::update() {
 	}
 }
 
-Common::Path SoundEvents::readPath(Common::SeekableReadStream &code) const {
+static Common::Path readPath(Common::SeekableReadStream &code, bool mac) {
 	Common::String name = code.readString();
-	name.replace(_mac ? ':' : '\\', '/');
+	name.replace(mac ? ':' : '\\', '/');
 	Common::Path path(name, '/');
-	return _mac ? Common::Path("music").join(path) : path;
+	return mac ? Common::Path("music").join(path) : path;
 }
 
 static void alignCommand(Common::SeekableWriteStream &out) {
@@ -528,8 +528,8 @@ bool SoundEvents::play(uint16 event) {
 }
 
 bool SoundEvents::restoreCheckpoint(const Common::SharedPtr<const SoundState> &saved) {
-	// The first packet predates the sound bank. Both players run the
-	// recovery cue from the current bank if the packet has none.
+	// The first checkpoint can predate the first cue. Replay the current
+	// score if that checkpoint has no sound state of its own.
 	if (saved)
 		_checkpoint = saved;
 	if (!_checkpoint)
@@ -539,10 +539,11 @@ bool SoundEvents::restoreCheckpoint(const Common::SharedPtr<const SoundState> &s
 	const bool panel = _paused;
 	if (panel) {
 		_enabled[4] = true;
-		playCue(4);
+		if (!playCue(4))
+			return false;
 	}
 	Common::MemoryReadStream code(state.recovery.data(), state.recovery.size());
-	if (readEvent(code) != kEventEnd)
+	if (readEvent(code) != kEventEnd || code.pos() != code.size())
 		return false;
 	if (panel) {
 		SoundState *resumed = new SoundState(state);
@@ -599,39 +600,106 @@ bool SoundEvents::playCue(uint16 event) {
 	return false;
 }
 
+// The bank and saved recovery cues use the same command encoding.
+struct SoundCommand {
+	uint16 op, cue;
+	byte slot, value, duration, channels[kInstrumentCount];
+	bool loop;
+	Common::Path path;
+
+	bool read(Common::SeekableReadStream &code, bool mac);
+};
+
+bool SoundCommand::read(Common::SeekableReadStream &code, bool mac) {
+	op = code.readUint16LE();
+	switch (op) {
+	case 0: case 15: case 16: case 20: case 24: case 31: case 32: case 40:
+		break;
+	case 1: case 2:
+		value = code.readByte();
+		if (value > ARRAYSIZE(channels) || code.read(channels, value) != value)
+			return false;
+		break;
+	case 3: case 4: case 5:
+		slot = code.readByte();
+		if (!slot || slot > ARRAYSIZE(channels))
+			return false;
+		if (op != 5)
+			path = readPath(code, mac);
+		break;
+	case 6: case 7: case 8: case 9: case 12: case 14:
+	case 25: case 26: case 27: case 28: case 29:
+		slot = code.readByte();
+		if (slot >= kSoundSlots)
+			return false;
+		if (op == 6 || op == 25)
+			path = readPath(code, mac);
+		if (op == 6 || op == 12 || op == 25 || op == 29)
+			value = code.readByte();
+		if (op == 6)
+			loop = code.readByte() != 0;
+		else if (op == 12 || op == 29)
+			duration = code.readByte();
+		break;
+	case 17: case 19:
+		slot = code.readByte();
+		break;
+	case 22: case 23:
+		value = code.readByte();
+		if (op == 22)
+			duration = code.readByte();
+		break;
+	case 41: case 42:
+		cue = code.readUint16LE();
+		break;
+	default:
+		return false;
+	}
+	if (code.pos() & 1)
+		code.readByte();
+	return !code.eos() && !code.err();
+}
+
+bool SoundState::validRecovery(bool mac) const {
+	Common::MemoryReadStream code(recovery.data(), recovery.size());
+	SoundCommand cmd;
+	if (!cmd.read(code, mac) || cmd.op != 0)
+		return false;
+	while (cmd.read(code, mac)) {
+		if (cmd.op == 40)
+			return code.pos() == code.size();
+	}
+	return false;
+}
+
 SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code) {
 	const uint32 now = soundTime();
 	while (code.pos() + 2 <= code.size()) {
-		const uint op = code.readUint16LE();
-		if (code.eos() || code.err())
+		SoundCommand cmd;
+		if (!cmd.read(code, _mac))
 			return kEventError;
+		const uint op = cmd.op;
 		switch (op) {
 		case 0:
 			reset();
 			break;
 		case 1:
 		case 2: {
-			const uint count = code.readByte();
-			if (count > ARRAYSIZE(_instruments) || count > code.size() - code.pos())
-				return kEventError;
-			for (uint i = 0; i < count; ++i) {
+			for (uint i = 0; i < cmd.value; ++i) {
 				if (op == 1)
-					_instruments[i].oneShot = code.readByte() != 0;
+					_instruments[i].oneShot = cmd.channels[i] != 0;
 				else
-					_instruments[i].device = code.readByte();
+					_instruments[i].device = cmd.channels[i];
 			}
 			break;
 		}
 		case 3:
 		case 4:
 		case 5: {
-			const uint slot = code.readByte();
-			if (!slot || slot > ARRAYSIZE(_instruments))
-				return kEventError;
-			Common::Array<SampleZone> &zones = _instruments[slot - 1].zones;
+			Instrument &instrument = _instruments[cmd.slot - 1];
+			Common::Array<SampleZone> &zones = instrument.zones;
 			zones.clear();
-			Instrument &instrument = _instruments[slot - 1];
-			instrument.source = op == 5 ? Common::Path() : readPath(code);
+			instrument.source = cmd.path;
 			instrument.sampleCell = op == 4;
 			if (op == 3) {
 				SampleZone zone;
@@ -650,14 +718,12 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 		case 9:
 		case 12:
 		case 14: {
-			const uint slot = code.readByte();
-			if (slot >= ARRAYSIZE(_sequences))
-				return kEventError;
+			const uint slot = cmd.slot;
 			Sequence &seq = _sequences[slot];
 			if (op == 6) {
-				seq.path = readPath(code);
-				seq.level.set(code.readByte(), 0, now);
-				seq.loop = code.readByte() != 0;
+				seq.path = cmd.path;
+				seq.level.set(cmd.value, 0, now);
+				seq.loop = cmd.loop;
 			} else if (op == 7 || op == 9) {
 				delete seq.song;
 				seq.song = nullptr;
@@ -667,8 +733,7 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 				if (!startSong(slot))
 					return kEventError;
 			} else if (op == 12) {
-				const uint level = code.readByte();
-				seq.level.set(level, code.readByte(), now);
+				seq.level.set(cmd.value, cmd.duration, now);
 			} else {
 				_playlist.push_back(slot);
 			}
@@ -694,7 +759,7 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 			break;
 		case 17:
 		case 19: {
-			const byte slot = code.readByte();
+			const byte slot = cmd.slot;
 			if (_mac || slot >= ARRAYSIZE(_sequences) || _sequences[slot].path.empty())
 				break;
 			// The lobby queues a segue (17). Leaving the orchestra pit
@@ -715,30 +780,25 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 		case 22: {
 			// The stage door fades the playlist independently of the
 			// wind and traffic sequences, then releases all three.
-			const uint level = code.readByte();
-			const uint seconds = code.readByte();
-			if (_playlistSong >= 0 && seconds)
-				_playlistLevel.set(level, seconds, now);
+			if (_playlistSong >= 0 && cmd.duration)
+				_playlistLevel.set(cmd.value, cmd.duration, now);
 			break;
 		}
 		case 23:
-			_playlistLevel.set(code.readByte(), 0, now);
+			_playlistLevel.set(cmd.value, 0, now);
 			break;
 		case 25:
 		case 26:
 		case 27:
 		case 28:
 		case 29: {
-			const uint slot = code.readByte();
-			if (slot >= ARRAYSIZE(_effects))
-				return kEventError;
+			const uint slot = cmd.slot;
 			Effect &effect = _effects[slot];
 			if (op == 25) {
-				effect.path = readPath(code);
-				effect.level.set(code.readByte(), 0, now);
+				effect.path = cmd.path;
+				effect.level.set(cmd.value, 0, now);
 			} else if (op == 29) {
-				const uint level = code.readByte();
-				effect.level.set(level, code.readByte(), now);
+				effect.level.set(cmd.value, cmd.duration, now);
 			} else if (op == 27) {
 				// Advancing a story panel can unload the effect before its play cue.
 				if (!effect.path.empty() && !startEffect(slot))
@@ -759,15 +819,11 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 		case 41:
 		case 42:
 			// The native bank changes the enable byte of the named cue.
-			_enabled[code.readUint16LE()] = op == 42;
+			_enabled[cmd.cue] = op == 42;
 			break;
 		default:
 			return kEventError;
 		}
-		if (code.pos() & 1)
-			code.readByte();
-		if (code.eos() || code.err())
-			return kEventError;
 	}
 	return code.pos() == code.size() ? kNextHeader : kEventError;
 }

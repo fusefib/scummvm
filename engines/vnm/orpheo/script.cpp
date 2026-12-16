@@ -349,9 +349,10 @@ bool Script::handleOrpheoOpcode() {
 			const uint32 started = _clock.ticks();
 			const bool success = value >= 1 && value <= kOrpheoSaveFormat.lastNamedSlot && (_opcode == kOpWriteSaveSlot ?
 					writeOrpheoSlot(value, _saveSlotName) : readOrpheoSlot(value, _opcode));
-			// The panel tests for packet zero after ReadSlot, even on a failed read.
-			if (_opcode == kOpReadSaveSlot && !success)
-				_orpheoPackets.erase(0);
+			// The panel checks FindPacket(0) for the read result. Keep the
+			// current game's checkpoints if the selected slot failed to load.
+			if (_opcode == kOpReadSaveSlot)
+				_orpheoReadFailed = !success;
 			if (_opcode == kOpQuerySaveSlot || (_opcode == kOpWriteSaveSlot && _platform == Common::kPlatformMacintosh))
 				_lastResult = success;
 			if (_opcode == kOpWriteSaveSlot && !success) {
@@ -374,6 +375,10 @@ bool Script::handleOrpheoOpcode() {
 			// FindPacket returns a file offset. Both GNCs test it for
 			// presence and use the tag to select the saved chapter.
 			_lastResult = _orpheoPackets.contains(uint16(value));
+			if (!value && _orpheoReadFailed) {
+				_lastResult = 0;
+				_orpheoReadFailed = false;
+			}
 			if (_lastResult)
 				_saveTag = _orpheoPackets[uint16(value)].tag;
 		}

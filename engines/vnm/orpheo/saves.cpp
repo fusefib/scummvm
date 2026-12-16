@@ -154,11 +154,10 @@ bool Script::syncOrpheoPacket(Common::SeekableReadStream *in, Common::WriteStrea
 				return false;
 			sound->enabled[cue] = enabled != 0;
 		}
-		// The generated recovery cue starts with Reset and ends with End.
 		const uint32 size = in->size() - in->pos();
 		sound->recovery.resize(size);
 		if (in->read(sound->recovery.data(), size) != size || in->err() ||
-				READ_LE_UINT16(sound->recovery.data()) != 0 || READ_LE_UINT16(sound->recovery.data() + size - 2) != 40)
+				!sound->validRecovery(_platform == Common::kPlatformMacintosh))
 			return false;
 		packet.sound.reset(sound.release());
 	} else if (packet.sound) {

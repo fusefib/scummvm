@@ -43,9 +43,13 @@ namespace Orpheo {
 
 class Song;
 
+enum { kInstrumentCount = 16, kSoundSlots = 32 };
+
 struct SoundState {
 	Common::HashMap<uint16, bool> enabled;
 	Common::Array<byte> recovery;
+
+	bool validRecovery(bool mac) const;
 };
 
 struct SampleZone {
@@ -105,9 +109,9 @@ private:
 	const bool _mac;
 	uint _masterVolume, _musicVolume;
 	Common::ScopedPtr<Common::SeekableReadStream> _bank;
-	Effect _effects[32];
-	Sequence _sequences[32];
-	Instrument _instruments[16];
+	Effect _effects[kSoundSlots];
+	Sequence _sequences[kSoundSlots];
+	Instrument _instruments[kInstrumentCount];
 	Common::ScopedPtr<MidiDriver> _midi;
 	Common::HashMap<uint16, bool> _enabled;
 	Common::SharedPtr<const SoundState> _checkpoint;
@@ -133,7 +137,6 @@ private:
 	bool playCue(uint16 event);
 	enum EventResult { kEventError, kEventEnd, kNextHeader };
 	EventResult readEvent(Common::SeekableReadStream &code);
-	Common::Path readPath(Common::SeekableReadStream &code) const;
 };
 
 } // End of namespace Orpheo

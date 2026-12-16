@@ -95,6 +95,8 @@ bool Script::finishOrpheoPacketLoad() {
 		return false;
 	if (!_orpheoCursor.set(_defaultCursor))
 		return fail(kInvalidData, _scene.getError().c_str());
+	if (_soundEvents && !_soundEvents->restoreCheckpoint(packet.sound))
+		return fail(kInvalidData, "Invalid checkpoint sound bank");
 
 	for (uint i = 0; i < packet.variables.size(); ++i)
 		_program.setVariable(i, packet.variables[i]);
@@ -114,8 +116,6 @@ bool Script::finishOrpheoPacketLoad() {
 	_leftDown = false;
 	_saveTag = packet.tag;
 	_sound.stop(2);
-	if (_soundEvents && !_soundEvents->restoreCheckpoint(packet.sound))
-		return fail(kInvalidData, "Invalid checkpoint sound bank");
 	_clock.setEventTime(packet.clock);
 	return enterView(packet.view, 0x01000001, view);
 }
