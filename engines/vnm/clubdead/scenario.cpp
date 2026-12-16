@@ -325,6 +325,18 @@ void Scenario::updateLocations(const Common::Array<uint16> &removed, const Commo
 		available[added[i]] = true;
 }
 
+void Scenario::schedule(uint16 id) {
+	const TimedEvent &event = _events[id];
+	Appointment entry;
+	entry.date = event.delay < 0 ? event.date : minutes + event.delay;
+	entry.event = id;
+
+	uint pos = 0;
+	while (pos < _schedule.size() && _schedule[pos].date <= entry.date)
+		++pos;
+	_schedule.insert_at(pos, entry);
+}
+
 void Scenario::advanceTo(uint32 date) {
 	minutes = date;
 	while (!_schedule.empty() && _schedule.front().date <= minutes) {
@@ -369,6 +381,11 @@ void Scenario::enter(uint16 destination) {
 		// The visit costs time even if the player cuts the film short.
 		if (rule.cost >= 0)
 			advanceTo(minutes + rule.cost);
+
+		// The half-hour wait for the three new floors starts after
+		// scene 08 has charged its 45 minutes.
+		for (uint j = 0; j < rule.delayedEvents.size(); ++j)
+			schedule(rule.delayedEvents[j]);
 		if (rule.enablesHints)
 			hintsEnabled = true;
 		rule.played = true;

@@ -93,6 +93,7 @@ private:
 	void stageEntry(uint16 entry);
 	void updateLocations(const Common::Array<uint16> &removed, const Common::Array<uint16> &added);
 	void advanceTo(uint32 date);
+	void schedule(uint16 event);
 	bool matchScenes(const Common::Array<uint16> &scenes, bool played) const;
 };
 
