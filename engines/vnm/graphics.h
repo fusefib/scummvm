@@ -128,6 +128,9 @@ private:
 		const byte *map, int step, int phase, byte fill = 0);
 	void pixelate(const Common::Rect &bounds,
 		const Graphics::Surface &source, uint ticks, byte fill = 0);
+	void slideBlit(const Graphics::Surface &source, const Common::Rect &bounds,
+		const Common::Point &from, const Common::Point &to);
+	void slide(const Common::Rect &bounds, uint kind);
 	void copyToScreen();
 	Scene(const Scene &);
 	Scene &operator=(const Scene &);

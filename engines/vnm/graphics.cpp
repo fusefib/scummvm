@@ -635,9 +635,74 @@ void Scene::pixelate(const Common::Rect &bounds,
 	}
 }
 
+// The native blitter clips each pass to the dirty region. Leave the gaps
+// untouched even when two moving images share a larger bounding rectangle.
+void Scene::slideBlit(const Graphics::Surface &source, const Common::Rect &bounds,
+		const Common::Point &from, const Common::Point &to) {
+	if (&source == &_visible && from == to)
+		return;
+	Common::Rect rect = bounds;
+	rect.translate(to.x, to.y);
+	rect.clip(bounds);
+	const int dx = from.x - to.x;
+	const int dy = from.y - to.y;
+	byte scanline[640];
+	for (int row = 0; row < rect.height(); ++row) {
+		// Downward moves read bottom-up. Horizontal moves keep the source
+		// row intact when partially overlapping dirty rectangles share it.
+		const int y = dy < 0 ? rect.bottom - 1 - row : rect.top + row;
+		const byte *pixels = (const byte *)source.getBasePtr(0, y + dy);
+		if (&source == &_visible && dx) {
+			memcpy(scanline, pixels, source.w);
+			pixels = scanline;
+		}
+		for (uint i = 0; i < _damage.size(); ++i) {
+			const Common::Rect &clip = _damage[i];
+			const int left = MAX<int>(rect.left, clip.left);
+			const int right = MIN<int>(rect.right, clip.right);
+			if (y >= clip.top && y < clip.bottom && left < right)
+				memcpy(_visible.getBasePtr(left, y), pixels + left + dx, right - left);
+		}
+	}
+}
+
+void Scene::slide(const Common::Rect &bounds, uint kind) {
+	// Both Windows interpreters use the same four directions. Effects 6�9
+	// slide the new picture over the old, 10�13 push both pictures, and
+	// 14�17 move the outgoing picture after blitting the new one.
+	static const int8 kSlideDirections[4][2] = {{-1, 0}, {1, 0}, {0, 1}, {0, -1}};
+	const int8 *direction = kSlideDirections[(kind - 6) % 4];
+	const Common::Point extent(direction[0] * bounds.width(), direction[1] * bounds.height());
+	const int passes = CLIP(1499999 / (bounds.width() * bounds.height()), 1, 15);
+	const int delay = (((30 << 10) / passes) + 512) >> 10;
+	const Common::Point step(-extent.x / passes, -extent.y / passes);
+	Common::Point outgoing;
+	Common::Point incoming = kind < 14 ? extent : Common::Point();
+	const uint32 start = _clock.ticks();
+	for (int i = 0; i < passes; ++i) {
+		const Common::Point previous = outgoing;
+		if (kind >= 10)
+			outgoing += step;
+		if (kind < 14)
+			incoming += step;
+		const uint32 due = 1 + i * delay;
+		if (_clock.ticks() - start > due)
+			continue;
+		if (kind >= 14)
+			slideBlit(_surface, bounds, Common::Point(), incoming);
+		if (kind >= 10)
+			slideBlit(_visible, bounds, previous, outgoing);
+		if (kind < 14)
+			slideBlit(_surface, bounds, Common::Point(), incoming);
+		while (_clock.ticks() - start < due)
+			_system.delayMillis(1);
+		copyToScreen();
+	}
+}
+
 bool Scene::supportsEffect(uint32 effect) {
 	const uint32 base = effect & ~0x00100000U;
-	return base == 0 || base == 1 || base == 0x01000001 || base == 0x06000000 || base == 0x06000001;
+	return base <= 17 || base == 0x01000001 || base == 0x06000000 || base == 0x06000001;
 }
 
 bool Scene::update(uint32 effect) {
@@ -662,7 +727,11 @@ bool Scene::update(uint32 effect) {
 		copyToScreen();
 	}
 	installPalette();
-	if (!(effect & 0xfffff)) {
+	const uint kind = effect & 0xfffff;
+	if (kind != 1) {
+		// Effects 2 through 5 also use an immediate copy on Windows.
+		if (kind >= 6)
+			slide(bounds, kind);
 		for (uint i = 0; i < _damage.size(); ++i) {
 			const Common::Rect &rect = _damage[i];
 			for (int y = rect.top; y < rect.bottom; ++y)
