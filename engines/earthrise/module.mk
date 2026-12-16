@@ -51,6 +51,7 @@ MODULE_OBJS := \
 	rooms/vol3d_security_office.o \
 	rooms/vol3d_security_terminal.o \
 	rooms/vol4a_greenhouse.o \
+	rooms/vol4a_karik.o \
 	rooms/vol4a_spider.o \
 	rooms/vol5a_bedrooms.o \
 	rooms/vol5a_residence_passages.o \
@@ -58,7 +59,10 @@ MODULE_OBJS := \
 	rooms/vol5b_magnet.o \
 	rooms/vol6a_oxygen_valves.o \
 	rooms/vol6b_ladder_shaft.o \
-	rooms/vol6b_shaft_control.o
+	rooms/vol6b_shaft_control.o \
+	rooms/vol6d_cave_fall.o \
+	rooms/vol6d_mine_access.o \
+	rooms/vol6d_tymak.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_EARTHRISE), DYNAMIC_PLUGIN)

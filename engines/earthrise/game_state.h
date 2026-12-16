@@ -81,6 +81,7 @@ static const byte kSpecialNone = 0;
 // Original F/INV positions are part of the save format; keep their values.
 enum GameFlag {
 	kFlagOnLadder = 0,
+	kFlagKarikAlive = 2,
 	kFlagTymakAlive = 3,
 	kFlagGlittenAlive = 4, // Also cleared by the oxygen valve and checked by the tunnel oxygen warning.
 	kFlagAntennaPowered = 8,
@@ -116,6 +117,7 @@ enum GameFlag {
 	kFlagRoom95RightDoorOpen = 52,
 	kFlagGunCaseOpen = 53,
 	kFlagOxygenDoorOpen = 54,
+	kFlagMineHatchOpen = 57,
 	kFlagRoom137DoorOpen = 58,
 	kFlagMainEngineStarted = 59,
 	kFlagCakeEaten = 61,
@@ -168,6 +170,7 @@ enum ScoreFlag {
 	kScoreTerminalRecord4 = 18,
 	kScoreTerminalRecord5 = 19,
 	kScoreTakeGlasses = 20,
+	kScoreDefeatKarik = 22,
 	kScoreReleaseOxygenValve = 24,
 	kScoreLaunchShuttle = 25,
 	kScoreTakeOxygenBottle = 26,
@@ -182,6 +185,9 @@ enum ScoreFlag {
 	kScoreCutLadderChains = 39,
 	kScoreCutVines = 43,
 	kScoreTakeLamp = 44,
+	kScoreTakeCutters = 46,
+	kScoreTakeLaser = 47,
+	kScoreDefeatTymak = 48,
 	kScoreTakeMagnet = 49,
 	kScoreTakeKnife = 50,
 	kScoreTakeCylinder = 51,
