@@ -32,10 +32,10 @@
 namespace VNM {
 
 class Clock;
+class Scene;
 
 namespace Wiener {
 class AnimationPlayer;
-class Scene;
 class Sound;
 class Text;
 }
@@ -49,7 +49,7 @@ public:
 		kInvalidData
 	};
 
-	Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Wiener::Scene &scene,
+	Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
 		Wiener::Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent);
 	State step();
 	void handleEvent(const Common::Event &input);
@@ -176,7 +176,7 @@ private:
 	Program &_program;
 	ResourceFile &_resources;
 	Clock &_clock;
-	Wiener::Scene &_scene;
+	Scene &_scene;
 	Wiener::Sound &_sound;
 	Wiener::AnimationPlayer &_animations;
 	Wiener::Text &_text;

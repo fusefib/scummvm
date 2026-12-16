@@ -20,7 +20,7 @@
  */
 
 #include "vnm/indian/cursor.h"
-#include "vnm/wiener/graphics.h"
+#include "vnm/graphics.h"
 #include "common/file.h"
 #include "graphics/cursorman.h"
 
@@ -28,14 +28,14 @@ namespace VNM {
 
 namespace Indian {
 
-Cursor::Cursor(Wiener::Scene &scene) : _scene(scene), _resource(-1), _hideDepth(0) {
+Cursor::Cursor(Scene &scene) : _scene(scene), _resource(-1), _hideDepth(0) {
 }
 
 bool Cursor::set(uint16 resource) {
 	if (_resource == resource)
 		return true;
 	if (resource) {
-		Wiener::Graphic *graphic = _scene.loadGraphic(resource);
+		Graphic *graphic = _scene.loadGraphic(resource);
 		if (!graphic)
 			return false;
 		CursorMan.disableCursorPalette(true);

@@ -22,7 +22,7 @@
 #include "vnm/script.h"
 #include "vnm/indian/saves.h"
 #include "vnm/clock.h"
-#include "vnm/wiener/graphics.h"
+#include "vnm/graphics.h"
 #include "vnm/wiener/sound.h"
 
 namespace VNM {

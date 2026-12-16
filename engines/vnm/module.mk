@@ -1,6 +1,7 @@
 MODULE := engines/vnm
 
 MODULE_OBJS := \
+	graphics.o \
 	indian/cursor.o \
 	indian/movie.o \
 	indian/saves.o \
@@ -12,7 +13,6 @@ MODULE_OBJS := \
 	vnm.o \
 	wiener/animation.o \
 	wiener/enhancements.o \
-	wiener/graphics.o \
 	wiener/options.o \
 	wiener/script.o \
 	wiener/sound.o \

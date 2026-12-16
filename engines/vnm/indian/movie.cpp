@@ -22,7 +22,7 @@
 #include "vnm/indian/movie.h"
 #include "vnm/resource.h"
 #include "vnm/clock.h"
-#include "vnm/wiener/graphics.h"
+#include "vnm/graphics.h"
 #include "vnm/wiener/sound.h"
 #include "common/substream.h"
 
@@ -34,7 +34,7 @@ struct MoviePlayer::Movie {
 	uint32 address;
 	MovieSettings settings;
 	Common::ScopedPtr<Common::SeekableReadStream> stream;
-	Wiener::Graphic palette;
+	Graphic palette;
 	uint32 firstFrame;
 	uint32 deadline;
 	uint frame;
@@ -42,7 +42,7 @@ struct MoviePlayer::Movie {
 	bool paused;
 };
 
-MoviePlayer::MoviePlayer(ResourceFile &resources, Wiener::Scene &scene, Wiener::Sound &sound, Clock &clock)
+MoviePlayer::MoviePlayer(ResourceFile &resources, Scene &scene, Wiener::Sound &sound, Clock &clock)
 	: _resources(resources), _scene(scene), _sound(sound), _clock(clock) {
 }
 
@@ -109,13 +109,13 @@ bool MoviePlayer::readFrame(Movie &movie, uint32 size) {
 			++cues;
 	}
 	const uint16 ticks = stream.readUint16BE();
-	Wiener::GraphicPart part;
+	GraphicPart part;
 	part.x = movie.settings.x + stream.readSint16BE();
 	part.y = movie.settings.y + stream.readSint16BE();
 	const uint16 width = stream.readUint16BE();
 	const uint16 height = stream.readUint16BE();
 	Common::SeekableSubReadStream pixels(&stream, stream.pos(), stream.pos() + size);
-	Common::ScopedPtr<Wiener::Graphic> graphic(new Wiener::Graphic(movie.palette));
+	Common::ScopedPtr<Graphic> graphic(new Graphic(movie.palette));
 	if (!_scene.readRaster(pixels, *graphic, true))
 		return fail(_scene.getError().c_str());
 	if (graphic->width != width || graphic->height != height)
@@ -131,7 +131,7 @@ bool MoviePlayer::readFrame(Movie &movie, uint32 size) {
 	}
 	graphic->references = 0;
 	part.graphic = graphic.release();
-	Common::Array<Wiener::GraphicPart> parts;
+	Common::Array<GraphicPart> parts;
 	parts.push_back(part);
 	_scene.putWindow(movie.address, movie.settings.layer, parts, true);
 	movie.deadline = (cues ? _clock.ticks() : movie.deadline) + ticks;

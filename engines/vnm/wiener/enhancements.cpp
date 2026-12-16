@@ -20,10 +20,10 @@
  */
 
 #include "vnm/script.h"
-#include "graphics/cursorman.h"
 #include "vnm/clock.h"
-#include "vnm/wiener/graphics.h"
+#include "vnm/graphics.h"
 #include "vnm/wiener/text.h"
+#include "graphics/cursorman.h"
 
 namespace VNM {
 
@@ -230,7 +230,10 @@ byte Script::quizKeyAt(QuizInput input, Common::Point point) const {
 		uint32 eliminated;
 		bool hasInk;
 		if (!_program.getVariable(first + i, id) || !_program.getVariable(0xe4 + i, eliminated) ||
-				eliminated || !_scene.hitAnswerRow(id, panel, point, hasInk))
+				eliminated || !_scene.windowRowCoverage(id, point.y, left, right, hasInk))
+			continue;
+		// The entire TV row is clickable, even when a label extends past its margins.
+		if (point.x < MIN<int32>(panel.left, left) || point.x >= MAX<int32>(panel.right, right))
 			continue;
 		choice = '1' + i;
 		// Wrapped answer windows can overlap. Prefer the line with visible lettering.

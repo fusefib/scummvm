@@ -34,11 +34,10 @@ namespace VNM {
 
 class Clock;
 class ResourceFile;
+struct Graphic;
+class Scene;
 
 namespace Wiener {
-
-class Scene;
-struct Graphic;
 
 class BitmapFont : public Graphics::Font {
 public:

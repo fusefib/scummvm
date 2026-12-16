@@ -19,7 +19,7 @@
  *
  */
 
-#include "vnm/wiener/graphics.h"
+#include "vnm/graphics.h"
 #include "vnm/clock.h"
 #include "vnm/resource.h"
 #include "common/stream.h"
@@ -28,8 +28,6 @@
 #include "graphics/paletteman.h"
 
 namespace VNM {
-
-namespace Wiener {
 
 Scene::Scene(ResourceFile &resources, OSystem &system, Clock &clock)
 	: _resources(resources), _system(system), _clock(clock), _offscreenDepth(0),
@@ -365,20 +363,19 @@ bool Scene::windowBounds(uint64 id, int32 &left, int32 &top, int32 &right, int32
 	return false;
 }
 
-bool Scene::hitAnswerRow(uint32 id, const Common::Rect &panel, Common::Point point, bool &hasInk) const {
+bool Scene::windowRowCoverage(uint64 id, int y, int32 &left, int32 &right, bool &hasInk) const {
 	for (uint i = 0; i < _windows.size(); ++i) {
 		const Window &window = _windows[i];
 		if (window.id != id || window.parts.size() != 1)
 			continue;
 		const GraphicPart &part = window.parts[0];
-		const Graphic &glyphs = *part.graphic;
-		// Some original labels extend past the usual TV margins or wrap below them.
-		const Common::Rect row(MIN<int>(panel.left, part.x), part.y,
-			MAX<int>(panel.right, part.x + glyphs.width), part.y + glyphs.height);
-		if (!row.contains(point))
+		const Graphic &graphic = *part.graphic;
+		if (y < part.y || y >= part.y + graphic.height)
 			return false;
-		const byte *scanline = &glyphs.coverage[(point.y - part.y) * glyphs.width];
-		hasInk = memchr(scanline, 1, glyphs.width) != nullptr;
+		left = part.x;
+		right = part.x + graphic.width;
+		const byte *scanline = &graphic.coverage[(y - part.y) * graphic.width];
+		hasInk = memchr(scanline, 1, graphic.width) != nullptr;
 		return true;
 	}
 	return false;
@@ -721,7 +718,5 @@ bool Scene::finishBatch() {
 	_offscreenDepth = 0;
 	return present();
 }
-
-} // End of namespace Wiener
 
 } // End of namespace VNM

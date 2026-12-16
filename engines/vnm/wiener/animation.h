@@ -22,7 +22,7 @@
 #ifndef VNM_WIENER_ANIMATION_H
 #define VNM_WIENER_ANIMATION_H
 
-#include "vnm/wiener/graphics.h"
+#include "vnm/graphics.h"
 
 namespace VNM {
 

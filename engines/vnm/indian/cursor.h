@@ -26,19 +26,18 @@
 
 namespace VNM {
 
-namespace Wiener {
 class Scene;
-}
+
 namespace Indian {
 
 class Cursor {
 public:
-	explicit Cursor(Wiener::Scene &scene);
+	explicit Cursor(Scene &scene);
 	bool set(uint16 resource);
 	void show(bool visible);
 
 private:
-	Wiener::Scene &_scene;
+	Scene &_scene;
 	int32 _resource;
 	uint32 _hideDepth;
 	Common::Array<byte> _builtIn;

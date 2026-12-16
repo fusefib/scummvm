@@ -21,9 +21,9 @@
 
 #include "vnm/script.h"
 #include "vnm/clock.h"
+#include "vnm/graphics.h"
 #include "vnm/wiener/options.h"
 #include "vnm/wiener/text.h"
-#include "vnm/wiener/graphics.h"
 #include "common/config-manager.h"
 
 namespace VNM {

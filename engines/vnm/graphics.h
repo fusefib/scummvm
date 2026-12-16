@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef VNM_WIENER_GRAPHICS_H
-#define VNM_WIENER_GRAPHICS_H
+#ifndef VNM_GRAPHICS_H
+#define VNM_GRAPHICS_H
 
 #include "common/array.h"
 #include "common/str.h"
@@ -36,8 +36,6 @@ namespace VNM {
 
 class Clock;
 class ResourceFile;
-
-namespace Wiener {
 
 struct Graphic {
 	uint16 id;
@@ -83,7 +81,7 @@ public:
 	void closeWindow(uint64 id);
 	bool hasWindow(uint64 id) const;
 	bool windowBounds(uint64 id, int32 &left, int32 &top, int32 &right, int32 &bottom) const;
-	bool hitAnswerRow(uint32 id, const Common::Rect &panel, Common::Point point, bool &hasInk) const;
+	bool windowRowCoverage(uint64 id, int y, int32 &left, int32 &right, bool &hasInk) const;
 	void clear();
 	void compose();
 	const Common::String &getError() const { return _error; }
@@ -133,8 +131,6 @@ private:
 	Scene &operator=(const Scene &);
 };
 
-} // End of namespace Wiener
-
 } // End of namespace VNM
 
-#endif // VNM_WIENER_GRAPHICS_H
+#endif // VNM_GRAPHICS_H

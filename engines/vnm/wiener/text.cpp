@@ -21,7 +21,7 @@
 
 #include "vnm/wiener/text.h"
 #include "vnm/clock.h"
-#include "vnm/wiener/graphics.h"
+#include "vnm/graphics.h"
 #include "vnm/resource.h"
 #include "common/memstream.h"
 #include "common/ptr.h"

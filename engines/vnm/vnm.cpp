@@ -20,11 +20,12 @@
  */
 
 #include "vnm/vnm.h"
+#include "vnm/clock.h"
+#include "vnm/graphics.h"
 #include "vnm/program.h"
 #include "vnm/resource.h"
 #include "vnm/script.h"
 #include "vnm/wiener/animation.h"
-#include "vnm/clock.h"
 #include "vnm/wiener/options.h"
 #include "vnm/wiener/sound.h"
 #include "vnm/wiener/text.h"
