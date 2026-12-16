@@ -78,6 +78,7 @@ private:
 	bool chipman(Audio::SoundHandle &voice, uint &action);
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text, int *stops = nullptr);
 	uint roomInput(const Common::Event &event);
+	void finishWait();
 	bool updateClock(Graphics::ManagedSurface *background = nullptr);
 	bool drawClock();
 	bool liftFilm(uint16 still);

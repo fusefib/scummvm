@@ -34,13 +34,21 @@ uint ClubDeadEngine::roomInput(const Common::Event &event) {
 
 	// Clicking the spiral again finishes the previous quarter hour.
 	if (_waitStep >= 0)
-		_scenario.advanceTo(_waitTarget);
+		finishWait();
 	_waitTarget = _scenario.minutes + 15;
 	_waitStart = getTotalPlayTime();
 	_waitStep = 0;
 	if (!playSound(_clock[14], nullptr))
 		warning("Could not play the clock sound");
 	return kNone;
+}
+
+void ClubDeadEngine::finishWait() {
+	const bool empty = _scenario.messages.empty();
+	_scenario.advanceTo(_waitTarget);
+	_waitStep = -1;
+	if (empty && !_scenario.messages.empty())
+		_screen.enableButton(kMail, true);
 }
 
 bool ClubDeadEngine::updateClock(Graphics::ManagedSurface *background) {
@@ -53,15 +61,13 @@ bool ClubDeadEngine::updateClock(Graphics::ManagedSurface *background) {
 	if (step == _waitStep)
 		return true;
 	_waitStep = step;
-	if (step == 15) {
-		_scenario.advanceTo(_waitTarget);
-		_waitStep = -1;
-	}
+	if (step == 15)
+		finishWait();
 	if (!drawClock())
 		return false;
 	// The bag restores its background every time an arrow flashes.
 	if (background)
-		background->blitFrom(_screen.canvas(), Common::Rect(104, 84), Common::Point());
+		background->blitFrom(_screen.canvas(), Common::Rect(_screen.canvas().w, 84), Common::Point());
 	return true;
 }
 

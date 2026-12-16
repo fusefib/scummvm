@@ -517,6 +517,8 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice, uint &action) {
 		return false;
 
 	// The flashing count starts one pixel to the left of the films.
+	// New deliveries join the next session. Next wraps within the
+	// messages that were waiting when Sam opened On Line.
 	const uint count = _scenario.messages.size();
 	Common::Array<Frame> counter;
 	Graphic image;

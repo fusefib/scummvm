@@ -66,7 +66,6 @@ struct Scenario {
 	void download();
 	void closeMail();
 	void advanceTo(uint32 date);
-	void wasteTime();
 	void changeFloor(uint16 landing);
 	void finishLiftFilm();
 

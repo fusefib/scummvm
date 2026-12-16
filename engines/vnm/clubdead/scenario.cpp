@@ -480,11 +480,6 @@ bool Scenario::needsCode(uint16 destination) const {
 			(destination == 25 && !richieOpen && minutes >= _start + 19 * 60);
 }
 
-void Scenario::wasteTime() {
-	// The spiral advances the calendar without entering the room again.
-	advanceTo(minutes + 15);
-}
-
 void Scenario::changeFloor(uint16 landing) {
 	const bool moved = location != landing;
 	location = landing;

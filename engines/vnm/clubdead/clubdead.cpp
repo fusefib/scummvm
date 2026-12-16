@@ -110,10 +110,17 @@ bool ClubDeadEngine::playAmbience(const uint16 *sounds) {
 bool ClubDeadEngine::drawTools(uint tool, bool locked) {
 	const Action actions[] = {kNone, kJournal, kMail, kNone, kNone, kBag, kChips};
 	for (uint i = 0; i < ARRAYSIZE(actions); ++i) {
-		const bool dim = locked || (actions[i] == kJournal && !_scenario.hintsEnabled) ||
-				(actions[i] == kMail && _scenario.messages.empty()) || (tool && tool == actions[i]);
-		if (!_screen.button(_tools[10 + i], actions[i], 0, dim))
+		const bool dim = locked || (actions[i] == kJournal && !_scenario.hintsEnabled) || (tool && tool == actions[i]);
+		const uint16 button = _tools[10 + i];
+		if (!_screen.button(button, actions[i], 0, dim))
 			return false;
+		if (actions[i] == kMail && !dim && _scenario.messages.empty()) {
+			// Keep the normal button underneath the dim picture. Mail
+			// can arrive while the room or another tool is still open.
+			_screen.enableButton(kMail, false);
+			if (!_screen.button(button, kNone, 0, true))
+				return false;
+		}
 	}
 	// The digits show through the transparent face of the clock.
 	_clockBack.copyFrom(_screen.canvas().getSubArea(Common::Rect(104, 84)));

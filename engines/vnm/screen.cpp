@@ -232,6 +232,8 @@ bool Screen::button(uint16 id, uint action, uint variant, bool disabled) {
 void Screen::enableButton(uint action, bool enabled) {
 	for (uint i = 0; i < _buttons.size(); ++i) {
 		if (_buttons[i].action == action) {
+			if (enabled && !_buttons[i].enabled)
+				drawButton(_buttons[i].up);
 			_buttons[i].enabled = enabled;
 			return;
 		}
