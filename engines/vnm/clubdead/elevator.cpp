@@ -113,7 +113,13 @@ bool ClubDeadEngine::elevator() {
 		return false;
 
 	_screen.clear();
-	if (!_screen.still(lift[3]) || !drawTools())
+	if (!_screen.still(lift[3]))
+		return false;
+	// The digits show through the transparent face of the clock.
+	const Common::Rect clockRect(104, 84);
+	Graphics::ManagedSurface blank;
+	blank.copyFrom(_screen.canvas().getSubArea(clockRect));
+	if (!drawTools())
 		return false;
 	Graphics::ManagedSurface cabin;
 	cabin.copyFrom(_screen.canvas());
@@ -144,22 +150,20 @@ bool ClubDeadEngine::elevator() {
 		const uint16 from = _scenario.location;
 		const uint16 to = action - kFloor;
 		// Mac updates the clock before the panel rises, DOS afterwards.
-		if (_mac && from != to) {
-			_scenario.changeFloor(to);
-			_screen.canvas().copyRectToSurface(closed.rawSurface(), 0, 0, Common::Rect(closed.w, closed.h));
-			if (!drawClock(_root[5]))
-				return false;
-			closed.copyFrom(_screen.canvas());
-		}
-		if (!animate(lift[23], true, sounds[5], closed.rawSurface()))
+		if (!_mac && !animate(lift[23], true, sounds[5], closed.rawSurface()))
 			return false;
 		if (from != to) {
-			if (!_mac)
-				_scenario.changeFloor(to);
-			_screen.canvas().copyRectToSurface(cabin.rawSurface(), 0, 0, Common::Rect(cabin.w, cabin.h));
+			_scenario.changeFloor(to);
+			_screen.canvas().copyRectToSurface(blank.rawSurface(), 0, 0, clockRect);
 			if (!drawClock(_root[5]))
 				return false;
-			cabin.copyFrom(_screen.canvas());
+			cabin.blitFrom(_screen.canvas(), clockRect, Common::Point());
+			if (_mac)
+				closed.blitFrom(_screen.canvas(), clockRect, Common::Point());
+		}
+		if (_mac && !animate(lift[23], true, sounds[5], closed.rawSurface()))
+			return false;
+		if (from != to) {
 			if (!animate(lift[25], false, sounds[6], cabin.rawSurface()))
 				return false;
 			cabin.copyFrom(_screen.canvas());
