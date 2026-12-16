@@ -28,17 +28,23 @@
 
 namespace VNM {
 
+bool Script::readOrpheoMediaHeader(uint32 &pc, uint16 &flags, uint32 (&callbacks)[3]) {
+	if (!_program.readUint16(pc, flags))
+		return fail(kInvalidData, "Missing media descriptor");
+	for (uint i = 0; i < ARRAYSIZE(callbacks); ++i) {
+		if ((flags & (1 << i)) && !_program.readUint32(pc, callbacks[i]))
+			return fail(kInvalidData, "Truncated media callback");
+	}
+	return true;
+}
+
 bool Script::playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup) {
 	const bool enlarged = kind == kPlayEnlargedVideo;
 	uint32 pc = descriptor;
 	uint16 flags;
 	uint32 callbacks[3] = {0, 0, 0};
-	if (!_program.readUint16(pc, flags))
-		return fail(kInvalidData, "Missing video descriptor");
-	for (uint i = 0; i < ARRAYSIZE(callbacks); ++i) {
-		if ((flags & (1 << i)) && !_program.readUint32(pc, callbacks[i]))
-			return fail(kInvalidData, "Truncated video callback");
-	}
+	if (!readOrpheoMediaHeader(pc, flags, callbacks))
+		return false;
 	if (!afterSetup && callbacks[1])
 		return pushReturn(descriptor, kind) && jump(callbacks[1]);
 	uint32 fields[3] = {0, 0, 0};
@@ -99,6 +105,30 @@ bool Script::handleOrpheoOpcode() {
 		// changes the view. Its return goes back to this instruction.
 		pushReturn(_instruction, kLoop);
 		break;
+	case 0x5a: {
+		uint32 pc;
+		if (!readValue(pc) || !pc)
+			break;
+		uint16 flags;
+		uint32 callbacks[3] = {0, 0, 0};
+		if (!readOrpheoMediaHeader(pc, flags, callbacks))
+			break;
+		Item resource;
+		value = 0;
+		if (flags & ~0x0f || ((flags & 8) && !_program.readItem(pc, resource))) {
+			fail(kInvalidData, "Invalid sound descriptor");
+			break;
+		}
+		if ((flags & 8) && !evaluateItem(resource, value))
+			break;
+		// Start the sound before the animation returns to its frame loop.
+		// GNRPlaySound uses the same asynchronous channel as GNC speech.
+		if (!_sound.play(value, 2))
+			fail(_sound.unsupported() ? kUnsupported : kInvalidData, _sound.getError().c_str());
+		else if (callbacks[1] && pushReturn(_pc))
+			jump(callbacks[1]);
+		break;
+	}
 	case kOpRandom: {
 		Item target;
 		uint32 index;

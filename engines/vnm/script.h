@@ -351,6 +351,7 @@ private:
 	void recordOrpheoPacket(uint16 id);
 	bool loadOrpheoPacket(uint16 id);
 	bool playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup);
+	bool readOrpheoMediaHeader(uint32 &pc, uint16 &flags, uint32 (&callbacks)[3]);
 	bool openIndianMovie(uint32 address, bool afterSetup);
 	uint32 writeIndianSlot(uint32 slot);
 	bool loadIndianSlot(uint32 slot);
