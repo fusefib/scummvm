@@ -102,16 +102,17 @@ bool PanelFont::draw(Graphics::Surface &dst, const char *text, uint length, int 
 		pen += font.readUint16BE();
 		if (stops)
 			stops[i + 1] = pen;
-		if (x < 0 || y < 0 || x + w > dst.w || y + h > dst.h)
+		// The left bearing of a leading T extends outside the guide list.
+		if (y < 0 || x + w > dst.w || y + h > dst.h)
 			return false;
 		for (int row = 0; row < h; ++row) {
-			byte *out = (byte *)dst.getBasePtr(x, y + row);
+			byte *out = (byte *)dst.getBasePtr(0, y + row);
 			byte mask = 0;
 			for (int col = 0; col < w; ++col) {
 				if (!(col & 7))
 					mask = font.readByte();
-				if (mask & (0x80 >> (col & 7)))
-					out[col] = ink;
+				if (x + col >= 0 && (mask & (0x80 >> (col & 7))))
+					out[x + col] = ink;
 			}
 		}
 	}

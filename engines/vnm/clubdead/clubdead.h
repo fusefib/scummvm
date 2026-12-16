@@ -43,7 +43,7 @@ private:
 		kNone, kClose, kRestart, kHelp, kPlay, kPause, kStop, kRewind, kForward, kSeek, kHold,
 		kNextMessage,
 		// Leave room for the tool's own controls, including PDA links.
-		kWait = 256, kBag, kChips, kJournal, kMail, kMainHelp, kRoute
+		kWait = 256, kBag, kChips, kJournal, kMail, kGuide, kMainHelp, kRoute
 	};
 
 	const bool _mac;
@@ -72,8 +72,9 @@ private:
 	bool drawRoom(uint tool = kNone);
 	bool drawTools(uint tool = kNone, bool locked = false);
 	bool useTool(uint &action);
+	bool guide(Audio::SoundHandle &voice, uint &action);
 	bool mainHelp(Audio::SoundHandle &voice);
-	bool openPanel(uint16 animation, uint16 still);
+	bool openPanel(uint16 animation, uint16 still, Graphics::ManagedSurface *room = nullptr);
 	bool access(uint &action);
 	bool inventory(Audio::SoundHandle &voice, uint &action);
 	bool mailButtons(const uint16 *panel);

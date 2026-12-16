@@ -445,7 +445,7 @@ void Scenario::enter(uint16 destination) {
 			// The first send selects one of four receipt pictures and
 			// voices. Sam can wait past the last day outside the lift.
 			if (rule.entry >= kFirstFax && !rule.played)
-				faxDays[rule.entry - kFirstFax] = MIN<uint>(minutes / 1440 - _start / 1440, 3);
+				faxDays[rule.entry - kFirstFax] = MIN<uint>(day(), 3);
 			stageEntry(rule.entry);
 		}
 

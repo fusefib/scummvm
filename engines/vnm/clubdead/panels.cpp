@@ -29,8 +29,9 @@ namespace VNM {
 
 namespace ClubDead {
 
-bool ClubDeadEngine::openPanel(uint16 animation, uint16 still) {
-	Graphics::ManagedSurface background;
+bool ClubDeadEngine::openPanel(uint16 animation, uint16 still, Graphics::ManagedSurface *room) {
+	Graphics::ManagedSurface temp;
+	Graphics::ManagedSurface &background = room ? *room : temp;
 	background.copyFrom(_screen.canvas());
 	uint16 palette;
 	if (!readWords(_art, animation, &palette, 1) || !_screen.palette(palette) ||

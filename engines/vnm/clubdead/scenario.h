@@ -65,6 +65,7 @@ struct Scenario {
 	void stowItem() { giveItem(0); }
 	void download();
 	void closeMail();
+	uint day() const { return minutes / 1440 - _start / 1440; }
 	void advanceTo(uint32 date);
 	void changeFloor(uint16 landing);
 	void finishLiftFilm();

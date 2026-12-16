@@ -117,7 +117,7 @@ bool ClubDeadEngine::updateRoom() {
 }
 
 bool ClubDeadEngine::drawTools(uint tool, bool locked) {
-	const Action actions[] = {kNone, kJournal, kMail, kNone, kMainHelp, kBag, kChips};
+	const Action actions[] = {kNone, kJournal, kMail, kGuide, kMainHelp, kBag, kChips};
 	for (uint i = 0; i < ARRAYSIZE(actions); ++i) {
 		const bool dim = locked || (actions[i] == kJournal && !_scenario.hintsEnabled) || (tool && tool == actions[i]);
 		const uint16 button = _tools[10 + i];
@@ -436,6 +436,9 @@ bool ClubDeadEngine::useTool(uint &action) {
 	Audio::SoundHandle voice;
 	bool ok;
 	switch (action) {
+	case kGuide:
+		ok = playSound(_toolSounds[1], nullptr) && guide(voice, action);
+		break;
 	case kMainHelp:
 		_mixer->stopHandle(_ambience);
 		ok = playSound(_toolSounds[4], nullptr) && mainHelp(voice);
