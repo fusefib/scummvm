@@ -33,6 +33,8 @@ namespace Earthrise {
 static const uint16 kScreenWidth = 320;
 static const uint16 kScreenHeight = 200;
 static const uint32 kRoomPlaneSize = 32767;
+static const uint kFontGlyphCount = 128;
+static const uint kFontGlyphRows = 8;
 
 struct RoomData {
 	Common::Array<byte> pixels;     // 320x200 canonical indices: EGA 0..15, CGA 5..8
@@ -40,6 +42,21 @@ struct RoomData {
 
 	byte attributeAt(uint16 x, uint16 y) const;
 	byte priorityAt(uint16 x, uint16 y) const;
+};
+
+struct IconData {
+	uint16 x;
+	uint16 y;
+	uint16 width;
+	uint16 height;
+	byte variant;
+	Common::Array<byte> pixels; // width*height; 0xFF means transparent
+};
+
+struct FontPageData {
+	Common::Array<byte> rows; // 128 glyphs * 8 decoded row bytes.
+
+	void drawGlyph(byte *dst, byte glyph, byte foreground, byte background) const;
 };
 
 class ResourceManager {
@@ -51,6 +68,12 @@ public:
 	const GraphicsColors &colors() const { return graphicsColors(_graphicsProfile); }
 
 	bool loadRoom(const Common::String &volume, const Common::String &roomName, RoomData &room) const;
+	bool loadIcon(const Common::String &volume, const Common::String &iconName, IconData &icon,
+			ImageUsage usage = kImageScene) const;
+	// INITIALIZE checks availability; later image loads validate the index.
+	bool canOpenIconIndex(const Common::String &volume) const;
+
+	bool loadFontPage(uint page, FontPageData &font) const;
 
 	// These format decoders are public so they can be exercised without
 	// distributing original game data.
@@ -59,6 +82,8 @@ public:
 							  Common::Array<byte> &bitmap, Common::Array<byte> &attributes);
 	static bool unpackRoomBitmap(const Common::Array<byte> &packed, Common::Array<byte> &pixels,
 			const byte *lowColorMap = nullptr);
+	static bool decodeIcon(const Common::String &name, const Common::Array<byte> &chunk,
+						   IconData &icon, GraphicsProfile profile = kGraphicsEga);
 
 private:
 	struct IndexData {
@@ -73,6 +98,7 @@ private:
 
 	bool readIndexedChunk(const Common::String &indexName, const Common::String &dataName,
 						  const Common::String &resourceName, Common::Array<byte> &chunk) const;
+	bool readWholeFile(const Common::String &name, Common::Array<byte> &data) const;
 };
 
 } // End of namespace Earthrise

@@ -32,6 +32,7 @@ namespace {
 
 static const uint32 kBankSize = 0x2000;
 static const uint32 kPackedLineBytes = 160;
+static const byte kTransparent = 0xFF;
 
 bool appendRun(Common::Array<byte> &output, byte value, uint count) {
 	if (output.size() + count > kRoomPlaneSize)
@@ -43,6 +44,30 @@ bool appendRun(Common::Array<byte> &output, byte value, uint count) {
 }
 
 } // End of anonymous namespace
+
+void FontPageData::drawGlyph(byte *dst, byte glyph, byte foreground, byte background) const {
+	const byte *bits = glyph < kFontGlyphCount && rows.size() == kFontGlyphCount * kFontGlyphRows
+			? rows.begin() + glyph * kFontGlyphRows : nullptr;
+	for (uint y = 0; y < kFontGlyphRows; ++y) {
+		const byte mask = bits ? bits[y] : 0;
+		for (uint x = 0; x < 8; ++x)
+			dst[y * kScreenWidth + x] = mask & (0x80 >> x) ? foreground : background;
+	}
+}
+
+bool ResourceManager::readWholeFile(const Common::String &name, Common::Array<byte> &data) const {
+	Common::File file;
+	if (!file.open(Common::Path(name))) {
+		warning("Earthrise: could not open %s", name.c_str());
+		return false;
+	}
+	if (file.size() < 0 || (uint64)file.size() > 1024 * 1024) {
+		warning("Earthrise: implausible file size for %s", name.c_str());
+		return false;
+	}
+	data.resize((uint)file.size());
+	return data.empty() || file.read(&data[0], data.size()) == data.size();
+}
 
 byte RoomData::attributeAt(uint16 x, uint16 y) const {
 	if (x >= kScreenWidth || y >= kScreenHeight || attributes.size() != kRoomPlaneSize)
@@ -272,6 +297,119 @@ bool ResourceManager::loadRoom(const Common::String &volume, const Common::Strin
 		return false;
 	}
 	return unpackRoomBitmap(bitmap, room.pixels, isCga() ? expanded.data() : nullptr);
+}
+
+bool ResourceManager::decodeIcon(const Common::String &name, const Common::Array<byte> &chunk,
+		IconData &icon, GraphicsProfile profile) {
+	if (chunk.size() < 16 || chunk.size() > 0xFFFF ||
+		READ_BE_UINT16(&chunk[0]) != (uint16)chunk.size() || chunk[2] != 2)
+		return false;
+
+	icon.x = chunk[3] * 2;
+	icon.y = chunk[4];
+	icon.width = chunk[5] * 2;
+	icon.height = chunk[6];
+	icon.variant = chunk[7];
+	if (!icon.width || !icon.height)
+		return false;
+	icon.pixels.resize(0);
+	icon.pixels.resize(icon.width * icon.height, kTransparent);
+
+	uint row = 0;
+	uint x = 0;
+	uint32 pos = 15;
+	bool ended = false;
+	// TOPSUBS:00C8..00E2 passes attribute images through unchanged.
+	// Header byte 7 is both variant metadata and the color 0/1 map pair.
+	bool convertColor = Earthrise::isCga(profile);
+	if (convertColor) {
+		Common::String upperName = name;
+		upperName.toUppercase();
+		convertColor = !upperName.contains("ATR");
+	}
+	while (pos < chunk.size()) {
+		const byte command = chunk[pos++];
+		if (command == 0) {
+			ended = true;
+			break;
+		}
+		if (command == 1) {
+			++row;
+			x = 0;
+			continue;
+		}
+		if (command == 2) {
+			if (pos >= chunk.size())
+				return false;
+			x += chunk[pos++];
+			if (x > icon.width)
+				return false;
+			continue;
+		}
+
+		uint count = command >> 4;
+		if (!count)
+			count = 256; // Verified 8-bit do/while counter behavior in the DOS decoder.
+		byte color = command & 0x0F;
+		if (convertColor) {
+			// GRAPHICS:0A43..0A92 selects the high nibble for even
+			// colors, then retains two bits and adds the canonical bias.
+			const byte pair = chunk[7 + color / 2];
+			color = (((color & 1) ? pair : pair >> 4) & 3) + 5;
+		}
+		if (row >= icon.height || x + count > icon.width)
+			return false;
+		for (uint index = 0; index < count; ++index)
+			icon.pixels[row * icon.width + x + index] = color;
+		x += count;
+	}
+
+	if (!ended || (row != icon.height && row + 1 != icon.height)) {
+		warning("Earthrise: malformed icon stream %s", name.c_str());
+		return false;
+	}
+	return true;
+}
+
+bool ResourceManager::canOpenIconIndex(const Common::String &volume) const {
+	// TOPSUBS:0CC7 accepts immediate EOF. Payload and image validation belong
+	// to the later indexed load, not this index-availability boundary.
+	Common::File file;
+	return file.open(Common::Path(volume + ".ICI"));
+}
+
+bool ResourceManager::loadIcon(const Common::String &volume, const Common::String &iconName,
+		IconData &icon, ImageUsage usage) const {
+	const Common::String selectedName = graphicsImageName(_graphicsProfile, volume, iconName, usage);
+	Common::Array<byte> compressed;
+	if (!readIndexedChunk(volume + ".ICI", volume + ".ICG", selectedName, compressed))
+		return false;
+	return decodeIcon(selectedName, compressed, icon, _graphicsProfile);
+}
+
+bool ResourceManager::loadFontPage(uint page, FontPageData &font) const {
+	const char *name = nullptr;
+	switch (page) {
+	case 1:
+		name = "VOLUME0.CS1";
+		break;
+	case 2:
+		name = "VOLUME0.CS2";
+		break;
+	case 3:
+		name = "VOLUME0.CS3";
+		break;
+	default:
+		return false;
+	}
+
+	Common::Array<byte> data;
+	if (!readWholeFile(name, data) || data.size() != kFontGlyphCount * kFontGlyphRows)
+		return false;
+	for (uint i = 0; i < data.size(); ++i)
+		data[i] = (data[i] >> 4) | (data[i] << 4);
+	font.rows.swap(data);
+	return true;
 }
 
 } // End of namespace Earthrise
