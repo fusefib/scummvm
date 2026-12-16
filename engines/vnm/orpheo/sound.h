@@ -118,9 +118,8 @@ private:
 	Common::HashMap<uint16, bool> _enabled;
 	Common::SharedPtr<const SoundState> _checkpoint;
 	Common::Array<byte> _playlist;
-	uint _nextSong;
+	int _playlistIndex;
 	int _segueIndex;
-	int _playlistSong;
 	bool _loopPlaylist;
 	Level _playlistLevel;
 	uint32 _lastTick;
@@ -129,6 +128,8 @@ private:
 
 	void reset();
 	void clearPlaylist();
+	int playlistSlot() const { return _playlistIndex >= 0 ? _playlist[_playlistIndex] : -1; }
+	void stopPlaylistSong();
 	void startPlaylistSong(uint index);
 	void pause(bool paused);
 	uint32 soundTime() const;

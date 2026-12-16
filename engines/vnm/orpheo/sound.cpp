@@ -293,7 +293,7 @@ SoundEvents::Level SoundEvents::Level::forCheckpoint(uint32 now) const {
 }
 
 SoundEvents::SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool mac, Common::SeekableReadStream &bank)
-	: _sound(sound), _mixer(mixer), _clock(clock), _mac(mac), _musicVolume(100), _bank(bank), _nextSong(0), _segueIndex(-1), _playlistSong(-1),
+	: _sound(sound), _mixer(mixer), _clock(clock), _mac(mac), _musicVolume(100), _bank(bank), _playlistIndex(-1), _segueIndex(-1),
 	_loopPlaylist(false), _lastTick(clock.animationTime()), _paused(false), _pauseStart(0), _pauseTime(0) {
 	setMasterVolume(_mac ? 90 : 80);
 	_playlistLevel.set(127, 0, _lastTick);
@@ -335,19 +335,23 @@ void SoundEvents::reset() {
 
 void SoundEvents::clearPlaylist() {
 	_playlist.clear();
-	_nextSong = 0;
+	_playlistIndex = -1;
 	_segueIndex = -1;
-	_playlistSong = -1;
 	_loopPlaylist = false;
 	_playlistLevel.set(127, 0, soundTime());
 }
 
-void SoundEvents::startPlaylistSong(uint index) {
-	if (_playlistSong >= 0) {
-		delete _sequences[_playlistSong].song;
-		_sequences[_playlistSong].song = nullptr;
+void SoundEvents::stopPlaylistSong() {
+	if (_playlistIndex >= 0) {
+		Sequence &seq = _sequences[playlistSlot()];
+		delete seq.song;
+		seq.song = nullptr;
+		_playlistIndex = -1;
 	}
-	_playlistSong = -1;
+}
+
+void SoundEvents::startPlaylistSong(uint index) {
+	stopPlaylistSong();
 	// Try each track at most once if a looping playlist has missing files.
 	for (uint n = 0; n < _playlist.size(); ++n, ++index) {
 		if (index == _playlist.size()) {
@@ -356,8 +360,8 @@ void SoundEvents::startPlaylistSong(uint index) {
 			index = 0;
 		}
 		if (startSong(_playlist[index])) {
-			_playlistSong = _playlist[index];
-			_nextSong = index + 1;
+			// Several entries can play the same slot (twice in cue 103).
+			_playlistIndex = index;
 			break;
 		}
 	}
@@ -437,26 +441,21 @@ void SoundEvents::update() {
 		return;
 	while (now - _lastTick >= 10) {
 		_lastTick += 10;
+		const int slot = playlistSlot();
 		for (uint i = 0; i < ARRAYSIZE(_sequences); ++i) {
 			Sequence &seq = _sequences[i];
 			uint level = seq.level.at(_lastTick);
-			if (int(i) == _playlistSong)
+			if (int(i) == slot)
 				level = level * _playlistLevel.at(_lastTick) / 127;
 			if (seq.song && !seq.song->tick(musicLevel(level))) {
 				delete seq.song;
 				seq.song = nullptr;
 			}
 		}
-		if (_playlistSong >= 0 && !_sequences[_playlistSong].song) {
-			_playlistSong = -1;
-			if (_segueIndex >= 0) {
-				_nextSong = _segueIndex;
-				_segueIndex = -1;
-			}
-			if (_nextSong == _playlist.size() && _loopPlaylist)
-				_nextSong = 0;
-			if (_nextSong < _playlist.size())
-				startPlaylistSong(_nextSong);
+		if (slot >= 0 && !_sequences[slot].song) {
+			const uint next = _segueIndex >= 0 ? _segueIndex : _playlistIndex + 1;
+			_segueIndex = -1;
+			startPlaylistSong(next);
 		}
 	}
 	for (uint i = 0; i < ARRAYSIZE(_effects); ++i) {
@@ -555,7 +554,7 @@ bool SoundEvents::play(uint16 event) {
 		out.writeByte(level.duration ? level.from : level.to);
 		out.writeByte(seq.loop);
 		alignCommand(out);
-		if (seq.song && int(i) != _playlistSong)
+		if (seq.song && int(i) != playlistSlot())
 			writeSlotCommand(out, 8, i);
 		writeFade(out, 12, i, level.to, level.duration);
 	}
@@ -566,8 +565,8 @@ bool SoundEvents::play(uint16 event) {
 		writeSlotCommand(out, 23, level.duration ? level.from : level.to);
 		if (_loopPlaylist)
 			out.writeUint16LE(20);
-		if (_playlistSong >= 0) {
-			writeSlotCommand(out, 19, _playlistSong);
+		if (_playlistIndex >= 0) {
+			writeSlotCommand(out, 19, playlistSlot());
 			writeFade(out, 22, 0, level.to, level.duration);
 			if (_segueIndex >= 0)
 				writeSlotCommand(out, 17, _playlist[_segueIndex]);
@@ -787,7 +786,7 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 			break;
 		}
 		case 15:
-			if (_playlistSong < 0 && !_playlist.empty())
+			if (_playlistIndex < 0 && !_playlist.empty())
 				startPlaylistSong(0);
 			break;
 		case 20:
@@ -796,11 +795,7 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 		case 16:
 		case 24:
 			_segueIndex = -1;
-			if (_playlistSong >= 0) {
-				delete _sequences[_playlistSong].song;
-				_sequences[_playlistSong].song = nullptr;
-				_playlistSong = -1;
-			}
+			stopPlaylistSong();
 			if (op == 24)
 				clearPlaylist();
 			break;
@@ -815,7 +810,7 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 				if (_playlist[i] == slot) {
 					if (op == 19) {
 						startPlaylistSong(i);
-					} else if (_playlistSong >= 0 && i) {
+					} else if (_playlistIndex >= 0 && i) {
 						_segueIndex = i;
 					}
 					break;
@@ -826,7 +821,7 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 		case 22: {
 			// The stage door fades the playlist independently of the
 			// wind and traffic sequences, then releases all three.
-			if (_playlistSong >= 0 && cmd.duration)
+			if (_playlistIndex >= 0 && cmd.duration)
 				_playlistLevel.set(cmd.value, cmd.duration, now);
 			break;
 		}
