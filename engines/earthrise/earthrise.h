@@ -77,6 +77,7 @@ private:
 	bool openRoomMenu(const Common::String &title, GameTextId firstChoice, uint count, int x, int y);
 	bool runRoomMenu(const Common::String &title, GameTextId firstChoice, uint count,
 			int x, int y, byte &selection);
+	bool postGameMenu();
 	void pauseEngineIntern(bool pause) override;
 	uint32 sampleSeed();
 	bool handleKey(const Common::Event &event);
@@ -86,6 +87,15 @@ private:
 	bool text(GameTextId id, Common::Array<byte> &out) const;
 	bool text(GameTextId id, Common::String &out) const;
 	bool openSpeedMenu();
+	bool confirmGameAction(bool restart);
+	bool initializeNewGame();
+	bool showHelp();
+	bool showInventory();
+	bool waitPanelKey(Common::Event *key = nullptr);
+	bool defineKeys();
+	bool closeKeyPanel(int rows);
+	bool formatScoreStatus();
+	bool helmet(bool wear);
 	void clearTunes(uint32 now);
 	bool publishRoomEffects();
 	void drawStatus();

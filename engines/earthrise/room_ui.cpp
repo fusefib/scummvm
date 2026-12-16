@@ -226,4 +226,81 @@ bool EarthriseEngine::openRoomMenu(const Common::String &title, GameTextId first
 	return _menuOpen;
 }
 
+bool EarthriseEngine::initializeNewGame() {
+	const uint16 from = _state.roomNumber;
+	_state.character.room = 5;
+	const char *archive = roomResourceArchive(5);
+	if (from && strcmp(roomResourceArchive(from), archive) && !_resources.canOpenIconIndex(archive))
+		return false;
+	Common::Array<byte> recall;
+	if (!text(kTextInitialRecallCommand, recall))
+		return false;
+	initializePlayer(_state);
+	_editor.initializeRecall(Common::move(recall));
+	UserKeyDefinitions definitions;
+	definitions.resize(kUserKeyCount);
+	_keys.restore(definitions);
+	_keys.flushConfiguration();
+	_command.clear();
+	clearTunes(gameTime());
+	return true;
+}
+
+bool EarthriseEngine::confirmGameAction(bool restart) {
+	byte selection;
+	const int origin = restart ? 0 : 2;
+	if (!roomMenu(restart ? kTextRestartTitle : kTextQuitTitle,
+			restart ? kTextRestartCancelOption : kTextQuitCancelOption, 2, origin, origin, selection))
+		return false;
+	if (!restart) {
+		_state.gameOver = selection == 2;
+		if (_state.gameOver)
+			return true;
+	} else if (selection != 2) {
+		return true;
+	}
+	if (!text(restart ? kTextRestartConfirmed : kTextQuitCancelled, _status))
+		return false;
+	present();
+	if (restart) {
+		if (!initializeNewGame())
+			return false;
+		_state.restored = true;
+	}
+	return true;
+}
+
+bool EarthriseEngine::postGameMenu() {
+	_state.gameOver = true;
+	Common::Array<byte> prefix, middle, suffix;
+	if (!text(kTextPostGameScorePrefix, prefix) || !text(kTextPostGameScoreMiddle, middle) ||
+			!text(kTextPostGameScoreSuffix, suffix))
+		return false;
+	for (;;) {
+		Common::String title((const char *)prefix.data(), prefix.size());
+		title += Common::String::format("%d", (int)(int16)_state.character.score);
+		title += Common::String((const char *)middle.data(), middle.size());
+		title += Common::String((const char *)suffix.data(), suffix.size());
+		byte selection;
+		if (!runRoomMenu(title, kTextPostGameNewOption, 3, 0, 10, selection))
+			return false;
+		if (selection == 3) {
+			quitGame();
+			return true;
+		}
+		if (selection == 2 && chooseNativeSave(false)) {
+			_state.gameOver = false;
+			_state.restored = false;
+			_status.clear();
+			return _route.enter(_state.character.room, 0, true);
+		}
+		if (selection == 1) {
+			if (!initializeNewGame())
+				return false;
+			_status.clear();
+			return _route.enter(5, 0, false);
+		}
+	}
+}
+
 } // End of namespace Earthrise

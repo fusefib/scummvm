@@ -178,7 +178,11 @@ bool EarthriseEngine::playRoomStep() {
 		return true;
 	if (_opening.active())
 		return _route.moveActor() && _opening.finishAfterMove(_route);
-	return _route.move();
+	if (!_route.move())
+		return false;
+	if (!_route.decompressing())
+		return true;
+	return publishRoomEffects() && _route.decompress();
 }
 
 Common::Error EarthriseEngine::roomError() const {
@@ -278,6 +282,16 @@ Common::Error EarthriseEngine::run() {
 		advanceAudio(now);
 		if (!_loaded)
 			return Common::kReadingFailed;
+		if (_state.gameOver) {
+			_roomReplaced = false;
+			_inRoomAction = true;
+			const bool finished = postGameMenu();
+			_inRoomAction = false;
+			if (!finished && !_roomReplaced && !shouldQuit())
+				return roomError();
+			_clockValid = false;
+			continue;
+		}
 		if (!_clockValid && !_menuOpen && _lines.empty()) {
 			scheduleRoomStep(now);
 			_screenDeadline = now;

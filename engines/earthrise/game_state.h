@@ -84,8 +84,13 @@ enum GameFlag {
 	kFlagTymakAlive = 3,
 	kFlagForcefieldsActive = 11,
 	kFlagUnknown17 = 17, // Initialized by DOS; purpose unknown.
+	kFlagLampOn = 19,
+	kFlagMagnetOn = 20,
 	kFlagStationGateClosed = 24,
 	kFlagHelmetWorn = 31,
+	kFlagShuttleBayOpen = 32,
+	kFlagBeeUnavailable = 35, // Blocks bee transfers and examination; no known setter.
+	kFlagWireStripped = 37,
 	kFlagMultiuse41 = 41, // Seating, pod occupancy, shuttle travel and hub elevation.
 	kFlagMultiuse42 = 42, // Antenna panel state and bridge helmet examination.
 	kFlagAntennaScrewPresent = 43,

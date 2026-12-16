@@ -82,6 +82,21 @@ bool EarthriseEngine::executeCommand(const Common::String &command) {
 	}
 	if (parsed.matchesExactly("CLEAR SAVES"))
 		return clearSaves();
+	if (parsed.matchesExactly("QUIT"))
+		return confirmGameAction(false);
+	if (parsed.matchesExactly("RESTART") || parsed.matchesExactly("RESTART GAME"))
+		return confirmGameAction(true);
+	if (parsed.matchesExactly("HELP"))
+		return showHelp();
+	if (parsed.matchesExactly("DEFINE") || parsed.matches("DEFINE KEYS") ||
+			parsed.matchesExactly("KEYS"))
+		return defineKeys();
+	if (parsed.matchesExactly("INVENTORY"))
+		return showInventory();
+	if (parsed.matches("EXAM WATCH") || parsed.matches("LOOK WRIST"))
+		return _route.showWatch();
+	if (parsed.matchesExactly("PAUSE"))
+		return _route.pauseGame();
 	if (parsed.matchesExactly("SPEED"))
 		return openSpeedMenu();
 	static const char *const kSpeedCommands[] = {"FAST", "NORMAL", "SLOW"};
@@ -167,10 +182,26 @@ bool EarthriseEngine::handleKey(const Common::Event &event) {
 		case kInputActionRecallCommand:
 			_editor.recall();
 			return true;
+		case kInputActionRestartGame:
+		case kInputActionQuitGame:
+			return confirmGameAction(action == kInputActionRestartGame);
+		case kInputActionHelp:
+			return showHelp();
+		case kInputActionDefineKeys:
+			return defineKeys();
+		case kInputActionInventory:
+			return showInventory();
+		case kInputActionLookWatch:
+			return _route.showWatch();
+		case kInputActionPause:
+			return _route.pauseGame();
 		case kInputActionSaveGame:
 		case kInputActionRestoreGame:
 			chooseNativeSave(action == kInputActionSaveGame);
 			return true;
+		case kInputActionWearHelmet:
+		case kInputActionRemoveHelmet:
+			return helmet(action == kInputActionWearHelmet);
 		case kInputActionSubmitCommand:
 			ascii = 13;
 			break;
@@ -185,6 +216,48 @@ bool EarthriseEngine::handleKey(const Common::Event &event) {
 		return true;
 	}
 	_editor.feed(ascii, _command);
+	return true;
+}
+
+bool EarthriseEngine::helmet(bool wear) {
+	GameTextId first;
+	uint count = 1;
+	bool success = false;
+	if (wear) {
+		if (_state.flags[kFlagHelmetWorn]) {
+			first = kTextWearHelmetAlreadyWorn;
+		} else if (!_state.inventory[kInventoryHelmet]) {
+			first = kTextWearHelmetMissing;
+		} else if (_state.flags[kFlagMultiuse41] && _state.character.room != 75) {
+			first = kTextWearHelmetSeatedFirst;
+			count = 2;
+		} else if (!_state.inventory[kInventoryOxygenBottle]) {
+			first = kTextWearHelmetWithoutBottleFirst;
+			count = 5;
+		} else {
+			first = kTextWearHelmetSuccessFirst;
+			count = 4;
+			success = true;
+		}
+	} else if (!_state.flags[kFlagHelmetWorn] || !_state.inventory[kInventoryHelmet]) {
+		first = kTextRemoveHelmetUnavailable;
+	} else if (_state.flags[kFlagMultiuse41]) {
+		first = kTextRemoveHelmetSeatedFirst;
+		count = 3;
+	} else {
+		first = kTextRemoveHelmetSuccessFirst;
+		count = 2;
+		success = true;
+	}
+	if (!readRoomPassage(first, count))
+		return false;
+	// WEAR commits before SAYIT, REMOVE after the player's acknowledgment.
+	if (success && wear)
+		_state.flags[kFlagHelmetWorn] = true;
+	if (!waitRoomDialog())
+		return false;
+	if (success && !wear)
+		_state.flags[kFlagHelmetWorn] = false;
 	return true;
 }
 

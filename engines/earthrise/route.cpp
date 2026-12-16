@@ -326,12 +326,58 @@ bool Route::changeRoom() {
 	return enter(_state.character.room, from, false);
 }
 
+bool Route::daemon() {
+	if (++_state.turnCounter >= 50) {
+		_state.turnCounter = 0;
+		++_state.character.turns;
+		if (_state.flags[kFlagHelmetWorn]) {
+			const int16 oxygen = --_state.character.oxygen;
+			if (oxygen <= 0)
+				return outOfOxygen();
+			if (oxygen == 250 || oxygen == 150) {
+				const GameTextId lines[] = {
+					kTextDaemonOxygenLowPrefix,
+					oxygen == 250 ? kTextDaemonOxygen250 : kTextDaemonOxygen150
+				};
+				if (!_host.readRoomLines(lines, ARRAYSIZE(lines)) || !showEquipmentWarning(0))
+					return false;
+			} else if (oxygen == 60) {
+				if (!_host.readRoomPassage(kTextDaemonOxygen60First, 3) || !showEquipmentWarning(0))
+					return false;
+			}
+		}
+		// Each battery warning returns from DEAMONS after its acknowledgment.
+		if (_state.flags[kFlagMagnetOn]) {
+			const uint16 power = --_state.character.magnetPower;
+			if (power == 20 || power == 0)
+				return batteryWarning(false);
+		}
+		if (_state.flags[kFlagLampOn]) {
+			const uint16 power = --_state.character.lampPower;
+			if (power == 20 || power == 0)
+				return batteryWarning(true);
+		}
+	}
+	const bool pressurized = isRoomPressurized(_state.character.room, _state);
+	if (_state.flags[kFlagHelmetWorn] || pressurized) {
+		_state.decompressionCount = 0;
+	} else {
+		if (!_state.decompressionCount)
+			_state.decompressionCount = 1;
+		if (_state.moved)
+			++_state.decompressionCount;
+		if (decompressing())
+			return true;
+	}
+	return true;
+}
+
 bool Route::move() {
 	if (!_ready)
 		return false;
 	if (_state.restored)
 		return changeRoom();
-	return moveActor() && updateLadder();
+	return moveActor() && updateLadder() && daemon();
 }
 
 SoundCueCode Route::takeCue() {
@@ -380,6 +426,10 @@ bool Route::command(ParsedCommand &parsed) {
 
 bool Route::commonCommand(const ParsedCommand &parsed) {
 	const CharacterState &character = _state.character;
+	if (parsed.matchesExactly("WEAR HELMET") || parsed.matches("PUT HELMET ON"))
+		return _host.helmet(true);
+	if (parsed.matchesExactly("REMOVE HELMET") || parsed.matches("TAKE HELMET OFF"))
+		return _host.helmet(false);
 	if (parsed.matches("SOUND")) {
 		const bool on = parsed.matchesExactly("SOUND ON");
 		const bool off = parsed.matchesExactly("SOUND OFF");
@@ -394,6 +444,24 @@ bool Route::commonCommand(const ParsedCommand &parsed) {
 			_host.clearTunes(_host.gameTime());
 		return true;
 	}
+	if (parsed.matchesExactly("SCORE"))
+		return _host.formatScoreStatus();
+	if (parsed.matchesExactly("VOLUME"))
+		return selectVolume();
+	bool handled = false;
+	if (parsed.matches("SHOOT") && !parsed.matches("LASER") &&
+			!parsed.matches("GUN"))
+		return sayOverRoomWork(kTextGlobalShootUnspecifiedFirst, 2);
+	if (parsed.matches("LOAD GUN")) {
+		const GameTextId refusal[] = {kTextGlobalActionRefusal, kTextGlobalLoadGunRefusal};
+		return _host.readRoomLines(refusal, ARRAYSIZE(refusal)) && waitOverRoomWork(0, false);
+	}
+	if (parsed.matches("CLIP GUN"))
+		return sayOverRoomWork(kTextGlobalClipGunRefusal);
+	if (!examineInventory(parsed, handled))
+		return false;
+	if (handled)
+		return true;
 	bool matched;
 	const RoomResponseData *response = parsed.executeRoom(_script, (int16)character.x, (int16)character.y, matched);
 	if (!response)

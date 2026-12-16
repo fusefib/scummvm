@@ -39,8 +39,12 @@ public:
 	bool enter(uint16 room, uint16 from, bool restore);
 	bool move();
 	bool moveActor();
+	bool decompressing() const { return _state.decompressionCount >= 30; }
+	bool decompress();
 	bool command(ParsedCommand &parsed);
 	void restoreLiveFromWork(const Common::Rect &rect);
+	bool pauseGame();
+	bool showWatch();
 	SoundCueCode takeCue();
 	const Common::Array<byte> &frame() const { return _live; }
 
@@ -61,6 +65,7 @@ private:
 	bool sayOverRoomWork(GameTextId first, uint count = 1, int row = 0, bool accent = false);
 	bool commonCommand(const ParsedCommand &parsed);
 	bool fallbackReply(const ParsedCommand &parsed);
+	bool selectVolume();
 	bool waitOverRoomWork(int row, bool accent, SoundCueCode cue = kSoundCueNone);
 	bool podCommand(const ParsedCommand &parsed);
 	bool usePod(bool enter);
@@ -86,6 +91,17 @@ private:
 	bool updateScenery(Common::Rect &panel);
 	bool updateLadder();
 	bool changeRoom();
+	bool daemon();
+	bool outOfOxygen();
+	bool batteryWarning(bool lamp);
+	bool showEquipmentWarning(int row);
+	bool examineInventory(const ParsedCommand &parsed, bool &handled);
+	bool examineGlasses();
+	bool showCarriedItem(GameTextId figureNameId, GameTextId first, uint count, int row, bool textFirst = false);
+	bool appendItemPower(uint16 power);
+	bool loadItemFigure(GameTextId name, IconData &figure);
+	bool showItemFigure(const IconData &figure, int row);
+	bool drawDecompressionFrame(const IconData &frame, byte depth);
 	EarthriseEngine &_host;
 	ResourceManager &_resources;
 	PlayerFigureSet &_figures;

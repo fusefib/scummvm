@@ -11,9 +11,11 @@ MODULE_OBJS := \
 	game_state.o \
 	graphics_profile.o \
 	input.o \
+	inventory.o \
 	key_panels.o \
 	metaengine.o \
 	parser.o \
+	pressure.o \
 	random.o \
 	resident_ui.o \
 	resources.o \
