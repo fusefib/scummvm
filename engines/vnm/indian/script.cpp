@@ -105,7 +105,7 @@ bool Script::openIndianMovie(uint32 address, bool afterSetup) {
 }
 
 bool Script::handleIndianOpcode() {
-	// The Windows interpreters assign different services to some opcode
+	// Indian and Wiener assign different services to some opcode
 	// numbers. Only the matching instructions use the shared dispatcher.
 	uint32 address;
 	switch (_opcode) {

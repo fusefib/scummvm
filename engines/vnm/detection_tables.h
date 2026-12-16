@@ -68,7 +68,7 @@ static const ADGameDescription gameDescriptions[] = {
 		AD_ENTRY2s("WIENER.DTA", "a4b93133354a1c6fcaefecb5b6230b40", 275589549,
 			"WIENER.GNC", "34378d7f0c3d1b20a63441610f8ce355", 457804),
 		Common::EN_ANY,
-		Common::kPlatformWindows,
+		Common::kPlatformUnknown, // The Windows and Macintosh releases share these files.
 		ADGF_UNSTABLE,
 		// Quiz sessions have no savegame for the launcher to resume.
 		GUIO2(GUIO_NOMIDI, GUIO_NOLAUNCHLOAD)

@@ -301,7 +301,7 @@ Graphics::Surface *Scene::paintArea(int x, int y, uint16 width, uint16 height, b
 
 void Scene::blitGraphic(const Graphic &graphic, int16 x, int16 y, const Common::Rect &rect, bool opaque) {
 	// Raw overlays use index 1 for transparency on both Orpheo discs.
-	// The Windows games use index 0. Packet sprites carry their own mask.
+	// Wiener and Indian use index 0. Packet sprites carry their own mask.
 	const byte transparent = _windowsPalette ? 0 : 1;
 	for (int row = rect.top; row < rect.bottom; ++row) {
 		byte *dst = (byte *)_surface.getBasePtr(rect.left, row);
@@ -721,9 +721,8 @@ void Scene::slideBlit(const Graphics::Surface &source, const Common::Rect &bound
 }
 
 void Scene::slide(const Common::Rect &bounds, uint kind) {
-	// Both Windows interpreters use the same four directions. Effects 6�9
-	// slide the new picture over the old, 10�13 push both pictures, and
-	// 14�17 move the outgoing picture after blitting the new one.
+	// Effects 6-9 slide the new picture over the old, 10-13 push both
+	// pictures, and 14-17 move the outgoing picture over the new one.
 	static const int8 kSlideDirections[4][2] = {{-1, 0}, {1, 0}, {0, 1}, {0, -1}};
 	const int8 *direction = kSlideDirections[(kind - 6) % 4];
 	const Common::Point extent(direction[0] * bounds.width(), direction[1] * bounds.height());
