@@ -28,7 +28,8 @@
 
 namespace VNM {
 
-bool Script::playOrpheoVideo(uint32 descriptor, bool enlarged, bool afterSetup) {
+bool Script::playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup) {
+	const bool enlarged = kind == kPlayEnlargedVideo;
 	uint32 pc = descriptor;
 	uint16 flags;
 	uint32 callbacks[3] = {0, 0, 0};
@@ -39,7 +40,7 @@ bool Script::playOrpheoVideo(uint32 descriptor, bool enlarged, bool afterSetup) 
 			return fail(kInvalidData, "Truncated video callback");
 	}
 	if (!afterSetup && callbacks[1])
-		return pushReturn(descriptor, enlarged ? kPlayEnlargedVideo : kPlayVideo) && jump(callbacks[1]);
+		return pushReturn(descriptor, kind) && jump(callbacks[1]);
 	uint32 fields[3] = {0, 0, 0};
 	for (uint i = 0; i < ARRAYSIZE(fields); ++i) {
 		if (flags & (8 << i)) {
@@ -67,15 +68,20 @@ bool Script::playOrpheoVideo(uint32 descriptor, bool enlarged, bool afterSetup) 
 			return fail(kInvalidData, "Truncated video hold time");
 	}
 	if (fields[0] > 0xffff)
-		return fail(kInvalidData, "Invalid video filename resource");
-	Common::ScopedPtr<Common::SeekableReadStream> name(_resources.readResource(fields[0]));
-	if (!name)
-		return fail(kInvalidData, "Missing video filename");
-	Common::String filename = name->readString();
-	filename.replace('\\', '/');
-	const Common::Path path(filename, '/');
-	if (!_orpheoMovie.open(path, int16(fields[1]), int16(fields[2]), enlarged, _platform == Common::kPlatformMacintosh))
-		return fail(kInvalidData, Common::String::format("Cannot open video %s", filename.c_str()).c_str());
+		return fail(kInvalidData, "Invalid movie resource");
+	if (kind == kPlayAnimation) {
+		if (!_orpheoMovie.openAnimation(_resources.readResource(fields[0]), int16(fields[1]), int16(fields[2])))
+			return fail(kInvalidData, "Cannot open DTA animation");
+	} else {
+		Common::ScopedPtr<Common::SeekableReadStream> name(_resources.readResource(fields[0]));
+		if (!name)
+			return fail(kInvalidData, "Missing video filename");
+		Common::String filename = name->readString();
+		filename.replace('\\', '/');
+		const Common::Path path(filename, '/');
+		if (!_orpheoMovie.open(path, int16(fields[1]), int16(fields[2]), enlarged, _platform == Common::kPlatformMacintosh))
+			return fail(kInvalidData, Common::String::format("Cannot open video %s", filename.c_str()).c_str());
+	}
 	if (enlarged)
 		_orpheoMovie.setControls(controls[0], controls[1], holdTicks);
 	else
@@ -93,8 +99,12 @@ bool Script::handleOrpheoOpcode() {
 		break;
 	case 0x58:
 	case 0x89:
-		if (readValue(value) && pushReturn(_pc))
-			playOrpheoVideo(value, _opcode == 0x58, false);
+	case kOpOpenMovie:
+		if (readValue(value) && value && pushReturn(_pc)) {
+			const ReturnKind kind = _opcode == kOpOpenMovie ? kPlayAnimation :
+					_opcode == 0x58 ? kPlayEnlargedVideo : kPlayVideo;
+			playOrpheoMovie(value, kind, false);
+		}
 		break;
 	case 0x7b: {
 		// Both ProcessView implementations read three typed items verbatim.

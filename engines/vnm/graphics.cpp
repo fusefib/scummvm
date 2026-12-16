@@ -191,12 +191,9 @@ bool Scene::readRaster(Common::SeekableReadStream &stream, Graphic &graphic, boo
 	const int64 residual = stream.size() - stream.pos();
 	if (residual > (packet ? 2 : 0))
 		return fail("Unrecognized graphic residual");
-	while (stream.pos() < stream.size()) {
-		byte padding = 0;
-		if (stream.read(&padding, 1) != 1 || padding)
-			return fail("Nonzero graphic residual");
-	}
-	return true;
+	// Orpheo's packet rasters leave one or two alignment bytes after
+	// the final row. Their values do not describe pixels.
+	return stream.skip(residual) || fail("Truncated raster padding");
 }
 
 Graphic *Scene::loadGraphic(uint16 id) {
@@ -349,6 +346,26 @@ void Scene::drawOrpheoFrame(const Graphic &frame, int16 x, int16 y, bool enlarge
 		}
 	}
 	includeRect(_damage, rect);
+	update(0);
+}
+
+void Scene::drawOrpheoSprite(const Graphic &frame, int x, int y, Graphics::Surface *backdrop, Common::Rect &previous) {
+	compose();
+	// Mode 3 erases the previous sprite against the picture present at
+	// entry. Mode 1 draws cumulatively onto the preceding frame.
+	if (backdrop) {
+		if (!backdrop->getPixels())
+			backdrop->copyFrom(_surface);
+		if (!previous.isEmpty()) {
+			_surface.copyRectToSurface(*backdrop, previous.left, previous.top, previous);
+			includeRect(_damage, previous);
+		}
+	}
+	previous = screenRect(x, y, frame.width, frame.height);
+	if (!previous.isEmpty()) {
+		blitGraphic(_surface, frame, x, y, previous, false);
+		includeRect(_damage, previous);
+	}
 	update(0);
 }
 

@@ -42,11 +42,13 @@ public:
 	Movie(Scene &scene, Sound &sound, Clock &clock);
 	~Movie();
 	bool open(const Common::Path &path, int16 x, int16 y, bool enlarged, bool mac);
+	bool openAnimation(Common::SeekableReadStream *stream, int16 x, int16 y);
 	void setControls(const Common::Rect &replay, const Common::Rect &exit, uint32 holdTicks);
 	void click(const Common::Point &point);
 	bool update();
 	bool playing() const { return _file.get() != nullptr; }
 	bool enlarged() const { return _enlarged; }
+	bool isAnimation() const { return _animationMode != 0; }
 	void close();
 
 private:
@@ -63,7 +65,12 @@ private:
 	Common::Rect _replay, _exit;
 	uint32 _holdTicks;
 	bool _replaying;
+	uint16 _animationMode;
+	uint32 _frameTick, _frameSize;
+	Graphics::Surface _backdrop;
+	Common::Rect _lastSprite;
 
+	bool updateAnimation();
 	bool palette(Common::SeekableReadStream &chunk);
 	bool decode(Common::SeekableReadStream &chunk, uint32 kind);
 	bool queueSound(uint32 offset);

@@ -225,7 +225,8 @@ private:
 		kEvent,
 		kOpenMovie,
 		kPlayVideo,
-		kPlayEnlargedVideo
+		kPlayEnlargedVideo,
+		kPlayAnimation
 	};
 	struct ReturnPoint {
 		uint32 address;
@@ -322,7 +323,7 @@ private:
 	bool fail(State state, const char *message);
 	bool handleIndianOpcode();
 	bool handleOrpheoOpcode();
-	bool playOrpheoVideo(uint32 descriptor, bool enlarged, bool afterSetup);
+	bool playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup);
 	bool openIndianMovie(uint32 address, bool afterSetup);
 	bool waitingForIndianSound(bool interrupted);
 	uint32 writeIndianSlot(uint32 slot);

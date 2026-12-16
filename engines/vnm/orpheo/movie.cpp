@@ -35,7 +35,7 @@ namespace Orpheo {
 Movie::Movie(Scene &scene, Sound &sound, Clock &clock)
 	: _scene(scene), _sound(sound), _clock(clock), _audio(nullptr), _group(0), _groupEnd(0),
 	_next(0), _end(0), _fps(0), _rate(0), _started(0), _frames(0), _x(0), _y(0), _enlarged(false), _mac(false),
-	_holdTicks(0), _replaying(false) {
+	_holdTicks(0), _replaying(false), _animationMode(0), _frameTick(0), _frameSize(0) {
 }
 
 Movie::~Movie() {
@@ -49,6 +49,53 @@ void Movie::close() {
 		_sound.stop(3);
 	}
 	_file.reset();
+	_backdrop.free();
+	_lastSprite = Common::Rect();
+	_animationMode = 0;
+}
+
+bool Movie::openAnimation(Common::SeekableReadStream *stream, int16 x, int16 y) {
+	close();
+	_file.reset(stream);
+	uint16 flags;
+	if (!_file || !_scene.readGraphicHeader(*_file, _frame, flags) || !(flags & 4) ||
+			_file->size() - _file->pos() < 18)
+		return false;
+	_animationMode = _file->readUint16BE();
+	if (_animationMode != 1 && _animationMode != 3)
+		return false;
+	_file->skip(12); // Canvas dimensions and the union of the sprite bounds.
+	_frameSize = _file->readUint32BE();
+	_frameTick = _clock.ticks() + 1;
+	_scene.stagePalette(_frame, true);
+	_x = x;
+	_y = y;
+	_frames = 0;
+	_enlarged = false;
+	return true;
+}
+
+bool Movie::updateAnimation() {
+	if (!_frameSize) {
+		close();
+		return true;
+	}
+	if (int32(_clock.ticks() - _frameTick) < 0)
+		return true;
+	if (_file->size() - _file->pos() < int64(_frameSize) + 14)
+		return false;
+	_frameTick += _file->readUint16BE();
+	const int16 x = _file->readSint16BE();
+	const int16 y = _file->readSint16BE();
+	const uint16 width = _file->readUint16BE();
+	const uint16 height = _file->readUint16BE();
+	Common::SeekableSubReadStream raster(_file.get(), _file->pos(), _file->pos() + _frameSize);
+	if (!_scene.readRaster(raster, _frame, true) || _frame.width != width || _frame.height != height)
+		return false;
+	_scene.drawOrpheoSprite(_frame, _x + x, _y + y, _animationMode == 3 ? &_backdrop : nullptr, _lastSprite);
+	++_frames;
+	_frameSize = _file->readUint32BE();
+	return !_file->err();
 }
 
 bool Movie::open(const Common::Path &path, int16 x, int16 y, bool enlarged, bool mac) {
@@ -101,6 +148,8 @@ void Movie::setControls(const Common::Rect &replay, const Common::Rect &exit, ui
 }
 
 void Movie::click(const Common::Point &point) {
+	if (isAnimation())
+		return;
 	if (_replay.contains(point)) {
 		if (_audio) {
 			_sound.stop(3);
@@ -195,6 +244,8 @@ bool Movie::queueSound(uint32 offset) {
 }
 
 bool Movie::update() {
+	if (isAnimation())
+		return updateAnimation();
 	if (!_file || uint64(_clock.animationTime() - _started) * _fps < uint64(_frames) * 1000)
 		return true;
 	while (_next < _end) {

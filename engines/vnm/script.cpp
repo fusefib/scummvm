@@ -514,8 +514,8 @@ void Script::finishBlock() {
 	while (!_returns.empty()) {
 		const ReturnPoint next = _returns.back();
 		_returns.pop_back();
-		if (next.kind == kPlayVideo || next.kind == kPlayEnlargedVideo) {
-			playOrpheoVideo(next.address, next.kind == kPlayEnlargedVideo, true);
+		if (next.kind == kPlayVideo || next.kind == kPlayEnlargedVideo || next.kind == kPlayAnimation) {
+			playOrpheoMovie(next.address, next.kind, true);
 			return;
 		}
 		if (next.kind == kOpenMovie) {
@@ -1318,9 +1318,12 @@ Script::State Script::step() {
 	if (_state != kRunning)
 		return _state;
 	if (_orpheoMovie.playing()) {
+		const bool animation = _orpheoMovie.isAnimation();
 		if (!_orpheoMovie.update()) {
-			fail(kInvalidData, "Invalid UMV frame");
+			fail(kInvalidData, animation ? "Invalid DTA animation frame" : "Invalid UMV frame");
 		} else if (!_orpheoMovie.playing()) {
+			if (animation)
+				_lastResult = 1;
 			if (!_orpheoMovie.enlarged())
 				_orpheoCursor.show(true);
 			if (_afterVideo)
