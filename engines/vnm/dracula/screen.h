@@ -22,7 +22,9 @@
 #ifndef VNM_DRACULA_SCREEN_H
 #define VNM_DRACULA_SCREEN_H
 
+#include "vnm/graphics.h"
 #include "vnm/resource.h"
+#include "graphics/managed_surface.h"
 
 namespace VNM {
 
@@ -30,6 +32,20 @@ namespace Dracula {
 
 bool readWords(ResourceFile &file, uint16 id, uint16 *words, uint count);
 Common::String readName(ResourceFile &file, uint16 id, uint offset = 0);
+
+class Screen {
+public:
+	Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, bool vga);
+
+private:
+	OSystem &_system;
+	ResourceFile &_catalog;
+	ResourceFile &_art;
+	Graphics::ManagedSurface _canvas;
+	bool _dirty;
+
+	void setPalette(const Graphic &graphic);
+};
 
 } // End of namespace Dracula
 

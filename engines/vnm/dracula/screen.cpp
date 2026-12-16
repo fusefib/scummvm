@@ -22,6 +22,8 @@
 #include "vnm/dracula/screen.h"
 #include "common/ptr.h"
 #include "common/stream.h"
+#include "common/system.h"
+#include "graphics/paletteman.h"
 
 namespace VNM {
 
@@ -45,6 +47,26 @@ Common::String readName(ResourceFile &file, uint16 id, uint offset) {
 	if (in->err() || in->eos() || name.contains('/') || name.contains('\\') || name.contains(':'))
 		return Common::String();
 	return name;
+}
+
+void Screen::setPalette(const Graphic &graphic) {
+	byte colors[768];
+	for (uint i = 0; i < 256;) {
+		if (!graphic.paletteWrites[i]) {
+			++i;
+			continue;
+		}
+		const uint first = i;
+		while (i < 256 && graphic.paletteWrites[i])
+			++i;
+		// DOS applies gamma before writing the six-bit VGA DAC. Keep
+		// the original samples in the bitmap and the movie decoder.
+		for (uint j = first * 3; j < i * 3; ++j) {
+			const uint dac = MIN(63U, uint(64 * pow(graphic.palette[j] / 256.0, 1.0 / 1.36) + 0.5));
+			colors[j] = (dac * 255 + 31) / 63;
+		}
+		_system.getPaletteManager()->setPalette(colors + first * 3, first, i - first);
+	}
 }
 
 } // End of namespace Dracula
