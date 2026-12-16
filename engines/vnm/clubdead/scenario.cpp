@@ -112,8 +112,17 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 	// initial inventory, location and journal indices precede the rules.
 	for (int table = 0; table < 11; ++table) {
 		const uint32 count = in.readUint32();
-		if (count > (in.size() - in.pos()) / 4 || !in.skip(count * 4))
+		if (count > (in.size() - in.pos()) / 4)
 			return false;
+		if (table == 4 || table == 6) {
+			bool *flags = table == 4 ? readMessages : visited;
+			if (count != (table == 4 ? ARRAYSIZE(readMessages) : ARRAYSIZE(visited)))
+				return false;
+			for (uint i = 0; i < count; ++i)
+				flags[i] = in.readUint32() != 0;
+		} else if (!in.skip(count * 4)) {
+			return false;
+		}
 		for (uint i = 0; i < count; ++i) {
 			if (!skipList(in, 1))
 				return false;
@@ -143,7 +152,7 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 		available[id] = true;
 	}
 	Common::Array<uint16> pending;
-	if (!readSlots(in, chips, 5) || !readSlots(in, hotspots, 203) ||
+	if (!readSlots(in, chips, 5) || !readSlots(in, hotspots, ARRAYSIZE(visited)) ||
 			!readSlots(in, pending, ARRAYSIZE(_links)) || pending.size() > 1 ||
 			!readSlots(in, journal, ARRAYSIZE(_links)))
 		return false;
@@ -203,12 +212,10 @@ bool Scenario::readRules(Common::SeekableReadStreamEndian &in, bool mac) {
 				!readIndices(in, rule.added, ARRAYSIZE(available)) ||
 				!readIndices(in, rule.removed, ARRAYSIZE(available)) ||
 				!readIndex(in, rule.clip, 139) ||
-				!readIndex(in, rule.entry, ARRAYSIZE(_links)))
+				!readIndex(in, rule.entry, ARRAYSIZE(_links)) ||
+				!readIndex(in, rule.needMessage, ARRAYSIZE(readMessages)) ||
+				!readIndex(in, rule.needLink, ARRAYSIZE(visited)))
 			return false;
-		for (int list = 9; list < 11; ++list) {
-			if (!skipList(in, 2))
-				return false;
-		}
 		// Neither edition takes chips away.
 		if (!readIndex(in, rule.chip, 5) || in.readUint32() != 0 ||
 				!readIndices(in, rule.delayedEvents, ARRAYSIZE(_events)))
@@ -239,7 +246,7 @@ bool Scenario::readEvents(Common::SeekableReadStreamEndian &in, bool mac) {
 				in.readSint16() != 100 || in.readUint16() != 0)
 			return false;
 		event.message = in.readUint16();
-		if (event.message >= 34 || !in.skip(12) ||
+		if (event.message >= ARRAYSIZE(readMessages) || !in.skip(12) ||
 				!readIndices(in, event.required, ARRAYSIZE(_rules)) ||
 				!readIndices(in, event.excluded, ARRAYSIZE(_rules)))
 			return false;
@@ -253,7 +260,7 @@ bool Scenario::readEvents(Common::SeekableReadStreamEndian &in, bool mac) {
 	if (in.readUint32() != ARRAYSIZE(_links))
 		return false;
 	for (uint i = 0; i < ARRAYSIZE(_links); ++i) {
-		if (!readIndices(in, _links[i], 203))
+		if (!readIndices(in, _links[i], ARRAYSIZE(visited)))
 			return false;
 	}
 
@@ -363,7 +370,9 @@ void Scenario::enter(uint16 destination) {
 		if (!matchScenes(rule.required, true) || !matchScenes(rule.excluded, false))
 			continue;
 
-		if ((rule.needItem >= 0 && !hasItem(rule.needItem)) ||
+		if ((rule.needMessage >= 0 && !readMessages[rule.needMessage]) ||
+				(rule.needLink >= 0 && !visited[rule.needLink]) ||
+				(rule.needItem >= 0 && !hasItem(rule.needItem)) ||
 				(rule.atHand >= 0 && rule.atHand != readyItem))
 			continue;
 

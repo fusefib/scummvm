@@ -47,6 +47,7 @@ struct Scenario {
 	Common::Array<uint16> journal, hotspots;
 	int pendingEntry;
 	Common::Array<uint16> messages;
+	bool readMessages[34], visited[203];
 	uint32 minutes; // Game calendar, in minutes since 1970.
 
 	bool read(Common::SeekableReadStream &file, bool mac);
@@ -59,6 +60,7 @@ private:
 		int16 clip;
 		int16 giveItem, needItem, takeItem, atHand;
 		int16 chip, entry;
+		int16 needMessage, needLink;
 		Common::Array<uint16> delayedEvents;
 		uint32 start, end;
 		Common::Array<uint16> required, excluded;
