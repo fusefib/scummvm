@@ -79,12 +79,22 @@ bool ClubDeadEngine::handleShortcut(const Common::Event &event, bool *redrawDisk
 			!event.kbd.hasFlags(Common::KBD_META) || _screen.tracking() || _waitStep >= 0)
 		return true;
 
+	// The last entry in the Mac Volume menu uses Command-L.
+	const Common::KeyCode key = event.kbd.keycode;
+	if ((key >= Common::KEYCODE_1 && key <= Common::KEYCODE_9) || key == Common::KEYCODE_l) {
+		_volume = key == Common::KEYCODE_l ? 100 : (key - Common::KEYCODE_0) * 10;
+		_mixer->setChannelVolume(_ambience, channelVolume());
+		if (redrawDisk)
+			*redrawDisk = true;
+		return true;
+	}
+
 	// The Mac menus switch these options without a button sound.
 	static const Common::KeyCode kKeys[kOptionCount] = {
 		Common::KEYCODE_f, Common::KEYCODE_e, Common::KEYCODE_h, Common::KEYCODE_g, Common::KEYCODE_a
 	};
 	for (uint i = 0; i < kOptionCount; ++i) {
-		if (event.kbd.keycode == kKeys[i]) {
+		if (key == kKeys[i]) {
 			_options[i] = !_options[i];
 			if (redrawDisk)
 				*redrawDisk = true;
@@ -96,7 +106,7 @@ bool ClubDeadEngine::handleShortcut(const Common::Event &event, bool *redrawDisk
 
 	// The Mac File menu assigns Command-S to Save As. It goes
 	// dim after a save, unlike the button in Disk Access.
-	switch (event.kbd.keycode) {
+	switch (key) {
 	case Common::KEYCODE_s:
 		return !_promptSave || fileCommand(kSaveAs);
 	case Common::KEYCODE_o:
