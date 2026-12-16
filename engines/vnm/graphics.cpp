@@ -167,39 +167,40 @@ bool Scene::readRaster(Common::SeekableReadStream &stream, Graphic &graphic, boo
 	if (!packet && uint32(stride) * graphic.height > stream.size() - stream.pos())
 		return fail("Truncated raw raster");
 	graphic.pixels.resize(size);
-	if (packet) {
+	if (!packet) {
+		graphic.coverage.clear();
+		const uint padding = stride - graphic.width;
+		const uint32 chunkSize = padding ? graphic.width : size;
+		for (uint32 offset = 0; offset < size; offset += chunkSize) {
+			if (stream.read(graphic.pixels.data() + offset, chunkSize) != chunkSize)
+				return fail("Truncated raw raster");
+			if (padding && !stream.skip(padding))
+				return fail("Truncated raster padding");
+		}
+	} else {
 		graphic.coverage.resize(size);
 		memset(graphic.pixels.data(), 0, size);
 		memset(graphic.coverage.data(), 0, size);
-	} else {
-		graphic.coverage.clear();
-	}
-	for (uint y = 0; y < graphic.height; ++y) {
-		byte *pixels = graphic.pixels.data() + y * graphic.width;
-		if (!packet) {
-			if (stream.read(pixels, graphic.width) != graphic.width)
-				return fail("Truncated raw raster");
-			if (!stream.skip(stride - graphic.width))
-				return fail("Truncated raster padding");
-			continue;
-		}
-		byte *coverage = graphic.coverage.data() + y * graphic.width;
-		uint x = 0;
-		while (x < graphic.width) {
-			if (stream.pos() >= stream.size())
-				return fail("Truncated sprite row");
-			byte control = 0;
-			if (stream.read(&control, 1) != 1)
-				return fail("Sprite control read failed");
-			const uint count = control & 0x7f;
-			if (count > graphic.width - x)
-				return fail("Sprite packet crosses row boundary");
-			if (!(control & 0x80)) {
-				if (stream.read(pixels + x, count) != count)
-					return fail("Truncated sprite literal");
-				memset(coverage + x, 1, count);
+		for (uint y = 0; y < graphic.height; ++y) {
+			byte *pixels = graphic.pixels.data() + y * graphic.width;
+			byte *coverage = graphic.coverage.data() + y * graphic.width;
+			uint x = 0;
+			while (x < graphic.width) {
+				if (stream.pos() >= stream.size())
+					return fail("Truncated sprite row");
+				byte control = 0;
+				if (stream.read(&control, 1) != 1)
+					return fail("Sprite control read failed");
+				const uint count = control & 0x7f;
+				if (count > graphic.width - x)
+					return fail("Sprite packet crosses row boundary");
+				if (!(control & 0x80)) {
+					if (stream.read(pixels + x, count) != count)
+						return fail("Truncated sprite literal");
+					memset(coverage + x, 1, count);
+				}
+				x += count;
 			}
-			x += count;
 		}
 	}
 	if (stream.err())
