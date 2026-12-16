@@ -297,21 +297,6 @@ Graphics::Surface *Scene::paintArea(int x, int y, uint16 width, uint16 height, b
 	return &_surface;
 }
 
-bool Scene::drawRegion(int16 x, int16 y, uint16 width, uint16 height, uint32 color, uint32 effect) {
-	// Indian uses two extra color values for an immediate black or white palette.
-	if (color >= 256) {
-		if (color == 256 || color == 257) {
-			const byte shade = color == 256 ? 0 : 255;
-			memset(_paletteSource, shade, sizeof(_paletteSource));
-			memset(_palette + 10 * 3, shade, 236 * 3);
-			_system.getPaletteManager()->setPalette(_palette + 10 * 3, 10, 236);
-		}
-		return true;
-	}
-
-	return !paintArea(x, y, width, height, byte(color)) || present(effect);
-}
-
 static void blitGraphic(Graphics::Surface &surface, const Graphic &graphic, int16 x, int16 y,
 		const Common::Rect &rect, bool opaque) {
 	for (int row = rect.top; row < rect.bottom; ++row) {

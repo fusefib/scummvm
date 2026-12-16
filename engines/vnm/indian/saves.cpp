@@ -299,7 +299,7 @@ bool Script::loadIndianSlot(uint32 slot) {
 	if (!clearView())
 		return false;
 	_clock.exclude(0);
-	if (!_scene.drawRegion(0, 0, 640, 480, 10, 1))
+	if (!_scene.drawIndianRegion(0, 0, 640, 480, 10, 1))
 		return false;
 	for (uint i = 0; i < _program.variableCount(); ++i)
 		_program.setVariable(i, READ_LE_UINT32(variables.data() + i * 4));

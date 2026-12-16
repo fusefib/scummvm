@@ -70,7 +70,7 @@ public:
 	bool openGraphic(uint64 id, uint16 resource, int16 x, int16 y, uint16 layer, uint32 effect = 0,
 		bool opaque = false, bool hideCursor = false);
 	bool closeGraphic(uint64 id, uint32 effect);
-	bool drawRegion(int16 x, int16 y, uint16 width, uint16 height, uint32 color, uint32 effect);
+	bool drawIndianRegion(int16 x, int16 y, uint16 width, uint16 height, uint32 color, uint32 effect);
 	Graphics::Surface *paintArea(int x, int y, uint16 width, uint16 height, byte color);
 	bool drawGraphic(uint16 resource, int16 x, int16 y, uint32 effect);
 	bool offScreen();

@@ -20,10 +20,27 @@
  */
 
 #include "vnm/graphics.h"
+#include "common/system.h"
 #include "graphics/managed_surface.h"
+#include "graphics/paletteman.h"
 #include "gui/gui-manager.h"
 
 namespace VNM {
+
+bool Scene::drawIndianRegion(int16 x, int16 y, uint16 width, uint16 height, uint32 color, uint32 effect) {
+	// Indian uses two extra color values for an immediate black or white palette.
+	if (color >= 256) {
+		if (color == 256 || color == 257) {
+			const byte shade = color == 256 ? 0 : 255;
+			memset(_paletteSource, shade, sizeof(_paletteSource));
+			memset(_palette + 10 * 3, shade, 236 * 3);
+			_system.getPaletteManager()->setPalette(_palette + 10 * 3, 10, 236);
+		}
+		return true;
+	}
+
+	return !paintArea(x, y, width, height, byte(color)) || present(effect);
+}
 
 void Scene::printIndianArtwork() const {
 	// Both art activities print the whole visible canvas with its current
