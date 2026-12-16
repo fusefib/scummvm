@@ -678,12 +678,11 @@ void Scene::compose() {
 			overlap.clip(bounds);
 			if (!overlap.isEmpty())
 				clips[i].push_back(overlap);
-			if (!_windows[i].opaque)
-				next.push_back(rect);
-			else
+			if (_windows[i].opaque)
 				appendExposed(next, rect, overlap);
 		}
-		remaining = next;
+		if (_windows[i].opaque)
+			remaining.swap(next);
 	}
 	// Uncovered canvas is retained; removing a window is not a black fill.
 	for (uint i = 0; i < _windows.size(); ++i) {
