@@ -20,6 +20,7 @@
  */
 
 #include "base/plugins.h"
+#include "common/algorithm.h"
 #include "common/config-manager.h"
 #include "common/gui_options.h"
 #include "common/ptr.h"
@@ -89,7 +90,7 @@ bool VNMMetaEngine::hasFeature(MetaEngineFeature feature) const {
 
 int VNMMetaEngine::getMaximumSaveSlot() const {
 	const VNM::SaveFormat *format = targetSaveFormat(ConfMan.getActiveDomainName());
-	return format ? format->lastNamedSlot : 0;
+	return format ? VNM::kLastNamedSlot : 0;
 }
 
 Common::String VNMMetaEngine::getSavegameFile(int slot, const char *target) const {
@@ -100,7 +101,7 @@ Common::String VNMMetaEngine::getSavegameFile(int slot, const char *target) cons
 
 SaveStateDescriptor VNMMetaEngine::querySaveMetaInfos(const char *target, int slot) const {
 	const VNM::SaveFormat *format = targetSaveFormat(target);
-	if (!format || slot < 0 || slot > format->lastNamedSlot)
+	if (!format || slot < 0 || slot > VNM::kLastNamedSlot)
 		return SaveStateDescriptor();
 	const Common::Platform platform = Common::parsePlatform(ConfMan.get("platform", target));
 	Common::String name;
@@ -114,12 +115,22 @@ SaveStateDescriptor VNMMetaEngine::querySaveMetaInfos(const char *target, int sl
 
 SaveStateList VNMMetaEngine::listSaves(const char *target) const {
 	SaveStateList result;
-	const VNM::SaveFormat *format = targetSaveFormat(target);
-	for (int slot = 0; format && slot <= format->lastNamedSlot; ++slot) {
+	if (!targetSaveFormat(target))
+		return result;
+
+	const Common::StringArray files = g_system->getSavefileManager()->listSavefiles(getSavegameFilePattern(target));
+	for (uint i = 0; i < files.size(); ++i) {
+		const int slot = atoi(files[i].c_str() + files[i].size() - 3);
+		if (slot == 0 || slot > VNM::kLastNamedSlot)
+			continue; // Indian's agreement uses .000.
 		const SaveStateDescriptor desc = querySaveMetaInfos(target, slot);
 		if (desc.isValid())
 			result.push_back(desc);
 	}
+	const SaveStateDescriptor autosave = querySaveMetaInfos(target, 0);
+	if (autosave.isValid())
+		result.push_back(autosave);
+	Common::sort(result.begin(), result.end(), SaveStateDescriptorSlotComparator());
 	return result;
 }
 

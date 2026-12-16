@@ -38,13 +38,15 @@ namespace Indian {
 
 static Common::InSaveFile *openSlot(uint32 slot, uint32 signature, Common::String &name, bool autosave = false) {
 	name.clear();
-	if (slot > kIndianSaveFormat.lastNamedSlot)
+	if (slot > kLastNamedSlot)
 		return nullptr;
 	return openGameSlot(slotFilename(ConfMan.getActiveDomainName(), slot, autosave),
 			kIndianSaveFormat, Common::kPlatformWindows, slot, signature, name);
 }
 
 bool readSaveSlot(uint16 slot, uint32 signature, Common::String &name) {
+	if (slot > kIndianSaveFormat.lastPanelSlot)
+		return false;
 	Common::ScopedPtr<Common::InSaveFile> in(openSlot(slot, signature, name));
 	return in.get() != nullptr;
 }
@@ -122,7 +124,7 @@ bool Script::syncIndianSlot(Common::SeekableReadStream *in, Common::WriteStream 
 }
 
 uint32 Script::writeIndianSlot(uint32 number, const Common::String &name, bool autosave) {
-	if (number > kIndianSaveFormat.lastNamedSlot)
+	if (number > kLastNamedSlot)
 		return 0;
 	IndianSlot slot = {};
 	slot.view = _viewPC;

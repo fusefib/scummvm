@@ -68,10 +68,7 @@ bool VNMEngine::canSaveAutosaveCurrently() {
 }
 
 static bool validSaveSlot(GameId game, int slot) {
-	if (slot < 0)
-		return false;
-	return (game == kGameIndian && slot <= kIndianSaveFormat.lastNamedSlot) ||
-			(game == kGameOrpheo && slot <= kOrpheoSaveFormat.lastNamedSlot);
+	return (game == kGameIndian || game == kGameOrpheo) && slot >= 0 && slot <= kLastNamedSlot;
 }
 
 Common::Error VNMEngine::saveGameState(int slot, const Common::String &desc, bool isAutosave) {

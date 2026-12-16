@@ -27,10 +27,12 @@
 
 namespace VNM {
 
+const int kLastNamedSlot = 99;
+
 struct SaveFormat {
 	uint32 tag;
 	uint16 version;
-	uint16 lastNamedSlot;
+	uint16 lastPanelSlot;
 	bool hasEdition;
 };
 

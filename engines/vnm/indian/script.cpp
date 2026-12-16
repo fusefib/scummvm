@@ -23,6 +23,7 @@
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
 #include "vnm/indian/saves.h"
+#include "vnm/saves.h"
 #include "vnm/sound.h"
 
 namespace VNM {
@@ -383,6 +384,10 @@ bool Script::handleIndianOpcode() {
 		uint32 slot;
 		if (!readValue(slot))
 			break;
+		if (slot > kIndianSaveFormat.lastPanelSlot) {
+			_lastResult = 0;
+			break;
+		}
 		const uint32 started = _clock.ticks();
 		if (_opcode == kOpWriteSaveSlot)
 			_lastResult = writeIndianSlot(slot, _saveSlotName);

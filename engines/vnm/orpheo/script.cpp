@@ -348,7 +348,7 @@ bool Script::handleOrpheoOpcode() {
 	case 0xb1: // Delete a named save.
 		if (readValue(value)) {
 			const uint32 started = _clock.ticks();
-			const bool success = value >= 1 && value <= kOrpheoSaveFormat.lastNamedSlot && (_opcode == kOpWriteSaveSlot ?
+			const bool success = value >= 1 && value <= kOrpheoSaveFormat.lastPanelSlot && (_opcode == kOpWriteSaveSlot ?
 					writeOrpheoSlot(value, _saveSlotName) : readOrpheoSlot(value, _opcode));
 			// The panel checks FindPacket(0) for the read result. Keep the
 			// current game's checkpoints if the selected slot failed to load.
