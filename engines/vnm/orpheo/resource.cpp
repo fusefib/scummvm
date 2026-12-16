@@ -32,7 +32,9 @@ namespace VNM {
 namespace Orpheo {
 
 bool openMacApplication(Common::MacResManager &application) {
-	return application.open(Common::Path("Are You Afraid/Are You Afraid")) || application.open("Are You Afraid");
+	if (application.open(Common::Path("Are You Afraid/Are You Afraid")) && application.hasResFork())
+		return true;
+	return application.open("Are You Afraid") && application.hasResFork();
 }
 
 struct Phrase {
