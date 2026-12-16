@@ -519,6 +519,15 @@ Common::Error ClubDeadEngine::run() {
 				return Common::kReadingFailed;
 			playEncounter = true;
 		}
+		if (_scenario.inLift) {
+			const bool ok = elevator();
+			_mixer->stopHandle(_ambience);
+			if (!ok || !readRoomSounds())
+				return Common::kReadingFailed;
+			if (!shouldQuit() && !_scenario.dead)
+				_scenario.enter(_scenario.location);
+			continue;
+		}
 		if (!drawRoom())
 			return Common::kReadingFailed;
 		action = kNone;
@@ -569,17 +578,8 @@ Common::Error ClubDeadEngine::run() {
 				return victory() ? Common::kNoError : Common::kReadingFailed;
 			if (!playEffect(_room[6]))
 				return Common::kReadingFailed;
-			const uint16 destination = action - kRoute;
-			_scenario.enter(destination);
+			_scenario.enter(action - kRoute);
 			playEncounter = true;
-			if (destination == Scenario::kElevator) {
-				const bool ok = elevator();
-				_mixer->stopHandle(_ambience);
-				if (!ok || !readRoomSounds())
-					return Common::kReadingFailed;
-				if (!shouldQuit() && !_scenario.dead)
-					_scenario.enter(_scenario.location);
-			}
 		}
 	}
 	return Common::kNoError;
