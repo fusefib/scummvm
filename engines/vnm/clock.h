@@ -43,8 +43,8 @@ public:
 			_pausedMillis += _system.getMillis() - _pauseStarted;
 		_paused = paused;
 	}
-	uint32 animationTime() const { return (ticks() * 1000U) / 60; }
-	uint32 elapsedTime() const { return ((ticks() - _start) * 1000U) / 60; }
+	uint32 animationTime() const { return ticksToMillis(ticks()); }
+	uint32 elapsedTime() const { return ticksToMillis(ticks() - _start); }
 	uint32 eventTime() const {
 		const uint32 time = (_eventPausedAt ? _eventPausedAt : ticks()) + _eventOffset;
 		return int32(time) < 0 ? 0 : time;
@@ -69,6 +69,10 @@ public:
 	}
 
 private:
+	static uint32 ticksToMillis(uint32 ticks) {
+		return ticks / 60 * 1000 + ticks % 60 * 1000 / 60;
+	}
+
 	OSystem &_system;
 	uint32 _pausedMillis;
 	uint32 _pauseStarted;
