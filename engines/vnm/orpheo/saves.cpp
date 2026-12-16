@@ -29,6 +29,7 @@
 #include "common/memstream.h"
 #include "common/savefile.h"
 #include "common/serializer.h"
+#include "common/substream.h"
 #include "common/system.h"
 #include "engines/engine.h"
 #include "graphics/thumbnail.h"
@@ -189,13 +190,13 @@ bool Script::writeOrpheoSlot(uint16 slot, const Common::String &name, OrpheoPack
 		ids.push_back(0);
 	Common::sort(ids.begin(), ids.end());
 	for (uint i = 0; i < ids.size(); ++i) {
-		Common::MemoryWriteStreamDynamic packet(DisposeAfterUse::YES);
-		OrpheoPacket &entry = !ids[i] && current ? *current : _orpheoPackets[ids[i]];
-		if (!syncOrpheoPacket(nullptr, &packet, entry))
-			return false;
 		out.writeUint16BE(ids[i]);
-		out.writeUint32BE(packet.size());
-		out.write(packet.getData(), packet.size());
+		const uint32 lengthPos = out.pos();
+		out.writeUint32BE(0);
+		OrpheoPacket &entry = !ids[i] && current ? *current : _orpheoPackets[ids[i]];
+		if (!syncOrpheoPacket(nullptr, &out, entry))
+			return false;
+		WRITE_BE_UINT32(out.getData() + lengthPos, out.pos() - lengthPos - 4);
 	}
 	out.writeUint16BE(kEndOfPackets);
 	const Common::String filename = slotFilename(ConfMan.getActiveDomainName(), slot, !slot);
@@ -242,8 +243,9 @@ bool Script::readOrpheoSlot(uint16 slot, uint16 operation, Engine *autosaver) {
 		const uint32 size = in->readUint32BE();
 		if (!size || size > in->size() - in->pos() || packets.contains(id))
 			return false;
-		Common::ScopedPtr<Common::SeekableReadStream> data(in->readStream(size));
-		if (!data || data->size() != size || !syncOrpheoPacket(data.get(), nullptr, packets[id]))
+		const uint32 start = in->pos();
+		Common::SeekableSubReadStream data(in.get(), start, start + size);
+		if (!syncOrpheoPacket(&data, nullptr, packets[id]) || data.pos() != size)
 			return false;
 	}
 	return false;
