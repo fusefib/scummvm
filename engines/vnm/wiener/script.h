@@ -253,6 +253,7 @@ private:
 	bool clearView();
 	bool preloadResource(uint32 resource);
 	bool still(bool open);
+	int16 graphicX(int16 x) const;
 	bool registerKey();
 	bool removeKey();
 	uint32 encodeKey(const Common::Event &event);

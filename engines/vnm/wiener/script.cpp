@@ -607,6 +607,12 @@ bool Script::openView(uint32 operands) {
 	return jump(entry);
 }
 
+int16 Script::graphicX(int16 x) const {
+	// Windows draws the 600-pixel warranty at x=0. Center the artwork and
+	// both button states together so their window-based hotspots follow.
+	return _viewPC == 0x3ecf0 ? x + (640 - 600) / 2 : x;
+}
+
 bool Script::still(bool open) {
 	uint32 address = 0;
 	if (!readValue(address) || !address)
@@ -649,7 +655,7 @@ bool Script::still(bool open) {
 			if (!_transitionMode)
 				values[4] &= 0xffffff00;
 		}
-		if (!_scene.openGraphic(address, uint16(values[0]), int16(values[2]), int16(values[3]),
+		if (!_scene.openGraphic(address, uint16(values[0]), graphicX(int16(values[2])), int16(values[3]),
 				uint16(values[1]), values[4], !transparent, background))
 			return fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
 		if (background)
@@ -1373,7 +1379,7 @@ Script::State Script::step() {
 			if (!readValue(values[i]))
 				return _state;
 		}
-		if (!_scene.openGraphic(values[0] + 1000000000U, uint16(values[1]), int16(values[2]), int16(values[3]), uint16(values[4]), values[5]))
+		if (!_scene.openGraphic(values[0] + 1000000000U, uint16(values[1]), graphicX(int16(values[2])), int16(values[3]), uint16(values[4]), values[5]))
 			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
 		break;
 	}
