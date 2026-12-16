@@ -880,6 +880,7 @@ bool Script::registerHotspot() {
 	hotspot.inside = false;
 	hotspot.enter = callbacks[1];
 	hotspot.leave = callbacks[2];
+	// Wiener's knobs sample the pointer on press and captured release.
 	hotspot.drag = _game == kGameWiener ? 0 : callbacks[5];
 	hotspot.down = callbacks[6];
 	hotspot.up = callbacks[7];

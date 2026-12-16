@@ -205,17 +205,27 @@ byte Script::quizKeyAt(QuizInput input, Common::Point point) const {
 	}
 	if (input == kBuzzerInput) {
 		static const uint16 eliminated[] = {0xfe, 0xfc, 0xfd};
-		for (uint i = 0; i < ARRAYSIZE(eliminated); ++i) {
+		// The GNC opens one score graphic for the whole group. These are
+		// the visible 137 x 40 plaques in resources 136, 137 and 138.
+		static const uint32 kScoreWindowIds[] = {0x3522e, 0x3525a, 0x35286};
+		static const int kScorePlaqueLeft[][3] = {{253}, {120, 384}, {55, 253, 447}};
+		uint32 players;
+		if (!_program.getVariable(0xe9, players) || !players || players > ARRAYSIZE(eliminated))
+			return 0;
+		for (uint i = 0; i < players; ++i) {
+			if (!eligiblePlayer(i, eliminated[i]))
+				continue;
+			const int x = kScorePlaqueLeft[players - 1][i];
+			if (Common::Rect(x, 38, x + 137, 78).contains(point) && _scene.hasWindow(kScoreWindowIds[players - 1]))
+				return buzzers[i];
 			// The first stored player-name field uses the zero-ID alias.
-			if (eligiblePlayer(i, eliminated[i]) &&
-					_scene.windowBounds(i ? i : 1234567890U, left, top, right, bottom) &&
+			if (_scene.windowBounds(i ? i : 1234567890U, left, top, right, bottom) &&
 					point.x >= left - 3 && point.x < right + 3 && point.y >= top && point.y < bottom)
 				return buzzers[i];
 		}
 		// All four ordinary choices are visible before the buzz. A solo
 		// player may also click one directly while still eligible to buzz.
-		uint32 players;
-		if (!_program.getVariable(0xe9, players) || players != 1 || !eligiblePlayer(0, eliminated[0]))
+		if (players != 1 || !eligiblePlayer(0, eliminated[0]))
 			return 0;
 	} else if (input != kAnswerInput && input != kBonusAnswerInput) {
 		return 0;
