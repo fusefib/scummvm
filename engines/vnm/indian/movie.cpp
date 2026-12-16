@@ -20,10 +20,10 @@
  */
 
 #include "vnm/indian/movie.h"
-#include "vnm/resource.h"
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
-#include "vnm/wiener/sound.h"
+#include "vnm/resource.h"
+#include "vnm/sound.h"
 #include "common/substream.h"
 
 namespace VNM {
@@ -42,7 +42,7 @@ struct MoviePlayer::Movie {
 	bool paused;
 };
 
-MoviePlayer::MoviePlayer(ResourceFile &resources, Scene &scene, Wiener::Sound &sound, Clock &clock)
+MoviePlayer::MoviePlayer(ResourceFile &resources, Scene &scene, Sound &sound, Clock &clock)
 	: _resources(resources), _scene(scene), _sound(sound), _clock(clock) {
 }
 

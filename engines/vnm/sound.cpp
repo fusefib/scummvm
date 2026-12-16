@@ -19,7 +19,7 @@
  *
  */
 
-#include "vnm/wiener/sound.h"
+#include "vnm/sound.h"
 #include "vnm/clock.h"
 #include "vnm/resource.h"
 #include "audio/audiostream.h"
@@ -28,8 +28,6 @@
 #include "common/ptr.h"
 
 namespace VNM {
-
-namespace Wiener {
 
 Sound::Sound(ResourceFile &resources, Clock &clock, Audio::Mixer &mixer)
 	: _resources(resources), _clock(clock), _mixer(mixer), _indianVolume(0), _unsupported(false) {
@@ -271,7 +269,5 @@ Audio::AudioStream *Sound::load(uint16 resource) {
 			Audio::Timestamp(0, loopEnd, rate));
 	return sound;
 }
-
-} // End of namespace Wiener
 
 } // End of namespace VNM

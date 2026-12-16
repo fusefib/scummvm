@@ -25,9 +25,9 @@
 #include "vnm/program.h"
 #include "vnm/resource.h"
 #include "vnm/script.h"
+#include "vnm/sound.h"
 #include "vnm/wiener/animation.h"
 #include "vnm/wiener/options.h"
-#include "vnm/wiener/sound.h"
 #include "vnm/wiener/text.h"
 #include "backends/keymapper/keymapper.h"
 #include "common/events.h"
@@ -56,7 +56,6 @@ void VNMEngine::pauseEngineIntern(bool pause) {
 }
 
 Common::Error VNMEngine::run() {
-	using namespace Wiener;
 	const bool wiener = _game == kGameWiener;
 	const char *dataName = wiener ? "WIENER.DTA" : "INDIAN.DTA";
 	const char *codeName = wiener ? "WIENER.GNC" : "INDIAN.GNC";
@@ -90,10 +89,10 @@ Common::Error VNMEngine::run() {
 	Clock gameClock(*_system);
 	Scene scene(data, *_system, gameClock);
 	Sound sound(data, gameClock, *_mixer);
-	AnimationPlayer animations(program, gameClock, scene, sound);
-	Text text(data, scene, gameClock);
+	Wiener::AnimationPlayer animations(program, gameClock, scene, sound);
+	Wiener::Text text(data, scene, gameClock);
 	Script script(_game, program, data, gameClock, scene, sound, animations, text,
-			wiener ? readQuizTimeoutPercent(_targetName) : 100);
+			wiener ? Wiener::readQuizTimeoutPercent(_targetName) : 100);
 	_clock = &gameClock;
 	gameClock.pause(isPaused());
 	Common::Keymap *gameKeys = wiener ? _eventMan->getKeymapper()->getKeymap("wiener-game") : nullptr;
@@ -129,7 +128,7 @@ Common::Error VNMEngine::run() {
 				state = Script::kFinished;
 				break;
 			}
-			if (wiener && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kActionPause) {
+			if (wiener && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == Wiener::kActionPause) {
 				if (pause.isActive())
 					pause.clear();
 				else

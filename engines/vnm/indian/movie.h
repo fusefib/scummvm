@@ -30,10 +30,7 @@ namespace VNM {
 class Clock;
 class ResourceFile;
 class Scene;
-
-namespace Wiener {
 class Sound;
-}
 
 namespace Indian {
 
@@ -47,7 +44,7 @@ struct MovieSettings {
 
 class MoviePlayer {
 public:
-	MoviePlayer(ResourceFile &resources, Scene &scene, Wiener::Sound &sound, Clock &clock);
+	MoviePlayer(ResourceFile &resources, Scene &scene, Sound &sound, Clock &clock);
 	~MoviePlayer();
 
 	bool open(uint32 address, uint16 resource, const MovieSettings &settings);
@@ -63,7 +60,7 @@ private:
 	struct Movie;
 	ResourceFile &_resources;
 	Scene &_scene;
-	Wiener::Sound &_sound;
+	Sound &_sound;
 	Clock &_clock;
 	Common::Array<Movie *> _movies;
 	Common::String _error;

@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef VNM_WIENER_SOUND_H
-#define VNM_WIENER_SOUND_H
+#ifndef VNM_SOUND_H
+#define VNM_SOUND_H
 
 #include "audio/mixer.h"
 #include "common/str.h"
@@ -33,8 +33,6 @@ namespace VNM {
 
 class Clock;
 class ResourceFile;
-
-namespace Wiener {
 
 class Sound {
 public:
@@ -72,8 +70,6 @@ private:
 	Sound &operator=(const Sound &);
 };
 
-} // End of namespace Wiener
-
 } // End of namespace VNM
 
-#endif // VNM_WIENER_SOUND_H
+#endif // VNM_SOUND_H

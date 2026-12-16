@@ -28,10 +28,9 @@ namespace VNM {
 
 class Clock;
 class Program;
+class Sound;
 
 namespace Wiener {
-
-class Sound;
 
 class AnimationPlayer {
 public:

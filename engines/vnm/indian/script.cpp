@@ -20,10 +20,10 @@
  */
 
 #include "vnm/script.h"
-#include "vnm/indian/saves.h"
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
-#include "vnm/wiener/sound.h"
+#include "vnm/indian/saves.h"
+#include "vnm/sound.h"
 
 namespace VNM {
 

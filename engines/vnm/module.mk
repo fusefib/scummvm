@@ -10,12 +10,12 @@ MODULE_OBJS := \
 	program.o \
 	resource.o \
 	script.o \
+	sound.o \
 	vnm.o \
 	wiener/animation.o \
 	wiener/enhancements.o \
 	wiener/options.o \
 	wiener/script.o \
-	wiener/sound.o \
 	wiener/text.o
 
 # This module can be built as a plugin
