@@ -20,31 +20,163 @@
  */
 
 #include "vnm/indian/saves.h"
+#include "vnm/program.h"
+#include "common/config-manager.h"
 #include "common/file.h"
+#include "common/ptr.h"
+#include "common/savefile.h"
+#include "common/system.h"
 
 namespace VNM {
 
 namespace Indian {
 
+static const uint kSlotSize = 0x5000;
+static const uint kSlotCount = 9;
+static const uint16 kSaveMagic = 0x0dd0;
+
+static bool matchesProgram(Common::SeekableReadStream &in, uint32 signature) {
+	return in.size() >= 10 && in.seek(0) && in.readUint16BE() == kSaveMagic &&
+			in.readUint32BE() == signature && !in.err();
+}
+
+// A valid target takes precedence over its previous contents and a loose
+// Windows save. The latter can seed a target on a read-only installation.
+static Common::SeekableReadStream *openContainer(Common::SaveFileManager &saves, const Common::String &filename,
+		uint32 signature, bool &fromTarget) {
+	Common::ScopedPtr<Common::SeekableReadStream> target(saves.openForLoading(filename));
+	fromTarget = target && matchesProgram(*target, signature);
+	if (fromTarget)
+		return target.release();
+	Common::ScopedPtr<Common::SeekableReadStream> previous(saves.openForLoading(filename + ".bak"));
+	if (previous && matchesProgram(*previous, signature))
+		return previous.release();
+	Common::ScopedPtr<Common::File> installed(new Common::File());
+	if (installed->open("INDIAN.svg"))
+		return installed.release();
+	return target.release();
+}
+
 bool readSaveSlot(uint16 slot, uint32 programSignature, Common::String &name) {
-	Common::File file;
-	if (!file.open("INDIAN.svg"))
+	const Common::String filename = ConfMan.getActiveDomainName() + ".svg";
+	bool fromTarget;
+	Common::ScopedPtr<Common::SeekableReadStream> in(openContainer(*g_system->getSavefileManager(),
+			filename, programSignature, fromTarget));
+	if (!in)
 		return false;
 
 	name.clear();
 	// The first block holds the save header. Blocks 1 through 9 hold slots
 	// 0 through 8, each beginning with its own slot number and display name.
-	if (slot >= 9 || file.size() < 10 || file.readUint16BE() != 0x0dd0 ||
-			file.readUint32BE() != programSignature)
+	if (slot >= kSlotCount || !matchesProgram(*in, programSignature))
 		return false;
-	if (!file.seek((slot + 1) * 0x5000) || file.readUint16BE() != slot)
+	if (!in->seek((slot + 1) * kSlotSize) || in->readUint16BE() != slot)
 		return false;
 
 	char label[21] = {};
-	if (file.read(label, sizeof(label) - 1) != sizeof(label) - 1 || file.err())
+	if (in->read(label, sizeof(label) - 1) != sizeof(label) - 1 || in->err())
 		return false;
 	name = label;
 	return true;
+}
+
+static bool copyFrom(Common::SeekableReadStream &in, Common::WriteStream &out, uint offset) {
+	const int64 size = in.size() - offset;
+	return size >= 0 && size <= 0xffffffffU && in.seek(offset) &&
+			out.writeStream(&in) == uint32(size) && !in.err() && !out.err();
+}
+
+static uint32 writeContainer(Common::OutSaveFile &out, Common::SeekableReadStream *seed,
+		const Program &program, const Common::String &name, uint32 view, uint32 eventTime) {
+	// Commit the magic word last. A partial write must not look like an
+	// occupied slot just because its number and name made it to disk.
+	out.writeUint16BE(0);
+	if (seed) {
+		if (!copyFrom(*seed, out, 2))
+			return 0;
+	} else {
+		out.writeUint32BE(program.saveSignature());
+		out.writeUint32BE(0);
+		for (uint i = 1; i < kSlotCount; ++i) {
+			if (!out.seek((i + 1) * kSlotSize, SEEK_SET))
+				return 0;
+			out.writeUint16BE(0xffff);
+		}
+	}
+
+	if (!out.seek(kSlotSize, SEEK_SET))
+		return 0;
+	out.writeUint16BE(0);
+	char label[20] = {};
+	Common::strlcpy(label, name.c_str(), sizeof(label));
+	out.write(label, sizeof(label));
+	out.writeUint32BE(0); // Save tag at the agreement.
+	out.writeUint32BE(view);
+	out.writeUint32BE(eventTime);
+	const uint32 variableBytes = program.variableCount() * 4;
+	out.writeUint32BE(10 + variableBytes);
+	out.writeUint16BE(0); // Global hotspots
+	out.writeUint16BE(0); // Global key handlers
+	out.writeUint16BE(0); // Global timers
+	out.writeUint32BE(variableBytes);
+	// Windows dumps the live variable words directly from x86 memory.
+	for (uint i = 0; i < program.variableCount(); ++i) {
+		uint32 value = 0;
+		program.getVariable(i, value);
+		out.writeUint32LE(value);
+	}
+	if (out.err() || !out.flush() || !out.seek(0, SEEK_SET))
+		return 0;
+	out.writeUint16BE(kSaveMagic);
+	out.finalize();
+	// The native result counts the record starting just after the slot number.
+	return out.err() ? 0 : 46 + variableBytes;
+}
+
+uint32 writeStartupSlot(const Program &program, const Common::String &name, uint32 view, uint32 eventTime) {
+	if (program.variableCount() > (kSlotSize - 48) / 4)
+		return 0;
+	// A target named "indian" would overwrite the installed Windows file
+	// if the user selected the game directory as the save directory.
+	const Common::Path savePath = ConfMan.getPath("savepath");
+	if (!savePath.empty() && savePath.normalize().equalsIgnoreCase(ConfMan.getPath("path").normalize()))
+		return 0;
+	Common::SaveFileManager &saves = *g_system->getSavefileManager();
+	const Common::String filename = ConfMan.getActiveDomainName() + ".svg";
+	const Common::String backup = filename + ".bak";
+	bool fromTarget;
+	Common::ScopedPtr<Common::SeekableReadStream> seed(openContainer(saves, filename, program.saveSignature(), fromTarget));
+	if (fromTarget) {
+		// SaveFileManager replaces a whole file. Keep the other occupied slots
+		// readable while rebuilding a target which already contains them.
+		Common::ScopedPtr<Common::OutSaveFile> previous(saves.openForSaving(backup, false));
+		if (!previous)
+			return 0;
+		const bool copied = copyFrom(*seed, *previous, 0);
+		previous->finalize();
+		const bool complete = copied && !previous->err();
+		previous.reset();
+		if (!complete) {
+			saves.removeSavefile(backup);
+			return 0;
+		}
+		seed.reset(saves.openForLoading(backup));
+		if (!seed)
+			return 0;
+	} else if (seed && !matchesProgram(*seed, program.saveSignature())) {
+		seed.reset();
+	}
+	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename, false));
+	if (!out)
+		return 0;
+	const uint32 written = writeContainer(*out, seed.get(), program, name, view, eventTime);
+	out.reset();
+	seed.reset();
+	if (!written)
+		saves.removeSavefile(filename);
+	else if (saves.exists(backup))
+		saves.removeSavefile(backup);
+	return written;
 }
 
 } // End of namespace Indian

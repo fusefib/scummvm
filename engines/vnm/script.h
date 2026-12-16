@@ -97,6 +97,7 @@ private:
 		kOpWaitSound2 = 0x8a,
 		kOpPreloadResource = 0x8c,
 		kOpStopSound2 = 0x8d,
+		kOpWriteSaveSlot = 0x97,
 		kOpSetVolume2 = 0xa4,
 		kOpSetVolume0 = 0xa5,
 		kOpTransitionMode = 0xa6,

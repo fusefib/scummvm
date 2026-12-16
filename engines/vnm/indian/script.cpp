@@ -65,6 +65,21 @@ bool Script::handleIndianOpcode() {
 		}
 		break;
 	}
+	case kOpWriteSaveSlot: {
+		uint32 slot;
+		if (!readValue(slot))
+			break;
+		// The agreement writes slot zero before any global input handlers or
+		// timers are installed. Later saves also serialize those live lists.
+		if (_instruction != 0x02b0 || slot != 0) {
+			fail(kUnsupported, "Saving gameplay is not implemented for Indian");
+			break;
+		}
+		const uint32 started = _clock.ticks();
+		_lastResult = Indian::writeStartupSlot(_program, _saveSlotName, _viewPC, _clock.eventTime());
+		_clock.exclude(started);
+		break;
+	}
 	default:
 		fail(kUnsupported, "Opcode service is not implemented for Indian");
 	}
