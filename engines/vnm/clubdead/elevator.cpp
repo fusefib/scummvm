@@ -222,7 +222,7 @@ bool ClubDeadEngine::elevator() {
 		// Mac updates the clock before the panel rises, DOS afterwards.
 		if (!_mac && !animate(lift[23], true, sounds[5], closed.rawSurface()))
 			return false;
-		_scenario.changeFloor(to);
+		const bool floorFilm = _scenario.changeFloor(to);
 		if (from != to) {
 			if (!drawClock())
 				return false;
@@ -232,7 +232,7 @@ bool ClubDeadEngine::elevator() {
 		}
 		if (_mac && !animate(lift[23], true, sounds[5], closed.rawSurface()))
 			return false;
-		if (_scenario.clip >= 0) {
+		if (floorFilm) {
 			if (!liftFilm(lift[3]))
 				return false;
 			if (_scenario.dead || shouldQuit())

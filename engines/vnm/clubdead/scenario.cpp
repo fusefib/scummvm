@@ -481,7 +481,7 @@ bool Scenario::needsCode(uint16 destination) const {
 			(destination == 25 && !richieOpen && minutes >= _start + 19 * 60);
 }
 
-void Scenario::changeFloor(uint16 landing) {
+bool Scenario::changeFloor(uint16 landing) {
 	const bool moved = location != landing;
 	location = landing;
 
@@ -497,15 +497,22 @@ void Scenario::changeFloor(uint16 landing) {
 			clip = _rules[0].clip;
 			dead = true;
 		}
-	} else if (moved && !_mac) {
-		advanceTo(minutes + 5);
+		return true;
 	}
+	if (moved && !_mac)
+		advanceTo(minutes + 5);
+	return false;
 }
 
 void Scenario::finishLiftFilm() {
-	if (clip == 111)
+	// Scene 22 is the cabin's encounter and replays on Open. The
+	// thirteenth floor starts 94 directly, outside the encounter list.
+	if (clip == 111) {
 		_rules[109].played = true;
-	clip = -1;
+		clip = -1;
+	} else if (dead) {
+		clip = -1;
+	}
 }
 
 } // End of namespace ClubDead
