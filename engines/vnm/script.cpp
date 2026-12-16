@@ -26,6 +26,7 @@
 #include "vnm/sound.h"
 #include "vnm/wiener/animation.h"
 #include "vnm/wiener/text.h"
+#include "common/debug.h"
 
 namespace VNM {
 
@@ -638,6 +639,7 @@ Script::State Script::readView(uint32 pc, View &view) const {
 }
 
 bool Script::enterView(uint32 address, uint32 parameter, const View &view) {
+	debug("VNM room 0x%06X (GNC entry 0x%06X)", address, view.entry);
 	_viewPC = address;
 	_view = view;
 	if (_mouseSuspendDepth) {
