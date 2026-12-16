@@ -242,7 +242,7 @@ bool ClubDeadEngine::elevator() {
 				return false;
 			cabin.copyFrom(_screen.canvas());
 		} else if (from != to) {
-			if (!animate(lift[25], false, sounds[6], cabin.rawSurface()))
+			if (!animate(lift[25], false, sounds[6], cabin.rawSurface(), true))
 				return false;
 			cabin.copyFrom(_screen.canvas());
 		}

@@ -106,7 +106,7 @@ private:
 	};
 
 	bool readFrames(uint16 id, Common::Array<Frame> &frames);
-	bool animate(uint16 id, bool reverse, uint16 cues, const Graphics::Surface &background);
+	bool animate(uint16 id, bool reverse, uint16 cues, const Graphics::Surface &background, bool travel = false);
 	bool transport();
 	bool playButtons(uint mode);
 	enum { kMedlabFilm = 82, kWinningFilm = 112 };

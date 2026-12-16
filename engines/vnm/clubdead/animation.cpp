@@ -67,14 +67,18 @@ bool ClubDeadEngine::Frame::draw(Graphics::Surface &dst, const Graphic &image) c
 			image.coverage.data() + offset, dst.pitch, image.width, image.width, w, h, 1);
 }
 
-bool ClubDeadEngine::animate(uint16 id, bool reverse, uint16 cues, const Graphics::Surface &background) {
+bool ClubDeadEngine::animate(uint16 id, bool reverse, uint16 cues, const Graphics::Surface &background, bool travel) {
+	const bool instant = !_options[kAnimations] && !travel;
+	if (instant && !cues)
+		return true; // Tools draw their own still once open.
+
 	Common::Array<Frame> frames;
 	if (!readFrames(id, frames))
 		return false;
 
 	uint count = 0;
 	uint16 sounds[2][2];
-	if (cues) {
+	if (cues && !instant) {
 		Common::ScopedPtr<Common::SeekableReadStream> sound(_catalog.readResource(cues));
 		if (!sound || sound->size() < 2)
 			return false;
@@ -92,7 +96,7 @@ bool ClubDeadEngine::animate(uint16 id, bool reverse, uint16 cues, const Graphic
 	Graphic image;
 	const uint32 start = getTotalPlayTime();
 	uint32 ticks = 0;
-	for (uint i = 0; i < frames.size() && !shouldQuit(); ++i) {
+	for (uint i = instant ? frames.size() - 1 : 0; i < frames.size() && !shouldQuit(); ++i) {
 		const uint index = reverse ? frames.size() - i - 1 : i;
 		const Frame &frame = frames[index];
 		if (!frame.readImage(_art, image))
@@ -101,6 +105,8 @@ bool ClubDeadEngine::animate(uint16 id, bool reverse, uint16 cues, const Graphic
 		dst.copyRectToSurface(background, 0, 0, Common::Rect(dst.w, dst.h));
 		if (!frame.draw(dst, image))
 			return false;
+		if (instant)
+			return true;
 		for (uint j = 0; j < count; ++j) {
 			if (sounds[j][0] == index && _options[kLiftEffects] && !playEffect(sounds[j][1]))
 				return false;
