@@ -29,10 +29,23 @@ public:
 	const char *getName() const override { return "vnm"; }
 	bool hasFeature(MetaEngineFeature) const override { return false; }
 	int getAutosaveSlot() const override { return -1; }
+	void registerDefaultSettings(const Common::String &target) const override;
+	GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name,
+			const Common::String &target) const override;
 	Common::KeymapArray initKeymaps(const char *target) const override;
 
 	Common::Error createInstance(OSystem *system, Engine **engine, const ADGameDescription *description) const override;
 };
+
+void VNMMetaEngine::registerDefaultSettings(const Common::String &target) const {
+	MetaEngine::registerDefaultSettings(target);
+	VNM::Wiener::registerDefaultSettings();
+}
+
+GUI::OptionsContainerWidget *VNMMetaEngine::buildEngineOptionsWidget(GUI::GuiObject *boss,
+		const Common::String &name, const Common::String &target) const {
+	return VNM::Wiener::buildEngineOptionsWidget(boss, name, target);
+}
 
 Common::KeymapArray VNMMetaEngine::initKeymaps(const char *) const {
 	return VNM::Wiener::initKeymaps();

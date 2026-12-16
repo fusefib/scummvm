@@ -29,6 +29,25 @@ namespace VNM {
 
 namespace Wiener {
 
+// Quiz response time
+
+uint32 Script::quizTimeoutDuration(uint32 duration) const {
+	// GNC assigns a duration, then adds the current time to make a deadline.
+	// The bonus also uses its timer variable for effects outside player input.
+	switch (_instruction) {
+	case 0x370ee: // Quiz: first buzz
+	case 0x37d28: // Quiz: answer
+	case 0x39098: // Quiz: next player's buzz
+	case 0x3c38e: // Bonus: each zoom picture
+	case 0x3c602: // Bonus: first player's answer
+	case 0x3cd54: // Bonus: next player's buzz
+	case 0x3cf0e: // Bonus: next player's answer
+		return uint32(uint64(duration) * _quizTimeoutPercent / 100);
+	default:
+		return duration;
+	}
+}
+
 // Bonus answer layout
 
 static const uint kBonusChoices = 5;

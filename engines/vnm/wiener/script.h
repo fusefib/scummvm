@@ -46,7 +46,7 @@ public:
 	};
 
 	Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
-		Sound &sound, AnimationPlayer &animations, Text &text);
+		Sound &sound, AnimationPlayer &animations, Text &text, uint quizTimeoutPercent);
 	State step();
 	void handleEvent(const Common::Event &input);
 	void updateGameplayUI();
@@ -232,6 +232,7 @@ private:
 	uint32 _lastKey;
 	uint16 _keyModifiers;
 	int16 _bonusChoiceX;
+	const uint _quizTimeoutPercent;
 
 	bool fail(State state, const char *message);
 	bool readItem(Item &item);
@@ -257,6 +258,7 @@ private:
 	bool still(bool open);
 	int16 graphicX(int16 x) const;
 	bool positionBonusChoice(int16 &x, int16 &y);
+	uint32 quizTimeoutDuration(uint32 duration) const;
 	enum QuizInput { kNoQuizInput, kBuzzerInput, kAnswerInput, kBonusBuzzerInput, kBonusAnswerInput };
 	QuizInput quizInput() const;
 	byte quizKeyAt(QuizInput input, Common::Point point) const;

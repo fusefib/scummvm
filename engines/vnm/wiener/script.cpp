@@ -33,7 +33,7 @@ namespace VNM {
 namespace Wiener {
 
 Script::Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
-		Sound &sound, AnimationPlayer &animations, Text &text)
+		Sound &sound, AnimationPlayer &animations, Text &text, uint quizTimeoutPercent)
 	: _program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
 	_animations(animations), _text(text), _lastResult(0), _pc(0), _instruction(0),
 	_opcode(0), _state(kRunning),
@@ -43,7 +43,7 @@ Script::Script(Program &program, ResourceFile &resources, Clock &clock, Scene &s
 	_inEvent(false), _closingView(false), _viewPC(0), _viewExit(0),
 	_closeStarted(0), _viewItems(0), _viewItemCount(0), _cachedParameter(0),
 	_transitionMode(1), _firstBackground(false), _keySequence(0), _keyboardArray(0),
-	_lastKey(0), _keyModifiers(0), _bonusChoiceX(0) {
+	_lastKey(0), _keyModifiers(0), _bonusChoiceX(0), _quizTimeoutPercent(quizTimeoutPercent) {
 	for (uint i = 0; i < ARRAYSIZE(_inputFlags); ++i)
 		_inputFlags[i] = 0;
 }
@@ -365,6 +365,8 @@ bool Script::arithmetic() {
 	_program.getVariable(index, oldValue);
 	switch (_opcode) {
 	case kOpAssign:
+		if (_quizTimeoutPercent != 100)
+			value = quizTimeoutDuration(value);
 		break;
 	case kOpAdd:
 		value = oldValue + value;

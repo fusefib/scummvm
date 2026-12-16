@@ -24,11 +24,85 @@
 
 #include "backends/keymapper/action.h"
 #include "backends/keymapper/standard-actions.h"
+#include "common/config-manager.h"
 #include "common/translation.h"
+#include "gui/ThemeEval.h"
+#include "gui/widget.h"
 
 namespace VNM {
 
 namespace Wiener {
+
+static const char kTimeoutOption[] = "wiener_timeout_percent";
+
+int readQuizTimeoutPercent(const Common::String &target) {
+	const int percent = ConfMan.getInt(kTimeoutOption, target);
+	return percent >= 100 && percent <= 250 && percent % 50 == 0 ? percent : 100;
+}
+
+class TimeoutOptionsWidget : public GUI::OptionsContainerWidget {
+public:
+	TimeoutOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &target)
+		: GUI::OptionsContainerWidget(boss, name, "WienerGameOptions", target) {
+		_label = new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".TimeoutLabel", Common::U32String());
+		_slider = new GUI::SliderWidget(widgetsBoss(), _dialogLayout + ".Timeout",
+				_("Time to buzz and answer, including each bonus picture."), kTimeoutChanged);
+		_slider->setMinValue(0);
+		_slider->setMaxValue(3);
+	}
+
+	void load() override {
+		_slider->setValue((readQuizTimeoutPercent(_domain) - 100) / 50);
+		updateLabel();
+	}
+
+	bool save() override {
+		const int percent = 100 + 50 * _slider->getValue();
+		if (percent == readQuizTimeoutPercent(_domain))
+			return false;
+		ConfMan.setInt(kTimeoutOption, percent, _domain);
+		return true;
+	}
+
+	void handleCommand(GUI::CommandSender *sender, uint32 cmd, uint32 data) override {
+		if (cmd == kTimeoutChanged)
+			updateLabel();
+		else
+			GUI::OptionsContainerWidget::handleCommand(sender, cmd, data);
+	}
+
+private:
+	enum { kTimeoutChanged = 'wTmo' };
+	GUI::StaticTextWidget *_label;
+	GUI::SliderWidget *_slider;
+
+	void updateLabel() {
+		const int percent = 100 + 50 * _slider->getValue();
+		if (percent == 100)
+			_label->setLabel(_("Timeout duration: Normal (100%)"));
+		else
+			_label->setLabel(Common::U32String::format(_("Timeout duration: %d%%"), percent));
+	}
+
+	void defineLayout(GUI::ThemeEval &layouts, const Common::String &name,
+			const Common::String &overlayedLayout) const override {
+		layouts.addDialog(name, overlayedLayout)
+			.addLayout(GUI::ThemeLayout::kLayoutVertical)
+				.addWidget("TimeoutLabel", "", -1, layouts.getVar("Globals.Line.Height"))
+				.addWidget("Timeout", "Slider")
+			.closeLayout()
+		.closeDialog();
+	}
+};
+
+void registerDefaultSettings() {
+	ConfMan.registerDefault(kTimeoutOption, 100);
+}
+
+GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name,
+		const Common::String &target) {
+	return new TimeoutOptionsWidget(boss, name, target);
+}
 
 Common::KeymapArray initKeymaps() {
 	Common::Keymap *game = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "wiener-game", _("Game controls"));

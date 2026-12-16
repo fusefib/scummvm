@@ -22,6 +22,7 @@
 #include "vnm/wiener/wiener.h"
 #include "vnm/wiener/animation.h"
 #include "vnm/wiener/clock.h"
+#include "vnm/wiener/options.h"
 #include "vnm/program.h"
 #include "vnm/resource.h"
 #include "vnm/wiener/script.h"
@@ -91,7 +92,7 @@ Common::Error WienerEngine::run() {
 	Sound sound(data, gameClock, *_mixer);
 	AnimationPlayer animations(program, gameClock, scene, sound);
 	Text text(data, scene, gameClock);
-	Script script(program, data, gameClock, scene, sound, animations, text);
+	Script script(program, data, gameClock, scene, sound, animations, text, readQuizTimeoutPercent(_targetName));
 	_clock = &gameClock;
 	gameClock.pause(isPaused());
 	Common::Keymap *gameKeys = _eventMan->getKeymapper()->getKeymap("wiener-game");

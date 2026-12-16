@@ -24,10 +24,19 @@
 
 #include "backends/keymapper/keymap.h"
 
+namespace GUI {
+class GuiObject;
+class OptionsContainerWidget;
+}
+
 namespace VNM {
 
 namespace Wiener {
 
+void registerDefaultSettings();
+int readQuizTimeoutPercent(const Common::String &target);
+GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name,
+		const Common::String &target);
 Common::KeymapArray initKeymaps();
 
 } // End of namespace Wiener
