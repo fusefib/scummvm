@@ -965,7 +965,9 @@ bool Script::scheduleTimer() {
 	const uint32 time = _clock.eventTime() + delay / 17;
 	const uint32 owner = _opcode == kOpLocalTimer ? _viewPC : 0;
 	for (uint i = 0; i < _events.size(); ++i) {
-		if (_events[i].kind == 1 && _events[i].handler == handler) {
+		// Indian installs each inline timer separately. A call descriptor
+		// can reschedule an existing timer for the same routine.
+		if ((_game == kGameWiener || opcode == kOpCall) && _events[i].kind == 1 && _events[i].handler == handler) {
 			_events[i].time = time;
 			_events[i].owner = owner;
 			return jump(next);

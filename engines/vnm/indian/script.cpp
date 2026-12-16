@@ -110,12 +110,27 @@ bool Script::handleIndianOpcode() {
 	case kOpWhile:
 	case kOpAssign:
 	case kOpAdd:
+	case kOpSubtract:
+	case kOpMultiply:
+	case kOpDivide:
+	case kOpAppendArray:
+	case kOpRemoveArrayItems:
 	case kOpInitializeArray:
 	case kOpRewindArray:
 	case kOpNextArray:
+	case kOpEmptyArray:
+	case kOpCreateTable:
+	case kOpDeleteTable:
+	case kOpWriteTable:
+	case kOpReadTable:
+	case kOpLockCapture:
+	case kOpUnlockCapture:
 	case kOpLocalHotspot:
+	case kOpGlobalHotspot:
 	case kOpRemoveHotspot:
 	case kOpGotoView:
+	case kOpJump:
+	case kOpCall:
 	case kOpReturn:
 	case kOpWait:
 	case kOpQuit:
@@ -125,8 +140,22 @@ bool Script::handleIndianOpcode() {
 	case kOpOpenStill:
 	case kOpCloseStill:
 	case 0x5b: // Call
+	case 0x5c: // Call
+	case kOpLocalTimer:
+	case kOpGlobalTimer:
+	case kOpRemoveTimer:
+	case kOpRemoveLocalTimers:
+	case kOpRemoveAllTimers:
+	case kOpLocalKey:
 	case kOpGlobalKey:
+	case kOpRemoveKey:
+	case kOpRemoveAllKeys:
 	case kOpOpenGraphic:
+	case kOpCloseGraphic:
+	case kOpSetInputFlag0:
+	case kOpSetInputFlag1:
+	case kOpSetInputFlag2:
+	case kOpSetInputFlag3:
 	case kOpPlaySound2: // Indian uses channel two at its default full volume.
 	case kOpPreloadResource:
 		return false; // Use the shared GNC handler.
