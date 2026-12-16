@@ -60,7 +60,7 @@ static Common::SeekableReadStream *openSlotFile(Common::SaveFileManager &saves, 
 		return nullptr;
 	Common::ScopedPtr<Common::SeekableReadStream> record(new Common::MemoryReadStream(data, size, DisposeAfterUse::YES));
 	byte extra;
-	// Read through the compression trailer before preferring this file to its backup.
+	// Check the compressed stream through its trailer.
 	if (file->read(data, size) != size || file->read(&extra, 1) || file->err() || record->readUint16BE() != slot)
 		return nullptr;
 	if (READ_BE_UINT32(data + kRecordHeaderSize - 4) != size - kRecordHeaderSize)
@@ -76,8 +76,6 @@ static Common::SeekableReadStream *openSlot(uint32 slot, uint32 programSignature
 	const Common::String filename = saveFilename(slot);
 	Common::ScopedPtr<Common::SeekableReadStream> in(openSlotFile(saves, filename, slot, programSignature));
 	if (!in)
-		in.reset(openSlotFile(saves, filename + ".bak", slot, programSignature));
-	if (!in)
 		return nullptr;
 
 	char label[21] = {};
@@ -92,17 +90,16 @@ bool readSaveSlot(uint16 slot, uint32 programSignature, Common::String &name) {
 	return in.get() != nullptr;
 }
 
-static bool writeSlotFile(Common::SaveFileManager &saves, const Common::String &filename, uint32 signature,
-		Common::SeekableReadStream &record) {
+static bool storeSlot(uint16 slot, uint32 signature, const byte *data, uint32 size) {
+	Common::SaveFileManager &saves = *g_system->getSavefileManager();
+	const Common::String filename = saveFilename(slot);
 	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename));
 	if (!out)
 		return false;
 	out->writeUint32BE(kSaveMagic);
 	out->writeUint16BE(kSaveVersion);
 	out->writeUint32BE(signature);
-	record.seek(0);
-	const uint32 size = record.size();
-	const bool copied = out->writeStream(&record, size) == size && !record.err();
+	const bool copied = out->write(data, size) == size;
 	out->finalize();
 	const bool written = copied && !out->err();
 	out.reset();
@@ -111,29 +108,11 @@ static bool writeSlotFile(Common::SaveFileManager &saves, const Common::String &
 	return written;
 }
 
-static bool storeSlot(uint16 slot, uint32 signature, const byte *data, uint32 size) {
-	Common::SaveFileManager &saves = *g_system->getSavefileManager();
-	const Common::String filename = saveFilename(slot);
-	const Common::String backup = filename + ".bak";
-	Common::ScopedPtr<Common::SeekableReadStream> previous(openSlotFile(saves, filename, slot, signature));
-	if (previous && !writeSlotFile(saves, backup, signature, *previous))
-		return false;
-	Common::MemoryReadStream record(data, size);
-	const bool written = writeSlotFile(saves, filename, signature, record);
-	if (written && saves.exists(backup))
-		saves.removeSavefile(backup);
-	return written;
-}
-
 void clearSaveSlot(uint16 slot, uint32 signature) {
 	Common::String name;
 	if (!readSaveSlot(slot, signature, name))
 		return;
-	Common::SaveFileManager &saves = *g_system->getSavefileManager();
-	const Common::String filename = saveFilename(slot);
-	const Common::String backup = filename + ".bak";
-	if (!saves.exists(backup) || saves.removeSavefile(backup))
-		saves.removeSavefile(filename);
+	g_system->getSavefileManager()->removeSavefile(saveFilename(slot));
 }
 
 } // End of namespace Indian

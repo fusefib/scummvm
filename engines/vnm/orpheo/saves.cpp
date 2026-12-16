@@ -55,7 +55,7 @@ static Common::SeekableReadStream *openSlotFile(Common::SaveFileManager &saves, 
 		return nullptr;
 	Common::ScopedPtr<Common::SeekableReadStream> record(new Common::MemoryReadStream(data, size, DisposeAfterUse::YES));
 	byte extra;
-	// Validate the gzip trailer and packet boundaries before preferring the primary file.
+	// Check the gzip trailer and the extent of every checkpoint.
 	if (file->read(data, size) != size || file->read(&extra, 1) || file->err())
 		return nullptr;
 	record->seek(kSaveNameSize);
@@ -247,20 +247,14 @@ bool Script::accessOrpheoSlot(uint16 slot) {
 		return false;
 	Common::SaveFileManager &saves = *g_system->getSavefileManager();
 	const Common::String filename = Common::String::format("%s.%03u", ConfMan.getActiveDomainName().c_str(), unsigned(slot));
-	const Common::String backup = filename + ".bak";
 	const uint32 signature = _program.saveSignature();
 	const bool mac = _platform == Common::kPlatformMacintosh;
-	Common::ScopedPtr<Common::SeekableReadStream> in(openSlotFile(saves, filename, signature, mac, slot));
 	if (_opcode != kOpWriteSaveSlot) {
-		if (!in)
-			in.reset(openSlotFile(saves, backup, signature, mac, slot));
+		Common::ScopedPtr<Common::SeekableReadStream> in(openSlotFile(saves, filename, signature, mac, slot));
 		if (!in)
 			return false;
-		if (_opcode == 0xb1) { // Delete a named save.
-			if (saves.exists(backup) && !saves.removeSavefile(backup))
-				return false;
-			return !saves.exists(filename) || saves.removeSavefile(filename);
-		}
+		if (_opcode == 0xb1) // Delete a named save.
+			return saves.removeSavefile(filename);
 		char name[kSaveNameSize + 1] = {};
 		if (in->read(name, kSaveNameSize) != kSaveNameSize)
 			return false;
@@ -283,7 +277,7 @@ bool Script::accessOrpheoSlot(uint16 slot) {
 	}
 
 	Common::MemoryWriteStreamDynamic data(DisposeAfterUse::YES);
-	if (!writeOrpheoGame(data, slot) || data.size() > kMaxSaveSize || (in && !saves.copySavefile(filename, backup)))
+	if (!writeOrpheoGame(data, slot) || data.size() > kMaxSaveSize)
 		return false;
 	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename));
 	if (!out)
@@ -294,8 +288,6 @@ bool Script::accessOrpheoSlot(uint16 slot) {
 	out.reset();
 	if (!written)
 		saves.removeSavefile(filename);
-	else if (saves.exists(backup))
-		saves.removeSavefile(backup);
 	return written;
 }
 

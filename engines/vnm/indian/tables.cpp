@@ -41,18 +41,6 @@ static bool readDimensions(Common::SeekableReadStream &in, uint32 &width, uint32
 // patterns on the disc use the same two dimensions and big-endian cells.
 static bool saveDesign(const Common::String &filename, uint32 width, uint32 height, const Common::Array<uint32> &cells) {
 	Common::SaveFileManager &saves = *g_system->getSavefileManager();
-	const Common::String backup = filename + ".bak";
-	if (saves.exists(filename)) {
-		Common::ScopedPtr<Common::InSaveFile> previous(saves.openForLoading(filename));
-		if (!previous)
-			return false;
-		uint32 oldWidth, oldHeight;
-		const bool complete = readDimensions(*previous, oldWidth, oldHeight);
-		previous.reset();
-		// An interrupted write can leave a short primary and an intact backup.
-		if (complete && !saves.copySavefile(filename, backup, false))
-			return false;
-	}
 	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename, false));
 	if (!out)
 		return false;
@@ -65,8 +53,6 @@ static bool saveDesign(const Common::String &filename, uint32 width, uint32 heig
 	out.reset();
 	if (!saved)
 		saves.removeSavefile(filename);
-	else if (saves.exists(backup))
-		saves.removeSavefile(backup);
 	return saved;
 }
 
@@ -106,14 +92,8 @@ void Script::indianTableFile(bool save) {
 		_tables.remove_at(index);
 	Common::SaveFileManager &saves = *g_system->getSavefileManager();
 	uint32 width, height;
-	Common::ScopedPtr<Common::SeekableReadStream> in;
-	for (uint i = 0; i < 2; ++i) {
-		in.reset(saves.openForLoading(i ? filename + ".bak" : filename));
-		if (in && readDimensions(*in, width, height))
-			break;
-		in.reset();
-	}
-	if (!in) {
+	Common::ScopedPtr<Common::SeekableReadStream> in(saves.openForLoading(filename));
+	if (!in || !readDimensions(*in, width, height)) {
 		Common::ScopedPtr<Common::File> disc(new Common::File());
 		if (!disc->open(Common::Path(name)) || !readDimensions(*disc, width, height))
 			return;
