@@ -28,12 +28,21 @@
 namespace VNM {
 
 bool Script::allowIndianMouseCallback(uint32 handler) const {
-	const bool inventory = handler >= 0x88aac && handler <= 0x88ca4 &&
-		(handler - 0x88aac) % 0x48 == 0;
-	// The Yes button stays registered throughout the offer and is removed
-	// before the merchant starts using the inventory cursor to count payment.
-	return !inventory || (_pc == _instruction && _opcode == kOpWait) ||
-		findHotspot(0x88524) >= 0;
+	// The six inventory slot releases share the merchant's payment cursor.
+	if (handler < 0x88aac || handler > 0x88c14 || (handler - 0x88aac) % 0x48)
+		return true;
+
+	uint32 reply;
+	if (!_program.getVariable(0x802, reply) || reply != 1)
+		return true;
+
+	// Only the merchant's offer unlocks callbacks inside a Trading event.
+	// Yes survives the sale, so allow inspections again on room entry.
+	for (uint i = 0; i < _returns.size(); ++i) {
+		if (_returns[i].kind == kEvent)
+			return false;
+	}
+	return true;
 }
 
 bool Script::openIndianMovie(uint32 address, bool afterSetup) {
