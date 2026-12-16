@@ -315,11 +315,15 @@ bool Script::handleOrpheoOpcode() {
 			if (!readValue(args[i]))
 				return true;
 		}
-		if (args[4] > 255)
-			fail(kUnsupported, "Unsupported Orpheo region color");
-		else if (_scene.paintArea(int16(args[0]), int16(args[1]), uint16(args[2]), uint16(args[3]), args[4]) &&
-				!_scene.present(args[5]))
+		if (args[4] >= 256) {
+			// The Mac viewer blanks the palette before playing its movie.
+			// DOS ignores all fill commands outside the indexed colour range.
+			if (_platform == Common::kPlatformMacintosh && args[4] <= 257)
+				_scene.setOrpheoMacPalette(args[4] == 257);
+		} else if (_scene.paintArea(int16(args[0]), int16(args[1]), uint16(args[2]), uint16(args[3]), args[4]) &&
+				!_scene.present(args[5])) {
 			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		}
 		break;
 	}
 	case kOpDrawGraphic: {

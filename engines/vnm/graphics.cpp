@@ -352,6 +352,17 @@ bool Scene::drawGraphic(uint16 resource, int16 x, int16 y, uint32 effect) {
 	return present((grayDestination || blackDestination) ? 1 : effect);
 }
 
+void Scene::setOrpheoMacPalette(bool white) {
+	memset(_pendingPalette, white ? 255 : 0, sizeof(_pendingPalette));
+	// The Macintosh colour table reserves white at 0 and black at 255.
+	memset(_pendingPalette, 255, 3);
+	memset(_pendingPalette + 255 * 3, 0, 3);
+	for (uint i = 0; i < ARRAYSIZE(_pendingWrites); ++i)
+		_pendingWrites[i] = true;
+	_hasPendingPalette = true;
+	installPalette();
+}
+
 void Scene::drawOrpheoFrame(const Graphic &frame, int16 x, int16 y, bool enlarged) {
 	const int scale = enlarged ? 2 : 1;
 	const Common::Rect rect = screenRect(x, y, scale * frame.width, scale * frame.height);

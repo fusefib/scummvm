@@ -75,6 +75,7 @@ public:
 	Graphics::Surface *paintArea(int x, int y, uint16 width, uint16 height, byte color);
 	bool drawGraphic(uint16 resource, int16 x, int16 y, uint32 effect);
 	void drawOrpheoFrame(const Graphic &frame, int16 x, int16 y, bool enlarged);
+	void setOrpheoMacPalette(bool white);
 	void drawOrpheoSprite(const Graphic &frame, int x, int y, Graphics::Surface *backdrop, Common::Rect &previous);
 	bool saveOrpheoScreen(bool mac);
 	bool restoreOrpheoScreen(uint32 effect);
