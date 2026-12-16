@@ -30,7 +30,8 @@
 namespace VNM {
 
 Sound::Sound(ResourceFile &resources, Clock &clock, Audio::Mixer &mixer, bool windowsRate)
-	: _resources(resources), _clock(clock), _mixer(mixer), _windowsRate(windowsRate), _indianVolume(0), _unsupported(false) {
+	: _resources(resources), _clock(clock), _mixer(mixer), _windowsRate(windowsRate), _masterVolume(100),
+	_orpheoSpeechVolume(-1), _indianVolume(0), _unsupported(false) {
 	for (uint i = 0; i < ARRAYSIZE(_volumes); ++i) {
 		_volumes[i] = 100;
 		_movies[i] = 0;
@@ -58,6 +59,8 @@ void Sound::stopMovie(uint32 movie) {
 
 void Sound::start(Audio::AudioStream *stream, uint channel) {
 	assert(channel < ARRAYSIZE(_sounds));
+	if (channel == 2 && _orpheoSpeechVolume >= 0)
+		_volumes[channel] = _orpheoSpeechVolume;
 	_movies[channel] = 0;
 	_mixer.playStream(Audio::Mixer::kSFXSoundType, &_sounds[channel], stream, -1, mixerVolume(channel));
 }
@@ -77,7 +80,7 @@ void Sound::setVolume(uint channel, uint32 percent) {
 
 byte Sound::mixerVolume(uint channel) const {
 	if (!_indianVolume)
-		return _volumes[channel] * Audio::Mixer::kMaxChannelVolume / 100;
+		return _volumes[channel] * _masterVolume * Audio::Mixer::kMaxChannelVolume / 10000;
 	const uint level = _indianVolume * _volumes[channel] / 100;
 	if (!level)
 		return 0;
@@ -85,6 +88,16 @@ byte Sound::mixerVolume(uint channel) const {
 	// of a decibel. ScummVM's mixer takes a linear amplitude.
 	const int attenuation = int((level * 3000 + 63) / 127) - 3000;
 	return byte(Audio::Mixer::kMaxChannelVolume * pow(10.0, attenuation / 2000.0) + 0.5);
+}
+
+void Sound::setOrpheoVolumes(uint master, uint speech) {
+	_masterVolume = master;
+	// Mac samples the music setting when it opens a new speech stream.
+	// An existing stream follows only the master mixer; DOS uses full
+	// speech volume regardless of the music setting.
+	_orpheoSpeechVolume = speech;
+	for (uint i = 0; i < ARRAYSIZE(_sounds); ++i)
+		_mixer.setChannelVolume(_sounds[i], mixerVolume(i));
 }
 
 void Sound::setIndianVolume(uint32 volume) {

@@ -22,6 +22,7 @@
 #include "vnm/script.h"
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
+#include "vnm/orpheo/sound.h"
 #include "vnm/resource.h"
 #include "vnm/sound.h"
 #include "vnm/wiener/animation.h"
@@ -295,6 +296,14 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 		}
 		if (_game == kGameOrpheo && _platform == Common::kPlatformMacintosh && item.value == 0xcf) {
 			value = _orpheoDemoFlag;
+			return true;
+		}
+		if (_game == kGameOrpheo && _soundEvents && (item.value == 0xc3 || item.value == 0xc4)) {
+			value = item.value == 0xc3 ? _soundEvents->musicVolume() : _soundEvents->masterVolume();
+			return true;
+		}
+		if (_game == kGameOrpheo && item.value == 0xc5) {
+			value = _transitionMode;
 			return true;
 		}
 		if ((_game == kGameIndian || _game == kGameOrpheo) && item.value == 0xb9) {

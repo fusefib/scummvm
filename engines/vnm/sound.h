@@ -49,6 +49,7 @@ public:
 	bool isActive(uint channel) const;
 	bool isStandaloneActive(uint channel) const;
 	void setVolume(uint channel, uint32 percent);
+	void setOrpheoVolumes(uint master, uint speech);
 	void setIndianVolume(uint32 volume);
 	uint indianVolume() const { return _indianVolume; }
 
@@ -67,6 +68,8 @@ private:
 	Audio::SoundHandle _sounds[4];
 	uint32 _movies[4];
 	uint32 _volumes[4];
+	uint _masterVolume;
+	int _orpheoSpeechVolume;
 	uint _indianVolume;
 	Common::String _error;
 	bool _unsupported;

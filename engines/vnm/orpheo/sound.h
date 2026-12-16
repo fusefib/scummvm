@@ -65,6 +65,10 @@ public:
 	~SoundEvents();
 	bool play(uint16 event);
 	void update();
+	void setMasterVolume(uint percent);
+	void setMusicVolume(uint percent);
+	uint masterVolume() const { return _mac ? _masterVolume : 2 * (_masterVolume - 50); }
+	uint musicVolume() const { return _musicVolume; }
 	Common::SharedPtr<const SoundState> checkpoint() const { return _checkpoint; }
 	void restoreCheckpoint(const Common::SharedPtr<const SoundState> &state);
 
@@ -94,6 +98,7 @@ private:
 	Audio::Mixer &_mixer;
 	Clock &_clock;
 	const bool _mac;
+	uint _masterVolume, _musicVolume;
 	Common::ScopedPtr<Common::SeekableReadStream> _bank;
 	Effect _effects[32];
 	Sequence _sequences[32];
@@ -118,6 +123,7 @@ private:
 	uint32 soundTime() const;
 	bool startSong(uint slot);
 	bool startEffect(uint slot);
+	uint musicLevel(uint level) const { return level * _masterVolume * _musicVolume / 10000; }
 	bool playCue(uint16 event);
 	enum EventResult { kEventError, kEventEnd, kNextHeader };
 	EventResult readEvent(Common::SeekableReadStream &code);

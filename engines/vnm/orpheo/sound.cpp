@@ -285,9 +285,23 @@ struct SoundState {
 };
 
 SoundEvents::SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool mac)
-	: _sound(sound), _mixer(mixer), _clock(clock), _mac(mac), _nextSong(0), _segueIndex(-1), _playlistSong(-1),
+	: _sound(sound), _mixer(mixer), _clock(clock), _mac(mac), _musicVolume(100), _nextSong(0), _segueIndex(-1), _playlistSong(-1),
 	_loopPlaylist(false), _lastTick(clock.animationTime()), _paused(false), _pauseStart(0), _pauseTime(0) {
+	setMasterVolume(_mac ? 90 : 80);
 	_playlistLevel.set(127, 0, _lastTick);
+}
+
+void SoundEvents::setMasterVolume(uint percent) {
+	// Both mixers start at 90%. DOS exposes only the top half of the
+	// mixer range on the panel, in two-percent steps.
+	_masterVolume = _mac ? percent : 50 + percent / 2;
+	_sound.setOrpheoVolumes(_masterVolume, _mac ? _musicVolume : 100);
+}
+
+void SoundEvents::setMusicVolume(uint percent) {
+	_musicVolume = percent;
+	if (_mac)
+		_sound.setOrpheoVolumes(_masterVolume, _musicVolume);
 }
 
 SoundEvents::~SoundEvents() {
@@ -357,7 +371,7 @@ bool SoundEvents::startEffect(uint slot) {
 	if (!sample)
 		return false;
 	_mixer.stopHandle(effect.handle);
-	_mixer.playStream(Audio::Mixer::kSFXSoundType, &effect.handle, sample, -1, effect.level.at(soundTime()) * 255 / 127);
+	_mixer.playStream(Audio::Mixer::kSFXSoundType, &effect.handle, sample, -1, musicLevel(effect.level.at(soundTime()) * 255 / 127));
 	return true;
 }
 
@@ -392,7 +406,7 @@ void SoundEvents::update() {
 			uint level = seq.level.at(_lastTick);
 			if (int(i) == _playlistSong)
 				level = level * _playlistLevel.at(_lastTick) / 127;
-			if (seq.song && !seq.song->tick(level)) {
+			if (seq.song && !seq.song->tick(musicLevel(level))) {
 				delete seq.song;
 				seq.song = nullptr;
 			}
@@ -411,7 +425,7 @@ void SoundEvents::update() {
 	}
 	for (uint i = 0; i < ARRAYSIZE(_effects); ++i) {
 		if (_mixer.isSoundHandleActive(_effects[i].handle))
-			_mixer.setChannelVolume(_effects[i].handle, _effects[i].level.at(now) * 255 / 127);
+			_mixer.setChannelVolume(_effects[i].handle, musicLevel(_effects[i].level.at(now) * 255 / 127));
 	}
 }
 

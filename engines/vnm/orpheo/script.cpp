@@ -170,6 +170,15 @@ bool Script::handleOrpheoOpcode() {
 		if (readValue(value) && (!_soundEvents || !_soundEvents->play(value)))
 			fail(kUnsupported, Common::String::format("Cannot play MUSIC.BIN event %u", value).c_str());
 		break;
+	case 0xa3:
+	case kOpSetVolume0:
+		if (readValue(value) && value <= 100 && _soundEvents) {
+			if (_opcode == 0xa3)
+				_soundEvents->setMasterVolume(value);
+			else
+				_soundEvents->setMusicVolume(value);
+		}
+		break;
 	case 0x58:
 	case 0x89:
 	case kOpOpenMovie:
