@@ -100,15 +100,18 @@ Common::Error WienerEngine::run() {
 	const bool menuKeysEnabled = menuKeys && menuKeys->isEnabled();
 	Common::Error result(Common::kNoError);
 	Script::State state = Script::kRunning;
+	PauseToken pause;
 	uint32 lastScreenUpdate = _system->getMillis();
 	while (!shouldQuit() && state == Script::kRunning) {
-		for (uint i = 0; i < script.serviceInterval() && state == Script::kRunning; ++i)
-			state = script.step();
-		animations.update();
-		script.updateGameplayUI();
-		if (!scene.present()) {
-			result = Common::Error(Common::kReadingFailed, scene.getError());
-			break;
+		if (!pause.isActive()) {
+			for (uint i = 0; i < script.serviceInterval() && state == Script::kRunning; ++i)
+				state = script.step();
+			animations.update();
+			script.updateGameplayUI();
+			if (!scene.present()) {
+				result = Common::Error(Common::kReadingFailed, scene.getError());
+				break;
+			}
 		}
 		Common::Event event;
 		for (;;) {
@@ -123,7 +126,14 @@ Common::Error WienerEngine::run() {
 				state = Script::kFinished;
 				break;
 			}
-			script.handleEvent(event);
+			if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kActionPause) {
+				if (pause.isActive())
+					pause.clear();
+				else
+					pause = pauseEngine();
+			} else if (!pause.isActive()) {
+				script.handleEvent(event);
+			}
 		}
 		// The software cursor needs updates even when the scene has no damage.
 		const uint32 now = _system->getMillis();

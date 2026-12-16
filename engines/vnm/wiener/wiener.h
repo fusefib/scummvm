@@ -31,7 +31,8 @@ namespace Wiener {
 class Clock;
 
 enum WienerAction {
-	kActionGameMenu = 1
+	kActionGameMenu = 1,
+	kActionPause
 };
 
 class WienerEngine : public Engine {

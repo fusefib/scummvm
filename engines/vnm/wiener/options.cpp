@@ -69,6 +69,11 @@ Common::KeymapArray initKeymaps() {
 	action->addDefaultInputMapping("JOY_LEFT_SHOULDER");
 	menu->addAction(action);
 
+	action = new Common::Action(Common::kStandardActionPause, _("Pause"));
+	action->setCustomEngineActionEvent(kActionPause);
+	action->addDefaultInputMapping("C+p");
+	menu->addAction(action);
+
 	Common::KeymapArray maps;
 	maps.push_back(game);
 	maps.push_back(menu);
