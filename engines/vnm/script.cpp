@@ -907,6 +907,21 @@ void Script::queueMouseCallback(uint32 handler, uint32 owner) {
 	addEvent(event);
 }
 
+void Script::suspendMouse(bool suspend) {
+	if (suspend) {
+		if (_mouseSuspendDepth++ == 0) {
+			// Both players drain pending buttons while showing the busy cursor.
+			_mouseEvents.clear();
+			_leftDown = false;
+			if (!(_game == kGameIndian ? _indianCursor.set(_busyCursor) : _orpheoCursor.set(_busyCursor)))
+				fail(kInvalidData, _scene.getError().c_str());
+		}
+	} else if (_mouseSuspendDepth && --_mouseSuspendDepth == 0) {
+		_leftDown = false;
+		_refreshHotspots = true;
+	}
+}
+
 void Script::processMouse() {
 	const bool refreshCursor = _refreshHotspots;
 	Common::Event input;

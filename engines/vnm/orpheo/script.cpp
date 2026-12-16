@@ -94,6 +94,10 @@ bool Script::playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup
 bool Script::handleOrpheoOpcode() {
 	uint32 value;
 	switch (_opcode) {
+	case kOpSuspendMouse:
+	case kOpResumeMouse:
+		suspendMouse(_opcode == kOpSuspendMouse);
+		break;
 	case 0x9f:
 	case 0xa0:
 		// The illustrated sequence resumes this clock even on a fresh

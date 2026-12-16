@@ -377,6 +377,7 @@ private:
 	void removeHotspot(uint index);
 	int findHotspot(uint32 address) const;
 	void queueMouseCallback(uint32 handler, uint32 owner);
+	void suspendMouse(bool suspend);
 	void processMouse();
 	bool scheduleTimer();
 	void addEvent(Event event);
