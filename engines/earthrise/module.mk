@@ -24,6 +24,7 @@ MODULE_OBJS := \
 	room_ui.o \
 	route.o \
 	route_input.o \
+	route_movement.o \
 	savegame.o \
 	saveload.o \
 	sol_intro.o \
