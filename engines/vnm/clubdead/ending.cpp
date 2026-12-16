@@ -37,14 +37,17 @@ bool ClubDeadEngine::death(uint &action) {
 	// Restart goes straight to the opening visit in Sam's room.
 	_screen.clear();
 	if (!_screen.still(room[3]) || !readWords(_catalog, 756, prompt, ARRAYSIZE(prompt)) ||
-			!_screen.still(prompt[2], true) || !_screen.button(prompt[3], kNone, 0, true) ||
+			!_screen.still(prompt[2], true) || !_screen.button(prompt[3], kRestore) ||
 			!_screen.button(prompt[4], kClose) || !_screen.button(prompt[5], kRestart))
 		return false;
-	while (!shouldQuit()) {
+	_atCheckpoint = true;
+	while (!shouldQuit() && !_restored) {
 		Common::Event event;
-		while (_eventMan->pollEvent(event)) {
+		while (_eventMan->pollEvent(event) && !_restored) {
 			action = _screen.input(event);
-			if (action)
+			if (action == kRestore)
+				loadGameDialog();
+			else if (action)
 				return true;
 		}
 		_screen.present();

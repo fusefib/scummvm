@@ -120,11 +120,11 @@ bool Scenario::sync(Common::SeekableReadStream *in, Common::WriteStream *out) {
 }
 
 bool ClubDeadEngine::canSaveGameStateCurrently(Common::U32String *) {
-	return _atCheckpoint && !_restored && !_scenario.dead && _waitStep < 0 && !_screen.tracking();
+	return canLoadGameStateCurrently() && !_scenario.dead;
 }
 
 bool ClubDeadEngine::canLoadGameStateCurrently(Common::U32String *) {
-	return canSaveGameStateCurrently();
+	return _atCheckpoint && !_restored && _waitStep < 0 && !_screen.tracking();
 }
 
 bool ClubDeadEngine::captureThumbnail(Graphics::Surface &thumb) {
@@ -183,6 +183,7 @@ Common::Error ClubDeadEngine::loadGameState(int slot) {
 	}
 	// An encounter can queue a fixed appointment after charging its
 	// time. Open delivers mail already due at the restored minute.
+	restored.dead = false;
 	restored.advanceTo(restored.minutes);
 	if (slot)
 		saveAutosaveIfEnabled();

@@ -45,7 +45,7 @@ public:
 private:
 	enum Action {
 		kNone, kClose, kRestart, kHelp, kPlay, kPause, kStop, kRewind, kForward, kSeek, kHold,
-		kNextMessage,
+		kNextMessage, kRestore,
 		// Leave room for the tool's own controls, including PDA links.
 		kWait = 256, kBag, kChips, kJournal, kMail, kGuide, kMainHelp, kDisk, kRoute
 	};

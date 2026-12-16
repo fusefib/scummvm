@@ -531,6 +531,9 @@ Common::Error ClubDeadEngine::run() {
 		if (_scenario.dead && (!playEncounter || _scenario.clip < 0)) {
 			if (!death(action))
 				return Common::kReadingFailed;
+			_atCheckpoint = false;
+			if (_restored)
+				continue;
 			if (action != kRestart || shouldQuit())
 				break;
 			if (!newGame())
