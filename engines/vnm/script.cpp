@@ -410,7 +410,9 @@ bool Script::arithmetic() {
 	_program.getVariable(index, oldValue);
 	switch (_opcode) {
 	case kOpAssign:
-		if (_quizTimeoutPercent != 100)
+		if (_game == kGameOrpheo)
+			value = orpheoStageDoorCue(value);
+		else if (_quizTimeoutPercent != 100)
 			value = quizTimeoutDuration(value);
 		break;
 	case kOpAdd:

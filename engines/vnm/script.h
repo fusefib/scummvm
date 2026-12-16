@@ -395,6 +395,7 @@ private:
 	bool isIndianSkyStory() const;
 	bool isOrpheoCopyrightDraw() const;
 	bool waitingForOrpheoIntroCue() const;
+	uint32 orpheoStageDoorCue(uint32 millis) const;
 	void deliverInput(const Common::Event &input);
 	bool openView(uint32 operands);
 	State readView(uint32 pc, View &view) const;

@@ -156,6 +156,20 @@ bool Script::waitingForOrpheoIntroCue() const {
 			_clock.elapsedTime() - speechStart < cueMillis;
 }
 
+uint32 Script::orpheoStageDoorCue(uint32 millis) const {
+	const uint32 macOffset = _platform == Common::kPlatformMacintosh ? 0x0e32 : 0;
+	// Both discs use speech 509. Let Terry's fade settle as she starts
+	// speaking, and start the magician's close-up as he answers.
+	switch (_instruction - macOffset) {
+	case 0x0114ae:
+		return 16650;
+	case 0x011602:
+		return 21250;
+	default:
+		return millis;
+	}
+}
+
 bool Script::handleOrpheoOpcode() {
 	uint32 value;
 	switch (_opcode) {
