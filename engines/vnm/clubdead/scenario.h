@@ -93,6 +93,7 @@ private:
 	};
 
 	uint32 _start;
+	uint _rejections;
 	Rule _rules[182];
 	TimedEvent _events[34];
 	Common::Array<Appointment> _schedule;

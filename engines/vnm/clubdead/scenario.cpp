@@ -182,6 +182,7 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 
 	_start = minutes;
 	messages.clear();
+	_rejections = 0;
 	hintsEnabled = false;
 	enter(location);
 	return true;
@@ -382,6 +383,11 @@ void Scenario::schedule(uint16 id) {
 	_schedule.insert_at(pos, entry);
 }
 
+static bool isFaxReply(uint16 id) {
+	return (id >= 3 && id <= 7) || id == 11 || id == 15 || id == 18 ||
+			id == 20 || (id >= 22 && id <= 28);
+}
+
 void Scenario::advanceTo(uint32 date) {
 	minutes = date;
 	while (!_schedule.empty() && _schedule.front().date <= minutes) {
@@ -390,8 +396,15 @@ void Scenario::advanceTo(uint32 date) {
 		if (!matchScenes(event.required, true) || !matchScenes(event.excluded, false))
 			continue;
 
+		// Tele-FX sends three different rejections for unsuitable items.
+		// After the third it stops answering even valid requests.
+		uint16 message = event.message;
+		if (isFaxReply(message) && _rejections >= 3)
+			continue;
+		if (message == 3)
+			message += _rejections++;
 		if (messages.size() < 40)
-			messages.push_back(event.message);
+			messages.push_back(message);
 		updateLocations(event.removed, event.added);
 	}
 }
