@@ -158,10 +158,9 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 			lamp[0].size() != 3 || lamp[1].size() != 3)
 		return false;
 	BagSlot *selected = nullptr;
-	BagSlot *drag = nullptr;
+	BagSlot *target = nullptr;
 	bool holding = false;
 	int pressed = -1;
-	Common::Point pos;
 	bool redraw = true;
 	uint index = 0;
 	uint32 nextFlash = getTotalPlayTime() + lamp[0][0].ticks * 1000 / 60;
@@ -184,7 +183,7 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 			// Only occupied boxes have active arrows. Their idle button
 			// descriptors start disabled, so use the flashing pictures.
 			int arrow = -1;
-			if (!drag && (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_LBUTTONUP)) {
+			if (!holding && (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_LBUTTONUP)) {
 				for (uint i = 0; i < 2; ++i) {
 					if (!(i ? _scenario.outItem : _scenario.inItem))
 						continue;
@@ -215,27 +214,27 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 			} else if (holding && event.type == Common::EVENT_MOUSEMOVE) {
 				// A click selects the item. Dragging starts only after the
 				// pointer leaves that cell, even for an item still in In.
-				if (!drag && selected->area.contains(event.mouse))
+				if (!target && selected->area.contains(event.mouse))
 					continue;
-				drag = selected;
-				pos = event.mouse;
-				redraw = true;
+				BagSlot *nextTarget = dropTarget(slots, ARRAYSIZE(slots), event.mouse, selected->item, &_scenario.inItem);
+				if (target != nextTarget) {
+					target = nextTarget;
+					redraw = true;
+				}
 			} else if (holding && event.type == Common::EVENT_LBUTTONUP) {
 				holding = false;
-				if (!drag && selected->area.contains(event.mouse))
+				// Drop in the last box previewed by mouse motion.
+				if (!target)
 					continue;
-				drag = selected;
-				selected = nullptr;
-				BagSlot *target = dropTarget(slots, ARRAYSIZE(slots), event.mouse, drag->item, &_scenario.inItem);
 				_mixer->stopHandle(voice);
 				if (!playSound(sounds[2], nullptr))
 					return false;
-				if (target && target != drag) {
-					SWAP(*target->item, *drag->item);
+				if (target != selected) {
+					SWAP(*target->item, *selected->item);
 					if (_scenario.readyItem && !playSound(sounds[1], nullptr))
 						return false;
 				}
-				drag = nullptr;
+				target = selected = nullptr;
 				redraw = true;
 			} else if (!holding) {
 				if (event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat) {
@@ -285,13 +284,13 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 		if (redraw) {
 			Graphics::Surface &dst = _screen.canvas();
 			dst.copyRectToSurface(background.rawSurface(), 0, 0, Common::Rect(dst.w, dst.h));
-			const bool ready = _scenario.readyItem && (!drag || drag->item != &_scenario.readyItem);
+			const bool ready = _scenario.readyItem != 0;
 			const Frame &jaw = ready ? clamp.back() : clamp.front();
 			if (!jaw.draw(dst, jaws[ready]))
 				return false;
 			for (uint i = 0; i < ARRAYSIZE(slots); ++i) {
 				const uint16 item = *slots[i].item;
-				if (item && &slots[i] != drag)
+				if (item)
 					drawItem(dst, pictures[item], slots[i].area.left, slots[i].area.top);
 			}
 			if (selected)
@@ -307,8 +306,8 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 			// The spinner overlaps the top of the In arrows.
 			if (!_screen.button(_clock[3], kNone))
 				return false;
-			if (drag)
-				drawItem(dst, pictures[*drag->item], pos.x - 32, pos.y - 32);
+			if (target)
+				drawItem(dst, pictures[*selected->item], target->area.left, target->area.top);
 			redraw = false;
 		}
 		_screen.present();
