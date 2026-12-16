@@ -45,6 +45,7 @@ static const ADGameDescription gameDescriptions[] = {
 		ADGF_UNSTABLE,
 		GUIO3(GUIO_NOMIDI, GUIO_NOLAUNCHLOAD, GUIO_RENDERVGA)
 	},
+	// Both 2.0 catalogues can be present on the same disc.
 	{
 		"dracula",
 		"2.0",
@@ -54,6 +55,16 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::kPlatformDOS,
 		ADGF_UNSTABLE,
 		GUIO3(GUIO_NOMIDI, GUIO_NOLAUNCHLOAD, GUIO_RENDERVGA)
+	},
+	{
+		"dracula",
+		"2.0",
+		AD_ENTRY2s("RESOURCE.MAC", "3763ee31bc70752a9a85c6cb5c7698d1", 24084,
+			"SCENES.MAC", "dc80ab12bba14d81a4c3cce4890a7c67", 4313),
+		Common::EN_ANY,
+		Common::kPlatformMacintosh,
+		ADGF_UNSTABLE,
+		GUIO2(GUIO_NOMIDI, GUIO_NOLAUNCHLOAD)
 	},
 	{
 		"indian",
