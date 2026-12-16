@@ -321,10 +321,15 @@ bool Scene::drawGraphic(uint16 resource, int16 x, int16 y, uint32 effect) {
 	// and have no window record to close when the script changes views.
 	compose();
 	const bool grayDestination = !_windowsPalette && effect == 0x03000064;
+	const bool blackDestination = !_windowsPalette && effect == 0x01000064;
 	const Common::Rect rect = screenRect(x, y, graphic->width, graphic->height);
 	if (!rect.isEmpty()) {
 		stagePalette(*graphic);
-		if (grayDestination) {
+		if (blackDestination) {
+			// After Alex's capture, dissolve the illustrated area to index
+			// 255. The low effect word 100 leaves the source picture out.
+			_surface.fillRect(rect, 255);
+		} else if (grayDestination) {
 			// Orpheo grays the preceding illustration when the next panel
 			// appears. The resource gives the area, even for offscreen draws.
 			byte map[256];
@@ -343,7 +348,7 @@ bool Scene::drawGraphic(uint16 resource, int16 x, int16 y, uint32 effect) {
 		includeRect(_damage, rect);
 	}
 	releaseGraphic(graphic);
-	return present(grayDestination ? 1 : effect);
+	return present((grayDestination || blackDestination) ? 1 : effect);
 }
 
 void Scene::drawOrpheoFrame(const Graphic &frame, int16 x, int16 y, bool enlarged) {
