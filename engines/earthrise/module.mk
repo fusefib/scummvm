@@ -30,6 +30,7 @@ MODULE_OBJS := \
 	rooms/disintegrator.o \
 	rooms/engine_pit.o \
 	rooms/hub.o \
+	rooms/quarters.o \
 	rooms/shore.o \
 	rooms/surface.o \
 	rooms/tunnel.o \
@@ -48,7 +49,11 @@ MODULE_OBJS := \
 	rooms/vol2b_station_gate.o \
 	rooms/vol3d_observatory.o \
 	rooms/vol3d_security_office.o \
-	rooms/vol3d_security_terminal.o
+	rooms/vol3d_security_terminal.o \
+	rooms/vol5a_bedrooms.o \
+	rooms/vol5a_residence_passages.o \
+	rooms/vol5b_kitchen.o \
+	rooms/vol5b_magnet.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_EARTHRISE), DYNAMIC_PLUGIN)

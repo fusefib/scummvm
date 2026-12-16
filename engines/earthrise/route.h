@@ -34,6 +34,7 @@ namespace Earthrise {
 enum DoorApproachCode {
 	kFirstDoorCode = 1,
 	kSecondDoorCode = 2,
+	kRoom99DoorApproachCode = 6,
 	kDoorApproachCode = 7
 };
 
@@ -151,7 +152,16 @@ private:
 	bool fallbackReply(const ParsedCommand &parsed);
 	bool selectVolume();
 	void advanceComputerSound(bool powered);
+	bool prepareMagnetRoom(uint16 from);
+	bool drawMagnetRoomEntry(byte code);
+	bool moveMagnetRoom();
+	bool magnetRoomCommand(const ParsedCommand &parsed);
+	bool magnetCommand(const ParsedCommand &parsed, bool &handled);
 	bool operateTopDoor(int xPacked, int y, bool opening, bool timed);
+	bool prepareKitchen(uint16 from);
+	bool moveKitchen();
+	bool kitchenCommand(const ParsedCommand &parsed);
+	bool kitchenItemCommand(const ParsedCommand &parsed, bool take);
 	bool waitOverRoomWork(int row, bool accent, SoundCueCode cue = kSoundCueNone);
 	enum LaserTarget { kGlass, kDoorLock, kForcefieldPanel };
 	bool fireSecurityLaser(LaserTarget target);
@@ -187,6 +197,32 @@ private:
 	bool drawSurfaceEntry();
 	bool finishSurfaceEntry(uint16 from, bool restore);
 	bool moveSurface();
+	bool prepareResidencePassage(uint16 from);
+	bool moveResidencePassage();
+	bool prepareQuarters(uint16 from);
+	bool quartersAttributes(bool left, bool opening, bool resetWork);
+	bool drawQuartersEntry();
+	bool enterApartmentHall(uint16 from);
+	bool moveQuarters();
+	bool operateQuartersDoor(bool left);
+	bool pressQuartersButton();
+	struct Bedroom {
+		byte room, hall;
+		byte exitY;
+		byte entryX, entryY;
+		byte lastDepth10, lastDepth8;
+		byte mirrorX, mirrorY;
+		bool sideMirror() const { return room == 93 || room == 98; }
+		bool exitsAtTop() const { return room == 93 || room == 98; }
+	};
+	static const Bedroom *findBedroom(uint16 room);
+	bool prepareBedroom(uint16 from);
+	bool drawBedroomEntry();
+	bool drawBedroomMirror();
+	bool bedroomCommand(ParsedCommand &parsed);
+	bool dresserCommand(const ParsedCommand &parsed);
+	// Present the patched scene and run MOVE before returning to the item command.
+	bool applyBedroomItemPatch(const char *name, int xPacked, int y, uint widthPixels, uint height);
 	enum { kMachineryGooBank = 24 };
 	bool dissolveInGoo();
 	bool seaMonster();
@@ -246,6 +282,7 @@ private:
 	const IconData *held(const Common::String &name) const;
 	bool draw(Common::Array<byte> &plane, const IconData &icon, int xPacked, int y, byte depth = 0);
 	bool drawHeld(Common::Array<byte> &plane, const Common::String &name, int xPacked, int y);
+	bool showRoomPatch(const IconData &patch, int xPacked, int y, int widthPacked, int height);
 	void resetWorkFromRoom();
 	static void copyPlane(const Common::Array<byte> &src, Common::Array<byte> &dst);
 	// Arguments use native packed X/width; the returned rectangle uses pixels.
@@ -263,6 +300,8 @@ private:
 	bool updateLadder();
 	bool startDoor(byte code);
 	bool beginDoor(const Door &door, bool opening);
+	bool updateProximityDoor(byte code, const Door &door);
+	bool updateDoorPair(byte code, uint bank, uint count, int x1, int y1, int x2, int y2);
 	bool playDoorToCompletion(uint bank, uint count, int x, int y, bool opening, SoundCueCode sound,
 			int width = -1, int height = -1, uint holdMs = 0);
 	bool loadRoomAttributes(const char *name, bool resetWork = false);
@@ -297,6 +336,7 @@ private:
 	const Tunnel *_tunnel;
 	uint16 _tunnelRight;
 	const SurfaceRoom *_surface;
+	const Bedroom *_bedroom;
 	TunnelDoorPhase _tunnelPhase;
 	byte _tunnelCode;
 	int _doorFrame, _doorStep;
