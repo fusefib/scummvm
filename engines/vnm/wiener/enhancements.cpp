@@ -354,38 +354,38 @@ bool Wiener::Text::handleNameControlPointer(const Common::Event &event, bool &co
 // The Windows quiz expects buzzer letters and answer digits. Match clicks to
 // those keys only while the corresponding game window is accepting input.
 byte Script::quizKeyAt(QuizInput input, Common::Point point) const {
-	static const char buzzers[] = "qbp";
+	static const char kBuzzerKeys[] = "qbp";
 	int32 left, top, right, bottom;
 	if (input == kBonusBuzzerInput) {
 		for (uint i = 0; i < 3; ++i) {
 			if (_scene.windowBounds(bonusNameId(i), left, top, right, bottom) &&
 					Common::Rect(left, top, right, bottom).contains(point))
-				return buzzers[i];
+				return kBuzzerKeys[i];
 		}
 		return 0;
 	}
 	if (input == kBuzzerInput) {
-		static const uint16 eliminated[] = {0xfe, 0xfc, 0xfd};
+		static const uint16 kQuizEliminationFlags[] = {0xfe, 0xfc, 0xfd};
 		// The GNC opens one score graphic for the whole group. These are
 		// the visible 137 x 40 plaques in resources 136, 137 and 138.
 		static const uint32 kScoreWindowIds[] = {0x3522e, 0x3525a, 0x35286};
 		static const int kScorePlaqueLeft[][3] = {{253}, {120, 384}, {55, 253, 447}};
 		uint32 players;
-		if (!_program.getVariable(0xe9, players) || !players || players > ARRAYSIZE(eliminated))
+		if (!_program.getVariable(0xe9, players) || !players || players > ARRAYSIZE(kQuizEliminationFlags))
 			return 0;
 		for (uint i = 0; i < players; ++i) {
-			if (!eligiblePlayer(i, eliminated[i]))
+			if (!eligiblePlayer(i, kQuizEliminationFlags[i]))
 				continue;
 			const int x = kScorePlaqueLeft[players - 1][i];
 			if (Common::Rect(x, 38, x + 137, 78).contains(point) && _scene.hasWindow(kScoreWindowIds[players - 1]))
-				return buzzers[i];
+				return kBuzzerKeys[i];
 			if (_scene.windowBounds(Wiener::Text::fieldWindowId(i), left, top, right, bottom) &&
 					point.x >= left - 3 && point.x < right + 3 && point.y >= top && point.y < bottom)
-				return buzzers[i];
+				return kBuzzerKeys[i];
 		}
 		// All four ordinary choices are visible before the buzz. A solo
 		// player may also click one directly while still eligible to buzz.
-		if (players != 1 || !eligiblePlayer(0, eliminated[0]))
+		if (players != 1 || !eligiblePlayer(0, kQuizEliminationFlags[0]))
 			return 0;
 	} else if (input != kAnswerInput && input != kBonusAnswerInput) {
 		return 0;
