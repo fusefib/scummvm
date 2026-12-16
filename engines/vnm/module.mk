@@ -1,6 +1,7 @@
 MODULE := engines/vnm
 
 MODULE_OBJS := \
+	indian/saves.o \
 	metaengine.o \
 	program.o \
 	resource.o \

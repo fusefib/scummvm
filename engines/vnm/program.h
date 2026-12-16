@@ -37,6 +37,7 @@ struct Item {
 // Resource zero describes the code segments and initial variables of a V3 program.
 class Program {
 public:
+	Program() : _saveSignature(0) {}
 	bool load(ResourceFile &archive);
 	bool readByte(uint32 &pc, byte &value) const;
 	bool readString(uint32 pc, Common::String &value) const;
@@ -47,6 +48,7 @@ public:
 	bool getVariable(uint32 index, uint32 &value) const;
 	bool setVariable(uint32 index, uint32 value);
 	uint variableCount() const { return _variables.size(); }
+	uint32 saveSignature() const { return _saveSignature; }
 	const Common::String &getError() const { return _error; }
 
 private:
@@ -56,6 +58,7 @@ private:
 	};
 	Common::Array<Segment> _segments;
 	Common::Array<uint32> _variables;
+	uint32 _saveSignature;
 	Common::String _error;
 
 	const byte *locate(uint32 pc, uint32 length) const;

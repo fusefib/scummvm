@@ -100,6 +100,7 @@ private:
 		kOpSetVolume2 = 0xa4,
 		kOpSetVolume0 = 0xa5,
 		kOpTransitionMode = 0xa6,
+		kOpQuerySaveSlot = 0xac,
 		kOpEmptyArray = 0xb2,
 		kOpRemoveKey = 0xb4,
 		kOpRemoveAllKeys = 0xb5,
@@ -153,6 +154,7 @@ private:
 	AnimationPlayer &_animations;
 	Text &_text;
 	uint32 _lastResult;
+	Common::String _saveSlotName;
 	uint32 _pc;
 	uint32 _instruction;
 	uint16 _opcode;

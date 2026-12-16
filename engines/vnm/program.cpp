@@ -28,6 +28,7 @@ namespace VNM {
 
 bool Program::fail(const char *message) {
 	_error = message;
+	_saveSignature = 0;
 	_segments.clear();
 	_variables.clear();
 	return false;
@@ -54,7 +55,7 @@ bool Program::load(ResourceFile &archive) {
 	}
 
 	_segments.resize(segmentCount);
-	header->seek(30);
+	_saveSignature = header->readUint32BE();
 	for (uint i = 0; i < segmentCount; ++i) {
 		const uint16 id = header->readUint16BE();
 		Segment &segment = _segments[i];

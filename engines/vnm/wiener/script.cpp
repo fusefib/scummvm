@@ -20,6 +20,7 @@
  */
 
 #include "vnm/wiener/script.h"
+#include "vnm/indian/saves.h"
 #include "vnm/wiener/animation.h"
 #include "vnm/wiener/clock.h"
 #include "vnm/resource.h"
@@ -1230,6 +1231,7 @@ bool Script::isIndianStartupOpcode() const {
 	case kOpPreloadResource:
 	case kOpStopSound2:
 	case kOpStopSound0:
+	case kOpQuerySaveSlot:
 		return true;
 	default:
 		return false;
@@ -1562,6 +1564,15 @@ Script::State Script::step() {
 	case kOpPreloadResource:
 		if (readValue(target))
 			preloadResource(target);
+		break;
+	case kOpQuerySaveSlot:
+		if (readValue(target)) {
+			const uint32 started = _clock.ticks();
+			// Wiener has the same opcode, but its Windows file query always returns zero.
+			_lastResult = _game == kGameIndian &&
+					Indian::readSaveSlot(uint16(target), _program.saveSignature(), _saveSlotName);
+			_clock.exclude(started);
+		}
 		break;
 	case kOpCheckAnimation:
 		if (readValue(target))
