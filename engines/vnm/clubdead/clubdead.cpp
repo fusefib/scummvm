@@ -27,6 +27,7 @@
 #include "common/archive.h"
 #include "common/events.h"
 #include "common/file.h"
+#include "common/random.h"
 #include "common/system.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
@@ -289,8 +290,12 @@ Common::Error ClubDeadEngine::run() {
 		initGraphics(640, 480);
 	CursorMan.setDefaultArrowCursor();
 	CursorMan.showMouse(true);
-	if (!readRoom())
+	uint16 ambient[6];
+	if (!readRoom() || !readWords(_catalog, _room[5], ambient, ARRAYSIZE(ambient)) ||
+			ambient[0] != ARRAYSIZE(ambient) - 1)
 		return Common::kReadingFailed;
+
+	Common::RandomSource rng("clubdead");
 	while (!shouldQuit()) {
 		if (!drawRoom())
 			return Common::kReadingFailed;
@@ -300,19 +305,23 @@ Common::Error ClubDeadEngine::run() {
 			_scenario.clip = -1;
 			if (!playFilm(_screen, scene, false, action))
 				return Common::Error(Common::kReadingFailed, scene.toString());
-			if (action < kRoute)
-				continue;
-		}
-
-		while (!shouldQuit() && !action) {
-			Common::Event event;
-			while (_eventMan->pollEvent(event)) {
-				action = _screen.input(event);
-				if (action != kNone)
-					break;
+		} else {
+			// A conversation owns the sound until its player is closed.
+			Audio::SoundHandle ambience;
+			while (!shouldQuit() && !action) {
+				if (!_mixer->isSoundHandleActive(ambience) &&
+						!playSound(ambient[rng.getRandomNumberRng(1, ambient[0])], &ambience))
+					return Common::kReadingFailed;
+				Common::Event event;
+				while (_eventMan->pollEvent(event)) {
+					action = _screen.input(event);
+					if (action != kNone)
+						break;
+				}
+				_screen.present();
+				_system->delayMillis(10);
 			}
-			_screen.present();
-			_system->delayMillis(10);
+			_mixer->stopHandle(ambience);
 		}
 		if (action >= kRoute) {
 			if (!playSound(_room[6], nullptr))
