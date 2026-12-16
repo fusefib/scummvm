@@ -642,16 +642,21 @@ bool Script::enterView(uint32 address, uint32 parameter, const View &view) {
 	debug("VNM room 0x%06X (GNC entry 0x%06X)", address, view.entry);
 	_viewPC = address;
 	_view = view;
+	if (_game == kGameIndian) {
+		// Windows samples the pointer but discards queued clicks on room entry.
+		// While input is suspended, handleEvent() already tracks the pointer.
+		if (!_mouseSuspendDepth && !_mouseEvents.empty())
+			_mouse = _mouseEvents.back().mouse;
+		_mouseEvents.clear();
+		_outsideCursor = 0;
+		_scene.setDissolveTicks(0);
+	}
 	if (_mouseSuspendDepth) {
 		_mouseSuspendDepth = 0;
 		_leftDown = false;
 	}
 	_cachedParameter = parameter;
 	_firstBackground = true;
-	if (_game == kGameIndian) {
-		_outsideCursor = 0;
-		_scene.setDissolveTicks(0);
-	}
 	_lockCapture = _refreshHotspots = true;
 	if (!view.entry) {
 		_state = kFinished;
