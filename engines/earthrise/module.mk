@@ -4,6 +4,7 @@ MODULE_OBJS := \
 	audio.o \
 	audio_queue.o \
 	audio_stream.o \
+	copy_protection.o \
 	figures.o \
 	game_data.o \
 	game_state.o \
@@ -15,6 +16,7 @@ MODULE_OBJS := \
 	resident_ui.o \
 	resources.o \
 	savegame.o \
+	sol_intro.o \
 	user_keys.o \
 	winter_score.o
 
