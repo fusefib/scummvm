@@ -64,6 +64,7 @@ private:
 	struct Button {
 		uint action;
 		byte key;
+		bool enabled;
 		Image up, down;
 	};
 

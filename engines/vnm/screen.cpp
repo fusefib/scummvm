@@ -155,8 +155,9 @@ bool Screen::button(uint16 id, uint action, uint variant, bool disabled) {
 	if (!action)
 		return true;
 	button.action = action;
-	if (!disabled && !words[3]) {
-		if (!load(button.down, v[1], v[5], v[6]))
+	button.enabled = !disabled && !words[3];
+	if (button.enabled) {
+		if (v[1] && !load(button.down, v[1], v[5], v[6]))
 			return false;
 		button.key = words[10] >> 8;
 	}
@@ -175,14 +176,15 @@ uint Screen::input(const Common::Event &event) {
 	if (_capture < 0) {
 		for (uint i = 0; i < _buttons.size(); ++i) {
 			const Button &button = _buttons[i];
-			if (button.down.bitmap.pixels.empty())
+			if (!button.enabled)
 				continue;
 			if (event.type == Common::EVENT_KEYDOWN && button.key && button.key == event.kbd.ascii && !event.kbdRepeat)
 				return button.action;
 			if (event.type == Common::EVENT_LBUTTONDOWN && button.up.hit(event.mouse)) {
 				_capture = i;
 				_pressed = true;
-				draw(button.down, true);
+				if (!button.down.bitmap.pixels.empty())
+					draw(button.down, true);
 				break;
 			}
 		}
@@ -192,7 +194,8 @@ uint Screen::input(const Common::Event &event) {
 		const bool release = event.type == Common::EVENT_LBUTTONUP;
 		if (_pressed != (hit && !release)) {
 			_pressed = hit && !release;
-			draw(_pressed ? button.down : button.up, true);
+			if (!button.down.bitmap.pixels.empty())
+				draw(_pressed ? button.down : button.up, true);
 		}
 		if (release) {
 			_capture = -1;
