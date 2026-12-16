@@ -85,6 +85,7 @@ private:
 	bool drawPanel(Common::Rect &panel, uint frame, int xPacked, int y, int widthPacked, int height);
 	bool updateScenery(Common::Rect &panel);
 	bool updateLadder();
+	bool changeRoom();
 	EarthriseEngine &_host;
 	ResourceManager &_resources;
 	PlayerFigureSet &_figures;

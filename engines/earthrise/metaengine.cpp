@@ -37,7 +37,7 @@ public:
 	}
 
 	bool hasFeature(MetaEngineFeature feature) const override {
-		return false;
+		return checkExtendedSaves(feature) || feature == kSupportsLoadingDuringStartup;
 	}
 
 	Common::Error createInstance(OSystem *system, Engine **engine,

@@ -149,6 +149,20 @@ bool EarthriseEngine::acknowledgeRoomDialog() {
 	}
 }
 
+bool EarthriseEngine::showRoomWarning(GameTextId first, uint count) {
+	if (!readRoomPassage(first, count)) {
+		_lines.clear();
+		return false;
+	}
+	const Common::Rect window = present(0, true);
+	_route.restoreLiveFromWork(window);
+	// These accented SAYIT warnings require a fresh key.
+	if (!collectRoomKeys())
+		return false;
+	_movementKeys.clear();
+	return acknowledgeRoomDialog();
+}
+
 bool EarthriseEngine::readRoomPassage(GameTextId first, uint count) {
 	_lines.resize(0);
 	return appendRoomPassage(first, count);

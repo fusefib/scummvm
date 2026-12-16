@@ -315,9 +315,22 @@ bool Route::updateLadder() {
 	return moveActor();
 }
 
+bool Route::changeRoom() {
+	if (_state.gameOver)
+		return true;
+	// Native LOAD resumes the caller, but the destination has no predecessor.
+	const uint16 from = _state.restored ? 0 : _state.roomNumber;
+	_state.restored = false;
+	_state.specialCode = kSpecialNone;
+	_host.clearTunes(_host.gameTime());
+	return enter(_state.character.room, from, false);
+}
+
 bool Route::move() {
 	if (!_ready)
 		return false;
+	if (_state.restored)
+		return changeRoom();
 	return moveActor() && updateLadder();
 }
 

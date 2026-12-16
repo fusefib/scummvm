@@ -38,7 +38,7 @@ EarthriseEngine::EarthriseEngine(OSystem *system, const ADGameDescription *)
 			ConfMan.getBool("earthrise_persist_user_keys", _targetName)),
 	  _soundMode(kSoundPCSpeaker), _stream(nullptr), _pauseStart(0), _totalPaused(0),
 	  _deadline(0), _lastAudio(0), _screenDeadline(0), _screenRemainder(0), _clockRoom(0), _clockSpeed(0), _catchup(0),
-	  _loaded(false),
+	  _ready(false), _loaded(false),
 	  _menuOpen(false), _clockValid(false), _roomReplaced(false), _inRoomAction(false) {
 }
 
@@ -49,7 +49,8 @@ EarthriseEngine::~EarthriseEngine() {
 }
 
 bool EarthriseEngine::hasFeature(EngineFeature feature) const {
-	return feature == kSupportsReturnToLauncher;
+	return feature == kSupportsReturnToLauncher || feature == kSupportsLoadingDuringRuntime ||
+			feature == kSupportsSavingDuringRuntime;
 }
 
 uint32 EarthriseEngine::sampleSeed() {
@@ -188,10 +189,11 @@ Common::Error EarthriseEngine::roomError() const {
 }
 
 Common::Error EarthriseEngine::run() {
+	const int slot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
 	Common::Array<byte> solCode;
 	if (!_cues.load(solCode))
 		return Common::kReadingFailed;
-	const bool ask = !ConfMan.hasKey("copy_protection") || ConfMan.getBool("copy_protection");
+	const bool ask = slot < 0 && (!ConfMan.hasKey("copy_protection") || ConfMan.getBool("copy_protection"));
 	const uint32 seed = ask ? sampleSeed() : 0;
 	const bool cga = Common::parseRenderMode(ConfMan.get("render_mode").c_str()) == Common::kRenderCGA;
 	_resources.setGraphicsProfile(cga ? kGraphicsCgaColor : kGraphicsEga);
@@ -218,7 +220,7 @@ Common::Error EarthriseEngine::run() {
 	_soundMode = music == MT_PCJR ? kSoundTandy : kSoundPCSpeaker;
 	Audio::Mixer *mixer = music == MT_NULL ? nullptr : _mixer;
 	Common::Array<byte> frame;
-	{
+	if (slot < 0) {
 		const OpeningResult result = runSolIntro(*_system, _resources, mixer, _handle,
 				_cues, _soundMode, sampleSeed(), frame);
 		if (result == kOpeningQuit)
@@ -240,13 +242,17 @@ Common::Error EarthriseEngine::run() {
 	frame.clear();
 	if (!_figures.load(_resources) || !_vocabulary.load(_resources))
 		return Common::kReadingFailed;
-	resetGameState(_state, true);
+	resetGameState(_state, slot < 0);
 	_state.randomSeed = sampleSeed();
 	Common::Array<byte> recall;
 	if (!text(kTextInitialRecallCommand, recall))
 		return Common::kReadingFailed;
 	_editor.initializeRecall(Common::move(recall));
-	{
+	_ready = true;
+	if (slot >= 0) {
+		if (loadGameState(slot).getCode() != Common::kNoError)
+			return Common::kReadingFailed;
+	} else {
 		_loaded = _route.enter(5, 0, false);
 		if (!_loaded)
 			return Common::kReadingFailed;
@@ -303,6 +309,7 @@ Common::Error EarthriseEngine::run() {
 			redraw = true;
 			continue;
 		}
+		// Global loading can replace the scene from inside an empty poll.
 		if (!_clockValid)
 			continue;
 		const uint32 beforeWait = gameTime();

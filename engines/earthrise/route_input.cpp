@@ -72,6 +72,16 @@ bool EarthriseEngine::executeCommand(const Common::String &command) {
 			return false;
 	}
 
+	if (parsed.matchesExactly("SAVE") || parsed.matchesExactly("SAVE GAME")) {
+		chooseNativeSave(true);
+		return true;
+	}
+	if (parsed.matchesExactly("RESTORE") || parsed.matchesExactly("RESTORE GAME")) {
+		chooseNativeSave(false);
+		return true;
+	}
+	if (parsed.matchesExactly("CLEAR SAVES"))
+		return clearSaves();
 	if (parsed.matchesExactly("SPEED"))
 		return openSpeedMenu();
 	static const char *const kSpeedCommands[] = {"FAST", "NORMAL", "SLOW"};
@@ -156,6 +166,10 @@ bool EarthriseEngine::handleKey(const Common::Event &event) {
 			return true;
 		case kInputActionRecallCommand:
 			_editor.recall();
+			return true;
+		case kInputActionSaveGame:
+		case kInputActionRestoreGame:
+			chooseNativeSave(action == kInputActionSaveGame);
 			return true;
 		case kInputActionSubmitCommand:
 			ascii = 13;

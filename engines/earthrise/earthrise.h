@@ -48,6 +48,10 @@ public:
 	~EarthriseEngine() override;
 	Common::Error run() override;
 	bool hasFeature(EngineFeature feature) const override;
+	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
+	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave = false) override;
+	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
 
 private:
 	friend class Route;
@@ -64,6 +68,7 @@ private:
 	bool waitForScoreVoice();
 	bool waitRoomDialog(int topRow = 0, bool accent = false);
 	bool acknowledgeRoomDialog();
+	bool showRoomWarning(GameTextId first, uint count);
 	bool waitDialogFrame(uint32 deadline, bool &acknowledged);
 	// Acknowledge text over the retained live scene.
 	bool sayRoomText(GameTextId first, uint count = 1, int topRow = 0, bool accent = false);
@@ -76,6 +81,8 @@ private:
 	uint32 sampleSeed();
 	bool handleKey(const Common::Event &event);
 	bool executeCommand(const Common::String &command);
+	bool chooseNativeSave(bool save);
+	bool clearSaves();
 	bool text(GameTextId id, Common::Array<byte> &out) const;
 	bool text(GameTextId id, Common::String &out) const;
 	bool openSpeedMenu();
@@ -120,6 +127,7 @@ private:
 	uint16 _clockRoom;
 	uint16 _clockSpeed;
 	uint _catchup;
+	bool _ready;
 	bool _loaded;
 	bool _menuOpen;
 	bool _clockValid;

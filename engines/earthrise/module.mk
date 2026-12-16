@@ -21,6 +21,7 @@ MODULE_OBJS := \
 	route.o \
 	route_input.o \
 	savegame.o \
+	saveload.o \
 	sol_intro.o \
 	user_keys.o \
 	winter_score.o \
