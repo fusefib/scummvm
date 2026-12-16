@@ -168,22 +168,23 @@ bool Scene::readRaster(Common::SeekableReadStream &stream, Graphic &graphic, boo
 	if (!packet && uint32(stride) * graphic.height > stream.size() - stream.pos())
 		return fail("Truncated raw raster");
 	graphic.pixels.resize(size);
-	graphic.coverage.resize(size);
 	if (packet) {
+		graphic.coverage.resize(size);
 		memset(graphic.pixels.data(), 0, size);
 		memset(graphic.coverage.data(), 0, size);
+	} else {
+		graphic.coverage.clear();
 	}
 	for (uint y = 0; y < graphic.height; ++y) {
 		byte *pixels = graphic.pixels.data() + y * graphic.width;
-		byte *coverage = graphic.coverage.data() + y * graphic.width;
 		if (!packet) {
 			if (stream.read(pixels, graphic.width) != graphic.width)
 				return fail("Truncated raw raster");
-			memset(coverage, 1, graphic.width);
 			if (!stream.skip(stride - graphic.width))
 				return fail("Truncated raster padding");
 			continue;
 		}
+		byte *coverage = graphic.coverage.data() + y * graphic.width;
 		uint x = 0;
 		while (x < graphic.width) {
 			if (stream.pos() >= stream.size())
@@ -383,7 +384,7 @@ void Scene::blitGraphic(const Graphic &graphic, int16 x, int16 y, const Common::
 		byte *dst = (byte *)_surface.getBasePtr(rect.left, row);
 		uint at = (row - y) * graphic.width + rect.left - x;
 		for (int col = rect.left; col < rect.right; ++col, ++dst, ++at) {
-			if (graphic.coverage[at] && (opaque || graphic.packet || graphic.pixels[at] != transparent))
+			if (graphic.covers(at) && (opaque || graphic.packet || graphic.pixels[at] != transparent))
 				*dst = graphic.pixels[at];
 		}
 	}
@@ -452,7 +453,7 @@ void Scene::drawOrpheoFrame(const Graphic &frame, int16 x, int16 y, bool enlarge
 		const uint start = (row - y) / scale * frame.width;
 		for (int col = rect.left; col < rect.right; ++col, ++dst, ++previous) {
 			const uint index = start + (col - x) / scale;
-			*dst = frame.coverage[index] ? frame.pixels[index] : *previous;
+			*dst = frame.covers(index) ? frame.pixels[index] : *previous;
 		}
 	}
 	includeRect(_damage, rect);
@@ -516,8 +517,8 @@ bool Scene::windowRowCoverage(uint64 id, int y, int32 &left, int32 &right, bool 
 			return false;
 		left = part.x;
 		right = part.x + graphic.width;
-		const byte *scanline = &graphic.coverage[(y - part.y) * graphic.width];
-		hasInk = memchr(scanline, 1, graphic.width) != nullptr;
+		const uint row = (y - part.y) * graphic.width;
+		hasInk = graphic.coverage.empty() || memchr(&graphic.coverage[row], 1, graphic.width) != nullptr;
 		return true;
 	}
 	return false;
