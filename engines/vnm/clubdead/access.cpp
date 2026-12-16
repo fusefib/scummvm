@@ -20,6 +20,7 @@
  */
 
 #include "vnm/clubdead/clubdead.h"
+#include "vnm/clubdead/font.h"
 #include "common/events.h"
 #include "common/stream.h"
 #include "common/system.h"
@@ -38,7 +39,8 @@ bool ClubDeadEngine::access(uint &action) {
 	for (uint i = 0; i < ARRAYSIZE(field); ++i)
 		field[i] = input->readUint16BE();
 	const Common::String allowed = input->readString();
-	if (field[3] != 8 || input->err() || input->eos())
+	PanelFont font;
+	if (field[3] != 8 || input->err() || input->eos() || !font.open(_catalog, _mac, 7, 24332))
 		return false;
 
 	// Selecting a tool dismisses the terminal without entering the room.
@@ -69,7 +71,8 @@ bool ClubDeadEngine::access(uint &action) {
 			}
 		} else if (redraw) {
 			if (!_screen.still(panel[3], true) || !_screen.still(panel[prompt], true) ||
-					!_screen.button(panel[8], kPlay) || !drawFields(field, 1, line, stops))
+					!_screen.button(panel[8], kPlay) ||
+					!font.draw(_screen.canvas(), line.c_str(), line.size(), field[5], field[6], field[2], 0, stops))
 				return false;
 			const int x = stops[cursor];
 			_screen.canvas().fillRect(Common::Rect(x, field[6], x + 2, field[6] + 15), field[2]);

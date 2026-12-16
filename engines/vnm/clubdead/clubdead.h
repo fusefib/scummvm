@@ -103,7 +103,7 @@ private:
 	bool mail(Audio::SoundHandle &voice, uint &action);
 	bool journal(Audio::SoundHandle &voice, uint &action);
 	bool chipman(Audio::SoundHandle &voice, uint &action);
-	bool drawFields(const uint16 *fields, uint count, const Common::String &text, int *stops = nullptr);
+	bool drawFields(const uint16 *fields, uint count, const Common::String &text);
 	uint roomInput(const Common::Event &event);
 	void finishWait();
 	bool updateClock();

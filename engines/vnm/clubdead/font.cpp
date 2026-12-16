@@ -150,22 +150,19 @@ bool PanelFont::drawGuideLine(Graphics::Surface &dst, const Common::String &text
 
 // The clock centers one digit per field. The journal stamp uses the
 // same face, with advances and bearings for the whole line.
-bool ClubDeadEngine::drawFields(const uint16 *fields, uint count, const Common::String &text, int *stops) {
+bool ClubDeadEngine::drawFields(const uint16 *fields, uint count, const Common::String &text) {
 	PanelFont font;
-	if (!font.open(_catalog, _mac, stops ? 7 : 4, stops ? 24332 : 1769))
+	if (!font.open(_catalog, _mac, 4, 1769))
 		return false;
 
 	Graphics::Surface &dst = _screen.canvas();
 	const uint length = text.size() / count;
 	for (uint i = 0; i < count; ++i) {
-		// The editor already has its descriptor and needs the caret stops.
-		uint16 label[11];
-		if (!stops && !readWords(_catalog, fields[i], label, ARRAYSIZE(label)))
+		uint16 field[11];
+		if (!readWords(_catalog, fields[i], field, ARRAYSIZE(field)))
 			return false;
-		const uint16 *field = stops ? fields : label;
 		const char *line = text.c_str() + i * length;
-		if (!font.draw(dst, line, length, stops ? field[5] : field[7], stops ? field[6] : field[8],
-				field[2], stops ? 0 : field[9], stops))
+		if (!font.draw(dst, line, length, field[7], field[8], field[2], field[9]))
 			return false;
 	}
 	return true;
