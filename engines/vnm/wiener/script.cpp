@@ -194,7 +194,7 @@ void Script::executeWienerOpcode() {
 	case kOpCloseGString: {
 		uint32 effect = 0;
 		if (readValue(target) && readValue(effect) &&
-			!_scene.closeGraphic(target ? target : 1234567890U, effect))
+			!_scene.closeGraphic(Wiener::Text::fieldWindowId(target), effect))
 			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
 		break;
 	}

@@ -168,7 +168,7 @@ bool Wiener::Text::setBonusBuzzers(byte mask, uint32 players) {
 		return fail(font.getError().c_str());
 	for (uint i = 0; i < _fields.size(); ++i) {
 		const Field &field = _fields[i];
-		const uint32 player = field.id == 1234567890U ? 0 : field.id;
+		const uint32 player = field.id == fieldWindowId(0) ? 0 : field.id;
 		if (player >= 3 || !((mask ^ _bonusBuzzers) & (1 << player)))
 			continue;
 		const uint64 id = bonusNameId(player);
@@ -386,8 +386,7 @@ byte Script::quizKeyAt(QuizInput input, Common::Point point) const {
 			const int x = kScorePlaqueLeft[players - 1][i];
 			if (Common::Rect(x, 38, x + 137, 78).contains(point) && _scene.hasWindow(kScoreWindowIds[players - 1]))
 				return buzzers[i];
-			// The first stored player-name field uses the zero-ID alias.
-			if (_scene.windowBounds(i ? i : 1234567890U, left, top, right, bottom) &&
+			if (_scene.windowBounds(Wiener::Text::fieldWindowId(i), left, top, right, bottom) &&
 					point.x >= left - 3 && point.x < right + 3 && point.y >= top && point.y < bottom)
 				return buzzers[i];
 		}

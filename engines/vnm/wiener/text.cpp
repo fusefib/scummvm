@@ -298,8 +298,7 @@ bool Text::fail(const char *message, bool unsupported) {
 bool Text::begin(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint16 length, bool nameControls) {
 	_error.clear();
 	closeNameControls();
-	if (!id)
-		id = 1234567890U;
+	id = fieldWindowId(id);
 	uint index = 0;
 	while (index < _fields.size() && _fields[index].id != id)
 		++index;
@@ -336,8 +335,7 @@ bool Text::show(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint32 eff
 		return fail("Stored text effects are not implemented", true);
 	_scene.compose();
 	_error.clear();
-	if (!id)
-		id = 1234567890U;
+	id = fieldWindowId(id);
 	for (uint i = 0; i < _fields.size(); ++i) {
 		Field &field = _fields[i];
 		if (field.id != id)
@@ -356,8 +354,7 @@ bool Text::showNumber(uint32 id, uint16 font, int16 x, int16 y, byte layer, int3
 		return fail("Numeric text effects are not implemented", true);
 	_scene.compose();
 	_error.clear();
-	if (!id)
-		id = 1234567890U;
+	id = fieldWindowId(id);
 	uint index = 0;
 	while (index < _fields.size() && _fields[index].id != id)
 		++index;

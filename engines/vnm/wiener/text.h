@@ -79,6 +79,8 @@ private:
 class Text {
 public:
 	Text(ResourceFile &resources, Scene &scene, Clock &clock);
+	// Windows substitutes a fixed window ID when a stored text field is numbered zero.
+	static uint32 fieldWindowId(uint32 id) { return id ? id : 1234567890U; }
 	bool begin(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint16 length, bool nameControls = false);
 	bool show(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint32 effect = 0);
 	bool showNumber(uint32 id, uint16 font, int16 x, int16 y, byte layer, int32 value, uint32 effect = 0);

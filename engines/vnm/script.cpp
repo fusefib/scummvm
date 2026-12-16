@@ -32,6 +32,9 @@
 
 namespace VNM {
 
+// All four retail interpreters offset explicit graphic IDs in the 32-bit window list.
+static const uint32 kExplicitGraphicIdBase = 1000000000U;
+
 Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
 		Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent,
 		Common::Platform platform, Orpheo::SoundEvents *soundEvents)
@@ -1757,13 +1760,14 @@ Script::State Script::step() {
 			if (!readValue(values[i]))
 				return _state;
 		}
-		if (!_scene.openGraphic(values[0] + 1000000000U, uint16(values[1]), graphicX(int16(values[2])), int16(values[3]), uint16(values[4]), values[5]))
+		if (!_scene.openGraphic(values[0] + kExplicitGraphicIdBase, uint16(values[1]), graphicX(int16(values[2])),
+				int16(values[3]), uint16(values[4]), values[5]))
 			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
 		break;
 	}
 	case kOpCloseGraphic: {
 		uint32 effect = 0;
-		if (readValue(target) && readValue(effect) && !_scene.closeGraphic(target + 1000000000U, effect))
+		if (readValue(target) && readValue(effect) && !_scene.closeGraphic(target + kExplicitGraphicIdBase, effect))
 			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
 		break;
 	}
