@@ -174,7 +174,7 @@ private:
 	bool grayMap(byte *map, const byte *palette);
 	void reveal(const Common::Rect &bounds, const Graphics::Surface &source,
 		const byte *map, int step, int phase, byte fill = 0);
-	bool startDissolve(const Common::Rect &bounds, uint32 ticks, bool gray, byte fill, bool ordered);
+	bool startDissolve(const Common::Rect &bounds, uint32 ticks, bool gray, byte fill, bool ordered, bool quick);
 	void startDissolvePass(const byte *grayIndices, bool blend);
 	void crossfade(uint alpha);
 	void slideBlit(const Graphics::Surface &source, const Common::Rect &bounds,

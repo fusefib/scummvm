@@ -631,6 +631,10 @@ void Script::closeView() {
 	}
 	if (!clearView())
 		return;
+	// A view change out of a panel abandons its saved screen. In
+	// particular, the Quit panel must not set the pace for the credits.
+	if (_game == kGameOrpheo)
+		_scene.discardOrpheoScreen();
 	_viewPC = 0;
 	_view = View();
 }

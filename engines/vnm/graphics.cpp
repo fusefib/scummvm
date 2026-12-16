@@ -565,7 +565,6 @@ bool Scene::restoreOrpheoScreen(uint32 effect) {
 	_windows.swap(_orpheoScreen.windows);
 	const Common::Rect screen(640, 480);
 	_surface.copyRectToSurface(_orpheoScreen.surface, 0, 0, screen);
-	_orpheoScreen.surface.free();
 	memcpy(_pendingPalette, _orpheoScreen.palette, sizeof(_pendingPalette));
 	for (uint i = 0; i < ARRAYSIZE(_pendingWrites); ++i)
 		_pendingWrites[i] = true;
@@ -574,6 +573,7 @@ bool Scene::restoreOrpheoScreen(uint32 effect) {
 	_damage.clear();
 	_damage.push_back(screen);
 	const bool restored = update(effect);
+	_orpheoScreen.surface.free();
 	// Restoring a saved screen also restores its raw gray ramp. Finish any
 	// pending palette install before replacing the palette source.
 	finishDissolve();
@@ -842,7 +842,7 @@ void Scene::crossfade(uint alpha) {
 	_system.updateScreen();
 }
 
-bool Scene::startDissolve(const Common::Rect &bounds, uint32 ticks, bool gray, byte fill, bool ordered) {
+bool Scene::startDissolve(const Common::Rect &bounds, uint32 ticks, bool gray, byte fill, bool ordered, bool quick) {
 	byte grayIndices[256];
 	if (gray && !grayMap(grayIndices, _paletteSource))
 		return false;
@@ -852,9 +852,15 @@ bool Scene::startDissolve(const Common::Rect &bounds, uint32 ticks, bool gray, b
 	while (passes > 1 && bounds.width() % passes == 0)
 		--passes;
 	passes = MAX<uint>(1, passes);
-	const uint32 delay = ticks / passes + (2 * (ticks % passes) >= passes);
+	uint32 delay = ticks / passes + (2 * (ticks % passes) >= passes);
+	if (quick) {
+		// End the single menu fade on tick 3 (50 ms). Indexed output
+		// uses three ordered reveals on the same deadline.
+		passes = 3;
+		delay = 1;
+	}
 	const bool blend = _alphaDissolves && !ordered && _output.getPixels() &&
-			passes > 1 && delay > 2;
+			passes > 1 && (quick || delay > 2);
 	_dissolve.bounds = bounds;
 	_dissolve.delay = delay;
 	_dissolve.passes = passes;
@@ -1050,14 +1056,22 @@ bool Scene::update(uint32 effect, bool ordered) {
 	uint32 ticks = _dissolveTicks;
 	if (!ticks)
 		ticks = (effect & 0x00100000) ? 15 : 30;
-	const bool gray = (effect >> 24) == 6;
 	const uint kind = effect & 0xfffff;
-	if (kind == 1) {
+	const bool panel = kind == 1 && _orpheoScreen.surface.getPixels();
+	// The only Orpheo dissolve confined to the top 40 pixels is the
+	// game's hover strip. Its icons must be ready before the player clicks.
+	const bool strip = kind == 1 && !_windowsPalette &&
+			bounds == Common::Rect(0, 0, _surface.w, 40);
+	const bool quick = panel || strip;
+	const bool gray = !quick && (effect >> 24) == 6;
+	// Orpheo holds a saved screen while a modal panel owns the controls.
+	// Give panel changes a direct fade and copy small edits immediately.
+	if (kind == 1 && (!panel || bounds.width() * bounds.height() >= _surface.w * _surface.h / 8)) {
 		// Opacity is measured in 256ths. The retail scripts use at most 40 ticks.
 		if (ticks > 0xffffff)
 			return fail("Dissolve duration exceeds the presentation clock range");
-		const byte fill = (effect >> 24) == 1 ? (_windowsPalette ? 10 : 255) : 0;
-		return startDissolve(bounds, ticks, gray, fill, ordered || _preserveOrderedDissolves);
+		const byte fill = !quick && (effect >> 24) == 1 ? (_windowsPalette ? 10 : 255) : 0;
+		return startDissolve(bounds, ticks, gray, fill, ordered || _preserveOrderedDissolves, quick);
 	}
 	if (gray) {
 		byte map[256];
