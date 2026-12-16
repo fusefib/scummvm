@@ -29,6 +29,7 @@
 #include "common/system.h"
 #include "common/translation.h"
 #include "graphics/thumbnail.h"
+#include "vnm/clubdead/clubdead.h"
 #include "vnm/detection.h"
 #include "vnm/dracula/dracula.h"
 #include "vnm/saves.h"
@@ -194,7 +195,9 @@ Common::KeymapArray VNMMetaEngine::initKeymaps(const char *target) const {
 Common::Error VNMMetaEngine::createInstance(OSystem *system, Engine **engine, const ADGameDescription *description) const {
 	const bool alphaDissolves = Common::String(description->guiOptions).contains(GAMEOPTION_ALPHA_DISSOLVES) &&
 			ConfMan.getBool(kAlphaDissolvesOption.configOption);
-	if (!strcmp(description->gameId, "dracula")) {
+	if (!strcmp(description->gameId, "clubdead")) {
+		*engine = new VNM::ClubDead::ClubDeadEngine(system);
+	} else if (!strcmp(description->gameId, "dracula")) {
 		VNM::DisplayMode mode = VNM::kSVGA;
 		if (description->platform == Common::kPlatformMacintosh)
 			mode = VNM::kMac;

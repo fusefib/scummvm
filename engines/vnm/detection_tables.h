@@ -27,6 +27,7 @@
 namespace VNM {
 
 static const PlainGameDescriptor vnmGames[] = {
+	{"clubdead", "Club Dead"},
 	{"dracula", "Dracula Unleashed"},
 	{"indian", "The Indian in the Cupboard"},
 	{"orpheo", "Are You Afraid of the Dark? The Tale of Orpheo's Curse"},
@@ -35,6 +36,16 @@ static const PlainGameDescriptor vnmGames[] = {
 };
 
 static const ADGameDescription gameDescriptions[] = {
+	{
+		"clubdead",
+		nullptr,
+		AD_ENTRY2s("RESOURCE.DTA", "372db00fcd54dc4c1db1f40a995129a7", 32866,
+			"_DEFAULT.SAV", "8bf791513196ebe2d43110af455ea555", 48225),
+		Common::EN_ANY,
+		Common::kPlatformDOS,
+		ADGF_UNSTABLE,
+		GUIO2(GUIO_NOMIDI, GUIO_NOLAUNCHLOAD)
+	},
 	{
 		"dracula",
 		"1.0",
