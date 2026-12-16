@@ -30,6 +30,7 @@
 namespace Earthrise {
 
 class EarthriseEngine;
+class Opening;
 
 class Route {
 public:
@@ -41,6 +42,7 @@ public:
 	const Common::Array<byte> &frame() const { return _live; }
 
 private:
+	friend class Opening;
 	void setDepthBands(uint firstRow, uint last8, uint last6 = kDepthRowCount - 1, uint last4 = kDepthRowCount - 1);
 	bool prepareRoom(uint16 from, bool restore);
 	bool drawRoomEntry();
@@ -52,6 +54,8 @@ private:
 			uint width, uint height, byte variant, bool opaque, ImageUsage usage = kImageScene);
 	bool loadHeldImage(HeldImage &image, const Common::String &name, const char *archive,
 			uint width, uint height, byte variant, bool opaque);
+	bool restorePodExit();
+	void finishPodExit();
 	bool loadHeldImages(const char *prefix, uint count, uint width, uint height, byte variant, bool opaque,
 			const char *archive = nullptr);
 	const IconData *held(const Common::String &name) const;

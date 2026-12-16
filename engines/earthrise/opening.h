@@ -25,6 +25,8 @@
 #include "earthrise/audio.h"
 
 #include "common/events.h"
+#include "common/queue.h"
+#include "common/rect.h"
 
 class OSystem;
 
@@ -35,11 +37,16 @@ class SoundHandle;
 
 namespace Earthrise {
 
+class Route;
 class ResourceManager;
 class ResidentUIRenderer;
+class GameTextCatalog;
+struct GraphicsColors;
+struct SayColors;
 
 enum OpeningResult {
 	kOpeningCompleted,
+	kOpeningReplaced,
 	kOpeningQuit,
 	kOpeningFailed
 };
@@ -50,6 +57,30 @@ OpeningResult runSolIntro(OSystem &system, ResourceManager &resources,
 		Audio::Mixer *mixer, Audio::SoundHandle &handle,
 		const SoundCueLibrary &cues, SoundOutputMode mode, uint32 seed,
 		Common::Array<byte> &finalFrame);
+bool drawBootstrapNotice(Common::Array<byte> &frame, const ResidentUIRenderer &ui,
+		const GraphicsColors &colors, const GameTextCatalog &catalog);
+Common::Rect drawSayWindow(Common::Array<byte> &frame, const ResidentUIRenderer &ui,
+		const Common::Array<Common::Array<byte> > &lines, const SayColors &colors,
+		int topRow = -1);
+
+class Opening {
+public:
+	Opening() : _active(false) {}
+	void abandon() { _active = false; }
+	bool active() const { return _active; }
+	OpeningResult runRoom5(Route &route, OSystem &system, Audio::Mixer *mixer,
+			Audio::SoundHandle &handle, const SoundCueLibrary &cues,
+			SoundSequencer &sequencer, SoundOutputMode mode, Common::Queue<Common::Event> &keys,
+			const ResidentUIRenderer &ui, const GameTextCatalog &catalog, uint32 noticeDeadline);
+	// The host supplies the final input-aware MOVE before returning the pod to live.
+	bool finishAfterMove(Route &route);
+
+private:
+	enum PollMode { kPage, kNotice, kKeepKeys };
+	OpeningResult poll(Common::EventManager &events, Common::Queue<Common::Event> &keys,
+			bool *accepted, PollMode mode = kPage);
+	bool _active;
+};
 
 } // End of namespace Earthrise
 
