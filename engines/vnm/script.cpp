@@ -1276,8 +1276,9 @@ void Script::handleEvent(const Common::Event &input) {
 	uint32 key = 0;
 	if (input.type == Common::EVENT_KEYDOWN || input.type == Common::EVENT_KEYUP) {
 		key = encodeKey(input);
-		// Windows checks typed characters before the script consumes them.
-		if (key)
+		// Orpheo handles typed codes in its script and uses input flag 2
+		// to remember the last ending for its clickable clue.
+		if (key && (_game == kGameWiener || _game == kGameIndian))
 			processKey(byte(key));
 	}
 	if (_game == kGameWiener && !wienerInput(input, key))
