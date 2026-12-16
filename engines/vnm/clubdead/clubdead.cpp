@@ -108,7 +108,7 @@ bool ClubDeadEngine::drawTools(uint tool) {
 		if (!_screen.button(_tools[10 + i], tool ? kNone : actions[i], 0, dim))
 			return false;
 	}
-	return drawClock(_root[5]);
+	return drawClock(_root[5], !tool && _scenario.clip < 0);
 }
 
 static uint elapsedMinutes(uint hhmm) {
@@ -374,7 +374,9 @@ Common::Error ClubDeadEngine::run() {
 			}
 			_mixer->stopHandle(_ambience);
 		}
-		if (action >= kBag && action < kRoute) {
+		if (action == kWait) {
+			_scenario.wasteTime();
+		} else if (action >= kBag && action < kRoute) {
 			if (!drawRoom(action))
 				return Common::kReadingFailed;
 			Audio::SoundHandle voice;

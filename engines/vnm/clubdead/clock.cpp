@@ -27,12 +27,12 @@ namespace VNM {
 
 namespace ClubDead {
 
-bool ClubDeadEngine::drawClock(uint16 id) {
+bool ClubDeadEngine::drawClock(uint16 id, bool canWait) {
 	const TimeDate date = Common::DateTime::int64ToTimeDate(_scenario.minutes * 60);
 	// The twelve pictures start at noon and each covers two hours.
 	const uint period = ((date.tm_hour + 12) % 24) / 2;
 	uint16 clock[13];
-	if (!readWords(_catalog, id, clock, ARRAYSIZE(clock)) || !_screen.button(clock[3], kNone) ||
+	if (!readWords(_catalog, id, clock, ARRAYSIZE(clock)) || !_screen.button(clock[3], canWait ? kWait : kNone) ||
 			!_screen.still(clock[12] + period, true))
 		return false;
 

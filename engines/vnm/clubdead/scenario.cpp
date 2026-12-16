@@ -445,6 +445,11 @@ void Scenario::enter(uint16 destination) {
 	}
 }
 
+void Scenario::wasteTime() {
+	// The spiral advances the calendar without entering the room again.
+	advanceTo(minutes + 15);
+}
+
 void Scenario::changeFloor(uint16 landing) {
 	if (location != landing) {
 		location = landing;

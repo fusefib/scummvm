@@ -61,6 +61,7 @@ struct Scenario {
 	void enter(uint16 destination);
 	void download();
 	void closeMail();
+	void wasteTime();
 	void changeFloor(uint16 landing);
 
 private:
