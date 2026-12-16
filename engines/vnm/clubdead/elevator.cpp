@@ -66,7 +66,8 @@ bool ClubDeadEngine::pickFloor(const uint16 *lift, uint &action) {
 					Common::Rect(225, 309, 418, 364).contains(event.mouse));
 			if (covered && event.type == Common::EVENT_LBUTTONDOWN)
 				continue;
-			action = roomInput(event);
+			if (!toolInput(event, action))
+				return false;
 			if (action && (action != kRoute || !covered))
 				return true;
 		}
@@ -204,7 +205,7 @@ bool ClubDeadEngine::elevator() {
 			_screen.clearButtons(tools + 1);
 			if (!animate(lift[23], false, sounds[4], closed.rawSurface()) || !pickFloor(lift, action))
 				return false;
-			if (action == kRoute || shouldQuit())
+			if (action == kRoute || _restored || shouldQuit())
 				return true;
 			closed.blitFrom(_screen.canvas(), clockRect, Common::Point());
 			cabin.blitFrom(_screen.canvas(), clockRect, Common::Point());
