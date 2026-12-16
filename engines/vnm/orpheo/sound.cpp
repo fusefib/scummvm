@@ -444,10 +444,12 @@ void SoundEvents::update() {
 		const int slot = playlistSlot();
 		for (uint i = 0; i < ARRAYSIZE(_sequences); ++i) {
 			Sequence &seq = _sequences[i];
+			if (!seq.song)
+				continue;
 			uint level = seq.level.at(_lastTick);
 			if (int(i) == slot)
 				level = level * _playlistLevel.at(_lastTick) / 127;
-			if (seq.song && !seq.song->tick(musicLevel(level))) {
+			if (!seq.song->tick(musicLevel(level))) {
 				delete seq.song;
 				seq.song = nullptr;
 			}
