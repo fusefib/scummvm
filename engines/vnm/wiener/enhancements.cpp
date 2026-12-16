@@ -261,16 +261,13 @@ bool Wiener::Text::drawNameControls() {
 		dice->height = ARRAYSIZE(kDice);
 		dice->hasPalette = false;
 		dice->pixels.resize(dice->width * dice->height);
-		dice->coverage.resize(dice->pixels.size());
 		static const char kDiceSymbols[] = "#LWSGDH";
 		static const byte kDicePaletteIndices[] = {12, 11, 34, 83, 46, 209, 108};
 		for (uint y = 0; y < dice->height; ++y) {
 			for (uint x = 0; x < dice->width; ++x) {
 				const char ch = kDice[y][x];
 				const char *symbol = ch ? strchr(kDiceSymbols, ch) : nullptr;
-				const uint i = y * dice->width + x;
-				dice->pixels[i] = symbol ? kDicePaletteIndices[symbol - kDiceSymbols] : 0;
-				dice->coverage[i] = dice->pixels[i] != 0;
+				dice->pixels[y * dice->width + x] = symbol ? kDicePaletteIndices[symbol - kDiceSymbols] : 0;
 			}
 		}
 		const GraphicPart part = {dice, int16(randomizeHit().center().x - dice->width / 2), 92};
