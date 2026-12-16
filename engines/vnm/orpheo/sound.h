@@ -22,6 +22,7 @@
 #ifndef VNM_ORPHEO_SOUND_H
 #define VNM_ORPHEO_SOUND_H
 
+#include "vnm/sound.h"
 #include "audio/mixer.h"
 #include "common/array.h"
 #include "common/hashmap.h"
@@ -37,7 +38,6 @@ class SeekableReadStream;
 namespace VNM {
 
 class Clock;
-class Sound;
 
 namespace Orpheo {
 
@@ -56,6 +56,7 @@ struct SampleZone {
 	byte lastNote;
 	byte baseNote;
 	Common::Path path;
+	SoundSample sample;
 };
 
 struct Instrument {

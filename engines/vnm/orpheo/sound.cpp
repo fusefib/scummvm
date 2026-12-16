@@ -21,7 +21,6 @@
 
 #include "vnm/orpheo/sound.h"
 #include "vnm/clock.h"
-#include "vnm/sound.h"
 #include "audio/audiostream.h"
 #include "audio/mididrv.h"
 #include "audio/midiparser.h"
@@ -206,17 +205,21 @@ public:
 					++i;
 				if (i == zones.size() || zones[i].path.empty())
 					break;
-				Audio::AudioStream *sample = _sound.loadStream(SearchMan.createReadStreamForMember(zones[i].path));
-				if (!sample) {
-					warning("Could not play instrument sample '%s'", zones[i].path.toString('/').c_str());
-					zones[i].path.clear(); // Keep later notes in this zone silent.
+				SampleZone &zone = zones[i];
+				if (!zone.sample.pcm && !_sound.readSample(SearchMan.createReadStreamForMember(zone.path), zone.sample)) {
+					warning("Could not play instrument sample '%s'", zone.path.toString('/').c_str());
+					zone.path.clear(); // Keep later notes in this zone silent.
 					break;
 				}
 				_mixer.stopHandle(voice.handle);
+				// Voices keep independent playheads, even if the bank replaces
+				// this instrument while a note is still sounding.
+				voice.sample.reset(zone.sample.createStream());
 				voice.note = key;
 				voice.velocity = value;
-				const uint rate = uint(sample->getRate() * pow(2.0, (int(key) - zones[i].baseNote) / 12.0) + 0.5);
-				_mixer.playStream(Audio::Mixer::kMusicSoundType, &voice.handle, sample);
+				const uint rate = uint(zone.sample.rate * pow(2.0, (int(key) - zone.baseNote) / 12.0) + 0.5);
+				_mixer.playStream(Audio::Mixer::kMusicSoundType, &voice.handle, voice.sample.get(),
+						-1, Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
 				_mixer.setChannelRate(voice.handle, rate);
 				setVolume(channel);
 				break;
@@ -235,6 +238,7 @@ public:
 private:
 	struct Voice {
 		Audio::SoundHandle handle;
+		Common::ScopedPtr<Audio::AudioStream> sample;
 		MidiChannel *midi;
 		uint volume, velocity;
 		int note;

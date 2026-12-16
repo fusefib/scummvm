@@ -24,7 +24,7 @@
 #include "audio/audiostream.h"
 #include "audio/decoders/raw.h"
 #include "common/endian.h"
-#include "common/ptr.h"
+#include "common/memstream.h"
 
 namespace VNM {
 
@@ -139,11 +139,14 @@ Audio::AudioStream *Sound::load(uint16 resource) {
 }
 
 Audio::AudioStream *Sound::loadStream(Common::SeekableReadStream *input) {
+	SoundSample sample;
+	return readSample(input, sample) ? sample.createStream() : nullptr;
+}
+
+bool Sound::readSample(Common::SeekableReadStream *input, SoundSample &sample) {
 	Common::ScopedPtr<Common::SeekableReadStream> stream(input);
-	if (!stream) {
-		fail("Missing sound resource");
-		return nullptr;
-	}
+	if (!stream)
+		return fail("Missing sound resource");
 	uint32 rate = 0;
 	uint32 frames = 0;
 	uint32 sampleOffset = 0;
@@ -223,19 +226,15 @@ Audio::AudioStream *Sound::loadStream(Common::SeekableReadStream *input) {
 			begin = stream->readUint16BE();
 			finish = stream->readUint16BE();
 			// Inactive sustain loops can carry arbitrary marker IDs.
-			if (loopMode > 1) {
-				fail("Sound loop mode is not implemented", true);
-				return nullptr;
-			}
+			if (loopMode > 1)
+				return fail("Sound loop mode is not implemented", true);
 			if (loopMode && !markerOffset) {
 				valid = false;
 				break;
 			}
 			for (uint i = 0; i < 3; ++i) {
-				if (stream->readUint16BE()) {
-					fail("Sound release loops are not implemented", true);
-					return nullptr;
-				}
+				if (stream->readUint16BE())
+					return fail("Sound release loops are not implemented", true);
 			}
 		}
 		valid = stream->seek(next) && !stream->err();
@@ -273,23 +272,24 @@ Audio::AudioStream *Sound::loadStream(Common::SeekableReadStream *input) {
 			valid = loopStart != 0xffffffffU && loopEnd != 0xffffffffU && loopStart < loopEnd && loopEnd <= frames;
 		}
 	}
-	if (!valid || !rate || !hasSampleFrames(frames, sampleBytes) || !sampleOffset) {
-		fail("Invalid or unsupported PCM");
-		return nullptr;
-	}
-	if (!stream->seek(sampleOffset)) {
-		fail("Could not seek to PCM data");
-		return nullptr;
-	}
-	Common::SeekableReadStream *pcm = stream->readStream(frames);
-	valid = pcm && uint64(pcm->size()) == frames && !stream->err();
-	stream.reset();
-	if (!valid) {
-		delete pcm;
-		fail("Truncated PCM");
-		return nullptr;
-	}
-	Audio::SeekableAudioStream *sound = Audio::makeRawStream(pcm, rate, 0, DisposeAfterUse::YES);
+	if (!valid || !rate || !hasSampleFrames(frames, sampleBytes) || !sampleOffset)
+		return fail("Invalid or unsupported PCM");
+	if (!stream->seek(sampleOffset))
+		return fail("Could not seek to PCM data");
+	Common::SharedPtr<byte> pcm(new byte[frames], Common::ArrayDeleter<byte>());
+	if (!pcm || stream->read(pcm.get(), frames) != frames || stream->err())
+		return fail("Truncated PCM");
+	sample.pcm = pcm;
+	sample.frames = frames;
+	sample.rate = rate;
+	sample.loopStart = loopStart;
+	sample.loopEnd = loopEnd;
+	return true;
+}
+
+Audio::AudioStream *SoundSample::createStream() const {
+	Common::MemoryReadStream *pcmStream = new Common::MemoryReadStream(pcm, frames);
+	Audio::SeekableAudioStream *sound = Audio::makeRawStream(pcmStream, rate, 0, DisposeAfterUse::YES);
 	if (loopEnd)
 		return new Audio::SubLoopingAudioStream(sound, 0, Audio::Timestamp(0, loopStart, rate),
 			Audio::Timestamp(0, loopEnd, rate));

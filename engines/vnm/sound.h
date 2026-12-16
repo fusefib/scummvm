@@ -23,6 +23,7 @@
 #define VNM_SOUND_H
 
 #include "audio/mixer.h"
+#include "common/ptr.h"
 #include "common/str.h"
 
 namespace Audio {
@@ -36,6 +37,14 @@ class SeekableReadStream;
 namespace VNM {
 
 class ResourceFile;
+
+struct SoundSample {
+	Common::SharedPtr<byte> pcm;
+	uint32 frames, rate, loopStart, loopEnd;
+
+	SoundSample() : frames(0), rate(0), loopStart(0), loopEnd(0) {}
+	Audio::AudioStream *createStream() const;
+};
 
 class Sound {
 public:
@@ -54,6 +63,7 @@ public:
 
 	Audio::AudioStream *load(uint16 resource);
 	Audio::AudioStream *loadStream(Common::SeekableReadStream *input);
+	bool readSample(Common::SeekableReadStream *input, SoundSample &sample);
 	// Takes ownership of a decoded stream, also used by animation replacement.
 	void start(Audio::AudioStream *stream, uint channel, Audio::Mixer::SoundType type = Audio::Mixer::kSFXSoundType);
 	bool unsupported() const { return _unsupported; }
