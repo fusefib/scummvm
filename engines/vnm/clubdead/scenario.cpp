@@ -446,8 +446,14 @@ void Scenario::enter(uint16 destination) {
 
 		// The half-hour wait for the three new floors starts after
 		// scene 08 has charged its 45 minutes.
-		for (uint j = 0; j < rule.delayedEvents.size(); ++j)
-			schedule(rule.delayedEvents[j]);
+		for (uint j = 0; j < rule.delayedEvents.size(); ++j) {
+			uint16 event = rule.delayedEvents[j];
+			// A repeat submission gets the generic eight-hour reply.
+			// Unsuitable items still count towards the three rejections.
+			if (destination == 21 && rule.played && event != 3)
+				event = 18;
+			schedule(event);
+		}
 		if (rule.jump)
 			advanceTo(rule.jump);
 		if (rule.enablesHints)
