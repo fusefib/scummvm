@@ -169,8 +169,10 @@ bool Scene::readRaster(Common::SeekableReadStream &stream, Graphic &graphic, boo
 		return fail("Truncated raw raster");
 	graphic.pixels.resize(size);
 	graphic.coverage.resize(size);
-	memset(graphic.pixels.data(), 0, size);
-	memset(graphic.coverage.data(), 0, size);
+	if (packet) {
+		memset(graphic.pixels.data(), 0, size);
+		memset(graphic.coverage.data(), 0, size);
+	}
 	for (uint y = 0; y < graphic.height; ++y) {
 		byte *pixels = graphic.pixels.data() + y * graphic.width;
 		byte *coverage = graphic.coverage.data() + y * graphic.width;
