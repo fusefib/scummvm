@@ -2,6 +2,7 @@ MODULE := engines/vnm
 
 MODULE_OBJS := \
 	clubdead/clock.o \
+	clubdead/clubdead.o \
 	clubdead/font.o \
 	clubdead/scenario.o \
 	clubdead/scn.o \
