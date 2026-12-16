@@ -32,7 +32,7 @@ namespace VNM {
 // GNC and DTA files use the same resource index and storage groups.
 class ResourceFile {
 public:
-	ResourceFile();
+	explicit ResourceFile(bool packed = false);
 	~ResourceFile();
 
 	// Takes ownership, including on failure.
@@ -48,6 +48,7 @@ private:
 		Common::SharedPtr<byte> data;
 	};
 	Common::SeekableReadStream *_stream;
+	const bool _packed;
 	Common::Array<uint16> _ids;
 	Common::Array<uint16> _groups;
 	Common::Array<uint16> _boundaries;

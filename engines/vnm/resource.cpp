@@ -20,6 +20,7 @@
  */
 
 #include "vnm/resource.h"
+#include "vnm/orpheo/resource.h"
 #include "common/endian.h"
 #include "common/memstream.h"
 
@@ -65,7 +66,7 @@ private:
 static const uint32 kMaxCacheBytes = 16 * 1024 * 1024;
 static const uint kMaxCacheGroups = 256;
 
-ResourceFile::ResourceFile() : _stream(nullptr) {
+ResourceFile::ResourceFile(bool packed) : _stream(nullptr), _packed(packed) {
 }
 
 ResourceFile::~ResourceFile() {
@@ -244,7 +245,13 @@ Common::SeekableReadStream *ResourceFile::readResource(uint16 id) {
 		return nullptr;
 	const uint32 start = _offsets[_boundaries[group]];
 	const uint32 offset = _offsets[_ids[id]] - start;
-	return new ResourceReadStream(data, offset, size);
+	Common::SeekableReadStream *stream = new ResourceReadStream(data, offset, size);
+	if (_packed) {
+		stream = Orpheo::unpackResource(stream);
+		if (!stream)
+			_error = "Invalid packed resource";
+	}
+	return stream;
 }
 
 } // End of namespace VNM

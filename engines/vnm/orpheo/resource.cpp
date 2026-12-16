@@ -1,0 +1,126 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "vnm/orpheo/resource.h"
+#include "common/array.h"
+#include "common/bitstream.h"
+#include "common/memstream.h"
+#include "common/ptr.h"
+#include "common/substream.h"
+
+namespace VNM {
+
+namespace Orpheo {
+
+struct Phrase {
+	uint32 start, length;
+};
+
+static bool unpackLZW(Common::SeekableReadStream &packed, uint maxBits, byte *output, uint32 size) {
+	Common::BitStream32LEMSB bits(packed);
+	Common::Array<Phrase> dictionary;
+	dictionary.resize(1U << maxBits);
+	uint width = 9;
+	uint next = 259;
+	uint32 pos = 0;
+	uint32 previous = 0;
+	bool havePrevious = false;
+	while (bits.size() - bits.pos() >= width) {
+		const uint code = bits.getBits(width);
+		switch (code) {
+		case 256:
+			return pos == size;
+		case 257:
+			if (width == maxBits)
+				return false;
+			++width;
+			continue;
+		case 258:
+			width = 9;
+			next = 259;
+			havePrevious = false;
+			continue;
+		default:
+			break;
+		}
+
+		const uint32 start = pos;
+		if (code < 256) {
+			if (pos == size)
+				return false;
+			output[pos++] = code;
+		} else {
+			if (code > next || (code == next && !havePrevious))
+				return false;
+			// The first use of the next code spells the previous phrase
+			// followed by its own first byte.
+			const bool extend = code == next;
+			const uint32 from = extend ? previous : dictionary[code].start;
+			const uint32 length = extend ? pos - previous : dictionary[code].length;
+			if (size - pos < length || size - pos - length < uint(extend))
+				return false;
+			memcpy(output + pos, output + from, length);
+			pos += length;
+			if (extend)
+				output[pos++] = output[from];
+		}
+		// The new phrase is contiguous in the output: the preceding phrase
+		// and the first byte just written.
+		if (havePrevious && next < dictionary.size()) {
+			dictionary[next].start = previous;
+			dictionary[next].length = start - previous + 1;
+			++next;
+		}
+		previous = start;
+		havePrevious = true;
+	}
+	return false;
+}
+
+Common::SeekableReadStream *unpackResource(Common::SeekableReadStream *stored) {
+	Common::ScopedPtr<Common::SeekableReadStream> owner(stored);
+	if (stored->size() < 8)
+		return nullptr;
+	const uint32 kind = stored->readUint32BE();
+	const uint32 size = stored->readUint32BE();
+	if (kind == 0) {
+		if (size > stored->size() - 8)
+			return nullptr;
+		return new Common::SeekableSubReadStream(owner.release(), 8, 8 + int64(size), DisposeAfterUse::YES);
+	}
+	if (kind != 1 || stored->size() < 20)
+		return nullptr;
+	const byte maxBits = stored->readByte();
+	stored->seek(12);
+	if (maxBits < 9 || maxBits > 15 || stored->readUint32BE() != size)
+		return nullptr;
+	Common::SeekableSubReadStream packed(stored, 16, stored->size());
+	byte *output = (byte *)malloc(size);
+	if (!output || !unpackLZW(packed, maxBits, output, size)) {
+		free(output);
+		return nullptr;
+	}
+	return new Common::MemoryReadStream(output, size, DisposeAfterUse::YES);
+}
+
+} // End of namespace Orpheo
+
+} // End of namespace VNM

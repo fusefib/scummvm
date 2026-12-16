@@ -60,14 +60,13 @@ bool Program::load(ResourceFile &archive) {
 		const uint16 id = header->readUint16BE();
 		Segment &segment = _segments[i];
 		segment.base = header->readUint32BE();
-		const uint32 size = archive.resourceSize(id);
-		if (!size || uint64(segment.base) + size > 0xffffffffULL ||
+		Common::ScopedPtr<Common::SeekableReadStream> stream(archive.readResource(id));
+		if (!stream)
+			return fail("Missing or unreadable program segment");
+		const int64 size = stream->size();
+		if (size <= 0 || uint64(segment.base) + size > 0xffffffffULL ||
 			(i && uint64(_segments[i - 1].base) + _segments[i - 1].data.size() > segment.base)) {
 			return fail("Invalid or overlapping program segment");
-		}
-		Common::ScopedPtr<Common::SeekableReadStream> stream(archive.readResource(id));
-		if (!stream) {
-			return fail("Missing program segment");
 		}
 		segment.data.resize(size);
 		const bool complete = stream->read(segment.data.data(), size) == size && !stream->err();
