@@ -74,7 +74,9 @@ static bool unpackLZW(Common::SeekableReadStream &packed, uint maxBits, byte *ou
 		if (code < 256) {
 			if (pos == size)
 				return false;
-			output[pos++] = code;
+			if (output)
+				output[pos] = code;
+			++pos;
 		} else {
 			if (code > next || (code == next && !havePrevious))
 				return false;
@@ -85,10 +87,12 @@ static bool unpackLZW(Common::SeekableReadStream &packed, uint maxBits, byte *ou
 			const uint32 length = extend ? pos - previous : dictionary[code].length;
 			if (size - pos < length || size - pos - length < uint(extend))
 				return false;
-			memcpy(output + pos, output + from, length);
-			pos += length;
-			if (extend)
-				output[pos++] = output[from];
+			if (output) {
+				memcpy(output + pos, output + from, length);
+				if (extend)
+					output[pos + length] = output[from];
+			}
+			pos += length + uint(extend);
 		}
 		// The new phrase is contiguous in the output: the preceding phrase
 		// and the first byte just written.
@@ -130,6 +134,10 @@ Common::SeekableReadStream *unpackResource(Common::SeekableReadStream *stored) {
 	const uint32 start = stored->pos();
 	const uint32 packedBytes = MIN<int64>(stored->size() - start, maxPackedBytes);
 	Common::SeekableSubReadStream packed(stored, start, start + packedBytes);
+	// Both discs expand at most 307212 bytes per LZW member. Count larger
+	// outputs through the end code before reserving their declared size.
+	if (size > 512 * 1024 && (!unpackLZW(packed, maxBits, nullptr, size) || !packed.seek(0)))
+		return nullptr;
 	byte *output = (byte *)malloc(size);
 	if (!output || !unpackLZW(packed, maxBits, output, size)) {
 		free(output);
