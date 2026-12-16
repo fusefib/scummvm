@@ -32,6 +32,7 @@ class MidiDriver;
 
 namespace Common {
 class SeekableReadStream;
+class WriteStream;
 }
 
 namespace VNM {
@@ -53,8 +54,10 @@ struct SampleZone {
 struct Instrument {
 	byte device;
 	bool oneShot;
+	bool sampleCell;
+	Common::Path source;
 	Common::Array<SampleZone> zones;
-	Instrument() : device(0), oneShot(false) {}
+	Instrument() : device(0), oneShot(false), sampleCell(false) {}
 };
 
 // MUSIC.BIN plays AIFFs on Macintosh. DOS sequences the music device
@@ -70,10 +73,11 @@ public:
 	uint masterVolume() const { return _mac ? _masterVolume : 2 * (_masterVolume - 50); }
 	uint musicVolume() const { return _musicVolume; }
 	Common::SharedPtr<const SoundState> checkpoint() const { return _checkpoint; }
-	void restoreCheckpoint(const Common::SharedPtr<const SoundState> &state);
+	bool restoreCheckpoint(const Common::SharedPtr<const SoundState> &saved);
+	bool readSavedBank(Common::SeekableReadStream &packed, uint32 size, Common::SharedPtr<const SoundState> &state);
+	bool writeSavedBank(Common::WriteStream &out, const Common::SharedPtr<const SoundState> &state);
 
 private:
-	friend struct SoundState;
 	struct Level {
 		uint from, to;
 		uint32 start, duration;
@@ -123,6 +127,7 @@ private:
 	uint32 soundTime() const;
 	bool startSong(uint slot);
 	bool startEffect(uint slot);
+	bool openBank();
 	uint musicLevel(uint level) const { return level * _masterVolume * _musicVolume / 10000; }
 	bool playCue(uint16 event);
 	enum EventResult { kEventError, kEventEnd, kNextHeader };

@@ -21,12 +21,14 @@
 
 #include "vnm/orpheo/sound.h"
 #include "vnm/clock.h"
+#include "vnm/orpheo/resource.h"
 #include "vnm/sound.h"
 #include "audio/audiostream.h"
 #include "audio/mididrv.h"
 #include "audio/midiparser.h"
 #include "common/archive.h"
 #include "common/macresman.h"
+#include "common/memstream.h"
 #include "common/substream.h"
 
 namespace VNM {
@@ -269,19 +271,8 @@ SoundEvents::Level SoundEvents::Level::forCheckpoint(uint32 now) const {
 }
 
 struct SoundState {
-	struct Slot {
-		Common::Path path;
-		SoundEvents::Level level;
-		bool playing, loop;
-	};
-	Slot effects[32], sequences[32];
-	Instrument instruments[16];
 	Common::HashMap<uint16, bool> enabled;
-	Common::Array<byte> playlist;
-	SoundEvents::Level playlistLevel;
-	int playlistSong, segueIndex;
-	uint nextSong;
-	bool loopPlaylist;
+	Common::Array<byte> recovery;
 };
 
 SoundEvents::SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool mac)
@@ -436,46 +427,119 @@ Common::Path SoundEvents::readPath(Common::SeekableReadStream &code) const {
 	return _mac ? Common::Path("music").join(path) : path;
 }
 
+static void alignCommand(Common::SeekableWriteStream &out) {
+	if (out.pos() & 1)
+		out.writeByte(0);
+}
+
+static void writeSlotCommand(Common::SeekableWriteStream &out, uint16 op, byte slot) {
+	out.writeUint16LE(op);
+	out.writeByte(slot);
+	alignCommand(out);
+}
+
+static void writeFade(Common::SeekableWriteStream &out, uint16 op, byte slot, uint level, uint duration) {
+	if (!duration)
+		return;
+	out.writeUint16LE(op);
+	if (op != 22)
+		out.writeByte(slot);
+	out.writeByte(level);
+	out.writeByte(duration / 1000);
+	alignCommand(out);
+}
+
+static void writeSoundPath(Common::WriteStream &out, const Common::Path &path, bool mac) {
+	const Common::String name = mac ? path.relativeTo("music").toString(':') : path.toString('\\');
+	out.write(name.c_str(), name.size() + 1);
+}
+
 bool SoundEvents::play(uint16 event) {
 	if (!playCue(event))
 		return false;
 
-	// Both players regenerate cue 9999 after each ordinary sound event.
-	// A checkpoint taken later must still restart the voices that were
-	// playing then, even if a one-shot sample has since finished.
+	// Both sound managers regenerate cue 9999 after each ordinary cue.
+	// Disk saves and the ending-panel checkpoints use this same program.
 	SoundState *state = new SoundState();
 	_checkpoint.reset(state);
+	state->enabled = _enabled;
+	Common::MemoryWriteStreamDynamic out(DisposeAfterUse::YES);
+	out.writeUint16LE(0); // Reset the previous score.
+	if (!_mac) {
+		for (uint op = 1; op <= 2; ++op) {
+			out.writeUint16LE(op);
+			out.writeByte(ARRAYSIZE(_instruments));
+			for (uint i = 0; i < ARRAYSIZE(_instruments); ++i)
+				out.writeByte(op == 1 ? _instruments[i].oneShot : _instruments[i].device);
+			alignCommand(out);
+		}
+		for (uint i = 0; i < ARRAYSIZE(_instruments); ++i) {
+			const Instrument &instrument = _instruments[i];
+			if (!instrument.source.empty()) {
+				out.writeUint16LE(instrument.sampleCell ? 4 : 3);
+				out.writeByte(i + 1);
+				writeSoundPath(out, instrument.source, false);
+				alignCommand(out);
+			}
+		}
+	}
 	const uint32 now = soundTime();
 	for (uint i = 0; i < ARRAYSIZE(_effects); ++i) {
-		state->effects[i].path = _effects[i].path;
-		state->effects[i].level = _effects[i].level.forCheckpoint(now);
-		state->effects[i].playing = _mixer.isSoundHandleActive(_effects[i].handle);
+		const Effect &effect = _effects[i];
+		if (effect.path.empty())
+			continue;
+		const Level level = effect.level.forCheckpoint(now);
+		out.writeUint16LE(25);
+		out.writeByte(i);
+		writeSoundPath(out, effect.path, _mac);
+		out.writeByte(level.duration ? level.from : level.to);
+		alignCommand(out);
+		if (_mixer.isSoundHandleActive(effect.handle)) {
+			writeSlotCommand(out, 27, i);
+			writeFade(out, 29, i, level.to, level.duration);
+		}
 	}
 	for (uint i = 0; i < ARRAYSIZE(_sequences); ++i) {
-		state->sequences[i].path = _sequences[i].path;
-		state->sequences[i].level = _sequences[i].level.forCheckpoint(now);
-		state->sequences[i].loop = _sequences[i].loop;
-		state->sequences[i].playing = _sequences[i].song != nullptr;
+		const Sequence &seq = _sequences[i];
+		if (seq.path.empty())
+			continue;
+		const Level level = seq.level.forCheckpoint(now);
+		out.writeUint16LE(6);
+		out.writeByte(i);
+		writeSoundPath(out, seq.path, false);
+		out.writeByte(level.duration ? level.from : level.to);
+		out.writeByte(seq.loop);
+		alignCommand(out);
+		if (seq.song && int(i) != _playlistSong)
+			writeSlotCommand(out, 8, i);
+		writeFade(out, 12, i, level.to, level.duration);
 	}
-	for (uint i = 0; i < ARRAYSIZE(_instruments); ++i)
-		state->instruments[i] = _instruments[i];
-	state->enabled = _enabled;
-	state->playlist = _playlist;
-	state->playlistSong = _playlistSong;
-	state->nextSong = _nextSong;
-	state->segueIndex = _segueIndex;
-	state->loopPlaylist = _loopPlaylist;
-	state->playlistLevel = _playlistLevel.forCheckpoint(now);
+	if (!_playlist.empty()) {
+		for (uint i = 0; i < _playlist.size(); ++i)
+			writeSlotCommand(out, 14, _playlist[i]);
+		const Level level = _playlistLevel.forCheckpoint(now);
+		writeSlotCommand(out, 23, level.duration ? level.from : level.to);
+		if (_loopPlaylist)
+			out.writeUint16LE(20);
+		if (_playlistSong >= 0) {
+			writeSlotCommand(out, 19, _playlistSong);
+			writeFade(out, 22, 0, level.to, level.duration);
+			if (_segueIndex >= 0)
+				writeSlotCommand(out, 17, _playlist[_segueIndex]);
+		}
+	}
+	out.writeUint16LE(40);
+	state->recovery.assign(out.getData(), out.getData() + out.size());
 	return true;
 }
 
-void SoundEvents::restoreCheckpoint(const Common::SharedPtr<const SoundState> &saved) {
-	// The opening packet predates the sound bank. In that case the
-	// native loader issues the recovery cue in the currently loaded bank.
+bool SoundEvents::restoreCheckpoint(const Common::SharedPtr<const SoundState> &saved) {
+	// The first packet predates the sound bank. Both players run the
+	// recovery cue from the current bank if the packet has none.
 	if (saved)
 		_checkpoint = saved;
 	if (!_checkpoint)
-		return;
+		return true;
 	const SoundState &state = *_checkpoint;
 	_enabled = state.enabled;
 	const bool panel = _paused;
@@ -483,49 +547,27 @@ void SoundEvents::restoreCheckpoint(const Common::SharedPtr<const SoundState> &s
 		_enabled[4] = true;
 		playCue(4);
 	}
-	reset();
-	const uint32 now = soundTime();
-	for (uint i = 0; i < ARRAYSIZE(_instruments); ++i)
-		_instruments[i] = state.instruments[i];
-	for (uint i = 0; i < ARRAYSIZE(_effects); ++i) {
-		_effects[i].path = state.effects[i].path;
-		_effects[i].level = state.effects[i].level;
-		_effects[i].level.start = now;
-		if (state.effects[i].playing)
-			startEffect(i);
-	}
-	for (uint i = 0; i < ARRAYSIZE(_sequences); ++i) {
-		_sequences[i].path = state.sequences[i].path;
-		_sequences[i].level = state.sequences[i].level;
-		_sequences[i].level.start = now;
-		_sequences[i].loop = state.sequences[i].loop;
-		if (state.sequences[i].playing)
-			startSong(i);
-	}
-	_playlist = state.playlist;
-	_playlistSong = state.playlistSong;
-	_nextSong = state.nextSong;
-	_segueIndex = state.segueIndex;
-	_loopPlaylist = state.loopPlaylist;
-	_playlistLevel = state.playlistLevel;
-	_playlistLevel.start = now;
+	Common::MemoryReadStream code(state.recovery.data(), state.recovery.size());
+	if (readEvent(code) != kEventEnd)
+		return false;
 	if (panel) {
-		// The panel's resume cue changes the bank's enable flags. A
-		// packet saved immediately on entry must see those changes too.
 		SoundState *resumed = new SoundState(state);
 		resumed->enabled = _enabled;
 		_checkpoint.reset(resumed);
 	}
+	return true;
 }
 
-bool SoundEvents::playCue(uint16 event) {
+bool SoundEvents::openBank() {
 	if (!_bank) {
 		_bank.reset(_mac ? Common::MacResManager::openFileOrDataFork(Common::Path("music/music.bin"))
 				: SearchMan.createReadStreamForMember("MUSIC.BIN"));
-		if (!_bank || _bank->readUint32BE() != MKTAG('S', 'B', 'I', 'N'))
-			return false;
 	}
-	if (!_bank->seek(4))
+	return _bank && _bank->seek(0) && _bank->readUint32BE() == MKTAG('S', 'B', 'I', 'N');
+}
+
+bool SoundEvents::playCue(uint16 event) {
+	if (!openBank())
 		return false;
 	bool playing = false;
 	while (_bank->pos() + 8 <= _bank->size()) {
@@ -554,6 +596,77 @@ bool SoundEvents::playCue(uint16 event) {
 		}
 		if (!_bank->seek(end))
 			return false;
+	}
+	return false;
+}
+
+// Native saves contain the retail bank with its current enable bytes and
+// one extra cue. The last retail header links to the recovery commands.
+bool SoundEvents::writeSavedBank(Common::WriteStream &out, const Common::SharedPtr<const SoundState> &state) {
+	if (!state)
+		return true;
+	if (!openBank() || _bank->size() > UINT32_MAX)
+		return false;
+	Common::Array<byte> bank;
+	bank.resize(_bank->size());
+	if (!_bank->seek(0) || _bank->read(bank.data(), bank.size()) != bank.size())
+		return false;
+	uint32 pos = 4;
+	while (pos <= bank.size() && bank.size() - pos >= 10) {
+		byte *header = bank.data() + pos;
+		if (READ_LE_UINT16(header) != 39)
+			return false;
+		const uint16 id = READ_LE_UINT16(header + 2);
+		const uint32 size = READ_LE_UINT32(header + 4);
+		if (state->enabled.contains(id))
+			header[8] = state->enabled[id];
+		if (!size) {
+			WRITE_LE_UINT32(header + 4, bank.size() - pos - 4);
+			out.write(bank.data(), bank.size());
+			out.writeUint16LE(39);
+			out.writeUint16LE(9999);
+			out.writeUint32LE(0);
+			out.writeUint16LE(1);
+			out.write(state->recovery.data(), state->recovery.size());
+			return !out.err();
+		}
+		if (size < 6 || size > bank.size() - pos - 4)
+			return false;
+		pos += 4 + size;
+	}
+	return false;
+}
+
+bool SoundEvents::readSavedBank(Common::SeekableReadStream &packed, uint32 size, Common::SharedPtr<const SoundState> &state) {
+	// Both native sound managers reserve 1000 bytes after MUSIC.BIN
+	// for the generated cue. Check the allocation against this disc.
+	if (!openBank() || size < _bank->size() || size > _bank->size() + 1000)
+		return false;
+	Common::Array<byte> bank;
+	bank.resize(size);
+	if (!unpackBlock(packed, bank.data(), size) || READ_BE_UINT32(bank.data()) != MKTAG('S', 'B', 'I', 'N'))
+		return false;
+	const byte *data = bank.data();
+	Common::ScopedPtr<SoundState> saved(new SoundState);
+	uint32 pos = 4;
+	while (size - pos >= 10) {
+		const byte *header = data + pos;
+		if (READ_LE_UINT16(header) != 39)
+			return false;
+		const uint16 id = READ_LE_UINT16(header + 2);
+		const uint32 link = READ_LE_UINT32(header + 4);
+		if (id == 9999) {
+			if (link || size - pos < 14 || READ_LE_UINT16(header + 10) != 0 ||
+					READ_LE_UINT16(data + size - 2) != 40)
+				return false;
+			saved->recovery.assign(header + 10, data + size);
+			state.reset(saved.release());
+			return true;
+		}
+		saved->enabled[id] = header[8] != 0;
+		if (link < 6 || link > size - pos - 4)
+			return false;
+		pos += 4 + link;
 	}
 	return false;
 }
@@ -589,13 +702,16 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 				return kEventError;
 			Common::Array<SampleZone> &zones = _instruments[slot - 1].zones;
 			zones.clear();
+			Instrument &instrument = _instruments[slot - 1];
+			instrument.source = op == 5 ? Common::Path() : readPath(code);
+			instrument.sampleCell = op == 4;
 			if (op == 3) {
 				SampleZone zone;
 				zone.lastNote = 127;
 				zone.baseNote = 60;
-				zone.path = readPath(code);
+				zone.path = instrument.source;
 				zones.push_back(zone);
-			} else if (op == 4 && !loadSampleCell(readPath(code), zones)) {
+			} else if (op == 4 && !loadSampleCell(instrument.source, zones)) {
 				return kEventError;
 			}
 			break;
@@ -677,6 +793,9 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 				_playlistLevel.set(level, seconds, now);
 			break;
 		}
+		case 23:
+			_playlistLevel.set(code.readByte(), 0, now);
+			break;
 		case 25:
 		case 26:
 		case 27:
