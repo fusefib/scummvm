@@ -265,6 +265,37 @@ void Scene::invalidate(const Window &window) {
 		includeRect(_redraw, rect);
 }
 
+static Common::Rect screenRect(int16 x, int16 y, uint16 width, uint16 height) {
+	return Common::Rect(CLIP<int>(x, 0, 640), CLIP<int>(y, 0, 480),
+			CLIP<int>(int(x) + width, 0, 640), CLIP<int>(int(y) + height, 0, 480));
+}
+
+bool Scene::drawRegion(int16 x, int16 y, uint16 width, uint16 height, uint32 color, uint32 effect) {
+	// Indian uses two extra color values for an immediate black or white palette.
+	if (color >= 256) {
+		if (color == 256 || color == 257) {
+			const byte shade = color == 256 ? 0 : 255;
+			memset(_paletteSource, shade, sizeof(_paletteSource));
+			memset(_palette + 10 * 3, shade, 236 * 3);
+			_system.getPaletteManager()->setPalette(_palette + 10 * 3, 10, 236);
+		}
+		return true;
+	}
+
+	const Common::Rect rect = screenRect(x, y, width, height);
+	if (rect.isEmpty())
+		return true;
+	compose();
+	if (color == 0) {
+		// A zero color asks the original window manager to repaint the area.
+		includeRect(_redraw, rect);
+	} else {
+		_surface.fillRect(rect, color);
+		includeRect(_damage, rect);
+	}
+	return present(effect);
+}
+
 bool Scene::hasWindow(uint64 id) const {
 	for (uint i = 0; i < _windows.size(); ++i) {
 		if (_windows[i].id == id)

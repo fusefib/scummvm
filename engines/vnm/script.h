@@ -95,6 +95,7 @@ private:
 		kOpOpenGraphic = 0x7d,
 		kOpCloseGraphic = 0x7e,
 		kOpPlaySound2 = 0x7f,
+		kOpDrawRegion = 0x80,
 		kOpWaitSound2 = 0x8a,
 		kOpPreloadResource = 0x8c,
 		kOpStopSound2 = 0x8d,

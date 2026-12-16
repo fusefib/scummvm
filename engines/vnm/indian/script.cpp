@@ -22,6 +22,7 @@
 #include "vnm/script.h"
 #include "vnm/indian/saves.h"
 #include "vnm/wiener/clock.h"
+#include "vnm/wiener/graphics.h"
 #include "vnm/wiener/sound.h"
 
 namespace VNM {
@@ -54,6 +55,18 @@ bool Script::handleIndianOpcode() {
 	case kOpPlaySound2: // Indian uses channel two at its default full volume.
 	case kOpPreloadResource:
 		return false; // Use the shared GNC handler.
+	case kOpDrawRegion: {
+		uint32 args[6];
+		for (uint i = 0; i < ARRAYSIZE(args); ++i) {
+			if (!readValue(args[i]))
+				return true;
+		}
+		const uint32 started = _clock.ticks();
+		if (!_scene.drawRegion(int16(args[0]), int16(args[1]), uint16(args[2]), uint16(args[3]), args[4], args[5]))
+			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		_clock.exclude(started);
+		break;
+	}
 	case kOpStopSound2:
 	case kOpStopSound0: {
 		// Indian stops channel pairs with 0x8D (2, 3) and 0xF2 (0, 1).
