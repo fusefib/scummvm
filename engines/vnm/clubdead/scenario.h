@@ -1,0 +1,58 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef VNM_CLUBDEAD_SCENARIO_H
+#define VNM_CLUBDEAD_SCENARIO_H
+
+#include "common/array.h"
+
+namespace Common {
+class SeekableReadStream;
+}
+
+namespace VNM {
+
+namespace ClubDead {
+
+// The new-game scenario comes from _DEFAULT.SAV on the disc.
+struct Scenario {
+	uint16 location;
+	int clip;
+	uint32 minutes; // Game calendar, in minutes since 1970.
+
+	bool read(Common::SeekableReadStream &file);
+
+private:
+	struct Rule {
+		int location, cost, clip;
+		uint32 start, end;
+		Common::Array<uint16> required, excluded;
+		bool played;
+	};
+
+	Rule _rules[182];
+};
+
+} // End of namespace ClubDead
+
+} // End of namespace VNM
+
+#endif // VNM_CLUBDEAD_SCENARIO_H

@@ -1,0 +1,143 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "vnm/clubdead/scenario.h"
+#include "common/stream.h"
+#include "common/system.h"
+#include "common/util.h"
+
+namespace VNM {
+
+namespace ClubDead {
+
+static bool skipList(Common::SeekableReadStreamEndian &in, uint stride) {
+	const uint32 count = in.readUint32();
+	return !in.err() && !in.eos() && count <= (in.size() - in.pos()) / stride && in.skip(count * stride);
+}
+
+static uint32 readDate(Common::SeekableReadStreamEndian &in) {
+	TimeDate date = {};
+	date.tm_year = in.readUint16() - 1900;
+	date.tm_mon = in.readByte() - 1;
+	date.tm_mday = in.readByte();
+	date.tm_hour = in.readByte();
+	date.tm_min = in.readByte();
+
+	if (date.tm_year < 70 || date.tm_year > 205 || date.tm_mon < 0 || date.tm_mon >= 12 ||
+			!date.tm_mday || date.tm_mday > 31 || date.tm_hour >= 24 || date.tm_min >= 60)
+		return 0;
+	return Common::DateTime::dateTimeToInt64(date) / 60;
+}
+
+static bool readScenes(Common::SeekableReadStreamEndian &in, Common::Array<uint16> &scenes, uint limit) {
+	const uint32 count = in.readUint32();
+	if (count > limit || count > (in.size() - in.pos()) / 2)
+		return false;
+	scenes.resize(count);
+	for (uint i = 0; i < count; ++i) {
+		scenes[i] = in.readUint16();
+		if (scenes[i] >= limit)
+			return false;
+	}
+	return !in.err() && !in.eos();
+}
+
+bool Scenario::read(Common::SeekableReadStream &file) {
+	Common::SeekableReadStreamEndianWrapper in(&file, false);
+	char signature[9];
+	if (in.readUint32() != sizeof(signature) || in.read(signature, sizeof(signature)) != sizeof(signature) ||
+			memcmp(signature, "CLUBDEAD", sizeof(signature)))
+		return false;
+
+	// The last fields are the starting location and its calendar snapshot.
+	const int dateSize = 6;
+	const int64 names = in.pos();
+	if (in.size() < dateSize + 2 || !in.seek(-dateSize - 2, SEEK_END))
+		return false;
+	location = in.readUint16();
+	minutes = readDate(in);
+	if (in.err() || in.eos() || location != 30 || !minutes || !in.seek(names))
+		return false;
+
+	// Eleven name tables have one attribute per string. Six lists of
+	// initial inventory, location and journal indices precede the rules.
+	for (int table = 0; table < 11; ++table) {
+		const uint32 count = in.readUint32();
+		if (count > (in.size() - in.pos()) / 4 || !in.skip(count * 4))
+			return false;
+		for (uint i = 0; i < count; ++i) {
+			if (!skipList(in, 1))
+				return false;
+		}
+	}
+	for (int i = 0; i < 6; ++i) {
+		if (!skipList(in, 2))
+			return false;
+	}
+
+	if (in.readUint32() != ARRAYSIZE(_rules))
+		return false;
+	for (uint i = 0; i < ARRAYSIZE(_rules); ++i) {
+		Rule &rule = _rules[i];
+		if (!skipList(in, 1))
+			return false;
+		rule.location = in.readSint32();
+		rule.cost = in.readSint32();
+		if (rule.cost < -1 || rule.cost >= 1440 || !in.skip(dateSize) || in.readSint16() != 100)
+			return false;
+		rule.played = in.readUint32() != 0;
+		if (!in.skip(10))
+			return false;
+
+		// The disc has at most one time window and no blackout periods.
+		const uint32 windows = in.readUint32();
+		if (windows > 1)
+			return false;
+		rule.start = windows ? readDate(in) : 0;
+		rule.end = windows ? readDate(in) : 0;
+		if ((windows && (!rule.start || rule.end <= rule.start)) || in.readUint32())
+			return false;
+
+		if (!readScenes(in, rule.required, ARRAYSIZE(_rules)) ||
+				!readScenes(in, rule.excluded, ARRAYSIZE(_rules)))
+			return false;
+		// Of the remaining twelve lists only the clip is used in Sam's room.
+		for (int list = 2; list < 14; ++list) {
+			if (list == 7) {
+				const uint32 count = in.readUint32();
+				if (count > 1)
+					return false;
+				rule.clip = count ? in.readSint16() : -1;
+				if (rule.clip < -1 || rule.clip >= 139)
+					return false;
+			} else if (!skipList(in, 2)) {
+				return false;
+			}
+		}
+	}
+	if (in.err() || in.eos())
+		return false;
+	return true;
+}
+
+} // End of namespace ClubDead
+
+} // End of namespace VNM
