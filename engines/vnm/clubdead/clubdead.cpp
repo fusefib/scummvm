@@ -107,6 +107,10 @@ bool ClubDeadEngine::playAmbience(const uint16 *sounds) {
 			playSound(sounds[_rng.getRandomNumberRng(1, sounds[0])], &_ambience);
 }
 
+bool ClubDeadEngine::updateRoom(Graphics::ManagedSurface *background) {
+	return playAmbience(_roomSounds) && updateClock(background);
+}
+
 bool ClubDeadEngine::drawTools(uint tool, bool locked) {
 	const Action actions[] = {kNone, kJournal, kMail, kNone, kNone, kBag, kChips};
 	for (uint i = 0; i < ARRAYSIZE(actions); ++i) {
@@ -406,7 +410,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 			valid = false;
 		if (!valid || next == SCNReader::kError)
 			break;
-		if ((type == kMessage || type == kConversation) && !updateClock()) {
+		if ((type == kMessage && !updateRoom()) || (type == kConversation && !updateClock())) {
 			valid = false;
 			break;
 		}
@@ -443,9 +447,9 @@ Common::Error ClubDeadEngine::run() {
 		initGraphics(640, 480);
 	CursorMan.setDefaultArrowCursor();
 	CursorMan.showMouse(true);
-	uint16 ambient[6], toolSounds[8];
-	if (!readRoom() || !readWords(_catalog, _room[5], ambient, ARRAYSIZE(ambient)) ||
-			ambient[0] != ARRAYSIZE(ambient) - 1 ||
+	uint16 toolSounds[8];
+	if (!readRoom() || !readWords(_catalog, _room[5], _roomSounds, ARRAYSIZE(_roomSounds)) ||
+			_roomSounds[0] != ARRAYSIZE(_roomSounds) - 1 ||
 			!readWords(_catalog, _tools[17], toolSounds, ARRAYSIZE(toolSounds)) ||
 			toolSounds[0] != ARRAYSIZE(toolSounds) - 1)
 		return Common::kReadingFailed;
@@ -479,7 +483,7 @@ Common::Error ClubDeadEngine::run() {
 		} else {
 			// A conversation owns the sound until its player is closed.
 			while (!shouldQuit() && !action) {
-				if (!playAmbience(ambient) || !updateClock())
+				if (!updateRoom())
 					return Common::kReadingFailed;
 				Common::Event event;
 				while (_eventMan->pollEvent(event)) {
@@ -490,7 +494,6 @@ Common::Error ClubDeadEngine::run() {
 				_screen.present();
 				_system->delayMillis(10);
 			}
-			_mixer->stopHandle(_ambience);
 		}
 		// A tool can hand control straight to another tool. Only entering
 		// a room should run its encounter again.
@@ -499,7 +502,7 @@ Common::Error ClubDeadEngine::run() {
 				return Common::kReadingFailed;
 			if (action < kBag || action >= kRoute)
 				break;
-			if (!drawRoom(action))
+			if (!drawRoom(action) || !playAmbience(_roomSounds))
 				return Common::kReadingFailed;
 			Audio::SoundHandle voice;
 			bool ok;
@@ -524,6 +527,7 @@ Common::Error ClubDeadEngine::run() {
 				return Common::kReadingFailed;
 		}
 		if (action >= kRoute && !shouldQuit()) {
+			_mixer->stopHandle(_ambience);
 			// The crest triggers the ending. Dismissing 95 with Escape
 			// or a tool leaves Sam in the room until he uses the exit.
 			if (endingPending)

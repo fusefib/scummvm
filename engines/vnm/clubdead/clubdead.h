@@ -53,7 +53,7 @@ private:
 	Common::RandomSource _rng;
 	Audio::SoundHandle _ambience;
 	uint _journalPage;
-	uint16 _liftSounds[5];
+	uint16 _roomSounds[6], _liftSounds[5];
 	uint16 _clock[15];
 	Graphics::ManagedSurface _clockBack;
 	uint32 _waitStart, _waitTarget;
@@ -67,6 +67,7 @@ private:
 	bool victory();
 	bool playSound(uint16 id, Audio::SoundHandle *handle, Audio::Mixer::SoundType type = Audio::Mixer::kSFXSoundType);
 	bool playAmbience(const uint16 *sounds);
+	bool updateRoom(Graphics::ManagedSurface *background = nullptr);
 	bool drawRoom(uint tool = kNone);
 	bool drawTools(uint tool = kNone, bool locked = false);
 	bool openPanel(uint16 animation, uint16 still);

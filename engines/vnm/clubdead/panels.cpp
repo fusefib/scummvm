@@ -298,7 +298,7 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 				drawItem(dst, pictures[*drag->item], pos.x - 32, pos.y - 32);
 			redraw = false;
 		}
-		if (!updateClock(&background))
+		if (!updateRoom(&background))
 			return false;
 		_screen.present();
 		_system->delayMillis(10);
@@ -365,7 +365,7 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice, uint &action) {
 			if (!playSound(panel[9] + id, &voice, Audio::Mixer::kSpeechSoundType))
 				return false;
 		}
-		if (!updateClock())
+		if (!updateRoom())
 			return false;
 		_screen.present();
 		_system->delayMillis(10);
@@ -493,7 +493,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice, uint &action) {
 				redraw = true;
 				break;
 			}
-			if (!updateClock())
+			if (!updateRoom())
 				return false;
 			_screen.present();
 			_system->delayMillis(10);
@@ -583,7 +583,7 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice, uint &action) {
 			if (action)
 				break;
 		}
-		if (!updateClock())
+		if (!updateRoom())
 			return false;
 		_screen.present();
 		_system->delayMillis(10);
