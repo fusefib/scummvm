@@ -135,7 +135,35 @@ bool Scenario::read(Common::SeekableReadStream &file) {
 	}
 	if (in.err() || in.eos())
 		return false;
+	enter(location);
 	return true;
+}
+
+bool Scenario::matchScenes(const Common::Array<uint16> &scenes, bool played) const {
+	for (uint i = 0; i < scenes.size(); ++i) {
+		if (_rules[scenes[i]].played != played)
+			return false;
+	}
+	return true;
+}
+
+void Scenario::enter(uint16 destination) {
+	location = destination;
+	clip = -1;
+	for (uint i = 0; i < ARRAYSIZE(_rules); ++i) {
+		Rule &rule = _rules[i];
+		if (rule.location != location || (rule.end && (minutes < rule.start || minutes >= rule.end)))
+			continue;
+		if (!matchScenes(rule.required, true) || !matchScenes(rule.excluded, false))
+			continue;
+
+		// The visit costs time even if the player cuts the film short.
+		if (rule.cost > 0)
+			minutes += rule.cost;
+		rule.played = true;
+		clip = rule.clip;
+		return;
+	}
 }
 
 } // End of namespace ClubDead

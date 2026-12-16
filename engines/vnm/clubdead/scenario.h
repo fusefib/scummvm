@@ -39,6 +39,7 @@ struct Scenario {
 	uint32 minutes; // Game calendar, in minutes since 1970.
 
 	bool read(Common::SeekableReadStream &file);
+	void enter(uint16 destination);
 
 private:
 	struct Rule {
@@ -49,6 +50,8 @@ private:
 	};
 
 	Rule _rules[182];
+
+	bool matchScenes(const Common::Array<uint16> &scenes, bool played) const;
 };
 
 } // End of namespace ClubDead
