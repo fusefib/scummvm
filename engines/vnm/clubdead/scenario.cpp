@@ -106,12 +106,24 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 			return false;
 	}
 
+	hintsEnabled = false;
 	if (in.readUint32() != ARRAYSIZE(_rules))
 		return false;
 	for (uint i = 0; i < ARRAYSIZE(_rules); ++i) {
 		Rule &rule = _rules[i];
-		if (!skipList(in, 1))
+		const uint32 length = in.readUint32();
+		if (length > in.size() - in.pos())
 			return false;
+		// Both releases identify the lobby scene by its name in the scenario.
+		char name[3];
+		rule.enablesHints = false;
+		if (length == sizeof(name)) {
+			if (in.read(name, length) != length)
+				return false;
+			rule.enablesHints = !memcmp(name, "02", sizeof(name));
+		} else if (!in.skip(length)) {
+			return false;
+		}
 		rule.location = in.readSint32();
 		rule.cost = in.readSint32();
 		if (rule.cost < -1 || rule.cost >= 1440 || !in.skip(dateSize) || in.readSint16() != 100)
@@ -180,6 +192,8 @@ void Scenario::enter(uint16 destination) {
 		// The visit costs time even if the player cuts the film short.
 		if (rule.cost > 0)
 			minutes += rule.cost;
+		if (rule.enablesHints)
+			hintsEnabled = true;
 		rule.played = true;
 		clip = rule.clip;
 		return;

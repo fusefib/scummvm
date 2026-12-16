@@ -37,6 +37,7 @@ struct Scenario {
 	uint16 location;
 	int clip;
 	bool available[41];
+	bool hintsEnabled;
 	uint32 minutes; // Game calendar, in minutes since 1970.
 
 	bool read(Common::SeekableReadStream &file, bool mac);
@@ -48,7 +49,7 @@ private:
 		uint32 start, end;
 		Common::Array<uint16> required, excluded;
 		Common::Array<uint16> added, removed;
-		bool played;
+		bool played, enablesHints;
 	};
 
 	Rule _rules[182];

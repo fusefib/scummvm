@@ -111,7 +111,7 @@ bool ClubDeadEngine::drawRoom() {
 	if (!_screen.still(selector[1]))
 		return false;
 	for (int i = 0; i < 7; ++i) {
-		if (!_screen.button(tools[10 + i], kNone, 0, i == 1))
+		if (!_screen.button(tools[10 + i], kNone, 0, i == 1 && !_scenario.hintsEnabled))
 			return false;
 	}
 	Common::ScopedPtr<Common::SeekableReadStream> routes(_catalog.readResource(selector[2]));
