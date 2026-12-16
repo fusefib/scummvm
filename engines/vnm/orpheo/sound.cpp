@@ -96,7 +96,7 @@ static bool loadSampleCell(const Common::Path &path, Common::Array<SampleZone> &
 
 class Song : public MidiDriver_BASE {
 public:
-	Song(Sound &sound, Audio::Mixer &mixer, MidiDriver *midi, const Instrument *instruments)
+	Song(Sound &sound, Audio::Mixer &mixer, MidiDriver *midi, Instrument *instruments)
 		: _sound(sound), _mixer(mixer), _midi(midi), _instruments(instruments), _volume(0), _midiVolume(0) {
 		for (uint i = 0; i < ARRAYSIZE(_voices); ++i) {
 			_voices[i].volume = _voices[i].velocity = 127;
@@ -184,15 +184,18 @@ public:
 			break;
 		case MIDI_COMMAND_NOTE_ON:
 			if (value) {
-				const Common::Array<SampleZone> &zones = _instruments[channel].zones;
+				Common::Array<SampleZone> &zones = _instruments[channel].zones;
 				uint i = 0;
 				while (i < zones.size() && key > zones[i].lastNote)
 					++i;
-				if (i == zones.size())
+				if (i == zones.size() || zones[i].path.empty())
 					break;
 				Audio::AudioStream *sample = _sound.loadStream(SearchMan.createReadStreamForMember(zones[i].path));
-				if (!sample)
+				if (!sample) {
+					warning("Could not play instrument sample '%s'", zones[i].path.toString('/').c_str());
+					zones[i].path.clear(); // Keep later notes in this zone silent.
 					break;
+				}
 				_mixer.stopHandle(voice.handle);
 				voice.note = key;
 				voice.velocity = value;
@@ -223,7 +226,7 @@ private:
 	Sound &_sound;
 	Audio::Mixer &_mixer;
 	MidiDriver *_midi;
-	const Instrument *_instruments;
+	Instrument *_instruments;
 	Common::Array<byte> _data;
 	Common::ScopedPtr<MidiParser> _parser;
 	Voice _voices[16];
@@ -269,8 +272,8 @@ SoundEvents::Level SoundEvents::Level::forCheckpoint(uint32 now) const {
 	return saved;
 }
 
-SoundEvents::SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool mac)
-	: _sound(sound), _mixer(mixer), _clock(clock), _mac(mac), _musicVolume(100), _nextSong(0), _segueIndex(-1), _playlistSong(-1),
+SoundEvents::SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool mac, Common::SeekableReadStream &bank)
+	: _sound(sound), _mixer(mixer), _clock(clock), _mac(mac), _musicVolume(100), _bank(bank), _nextSong(0), _segueIndex(-1), _playlistSong(-1),
 	_loopPlaylist(false), _lastTick(clock.animationTime()), _paused(false), _pauseStart(0), _pauseTime(0) {
 	setMasterVolume(_mac ? 90 : 80);
 	_playlistLevel.set(127, 0, _lastTick);
@@ -319,17 +322,25 @@ void SoundEvents::clearPlaylist() {
 	_playlistLevel.set(127, 0, soundTime());
 }
 
-bool SoundEvents::startPlaylistSong(uint index) {
+void SoundEvents::startPlaylistSong(uint index) {
 	if (_playlistSong >= 0) {
 		delete _sequences[_playlistSong].song;
 		_sequences[_playlistSong].song = nullptr;
 	}
 	_playlistSong = -1;
-	if (!startSong(_playlist[index]))
-		return false;
-	_playlistSong = _playlist[index];
-	_nextSong = index + 1;
-	return true;
+	// Try each track at most once if a looping playlist has missing files.
+	for (uint n = 0; n < _playlist.size(); ++n, ++index) {
+		if (index == _playlist.size()) {
+			if (!_loopPlaylist)
+				break;
+			index = 0;
+		}
+		if (startSong(_playlist[index])) {
+			_playlistSong = _playlist[index];
+			_nextSong = index + 1;
+			break;
+		}
+	}
 }
 
 bool SoundEvents::startSong(uint slot) {
@@ -343,21 +354,23 @@ bool SoundEvents::startSong(uint slot) {
 	sequence.song = new Song(_sound, _mixer, _midi.get(), _instruments);
 	if (sequence.song->open(sequence.path, sequence.loop))
 		return true;
+	warning("Could not play music '%s'", sequence.path.toString('/').c_str());
 	delete sequence.song;
 	sequence.song = nullptr;
 	return false;
 }
 
-bool SoundEvents::startEffect(uint slot) {
+void SoundEvents::startEffect(uint slot) {
 	Effect &effect = _effects[slot];
 	Common::SeekableReadStream *file = _mac ? Common::MacResManager::openFileOrDataFork(effect.path)
 			: SearchMan.createReadStreamForMember(effect.path);
 	Audio::AudioStream *sample = _sound.loadStream(file);
-	if (!sample)
-		return false;
 	_mixer.stopHandle(effect.handle);
+	if (!sample) {
+		warning("Could not play sound '%s'", effect.path.toString('/').c_str());
+		return;
+	}
 	_mixer.playStream(Audio::Mixer::kSFXSoundType, &effect.handle, sample, -1, musicLevel(effect.level.at(soundTime()) * 255 / 127));
-	return true;
 }
 
 uint32 SoundEvents::soundTime() const {
@@ -553,29 +566,21 @@ bool SoundEvents::restoreCheckpoint(const Common::SharedPtr<const SoundState> &s
 	return true;
 }
 
-bool SoundEvents::openBank() {
-	if (!_bank) {
-		_bank.reset(_mac ? Common::MacResManager::openFileOrDataFork(Common::Path("music/music.bin"))
-				: SearchMan.createReadStreamForMember("MUSIC.BIN"));
-	}
-	return _bank && _bank->seek(0) && _bank->readUint32BE() == MKTAG('S', 'B', 'I', 'N');
-}
-
 bool SoundEvents::playCue(uint16 event) {
-	if (!openBank())
+	if (!_bank.seek(4))
 		return false;
 	bool playing = false;
-	while (_bank->pos() + 8 <= _bank->size()) {
-		if (_bank->readUint16LE() != 0x27)
+	while (_bank.pos() + 8 <= _bank.size()) {
+		if (_bank.readUint16LE() != 0x27)
 			return false;
-		const uint16 id = _bank->readUint16LE();
-		const int64 start = _bank->pos();
-		const uint32 size = _bank->readUint32LE();
-		const int64 end = size ? start + size : _bank->size();
-		if (end < start + 6 || end > _bank->size() || end > UINT32_MAX || _bank->err() || _bank->eos())
+		const uint16 id = _bank.readUint16LE();
+		const int64 start = _bank.pos();
+		const uint32 size = _bank.readUint32LE();
+		const int64 end = size ? start + size : _bank.size();
+		if (end < start + 6 || end > _bank.size() || end > UINT32_MAX || _bank.err() || _bank.eos())
 			return false;
 		if (id == event || playing) {
-			Common::SeekableSubReadStream code(_bank.get(), start + 4, end);
+			Common::SeekableSubReadStream code(&_bank, start + 4, end);
 			const bool enabled = code.readByte() != 0;
 			code.readByte(); // Alignment before the first command.
 			if (code.err() || code.eos())
@@ -594,7 +599,7 @@ bool SoundEvents::playCue(uint16 event) {
 			// 3 and 4 and the alternate bank (10000+) return their status.
 			return event != 3 && event != 4 && event < 10000;
 		}
-		if (!_bank->seek(end))
+		if (!_bank.seek(end))
 			return false;
 	}
 	return false;
@@ -708,7 +713,8 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 				zone.path = instrument.source;
 				zones.push_back(zone);
 			} else if (op == 4 && !loadSampleCell(instrument.source, zones)) {
-				return kEventError;
+				warning("Could not load instrument '%s'", instrument.source.toString('/').c_str());
+				zones.clear();
 			}
 			break;
 		}
@@ -730,8 +736,7 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 				if (op == 7)
 					seq.path.clear();
 			} else if (op == 8) {
-				if (!startSong(slot))
-					return kEventError;
+				startSong(slot);
 			} else if (op == 12) {
 				seq.level.set(cmd.value, cmd.duration, now);
 			} else {
@@ -740,8 +745,8 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 			break;
 		}
 		case 15:
-			if (_playlistSong < 0 && !_playlist.empty() && !startPlaylistSong(0))
-				return kEventError;
+			if (_playlistSong < 0 && !_playlist.empty())
+				startPlaylistSong(0);
 			break;
 		case 20:
 			_loopPlaylist = true;
@@ -767,8 +772,7 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 			for (uint i = 0; i < _playlist.size(); ++i) {
 				if (_playlist[i] == slot) {
 					if (op == 19) {
-						if (!startPlaylistSong(i))
-							return kEventError;
+						startPlaylistSong(i);
 					} else if (_playlistSong >= 0 && i) {
 						_segueIndex = i;
 					}
@@ -801,8 +805,8 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 				effect.level.set(cmd.value, cmd.duration, now);
 			} else if (op == 27) {
 				// Advancing a story panel can unload the effect before its play cue.
-				if (!effect.path.empty() && !startEffect(slot))
-					return kEventError;
+				if (!effect.path.empty())
+					startEffect(slot);
 			} else {
 				_mixer.stopHandle(effect.handle);
 				if (op == 26)

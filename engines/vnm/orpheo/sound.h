@@ -71,7 +71,7 @@ struct Instrument {
 // and sampled instruments together from the same Standard MIDI Files.
 class SoundEvents {
 public:
-	SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool mac);
+	SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool mac, Common::SeekableReadStream &bank);
 	~SoundEvents();
 	bool play(uint16 event);
 	void update();
@@ -108,7 +108,7 @@ private:
 	Clock &_clock;
 	const bool _mac;
 	uint _masterVolume, _musicVolume;
-	Common::ScopedPtr<Common::SeekableReadStream> _bank;
+	Common::SeekableReadStream &_bank;
 	Effect _effects[kSoundSlots];
 	Sequence _sequences[kSoundSlots];
 	Instrument _instruments[kInstrumentCount];
@@ -127,12 +127,11 @@ private:
 
 	void reset();
 	void clearPlaylist();
-	bool startPlaylistSong(uint index);
+	void startPlaylistSong(uint index);
 	void pause(bool paused);
 	uint32 soundTime() const;
 	bool startSong(uint slot);
-	bool startEffect(uint slot);
-	bool openBank();
+	void startEffect(uint slot);
 	uint musicLevel(uint level) const { return level * _masterVolume * _musicVolume / 10000; }
 	bool playCue(uint16 event);
 	enum EventResult { kEventError, kEventEnd, kNextHeader };

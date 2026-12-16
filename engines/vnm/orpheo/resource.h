@@ -34,7 +34,6 @@ namespace VNM {
 namespace Orpheo {
 
 bool openMacApplication(Common::MacResManager &application);
-const char *findMissingFile(bool mac);
 
 // Takes ownership of the stored DTA extent.
 Common::SeekableReadStream *unpackResource(Common::SeekableReadStream *stored);

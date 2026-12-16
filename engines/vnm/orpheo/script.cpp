@@ -104,6 +104,7 @@ bool Script::playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup
 		if (!_orpheoMovie.open(path, int16(fields[1]), int16(fields[2]), enlarged, _platform == Common::kPlatformMacintosh)) {
 			// The extended credits request ten clips. Only two shipped.
 			// GNRPlayVideo returns to the script if preparation fails.
+			warning("Could not play movie '%s'", filename.c_str());
 			_orpheoMovie.close();
 			_clock.exclude(_movieStarted);
 			_lastResult = 1;

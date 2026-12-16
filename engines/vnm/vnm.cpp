@@ -22,7 +22,6 @@
 #include "vnm/vnm.h"
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
-#include "vnm/orpheo/resource.h"
 #include "vnm/orpheo/sound.h"
 #include "vnm/program.h"
 #include "vnm/resource.h"
@@ -95,14 +94,18 @@ void VNMEngine::pauseEngineIntern(bool pause) {
 		_clock->pause(pause);
 }
 
+static Common::SeekableReadStream *openGameFile(const char *name, bool mac) {
+	return mac ? Common::MacResManager::openFileOrDataFork(name) : SearchMan.createReadStreamForMember(name);
+}
+
 Common::Error VNMEngine::run() {
+	const bool mac = _platform == Common::kPlatformMacintosh;
 	const bool wiener = _game == kGameWiener;
 	const bool orpheo = _game == kGameOrpheo;
 	if (orpheo)
 		SearchMan.addDirectory("orpheo-disc", ConfMan.getPath("path"), 0, 3, false);
 	const char *dataName = orpheo ? "AFRAID.DTA" : wiener ? "WIENER.DTA" : "INDIAN.DTA";
-	Common::SeekableReadStream *dataFile = _platform == Common::kPlatformMacintosh
-		? Common::MacResManager::openFileOrDataFork(dataName) : SearchMan.createReadStreamForMember(dataName);
+	Common::SeekableReadStream *dataFile = openGameFile(dataName, mac);
 	if (!dataFile)
 		return Common::Error(Common::kNoGameDataFoundError, Common::String::format("%s is required", dataName));
 	ResourceFile data(orpheo);
@@ -110,10 +113,14 @@ Common::Error VNMEngine::run() {
 		return Common::Error(Common::kReadingFailed, data.getError());
 
 	Program program;
+	Common::ScopedPtr<Common::SeekableReadStream> bank;
 	if (orpheo) {
-		const char *missing = Orpheo::findMissingFile(_platform == Common::kPlatformMacintosh);
-		if (missing)
-			return Common::Error(Common::kNoGameDataFoundError, Common::String::format("%s is required", missing));
+		const char *bankName = mac ? "music/music.bin" : "MUSIC.BIN";
+		bank.reset(openGameFile(bankName, mac));
+		if (!bank)
+			return Common::Error(Common::kNoGameDataFoundError, Common::String::format("%s is required", bankName));
+		if (bank->readUint32BE() != MKTAG('S', 'B', 'I', 'N'))
+			return Common::Error(Common::kReadingFailed, bankName);
 		if (!program.load(data))
 			return Common::Error(Common::kReadingFailed, program.getError());
 	} else {
@@ -151,7 +158,7 @@ Common::Error VNMEngine::run() {
 	Sound sound(data, *_mixer, !orpheo);
 	Common::ScopedPtr<Orpheo::SoundEvents> soundEvents;
 	if (orpheo)
-		soundEvents.reset(new Orpheo::SoundEvents(sound, *_mixer, gameClock, _platform == Common::kPlatformMacintosh));
+		soundEvents.reset(new Orpheo::SoundEvents(sound, *_mixer, gameClock, mac, *bank));
 	Wiener::AnimationPlayer animations(program, gameClock, scene, sound);
 	Wiener::Text text(data, scene, gameClock);
 	Script script(_game, program, data, gameClock, scene, sound, animations, text,
