@@ -1511,6 +1511,8 @@ Script::State Script::step() {
 			_delayUntil = 0;
 		return _state;
 	}
+	if (_game == kGameOrpheo && waitingForOrpheoIntroCue())
+		return _state;
 	if (_skipQuizIntro && !advanceWienerQuizIntroSkip())
 		return _state;
 	_instruction = _pc;
