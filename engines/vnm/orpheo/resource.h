@@ -27,7 +27,6 @@
 namespace Common {
 class MacResManager;
 class SeekableReadStream;
-class WriteStream;
 }
 
 namespace VNM {
@@ -38,10 +37,6 @@ bool openMacApplication(Common::MacResManager &application);
 
 // Takes ownership of the stored DTA extent.
 Common::SeekableReadStream *unpackResource(Common::SeekableReadStream *stored);
-// Named saves use the same compressed block as DTA resources, without
-// the outer resource header. The saved dictionary has exactly 512 entries.
-bool unpackBlock(Common::SeekableReadStream &input, byte *output, uint32 size);
-void packSaveBlock(Common::WriteStream &out, const byte *data, uint32 size);
 
 } // End of namespace Orpheo
 

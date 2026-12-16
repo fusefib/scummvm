@@ -20,7 +20,6 @@
  */
 
 #include "vnm/script.h"
-#include "vnm/orpheo/resource.h"
 #include "vnm/orpheo/sound.h"
 #include "common/algorithm.h"
 #include "common/config-manager.h"
@@ -77,18 +76,6 @@ static Common::SeekableReadStream *openSlotFile(Common::SaveFileManager &saves, 
 	return nullptr;
 }
 
-static bool writePacked(Common::WriteStream &out, const byte *data, uint32 size, bool sound) {
-	Common::MemoryWriteStreamDynamic packed(DisposeAfterUse::YES);
-	if (size)
-		Orpheo::packSaveBlock(packed, data, size);
-	out.writeUint32BE(packed.size());
-	if (sound)
-		out.writeUint32BE(size);
-	if (packed.size())
-		out.write(packed.getData(), packed.size());
-	return !out.err();
-}
-
 template<class T>
 static bool syncCount(Common::Serializer &s, Common::SeekableReadStream *in, Common::Array<T> &items, uint size) {
 	if (!in && items.size() > 0xffff)
@@ -115,25 +102,21 @@ bool Script::syncOrpheoPacket(Common::SeekableReadStream *in, Common::WriteStrea
 		if (readView(packet.view, view) != kRunning || !view.entry)
 			return false;
 	}
-	if (!syncCount(s, in, packet.hotspots, 44))
+	if (!syncCount(s, in, packet.hotspots, 34))
 		return false;
 	for (uint i = 0; i < packet.hotspots.size(); ++i) {
 		Hotspot &hot = packet.hotspots[i];
 		s.syncAsUint16BE(hot.priority);
 		s.syncAsUint32BE(hot.address);
-		uint32 cursor = in ? 0 : hot.cursor;
-		s.syncAsUint32BE(cursor);
+		s.syncAsUint16BE(hot.cursor);
 		s.syncAsUint32BE(hot.enter);
 		s.syncAsUint32BE(hot.leave);
-		uint32 aux1 = 0, aux2 = 0;
-		s.syncAsUint32BE(aux1);
-		s.syncAsUint32BE(aux2);
 		s.syncAsUint32BE(hot.drag);
 		s.syncAsUint32BE(hot.down);
 		s.syncAsUint32BE(hot.up);
 		s.syncAsUint32BE(hot.alternate);
 		if (in) {
-			if (cursor > 0xffff || aux1 || aux2 || !_program.contains(hot.address, 2))
+			if (!_program.contains(hot.address, 2))
 				return false;
 			const uint32 handlers[] = {hot.enter, hot.leave, hot.drag, hot.down, hot.up, hot.alternate};
 			for (uint j = 0; j < ARRAYSIZE(handlers); ++j) {
@@ -142,7 +125,6 @@ bool Script::syncOrpheoPacket(Common::SeekableReadStream *in, Common::WriteStrea
 			}
 			hot.owner = 0;
 			hot.inside = false;
-			hot.cursor = cursor;
 		}
 		if (!syncCount(s, in, hot.rects, 8))
 			return false;
@@ -166,60 +148,68 @@ bool Script::syncOrpheoPacket(Common::SeekableReadStream *in, Common::WriteStrea
 			key.owner = 0;
 		}
 	}
-	if (!syncCount(s, in, packet.timers, 10))
+	if (!syncCount(s, in, packet.timers, 9))
 		return false;
 	for (uint i = 0; i < packet.timers.size(); ++i) {
 		Event &timer = packet.timers[i];
-		uint16 priority = in ? 0 : timer.priority;
-		s.syncAsUint16BE(priority);
+		s.syncAsByte(timer.priority);
 		s.syncAsUint32BE(timer.handler);
 		s.syncAsUint32BE(timer.time);
 		if (in) {
-			if (priority > 255 || !_program.contains(timer.handler, 2))
+			if (!_program.contains(timer.handler, 2))
 				return false;
 			timer.owner = 0;
 			timer.kind = 1;
-			timer.priority = priority;
 		}
 	}
 
-	// The envelope is big endian on both discs. The variable block is
-	// a compressed copy of the running x86 or 68K program's native words.
-	const bool mac = _platform == Common::kPlatformMacintosh;
-	Common::Array<byte> raw;
-	raw.resize(_program.variableCount() * 4);
 	if (in) {
-		const uint32 bytes = in->readUint32BE();
-		if (in->size() - in->pos() < int64(bytes) + 8 || !bytes)
-			return false;
-		const int64 end = in->pos() + bytes;
-		Common::SeekableSubReadStream packed(in, in->pos(), end);
-		if (!Orpheo::unpackBlock(packed, raw.data(), raw.size()) || !in->seek(end))
+		if (in->size() - in->pos() < 4 * _program.variableCount())
 			return false;
 		packet.variables.resize(_program.variableCount());
-		for (uint i = 0; i < packet.variables.size(); ++i)
-			packet.variables[i] = mac ? READ_BE_UINT32(&raw[i * 4]) : READ_LE_UINT32(&raw[i * 4]);
-		const uint32 packedSize = in->readUint32BE();
-		const uint32 size = in->readUint32BE();
-		if (in->err() || in->eos() || in->size() - in->pos() != packedSize)
-			return false;
-		if (!size)
-			return packedSize == 0;
-		Common::SeekableSubReadStream bank(in, in->pos(), in->size());
-		return _soundEvents && _soundEvents->readSavedBank(bank, size, packet.sound);
-	}
-	if (packet.variables.size() != _program.variableCount())
+	} else if (packet.variables.size() != _program.variableCount()) {
 		return false;
-	for (uint i = 0; i < packet.variables.size(); ++i) {
-		if (mac)
-			WRITE_BE_UINT32(&raw[i * 4], packet.variables[i]);
-		else
-			WRITE_LE_UINT32(&raw[i * 4], packet.variables[i]);
 	}
-	Common::MemoryWriteStreamDynamic bank(DisposeAfterUse::YES);
-	return writePacked(*out, raw.data(), raw.size(), false) &&
-			(!packet.sound || (_soundEvents && _soundEvents->writeSavedBank(bank, packet.sound))) &&
-			writePacked(*out, bank.getData(), bank.size(), true);
+	for (uint i = 0; i < packet.variables.size(); ++i)
+		s.syncAsUint32BE(packet.variables[i]);
+
+	// The first checkpoint can precede the first music cue. In that case
+	// the packet ends after the variables and restore keeps the live score.
+	if (in) {
+		if (in->err() || in->eos())
+			return false;
+		if (in->pos() == in->size())
+			return true;
+		Common::ScopedPtr<Orpheo::SoundState> sound(new Orpheo::SoundState);
+		const uint count = in->readUint16BE();
+		if (in->size() - in->pos() < count * 3 + 4)
+			return false;
+		for (uint i = 0; i < count; ++i) {
+			const uint16 cue = in->readUint16BE();
+			const byte enabled = in->readByte();
+			if (enabled > 1 || sound->enabled.contains(cue))
+				return false;
+			sound->enabled[cue] = enabled != 0;
+		}
+		// The generated recovery cue starts with Reset and ends with End.
+		const uint32 size = in->size() - in->pos();
+		sound->recovery.resize(size);
+		if (in->read(sound->recovery.data(), size) != size || in->err() ||
+				READ_LE_UINT16(sound->recovery.data()) != 0 || READ_LE_UINT16(sound->recovery.data() + size - 2) != 40)
+			return false;
+		packet.sound.reset(sound.release());
+	} else if (packet.sound) {
+		const Orpheo::SoundState &sound = *packet.sound;
+		if (sound.enabled.size() > 0xffff)
+			return false;
+		out->writeUint16BE(sound.enabled.size());
+		for (Common::HashMap<uint16, bool>::const_iterator it = sound.enabled.begin(); it != sound.enabled.end(); ++it) {
+			out->writeUint16BE(it->_key);
+			out->writeByte(it->_value);
+		}
+		out->write(sound.recovery.data(), sound.recovery.size());
+	}
+	return !s.err();
 }
 
 bool Script::writeOrpheoGame(Common::WriteStream &out, uint16 slot) {

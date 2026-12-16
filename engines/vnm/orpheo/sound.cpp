@@ -21,7 +21,6 @@
 
 #include "vnm/orpheo/sound.h"
 #include "vnm/clock.h"
-#include "vnm/orpheo/resource.h"
 #include "vnm/sound.h"
 #include "audio/audiostream.h"
 #include "audio/mididrv.h"
@@ -269,11 +268,6 @@ SoundEvents::Level SoundEvents::Level::forCheckpoint(uint32 now) const {
 	}
 	return saved;
 }
-
-struct SoundState {
-	Common::HashMap<uint16, bool> enabled;
-	Common::Array<byte> recovery;
-};
 
 SoundEvents::SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool mac)
 	: _sound(sound), _mixer(mixer), _clock(clock), _mac(mac), _musicVolume(100), _nextSong(0), _segueIndex(-1), _playlistSong(-1),
@@ -601,77 +595,6 @@ bool SoundEvents::playCue(uint16 event) {
 		}
 		if (!_bank->seek(end))
 			return false;
-	}
-	return false;
-}
-
-// Native saves contain the retail bank with its current enable bytes and
-// one extra cue. The last retail header links to the recovery commands.
-bool SoundEvents::writeSavedBank(Common::WriteStream &out, const Common::SharedPtr<const SoundState> &state) {
-	if (!state)
-		return true;
-	if (!openBank() || _bank->size() > UINT32_MAX)
-		return false;
-	Common::Array<byte> bank;
-	bank.resize(_bank->size());
-	if (!_bank->seek(0) || _bank->read(bank.data(), bank.size()) != bank.size())
-		return false;
-	uint32 pos = 4;
-	while (pos <= bank.size() && bank.size() - pos >= 10) {
-		byte *header = bank.data() + pos;
-		if (READ_LE_UINT16(header) != 39)
-			return false;
-		const uint16 id = READ_LE_UINT16(header + 2);
-		const uint32 size = READ_LE_UINT32(header + 4);
-		if (state->enabled.contains(id))
-			header[8] = state->enabled[id];
-		if (!size) {
-			WRITE_LE_UINT32(header + 4, bank.size() - pos - 4);
-			out.write(bank.data(), bank.size());
-			out.writeUint16LE(39);
-			out.writeUint16LE(9999);
-			out.writeUint32LE(0);
-			out.writeUint16LE(1);
-			out.write(state->recovery.data(), state->recovery.size());
-			return !out.err();
-		}
-		if (size < 6 || size > bank.size() - pos - 4)
-			return false;
-		pos += 4 + size;
-	}
-	return false;
-}
-
-bool SoundEvents::readSavedBank(Common::SeekableReadStream &packed, uint32 size, Common::SharedPtr<const SoundState> &state) {
-	// Both native sound managers reserve 1000 bytes after MUSIC.BIN
-	// for the generated cue. Check the allocation against this disc.
-	if (!openBank() || size < _bank->size() || size > _bank->size() + 1000)
-		return false;
-	Common::Array<byte> bank;
-	bank.resize(size);
-	if (!unpackBlock(packed, bank.data(), size) || READ_BE_UINT32(bank.data()) != MKTAG('S', 'B', 'I', 'N'))
-		return false;
-	const byte *data = bank.data();
-	Common::ScopedPtr<SoundState> saved(new SoundState);
-	uint32 pos = 4;
-	while (size - pos >= 10) {
-		const byte *header = data + pos;
-		if (READ_LE_UINT16(header) != 39)
-			return false;
-		const uint16 id = READ_LE_UINT16(header + 2);
-		const uint32 link = READ_LE_UINT32(header + 4);
-		if (id == 9999) {
-			if (link || size - pos < 14 || READ_LE_UINT16(header + 10) != 0 ||
-					READ_LE_UINT16(data + size - 2) != 40)
-				return false;
-			saved->recovery.assign(header + 10, data + size);
-			state.reset(saved.release());
-			return true;
-		}
-		saved->enabled[id] = header[8] != 0;
-		if (link < 6 || link > size - pos - 4)
-			return false;
-		pos += 4 + link;
 	}
 	return false;
 }

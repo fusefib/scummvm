@@ -32,7 +32,6 @@ class MidiDriver;
 
 namespace Common {
 class SeekableReadStream;
-class WriteStream;
 }
 
 namespace VNM {
@@ -43,7 +42,11 @@ class Sound;
 namespace Orpheo {
 
 class Song;
-struct SoundState;
+
+struct SoundState {
+	Common::HashMap<uint16, bool> enabled;
+	Common::Array<byte> recovery;
+};
 
 struct SampleZone {
 	byte lastNote;
@@ -74,8 +77,6 @@ public:
 	uint musicVolume() const { return _musicVolume; }
 	Common::SharedPtr<const SoundState> checkpoint() const { return _checkpoint; }
 	bool restoreCheckpoint(const Common::SharedPtr<const SoundState> &saved);
-	bool readSavedBank(Common::SeekableReadStream &packed, uint32 size, Common::SharedPtr<const SoundState> &state);
-	bool writeSavedBank(Common::WriteStream &out, const Common::SharedPtr<const SoundState> &state);
 
 private:
 	struct Level {

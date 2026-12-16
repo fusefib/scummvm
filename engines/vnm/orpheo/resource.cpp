@@ -22,7 +22,6 @@
 #include "vnm/orpheo/resource.h"
 #include "common/array.h"
 #include "common/bitstream.h"
-#include "common/hashmap.h"
 #include "common/macresman.h"
 #include "common/memstream.h"
 #include "common/ptr.h"
@@ -107,53 +106,6 @@ static uint readBlockHeader(Common::SeekableReadStream &input, uint32 size) {
 	const uint maxBits = input.readByte();
 	input.skip(3);
 	return maxBits >= 9 && maxBits <= 15 && input.readUint32BE() == size ? maxBits : 0;
-}
-
-bool unpackBlock(Common::SeekableReadStream &input, byte *output, uint32 size) {
-	const uint maxBits = readBlockHeader(input, size);
-	if (!maxBits)
-		return false;
-	Common::SeekableSubReadStream packed(&input, input.pos(), input.size());
-	return unpackLZW(packed, maxBits, output, size);
-}
-
-static void writeCode(Common::WriteStream &out, uint16 code, uint64 &bits, uint &count) {
-	bits = (bits << 9) | code;
-	count += 9;
-	if (count >= 32) {
-		count -= 32;
-		out.writeUint32LE(uint32(bits >> count));
-	}
-}
-
-void packSaveBlock(Common::WriteStream &out, const byte *data, uint32 size) {
-	out.writeUint32BE(9U << 24);
-	out.writeUint32BE(size);
-	Common::HashMap<uint32, uint16> dictionary;
-	uint64 bits = 0;
-	uint count = 0;
-	if (size) {
-		uint16 phrase = *data;
-		for (uint32 i = 1; i < size; ++i) {
-			const uint32 pair = (uint32(phrase) << 8) | data[i];
-			if (dictionary.contains(pair)) {
-				phrase = dictionary[pair];
-				continue;
-			}
-			writeCode(out, phrase, bits, count);
-			const uint16 next = 259 + dictionary.size();
-			dictionary[pair] = next;
-			if (next == 511) {
-				writeCode(out, 258, bits, count);
-				dictionary.clear();
-			}
-			phrase = data[i];
-		}
-		writeCode(out, phrase, bits, count);
-	}
-	writeCode(out, 256, bits, count);
-	if (count)
-		out.writeUint32LE(uint32(bits << (32 - count)));
 }
 
 Common::SeekableReadStream *unpackResource(Common::SeekableReadStream *stored) {
