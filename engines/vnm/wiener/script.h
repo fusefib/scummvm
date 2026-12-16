@@ -23,6 +23,8 @@
 #define VNM_WIENER_SCRIPT_H
 
 #include "vnm/program.h"
+#include "common/events.h"
+#include "common/queue.h"
 
 namespace VNM {
 
@@ -43,8 +45,10 @@ public:
 		kInvalidData
 	};
 
-	Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene, Sound &sound, AnimationPlayer &animations, Text &text);
+	Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
+		Sound &sound, AnimationPlayer &animations, Text &text);
 	State step();
+	void handleEvent(const Common::Event &input);
 	uint16 serviceInterval() const { return _serviceInterval; }
 	const Common::String &getError() const { return _error; }
 
@@ -63,6 +67,11 @@ private:
 		kOpInitializeArray = 0x3f,
 		kOpRewindArray = 0x40,
 		kOpNextArray = 0x41,
+		kOpLockCapture = 0x44,
+		kOpUnlockCapture = 0x45,
+		kOpLocalHotspot = 0x46,
+		kOpGlobalHotspot = 0x47,
+		kOpRemoveHotspot = 0x48,
 		kOpGotoView = 0x4c,
 		kOpJump = 0x4d,
 		kOpCall = 0x4e,
@@ -73,6 +82,13 @@ private:
 		kOpOnScreen = 0x55,
 		kOpOpenStill = 0x56,
 		kOpCloseStill = 0x57,
+		kOpLocalTimer = 0x61,
+		kOpGlobalTimer = 0x62,
+		kOpRemoveTimer = 0x63,
+		kOpRemoveLocalTimers = 0x64,
+		kOpRemoveAllTimers = 0x65,
+		kOpLocalKey = 0x78,
+		kOpGlobalKey = 0x79,
 		kOpOpenGraphic = 0x7d,
 		kOpCloseGraphic = 0x7e,
 		kOpPlaySound2 = 0x7f,
@@ -83,6 +99,12 @@ private:
 		kOpSetVolume0 = 0xa5,
 		kOpTransitionMode = 0xa6,
 		kOpEmptyArray = 0xb2,
+		kOpRemoveKey = 0xb4,
+		kOpRemoveAllKeys = 0xb5,
+		kOpSetInputFlag0 = 0xbb,
+		kOpSetInputFlag1 = 0xbc,
+		kOpSetInputFlag2 = 0xbd,
+		kOpSetInputFlag3 = 0xbe,
 		kOpCreateTable = 0xe2,
 		kOpDeleteTable = 0xe3,
 		kOpWriteTable = 0xe4,
@@ -106,6 +128,7 @@ private:
 		kOpSetVolume3 = 0x10d,
 		kOpStopSound1 = 0x111,
 		kOpCheckAnimation = 0x112,
+		kOpKeyboardArray = 0x115,
 		kOpLatenessLimit = 0x116,
 		kOpCheckFirstTime = 0x117,
 		kOpServiceInterval = 0x118,
@@ -135,7 +158,8 @@ private:
 	enum ReturnKind {
 		kContinue,
 		kLoop,
-		kViewChange
+		kViewChange,
+		kEvent
 	};
 	struct ReturnPoint {
 		uint32 address;
@@ -149,7 +173,49 @@ private:
 		Common::Array<uint32> cells;
 	};
 	Common::Array<Table> _tables;
+	struct KeyHandler {
+		uint32 descriptor;
+		uint32 owner;
+	};
+	struct Event {
+		uint32 handler;
+		uint32 owner;
+		uint32 time;
+		byte kind;
+		byte priority;
+	};
+	Common::Array<KeyHandler> _keys;
+	struct HotRect {
+		uint16 left;
+		uint16 top;
+		uint16 right;
+		uint16 bottom;
+	};
+	struct Hotspot {
+		uint32 address;
+		uint32 owner;
+		uint32 enter;
+		uint32 leave;
+		uint32 down;
+		uint32 up;
+		uint32 alternate;
+		uint16 priority;
+		bool inside;
+		Common::Array<HotRect> rects;
+	};
+	Common::Array<Hotspot> _hotspots;
+	Common::Queue<Common::Event> _mouseEvents;
+	Common::Point _mouse;
+	uint32 _selectedHotspot;
+	uint32 _capturedHotspot;
+	bool _refreshHotspots;
+	bool _lockCapture;
+	bool _leftDown;
+	Common::Array<Event> _events;
+	uint32 _queuedInputCount;
+	uint32 _removedInputCount;
 	uint16 _serviceInterval;
+	bool _inEvent;
 	bool _closingView;
 	uint32 _viewPC;
 	uint32 _viewExit;
@@ -159,6 +225,11 @@ private:
 	uint32 _cachedParameter;
 	uint32 _transitionMode;
 	bool _firstBackground;
+	uint32 _inputFlags[4];
+	byte _keySequence;
+	uint32 _keyboardArray;
+	uint32 _lastKey;
+	uint16 _keyModifiers;
 
 	bool fail(State state, const char *message);
 	bool readItem(Item &item);
@@ -182,6 +253,20 @@ private:
 	bool clearView();
 	bool preloadResource(uint32 resource);
 	bool still(bool open);
+	bool registerKey();
+	bool removeKey();
+	uint32 encodeKey(const Common::Event &event);
+	void processKey(byte key);
+	bool bufferKey(uint32 key);
+	bool registerHotspot();
+	void removeHotspot(uint index);
+	int findHotspot(uint32 address) const;
+	void queueMouseCallback(uint32 handler, uint32 owner);
+	void processMouse();
+	bool scheduleTimer();
+	void addEvent(Event event);
+	void removeEvent(uint index);
+	bool dispatchEvent();
 	bool jump(uint32 target);
 	bool pushReturn(uint32 address, ReturnKind kind = kContinue);
 	void finishBlock();

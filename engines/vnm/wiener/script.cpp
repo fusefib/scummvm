@@ -31,12 +31,20 @@ namespace VNM {
 
 namespace Wiener {
 
-Script::Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene, Sound &sound, AnimationPlayer &animations, Text &text)
+Script::Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
+		Sound &sound, AnimationPlayer &animations, Text &text)
 	: _program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
-	_animations(animations), _text(text), _lastResult(0), _pc(0), _instruction(0), _opcode(0),
-	_state(kRunning), _serviceInterval(1), _closingView(false), _viewPC(0), _viewExit(0),
-	_closeStarted(0), _viewItems(0), _viewItemCount(0), _cachedParameter(0), _transitionMode(1),
-	_firstBackground(false) {
+	_animations(animations), _text(text), _lastResult(0), _pc(0), _instruction(0),
+	_opcode(0), _state(kRunning),
+	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
+	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
+	_queuedInputCount(0), _removedInputCount(0), _serviceInterval(1),
+	_inEvent(false), _closingView(false), _viewPC(0), _viewExit(0),
+	_closeStarted(0), _viewItems(0), _viewItemCount(0), _cachedParameter(0),
+	_transitionMode(1), _firstBackground(false), _keySequence(0), _keyboardArray(0),
+	_lastKey(0), _keyModifiers(0) {
+	for (uint i = 0; i < ARRAYSIZE(_inputFlags); ++i)
+		_inputFlags[i] = 0;
 }
 
 bool Script::fail(State state, const char *message) {
@@ -164,7 +172,10 @@ bool Script::nextArray() {
 			return false;
 		if (count) {
 			_program.getVariable(source.value + 3 + cursor, value);
-			cursor = cursor + 1 == count ? 0 : cursor + 1;
+			if (source.value != _keyboardArray)
+				cursor = cursor + 1 == count ? 0 : cursor + 1;
+			else if (value && cursor + 1 < count)
+				++cursor;
 			_program.setVariable(source.value + 2, cursor);
 		}
 	}
@@ -262,18 +273,40 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 		case 0x1c:
 			value = _viewPC;
 			return true;
+		case 0x1e:
+			value = _selectedHotspot;
+			return true;
+		case 0x1f:
+			value = _capturedHotspot;
+			return true;
 		case 0x22:
 			value = _cachedParameter;
+			return true;
+		case 0x23:
+			value = int32(_mouse.x);
+			return true;
+		case 0x24:
+			value = int32(_mouse.y);
 			return true;
 		case 0x96:
 			value = _sound.isActive(0) || _sound.isActive(1) ||
 				_sound.isActive(2) || _sound.isActive(3);
+			return true;
+		case 0xa7:
+			value = _lastKey;
+			_lastKey = 0;
 			return true;
 		case 0xb0:
 			value = _lastResult;
 			return true;
 		case 0xb6:
 			value = _clock.elapsedTime();
+			return true;
+		case 0xbf:
+		case 0xc0:
+		case 0xc1:
+		case 0xc2:
+			value = _inputFlags[item.value - 0xbf];
 			return true;
 		case 0x10a:
 			value = _animations.frameTicks();
@@ -453,8 +486,10 @@ void Script::finishBlock() {
 				openView(next.address);
 			return;
 		}
+		if (next.kind == kEvent)
+			_inEvent = false;
 		// Zero can be a loop header, but denotes an absent continuation.
-		if (next.address || next.kind == kLoop) {
+		if (next.address || next.kind == kLoop || next.kind == kEvent) {
 			jump(next.address);
 			return;
 		}
@@ -501,6 +536,24 @@ bool Script::changeView() {
 }
 
 void Script::closeView() {
+	for (uint i = 0; i < _hotspots.size();) {
+		if (_hotspots[i].owner == _viewPC)
+			removeHotspot(i);
+		else
+			++i;
+	}
+	for (uint i = 0; i < _keys.size();) {
+		if (_keys[i].owner == _viewPC)
+			_keys.remove_at(i);
+		else
+			++i;
+	}
+	for (uint i = 0; i < _events.size();) {
+		if (_events[i].owner == _viewPC)
+			removeEvent(i);
+		else
+			++i;
+	}
 	if (!clearView())
 		return;
 	_viewPC = _viewExit = 0;
@@ -510,6 +563,7 @@ void Script::closeView() {
 
 bool Script::openView(uint32 operands) {
 	_pc = operands;
+	_inEvent = false;
 	uint32 address = 0;
 	uint32 parameter = 0;
 	Item item;
@@ -545,6 +599,7 @@ bool Script::openView(uint32 operands) {
 	_viewItemCount = count;
 	_cachedParameter = parameter;
 	_firstBackground = true;
+	_lockCapture = _refreshHotspots = true;
 	if (!entry) {
 		_state = kFinished;
 		return true;
@@ -612,11 +667,525 @@ bool Script::still(bool open) {
 	return !callback || (pushReturn(_pc) && jump(callback));
 }
 
+bool Script::registerKey() {
+	const uint32 descriptor = _pc;
+	uint32 handler = 0;
+	uint32 next = 0;
+	uint32 key = 0;
+	Item item;
+	if (!_program.readUint32(_pc, handler) || !_program.readUint32(_pc, next) || !readItem(item))
+		return fail(kInvalidData, "Truncated key registration");
+	if (!evaluateItem(item, key))
+		return false;
+	uint i = 0;
+	for (; i < _keys.size(); ++i) {
+		uint32 pc = _keys[i].descriptor + 8;
+		uint32 existing = 0;
+		if (!_program.readItem(pc, item) || !evaluateItem(item, existing))
+			return fail(kInvalidData, "Invalid registered key");
+		if (key == existing) {
+			_keys[i].descriptor = descriptor;
+			_keys[i].owner = _opcode == kOpLocalKey ? _viewPC : 0;
+			return jump(next);
+		}
+		if (key < existing)
+			break;
+	}
+	KeyHandler entry;
+	entry.descriptor = descriptor;
+	entry.owner = _opcode == kOpLocalKey ? _viewPC : 0;
+	_keys.insert_at(i, entry);
+	return jump(next);
+}
+
+bool Script::removeKey() {
+	uint32 target = 0;
+	if (!readValue(target))
+		return false;
+	for (uint i = 0; i < _keys.size(); ++i) {
+		uint32 pc = _keys[i].descriptor + 8;
+		uint32 key = 0;
+		Item item;
+		if (!_program.readItem(pc, item) || !evaluateItem(item, key))
+			return fail(kInvalidData, "Invalid registered key");
+		if (key == target) {
+			_keys.remove_at(i);
+			break;
+		}
+	}
+	return true;
+}
+
+int Script::findHotspot(uint32 address) const {
+	for (uint i = 0; i < _hotspots.size(); ++i) {
+		if (_hotspots[i].address == address)
+			return i;
+	}
+	return -1;
+}
+
+void Script::removeHotspot(uint index) {
+	const uint32 address = _hotspots[index].address;
+	// Do not retain the original's dangling captured/selected node pointers.
+	if (_capturedHotspot == address)
+		_capturedHotspot = 0;
+	if (_selectedHotspot == address)
+		_selectedHotspot = 0;
+	_hotspots.remove_at(index);
+	_refreshHotspots = true;
+}
+
+bool Script::registerHotspot() {
+	uint32 address = 0;
+	if (!readValue(address) || !address)
+		return _state == kRunning;
+	uint32 pc = address;
+	uint32 callbacks[9] = {0};
+	uint16 flags = 0;
+	uint16 count = 0;
+	if (!_program.readUint16(pc, flags))
+		return fail(kInvalidData, "Truncated hotspot descriptor");
+	if (flags & ~0x1fff)
+		return fail(kUnsupported, "Hotspot descriptor flags are not implemented");
+	for (uint i = 0; i < 9; ++i) {
+		if ((flags & (1 << i)) && !_program.readUint32(pc, callbacks[i]))
+			return fail(kInvalidData, "Truncated hotspot callback");
+		if (i && callbacks[i] && !_program.contains(callbacks[i], 2))
+			return fail(kInvalidData, "Invalid hotspot callback");
+	}
+	Item fields[3];
+	uint32 values[3] = {0};
+	for (uint i = 0; i < 3; ++i) {
+		fields[i].type = 8;
+		fields[i].value = 0;
+		if ((flags & (0x200 << i)) && !_program.readItem(pc, fields[i]))
+			return fail(kInvalidData, "Truncated hotspot item");
+		if (i < 2 && !evaluateItem(fields[i], values[i]))
+			return false;
+	}
+	// Slot 5 is retained but not dispatched by the original mouse service.
+	if (values[1] || callbacks[3] || callbacks[4])
+		return fail(kUnsupported, "Custom hotspot cursor or auxiliary callback is not implemented");
+	if (((flags & 0x1000) && !_program.readUint16(pc, count)) ||
+		(count && !_program.contains(pc, uint32(count) * 24)))
+		return fail(kInvalidData, "Truncated hotspot rectangles");
+	Hotspot hotspot;
+	hotspot.address = address;
+	hotspot.owner = _opcode == kOpLocalHotspot ? _viewPC : 0;
+	hotspot.priority = uint16(values[0]);
+	hotspot.inside = false;
+	hotspot.enter = callbacks[1];
+	hotspot.leave = callbacks[2];
+	hotspot.down = callbacks[6];
+	hotspot.up = callbacks[7];
+	hotspot.alternate = callbacks[8];
+	for (uint i = 0; i < count; ++i) {
+		uint32 bounds[4];
+		for (uint j = 0; j < 4; ++j) {
+			Item item;
+			if (!_program.readItem(pc, item))
+				return fail(kInvalidData, "Truncated hotspot rectangle");
+			if (!evaluateItem(item, bounds[j]))
+				return false;
+		}
+		HotRect rect;
+		rect.left = uint16(bounds[0]);
+		rect.top = uint16(bounds[1]);
+		rect.right = uint16(bounds[0] + bounds[2]);
+		rect.bottom = uint16(bounds[1] + bounds[3]);
+		hotspot.rects.push_back(rect);
+	}
+	if (fields[2].type && !evaluateItem(fields[2], values[2]))
+		return false;
+	int32 left;
+	int32 top;
+	int32 right;
+	int32 bottom;
+	if (values[2] && _scene.windowBounds(values[2], left, top, right, bottom)) {
+		HotRect rect;
+		rect.left = uint16(left);
+		rect.top = uint16(top);
+		rect.right = uint16(right);
+		rect.bottom = uint16(bottom);
+		hotspot.rects.insert_at(0, rect);
+	}
+	const int previous = findHotspot(address);
+	if (previous >= 0)
+		_hotspots.remove_at(previous);
+	uint index = 0;
+	while (index < _hotspots.size() && _hotspots[index].priority < values[0])
+		++index;
+	_hotspots.insert_at(index, hotspot);
+	_refreshHotspots = true;
+	return true;
+}
+
+void Script::queueMouseCallback(uint32 handler, uint32 owner) {
+	if (!handler)
+		return;
+	Event event;
+	event.handler = handler;
+	event.owner = owner;
+	event.time = 0;
+	event.kind = 0;
+	event.priority = 127;
+	addEvent(event);
+}
+
+void Script::processMouse() {
+	Common::Event input;
+	input.type = Common::EVENT_INVALID;
+	if (!_mouseEvents.empty()) {
+		input = _mouseEvents.pop();
+		if (_mouse != input.mouse) {
+			_mouse = input.mouse;
+			_refreshHotspots = true;
+		}
+	}
+	uint32 owner = 0;
+	if (_refreshHotspots) {
+		uint32 selected = 0;
+		uint priority = 65536;
+		for (uint i = 0; i < _hotspots.size(); ++i) {
+			Hotspot &hotspot = _hotspots[i];
+			bool inside = false;
+			for (uint j = 0; j < hotspot.rects.size() && !inside; ++j) {
+				const HotRect &rect = hotspot.rects[j];
+				inside = rect.left != rect.right && rect.top != rect.bottom &&
+					_mouse.x >= rect.left && _mouse.x <= rect.right &&
+					_mouse.y >= rect.top && _mouse.y <= rect.bottom;
+			}
+			// Selection uses inclusive bounds and the last equal-priority match.
+			if (inside && hotspot.priority <= priority) {
+				selected = hotspot.address;
+				owner = hotspot.owner;
+				priority = hotspot.priority;
+			}
+			if (inside != hotspot.inside && (!_lockCapture || !_capturedHotspot || _capturedHotspot == hotspot.address)) {
+				hotspot.inside = inside;
+				queueMouseCallback(inside ? hotspot.enter : hotspot.leave, hotspot.owner);
+			}
+		}
+		if (_capturedHotspot) {
+			if (!_lockCapture)
+				selected = _capturedHotspot;
+			else if (selected != _capturedHotspot)
+				selected = 0;
+		}
+		_selectedHotspot = selected;
+		_refreshHotspots = false;
+	}
+	int index = -1;
+	// Button events use this poll's hit-test owner, not the captured node's owner.
+	if (input.type == Common::EVENT_LBUTTONDOWN && !_leftDown) {
+		_leftDown = true;
+		index = findHotspot(_selectedHotspot);
+		if (index >= 0) {
+			_capturedHotspot = _selectedHotspot;
+			queueMouseCallback(_hotspots[index].down, owner);
+		}
+	} else if (input.type == Common::EVENT_LBUTTONUP && _leftDown) {
+		_leftDown = false;
+		index = findHotspot(_capturedHotspot);
+		if (index >= 0)
+			queueMouseCallback(_hotspots[index].up, owner);
+		_capturedHotspot = 0;
+		if (_lockCapture)
+			_refreshHotspots = true;
+	} else if (input.type == Common::EVENT_RBUTTONDOWN || input.type == Common::EVENT_MBUTTONDOWN) {
+		index = findHotspot(_selectedHotspot);
+		if (index >= 0)
+			queueMouseCallback(_hotspots[index].alternate, owner);
+	}
+}
+
+void Script::addEvent(Event event) {
+	if (event.kind == 0)
+		event.time = _queuedInputCount++;
+	uint i = 0;
+	for (; i < _events.size(); ++i) {
+		const Event &other = _events[i];
+		// The original insertion rule compares all three fields together.
+		if (event.kind <= other.kind && event.priority <= other.priority && int32(event.time) < int32(other.time))
+			break;
+	}
+	_events.insert_at(i, event);
+}
+
+void Script::removeEvent(uint index) {
+	if (_events[index].kind == 0) {
+		++_removedInputCount;
+		if (--_queuedInputCount == 0)
+			_removedInputCount = 0;
+	}
+	_events.remove_at(index);
+}
+
+bool Script::scheduleTimer() {
+	uint32 handler = 0;
+	uint32 next = 0;
+	uint32 delay = 0;
+	if (!_program.readUint32(_pc, handler) || !_program.readUint32(_pc, next) || !readValue(delay))
+		return fail(kInvalidData, "Truncated timer registration");
+	uint32 pc = handler;
+	uint16 opcode = 0;
+	if (!_program.readUint16(pc, opcode))
+		return fail(kInvalidData, "Invalid timer handler");
+	if (opcode == kOpCall) {
+		Item target;
+		if (!_program.readItem(pc, target) || !evaluateItem(target, handler))
+			return fail(kInvalidData, "Invalid timer call target");
+	}
+	const uint32 time = _clock.eventTime() + delay / 17;
+	const uint32 owner = _opcode == kOpLocalTimer ? _viewPC : 0;
+	for (uint i = 0; i < _events.size(); ++i) {
+		if (_events[i].kind == 1 && _events[i].handler == handler) {
+			_events[i].time = time;
+			_events[i].owner = owner;
+			return jump(next);
+		}
+	}
+	Event event;
+	event.handler = handler;
+	event.owner = owner;
+	event.time = time;
+	event.kind = 1;
+	event.priority = 128;
+	addEvent(event);
+	return jump(next);
+}
+
+void Script::processKey(byte key) {
+	static const char sequence[] = "HATMANDIRTNAP";
+	if (_keySequence >= sizeof(sequence) - 1)
+		return;
+	if (key == sequence[_keySequence]) {
+		++_keySequence;
+		if (_keySequence == 6)
+			_inputFlags[3] = 123;
+		if (_keySequence == 13)
+			_inputFlags[2] = 123;
+	} else {
+		_keySequence = _keySequence > 6 ? 6 : 0;
+		if (key == sequence[_keySequence])
+			++_keySequence;
+	}
+}
+
+bool Script::bufferKey(uint32 key) {
+	if (!_keyboardArray)
+		return true;
+	uint32 capacity = 0;
+	uint32 count = 0;
+	uint32 cursor = 0;
+	if (!arrayCapacity(_keyboardArray, capacity) || !arrayInfo(_keyboardArray, count, cursor))
+		return false;
+	if (capacity < 2)
+		return true;
+	if (!count) {
+		count = 1;
+		cursor = 0;
+	} else if (count == capacity) {
+		// Keep a bounded count instead of the original overflow's absolute index.
+		for (uint32 i = 1; i < count; ++i) {
+			uint32 value = 0;
+			_program.getVariable(_keyboardArray + 3 + i, value);
+			_program.setVariable(_keyboardArray + 2 + i, value);
+		}
+		--count;
+		if (cursor)
+			--cursor;
+	}
+	_program.setVariable(_keyboardArray + 2 + count, key);
+	_program.setVariable(_keyboardArray + 3 + count, 0);
+	_program.setVariable(_keyboardArray + 1, count + 1);
+	_program.setVariable(_keyboardArray + 2, cursor);
+	return true;
+}
+
+uint32 Script::encodeKey(const Common::Event &event) {
+	uint16 modifier = 0;
+	switch (event.kbd.keycode) {
+	case Common::KEYCODE_LSHIFT:
+		modifier = 2;
+		break;
+	case Common::KEYCODE_RSHIFT:
+		modifier = 4;
+		break;
+	case Common::KEYCODE_LCTRL:
+		modifier = 8;
+		break;
+	case Common::KEYCODE_RCTRL:
+		modifier = 16;
+		break;
+	case Common::KEYCODE_LALT:
+		modifier = 32;
+		break;
+	case Common::KEYCODE_RALT:
+		modifier = 64;
+		break;
+	default:
+		break;
+	}
+	if (event.type == Common::EVENT_KEYUP)
+		_keyModifiers &= ~modifier;
+	else
+		_keyModifiers |= modifier;
+	// Aggregate flags recover missing transitions, but cannot identify a side.
+	const byte flags[] = {Common::KBD_SHIFT, Common::KBD_CTRL, Common::KBD_ALT};
+	for (uint i = 0; i < ARRAYSIZE(flags); ++i) {
+		const uint16 left = 2 << (i * 2);
+		const uint16 both = left | (left << 1);
+		if (!(event.kbd.flags & flags[i]))
+			_keyModifiers &= ~both;
+		else if (!(_keyModifiers & both))
+			_keyModifiers |= left;
+	}
+	if (event.type != Common::EVENT_KEYDOWN || modifier)
+		return 0;
+	uint character = event.kbd.ascii;
+	switch (event.kbd.keycode) {
+	case Common::KEYCODE_BACKSPACE:
+		character = 8;
+		break;
+	case Common::KEYCODE_TAB:
+		character = 9;
+		break;
+	case Common::KEYCODE_RETURN:
+	case Common::KEYCODE_KP_ENTER:
+		character = 13;
+		break;
+	case Common::KEYCODE_ESCAPE:
+		character = 27;
+		break;
+	case Common::KEYCODE_PAGEUP:
+		character = 11;
+		break;
+	case Common::KEYCODE_PAGEDOWN:
+		character = 12;
+		break;
+	case Common::KEYCODE_END:
+		character = 4;
+		break;
+	case Common::KEYCODE_HOME:
+		character = 1;
+		break;
+	case Common::KEYCODE_LEFT:
+		character = 28;
+		break;
+	case Common::KEYCODE_UP:
+		character = 30;
+		break;
+	case Common::KEYCODE_RIGHT:
+		character = 29;
+		break;
+	case Common::KEYCODE_DOWN:
+		character = 31;
+		break;
+	case Common::KEYCODE_INSERT:
+		character = 5;
+		break;
+	case Common::KEYCODE_DELETE:
+		character = 127;
+		break;
+	default:
+		break;
+	}
+	// The native translator emits one byte, not Unicode or function-key codes.
+	return character && character <= 255 ? (uint32(_keyModifiers) << 16) | character : 0;
+}
+
+void Script::handleEvent(const Common::Event &input) {
+	if (_state != kRunning)
+		return;
+	// Native key consumers request fresh key-downs, not repeat events.
+	if (input.type == Common::EVENT_KEYDOWN && input.kbdRepeat)
+		return;
+	uint32 key = 0;
+	if (input.type == Common::EVENT_KEYDOWN || input.type == Common::EVENT_KEYUP)
+		key = encodeKey(input);
+	// The native recognizer and key latch also see the modal editor's keys.
+	if (key) {
+		_lastKey = key;
+		processKey(byte(key));
+	}
+	if (_text.active()) {
+		if (!key)
+			return;
+		if (!_text.handleKey(byte(key)))
+			fail(_text.unsupported() ? kUnsupported : kInvalidData, _text.getError().c_str());
+		else if (!_text.active())
+			_lastResult = _text.result();
+		return;
+	}
+	switch (input.type) {
+	case Common::EVENT_MOUSEMOVE:
+	case Common::EVENT_LBUTTONDOWN:
+	case Common::EVENT_LBUTTONUP:
+	case Common::EVENT_RBUTTONDOWN:
+	case Common::EVENT_RBUTTONUP:
+	case Common::EVENT_MBUTTONDOWN:
+	case Common::EVENT_MBUTTONUP:
+		_mouseEvents.push(input);
+		return;
+	default:
+		break;
+	}
+	if (!key || (_keys.empty() && !_keyboardArray))
+		return;
+	if (!bufferKey(key))
+		return;
+	for (uint i = 0; i < _keys.size(); ++i) {
+		uint32 pc = _keys[i].descriptor + 8;
+		uint32 registered = 0;
+		Item item;
+		if (!_program.readItem(pc, item) || !evaluateItem(item, registered)) {
+			fail(kInvalidData, "Invalid registered key");
+			return;
+		}
+		if (registered != key)
+			continue;
+		Event event;
+		pc = _keys[i].descriptor;
+		if (!_program.readUint32(pc, event.handler)) {
+			fail(kInvalidData, "Truncated key handler");
+			return;
+		}
+		if (!event.handler)
+			continue;
+		event.owner = _keys[i].owner;
+		event.kind = 0;
+		event.priority = 126;
+		event.time = 0;
+		addEvent(event);
+	}
+}
+
+bool Script::dispatchEvent() {
+	if (_inEvent)
+		return true;
+	processMouse();
+	for (uint i = 0; i < _events.size(); ++i) {
+		const Event event = _events[i];
+		const uint32 ready = event.kind == 0 ? _removedInputCount : _clock.eventTime();
+		if (int32(event.time) > int32(ready))
+			continue;
+		removeEvent(i);
+		if (!event.handler)
+			return true;
+		_inEvent = true;
+		return pushReturn(_pc, kEvent) && jump(event.handler);
+	}
+	return true;
+}
+
 Script::State Script::step() {
 	if (_state != kRunning)
 		return _state;
 	// The native editor services audio/animation but does not dispatch script callbacks.
 	if (_text.active())
+		return _state;
+	if (!dispatchEvent())
 		return _state;
 	_instruction = _pc;
 	_opcode = 0;
@@ -635,6 +1204,13 @@ Script::State Script::step() {
 	case 0x93:
 		// These native slots evaluate one operand and otherwise do nothing.
 		readValue(target);
+		break;
+	case kOpSetInputFlag0:
+	case kOpSetInputFlag1:
+	case kOpSetInputFlag2:
+	case kOpSetInputFlag3:
+		if (readValue(target))
+			_inputFlags[_opcode - kOpSetInputFlag0] = target;
 		break;
 	case kOpIf:
 	case kOpWhile:
@@ -708,6 +1284,12 @@ Script::State Script::step() {
 		_pc = _instruction;
 		break;
 	case kOpQuit:
+		_keys.clear();
+		_hotspots.clear();
+		_mouseEvents.clear();
+		_selectedHotspot = _capturedHotspot = 0;
+		_events.clear();
+		_queuedInputCount = _removedInputCount = 0;
 		_returns.clear();
 		_closeStarted = _clock.ticks();
 		if (clearView())
@@ -728,6 +1310,62 @@ Script::State Script::step() {
 	case kOpOpenStill:
 	case kOpCloseStill:
 		still(_opcode == kOpOpenStill);
+		break;
+	case kOpLocalKey:
+	case kOpGlobalKey:
+		registerKey();
+		break;
+	case kOpRemoveAllKeys:
+		_keys.clear();
+		break;
+	case kOpRemoveKey:
+		removeKey();
+		break;
+	case kOpKeyboardArray: {
+		Item item;
+		if (readItem(item))
+			_keyboardArray = item.type == kItemArray ? item.value : 0;
+		break;
+	}
+	case kOpLockCapture:
+		_lockCapture = true;
+		break;
+	case kOpUnlockCapture:
+		_lockCapture = false;
+		_refreshHotspots = true;
+		break;
+	case kOpLocalHotspot:
+	case kOpGlobalHotspot:
+		registerHotspot();
+		break;
+	case kOpRemoveHotspot:
+		if (readValue(target)) {
+			const int index = findHotspot(target);
+			if (index >= 0)
+				removeHotspot(index);
+		}
+		break;
+	case kOpLocalTimer:
+	case kOpGlobalTimer:
+		scheduleTimer();
+		break;
+	case kOpRemoveTimer:
+	case kOpRemoveLocalTimers:
+	case kOpRemoveAllTimers:
+		if (_opcode == kOpRemoveTimer && !readValue(target))
+			break;
+		for (uint i = 0; i < _events.size();) {
+			if (_events[i].kind == 1 &&
+				(_opcode == kOpRemoveAllTimers ||
+				 (_opcode == kOpRemoveLocalTimers && _events[i].owner == _viewPC) ||
+				 (_opcode == kOpRemoveTimer && _events[i].handler == target))) {
+				removeEvent(i);
+				if (_opcode == kOpRemoveTimer)
+					break;
+			} else {
+				++i;
+			}
+		}
 		break;
 	case kOpOpenGraphic: {
 		uint32 values[6];
