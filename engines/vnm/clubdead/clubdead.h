@@ -52,7 +52,7 @@ private:
 	bool drawClock(uint16 id);
 	bool transport();
 	bool playButtons(bool playing);
-	bool playFilm(Screen &screen, const Common::Path &name, bool title);
+	bool playFilm(Screen &screen, const Common::Path &name, bool title, uint &action);
 };
 
 } // End of namespace ClubDead

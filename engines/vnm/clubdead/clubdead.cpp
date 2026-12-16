@@ -148,7 +148,7 @@ static SCNReader::Result readFrame(SCNReader &reader, Common::File &file, Graphi
 	return SCNReader::kFrame;
 }
 
-bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool title) {
+bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool title, uint &action) {
 	Common::File file;
 	SCNReader reader;
 	Graphic frame;
@@ -190,16 +190,16 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool tit
 		bool valid = true;
 		while (!shouldQuit()) {
 			Common::Event event;
-			Action action = kNone;
+			action = kNone;
 			while (_eventMan->pollEvent(event)) {
 				if (!title)
-					action = (Action)screen.input(event);
+					action = screen.input(event);
 				else if (advance(event))
 					action = kClose;
 				if (action != kNone)
 					break;
 			}
-			if (action == kClose)
+			if (action == kClose || action >= kRoute)
 				break;
 			if (action == kRestart || (ended && action == kPlay)) {
 				restart = true;
@@ -224,8 +224,8 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool tit
 						_system->delayMillis(5);
 						continue;
 					}
-					// Only the title advances automatically. Scene 01 leaves
-					// its final picture in the player until dismissal.
+					// Only the title advances automatically. Conversations
+					// hold their last picture until the player leaves.
 					if (title)
 						break;
 					ended = true;
@@ -261,12 +261,13 @@ Common::Error ClubDeadEngine::run() {
 	if (shouldQuit())
 		return Common::kNoError;
 
+	uint action = kNone;
 	// DOS switches to VGA for TITL only. The Macintosh centers it.
 	if (!_mac)
 		initGraphics(320, 200);
 	{
 		Screen title(*_system, _catalog, _art, _mac ? kMac : kVGA);
-		if (!playFilm(title, "TITL.SCN", true))
+		if (!playFilm(title, "TITL.SCN", true, action))
 			return Common::Error(Common::kReadingFailed, "TITL.SCN");
 	}
 	if (shouldQuit())
@@ -280,15 +281,16 @@ Common::Error ClubDeadEngine::run() {
 	while (!shouldQuit()) {
 		if (!drawRoom())
 			return Common::kReadingFailed;
+		action = kNone;
 		if (_scenario.clip >= 0) {
 			const Common::Path scene = readPath(_scenes, _scenario.clip);
 			_scenario.clip = -1;
-			if (!playFilm(_screen, scene, false))
+			if (!playFilm(_screen, scene, false, action))
 				return Common::Error(Common::kReadingFailed, scene.toString());
-			continue;
+			if (action < kRoute)
+				continue;
 		}
 
-		uint action = kNone;
 		while (!shouldQuit() && !action) {
 			Common::Event event;
 			while (_eventMan->pollEvent(event)) {
