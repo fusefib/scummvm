@@ -26,12 +26,12 @@
 
 namespace VNM {
 
-static Graphics::Font *loadDOSSlotFont() {
+static Graphics::Font *loadDOSSlotFont(uint32 offset) {
 	// GMGetSystemFont points into the DOS player's data segment. Each
 	// directory entry leads to five big-endian metrics and a packed bitmap.
 	Common::File exe;
 	byte data[2088];
-	if (!exe.open("AFRAID.EXE") || !exe.seek(0x89938) || exe.read(data, sizeof(data)) != sizeof(data) ||
+	if (!exe.open("AFRAID.EXE") || !exe.seek(offset) || exe.read(data, sizeof(data)) != sizeof(data) ||
 			READ_BE_UINT32(data) != 0x000a0002 || READ_BE_UINT32(data + 4) != 0x0001000e ||
 			READ_BE_UINT32(data + 8) != 0x00200061)
 		return nullptr;
@@ -81,7 +81,7 @@ void Script::loadOrpheoSlotFont() {
 			_slotFont.reset(_macSlotFonts->getFont(face), DisposeAfterUse::NO);
 		}
 	} else {
-		_slotFont.reset(loadDOSSlotFont(), DisposeAfterUse::YES);
+		_slotFont.reset(loadDOSSlotFont(_orpheoEdition == kOrpheoDOS11 ? 0x8aa98 : 0x89938), DisposeAfterUse::YES);
 	}
 }
 
