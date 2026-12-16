@@ -293,6 +293,8 @@ bool Script::handleIndianOpcode() {
 		// The CD button waits for its short opening sound in the original.
 		// Let the menu open while the sound plays.
 		const bool waitForSound = _instruction != 0x001468;
+		if (!waitForSound)
+			_scene.captureSaveThumbnail();
 		if (waitForSound && _soundCursor && (_opcode == kOpWaitSoundWithCursor || resource) &&
 				!_indianCursor.set(_soundCursor)) {
 			fail(kInvalidData, _scene.getError().c_str());

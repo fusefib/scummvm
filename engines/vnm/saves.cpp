@@ -25,8 +25,21 @@
 #include "common/ptr.h"
 #include "common/system.h"
 #include "engines/engine.h"
+#include "graphics/scaler.h"
+#include "graphics/thumbnail.h"
 
 namespace VNM {
+
+// The original panels cover the room before the player chooses a slot.
+// Keep just its thumbnail; the GMM can take one at the save point itself.
+void Scene::captureSaveThumbnail() {
+	_saveThumbnail.free();
+	::createThumbnail(&_saveThumbnail, (const byte *)_visible.getPixels(), _visible.w, _visible.h, _palette);
+}
+
+bool Scene::writeSaveThumbnail(Common::WriteStream &out) const {
+	return _saveThumbnail.getPixels() && Graphics::saveThumbnail(out, _saveThumbnail);
+}
 
 Common::String slotFilename(const Common::String &target, uint16 slot, bool autosave) {
 	if (autosave)
@@ -113,6 +126,7 @@ bool Script::canSaveGame(bool autosave) const {
 bool Script::saveGame(uint16 slot, const Common::String &name) {
 	if (!canSaveGame(!slot))
 		return false;
+	_scene.captureSaveThumbnail();
 	if (_game == kGameIndian)
 		return writeIndianSlot(slot, name, !slot) != 0;
 	return saveOrpheoDecision(slot, name);

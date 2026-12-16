@@ -29,6 +29,7 @@
 #include "common/memstream.h"
 #include "common/serializer.h"
 #include "engines/engine.h"
+#include "graphics/thumbnail.h"
 
 namespace VNM {
 
@@ -143,7 +144,8 @@ uint32 Script::writeIndianSlot(uint32 number, const Common::String &name, bool a
 			slot.timers.push_back(_events[i]);
 	}
 	Common::MemoryWriteStreamDynamic data(DisposeAfterUse::YES);
-	if (!writeSlotHeader(data, kIndianSaveFormat, _platform, number, _program.saveSignature(), name))
+	if (!writeSlotHeader(data, kIndianSaveFormat, _platform, number, _program.saveSignature(), name) ||
+			((number || autosave) && !_scene.writeSaveThumbnail(data)))
 		return 0;
 	const Common::String path = slotFilename(ConfMan.getActiveDomainName(), number, autosave);
 	return syncIndianSlot(nullptr, &data, slot) && writeSlotFile(path, data.getData(), data.size()) ? data.size() : 0;
@@ -154,7 +156,8 @@ bool Script::loadIndianSlot(uint32 number, bool loadAutosave, Engine *autosaver)
 	Common::ScopedPtr<Common::InSaveFile> in(Indian::openSlot(number, _program.saveSignature(), name, loadAutosave));
 	IndianSlot slot = {};
 	byte extra;
-	if (!in || !syncIndianSlot(in.get(), nullptr, slot) || in->read(&extra, 1) || in->err())
+	if (!in || ((number || loadAutosave) && !Graphics::skipThumbnail(*in)) ||
+			!syncIndianSlot(in.get(), nullptr, slot) || in->read(&extra, 1) || in->err())
 		return false;
 
 	View view = {};

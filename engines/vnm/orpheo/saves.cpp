@@ -21,6 +21,7 @@
 
 #include "vnm/script.h"
 #include "vnm/clock.h"
+#include "vnm/graphics.h"
 #include "vnm/saves.h"
 #include "vnm/orpheo/sound.h"
 #include "common/algorithm.h"
@@ -30,6 +31,7 @@
 #include "common/serializer.h"
 #include "common/system.h"
 #include "engines/engine.h"
+#include "graphics/thumbnail.h"
 
 namespace VNM {
 
@@ -177,7 +179,7 @@ bool Script::syncOrpheoPacket(Common::SeekableReadStream *in, Common::WriteStrea
 
 bool Script::writeOrpheoSlot(uint16 slot, const Common::String &name, OrpheoPacket *current) {
 	Common::MemoryWriteStreamDynamic out(DisposeAfterUse::YES);
-	if (!writeSlotHeader(out, kOrpheoSaveFormat, _platform, slot, _program.saveSignature(), name))
+	if (!writeSlotHeader(out, kOrpheoSaveFormat, _platform, slot, _program.saveSignature(), name) || !_scene.writeSaveThumbnail(out))
 		return false;
 	// Keep the checkpoint order stable, including earlier retries.
 	Common::Array<uint16> ids;
@@ -219,6 +221,9 @@ bool Script::readOrpheoSlot(uint16 slot, uint16 operation, Engine *autosaver) {
 		in.reset();
 		return g_system->getSavefileManager()->removeSavefile(filename);
 	}
+
+	if (!Graphics::skipThumbnail(*in))
+		return false;
 
 	// Read the complete set of retries before changing the current game.
 	Common::HashMap<uint16, OrpheoPacket> packets;

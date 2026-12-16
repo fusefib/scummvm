@@ -28,6 +28,7 @@
 
 namespace Common {
 class SeekableReadStream;
+class WriteStream;
 }
 
 class OSystem;
@@ -83,6 +84,8 @@ public:
 	void drawOrpheoFrame(const Graphic &frame, int16 x, int16 y, bool enlarged);
 	void setOrpheoMacPalette(bool white);
 	void drawOrpheoSprite(const Graphic &frame, int x, int y, Graphics::Surface *backdrop, Common::Rect &previous);
+	void captureSaveThumbnail();
+	bool writeSaveThumbnail(Common::WriteStream &out) const;
 	bool saveOrpheoScreen(bool mac);
 	bool restoreOrpheoScreen(uint32 effect);
 	void discardOrpheoScreen();
@@ -144,6 +147,7 @@ private:
 	bool _unsupported;
 	Graphics::Surface _surface;
 	Graphics::Surface _visible;
+	Graphics::Surface _saveThumbnail;
 	Graphics::Surface _output;
 	uint32 _colorMap[256];
 	bool _sceneCursorPalette;

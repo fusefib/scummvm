@@ -26,6 +26,7 @@
 #include "common/ptr.h"
 #include "common/system.h"
 #include "common/translation.h"
+#include "graphics/thumbnail.h"
 #include "vnm/detection.h"
 #include "vnm/saves.h"
 #include "vnm/vnm.h"
@@ -72,6 +73,9 @@ public:
 	Common::KeymapArray initKeymaps(const char *target) const override;
 
 	Common::Error createInstance(OSystem *system, Engine **engine, const ADGameDescription *description) const override;
+
+private:
+	SaveStateDescriptor readSaveInfo(const char *target, int slot, bool thumbnail) const;
 };
 
 static const VNM::SaveFormat *targetSaveFormat(const Common::String &target) {
@@ -85,7 +89,7 @@ static const VNM::SaveFormat *targetSaveFormat(const Common::String &target) {
 
 bool VNMMetaEngine::hasFeature(MetaEngineFeature feature) const {
 	return feature == kSupportsListSaves || feature == kSupportsDeleteSave ||
-			feature == kSavesSupportMetaInfo || feature == kSimpleSavesNames;
+			feature == kSavesSupportMetaInfo || feature == kSavesSupportThumbnail || feature == kSimpleSavesNames;
 }
 
 int VNMMetaEngine::getMaximumSaveSlot() const {
@@ -100,6 +104,10 @@ Common::String VNMMetaEngine::getSavegameFile(int slot, const char *target) cons
 }
 
 SaveStateDescriptor VNMMetaEngine::querySaveMetaInfos(const char *target, int slot) const {
+	return readSaveInfo(target, slot, true);
+}
+
+SaveStateDescriptor VNMMetaEngine::readSaveInfo(const char *target, int slot, bool thumbnail) const {
 	const VNM::SaveFormat *format = targetSaveFormat(target);
 	if (!format || slot < 0 || slot > VNM::kLastNamedSlot)
 		return SaveStateDescriptor();
@@ -109,6 +117,12 @@ SaveStateDescriptor VNMMetaEngine::querySaveMetaInfos(const char *target, int sl
 	if (!in)
 		return SaveStateDescriptor();
 	SaveStateDescriptor desc(this, slot, name);
+	if (thumbnail) {
+		Graphics::Surface *image = nullptr;
+		if (!Graphics::loadThumbnail(*in, image))
+			return SaveStateDescriptor();
+		desc.setThumbnail(image);
+	}
 	desc.setAutosave(slot == 0);
 	return desc;
 }
@@ -123,11 +137,11 @@ SaveStateList VNMMetaEngine::listSaves(const char *target) const {
 		const int slot = atoi(files[i].c_str() + files[i].size() - 3);
 		if (slot == 0 || slot > VNM::kLastNamedSlot)
 			continue; // Indian's agreement uses .000.
-		const SaveStateDescriptor desc = querySaveMetaInfos(target, slot);
+		const SaveStateDescriptor desc = readSaveInfo(target, slot, false);
 		if (desc.isValid())
 			result.push_back(desc);
 	}
-	const SaveStateDescriptor autosave = querySaveMetaInfos(target, 0);
+	const SaveStateDescriptor autosave = readSaveInfo(target, 0, false);
 	if (autosave.isValid())
 		result.push_back(autosave);
 	Common::sort(result.begin(), result.end(), SaveStateDescriptorSlotComparator());
@@ -135,7 +149,7 @@ SaveStateList VNMMetaEngine::listSaves(const char *target) const {
 }
 
 bool VNMMetaEngine::removeSaveState(const char *target, int slot) const {
-	if (slot <= 0 || !querySaveMetaInfos(target, slot).isValid())
+	if (slot <= 0 || !readSaveInfo(target, slot, false).isValid())
 		return false;
 	return g_system->getSavefileManager()->removeSavefile(getSavegameFile(slot, target));
 }

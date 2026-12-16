@@ -74,6 +74,7 @@ Scene::~Scene() {
 		delete _graphics[i];
 	_surface.free();
 	_visible.free();
+	_saveThumbnail.free();
 	_output.free();
 	_dissolve.before.free();
 }
@@ -546,7 +547,8 @@ void Scene::discardOrpheoScreen() {
 bool Scene::saveOrpheoScreen(bool mac) {
 	// The panels have their own window lists. Mac keeps the first
 	// saved scene if a second panel replaces one already on screen.
-	if (_orpheoScreen.surface.getPixels()) {
+	const bool nested = _orpheoScreen.surface.getPixels() != nullptr;
+	if (nested) {
 		if (mac) {
 			clear();
 			return true;
@@ -555,6 +557,8 @@ bool Scene::saveOrpheoScreen(bool mac) {
 	}
 	if (!present())
 		return false;
+	if (!nested)
+		captureSaveThumbnail();
 	_orpheoScreen.windows.swap(_windows);
 	_orpheoScreen.surface.copyFrom(_surface);
 	memcpy(_orpheoScreen.palette, _palette, sizeof(_palette));
