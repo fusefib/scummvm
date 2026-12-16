@@ -294,6 +294,7 @@ private:
 	};
 	Common::HashMap<uint16, OrpheoPacket> _orpheoPackets;
 	Common::Queue<Common::Event> _mouseEvents;
+	Common::Queue<Common::Event> _transitionEvents;
 	Common::Point _mouse;
 	Common::Point _indianPointer;
 	uint32 _selectedHotspot;
@@ -332,6 +333,7 @@ private:
 	uint32 _cachedParameter;
 	uint32 _transitionMode;
 	bool _firstBackground;
+	bool _navigation;
 	uint32 _inputFlags[4];
 	byte _keySequence;
 	uint32 _keyboardArray;
@@ -385,9 +387,13 @@ private:
 	bool equation(uint32 &pc, uint32 end, uint16 operation, bool &result, uint depth);
 	bool conditional();
 	bool changeView();
+	bool isOrpheoNavigationGoto() const;
+	bool isIndianNavigationBackground(uint32 descriptor) const;
+	bool isIndianSkyStory() const;
+	void deliverInput(const Common::Event &input);
 	bool openView(uint32 operands);
 	State readView(uint32 pc, View &view) const;
-	bool enterView(uint32 address, uint32 parameter, const View &view);
+	bool enterView(uint32 address, uint32 parameter, const View &view, bool navigation = false);
 	void closeView();
 	bool clearView();
 	bool preloadResource(uint32 resource);

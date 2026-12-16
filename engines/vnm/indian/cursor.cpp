@@ -49,7 +49,7 @@ bool Cursor::install(uint16 resource) {
 		Graphic *graphic = _scene.loadGraphic(resource);
 		if (!graphic)
 			return false;
-		CursorMan.disableCursorPalette(true);
+		_scene.useSceneCursorPalette(true);
 		const Common::Point hotspot = _hotspots.getValOrDefault(resource,
 				Common::Point(graphic->width / 2, graphic->height / 2));
 		CursorMan.replaceCursor(graphic->pixels.data(), graphic->width, graphic->height, hotspot.x, hotspot.y, 0);
@@ -67,9 +67,10 @@ bool Cursor::install(uint16 resource) {
 			}
 		}
 		if (_builtIn.empty()) {
+			_scene.useSceneCursorPalette(false);
 			CursorMan.setDefaultArrowCursor();
 		} else {
-			CursorMan.disableCursorPalette(true);
+			_scene.useSceneCursorPalette(true);
 			const Common::Point hotspot = _hotspots.getValOrDefault(0, Common::Point(8, 8));
 			CursorMan.replaceCursor(_builtIn.data(), 16, 16, hotspot.x, hotspot.y, 0);
 		}

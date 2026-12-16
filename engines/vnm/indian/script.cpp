@@ -27,6 +27,20 @@
 
 namespace VNM {
 
+bool Script::isIndianNavigationBackground(uint32 descriptor) const {
+	// Boone's bedroom uses one background descriptor for all camera positions.
+	// Constellation stories share the sky graphic with the three panorama views.
+	return descriptor == 0x1046c || (descriptor == 0x88d04 &&
+			(_viewPC == 0x899a0 || _viewPC == 0x8977a || _viewPC == 0x89b08) &&
+			(_cachedParameter == 10 || _cachedParameter == 11));
+}
+
+bool Script::isIndianSkyStory() const {
+	// The constellation story uncovers the stars in stages during narration.
+	// Camera turns use ordinary dissolves.
+	return _viewPC == 0x08a91c;
+}
+
 bool Script::allowIndianMouseCallback(uint32 handler) const {
 	// The six inventory slot releases share the merchant's payment cursor.
 	if (handler < 0x88aac || handler > 0x88c14 || (handler - 0x88aac) % 0x48)
@@ -298,7 +312,7 @@ bool Script::handleIndianOpcode() {
 		const uint32 started = _clock.ticks();
 		if (!_scene.drawIndianRegion(int16(args[0]), int16(args[1]), uint16(args[2]), uint16(args[3]), args[4], args[5]))
 			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
-		_clock.exclude(started);
+		_scene.excludeDrawTime(started);
 		break;
 	}
 	case kOpDrawGraphic: {
@@ -309,7 +323,7 @@ bool Script::handleIndianOpcode() {
 			const uint32 started = _clock.ticks();
 			if (!_scene.drawGraphic(uint16(resource), int16(x), int16(y), effect))
 				fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
-			_clock.exclude(started);
+			_scene.excludeDrawTime(started);
 		}
 		break;
 	}

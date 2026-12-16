@@ -25,6 +25,7 @@
 #include "backends/keymapper/standard-actions.h"
 #include "common/config-manager.h"
 #include "common/translation.h"
+#include "engines/metaengine.h"
 #include "gui/ThemeEval.h"
 #include "gui/widget.h"
 
@@ -41,26 +42,37 @@ int readQuizTimeoutPercent(const Common::String &target) {
 
 class TimeoutOptionsWidget : public GUI::OptionsContainerWidget {
 public:
-	TimeoutOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &target)
-		: GUI::OptionsContainerWidget(boss, name, "WienerGameOptions", target) {
+	TimeoutOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &target,
+			const ExtraGuiOption *alphaDissolves)
+		: GUI::OptionsContainerWidget(boss, name, "WienerGameOptions", target),
+		  _alphaDissolves(nullptr), _alphaDissolvesOption(alphaDissolves) {
 		_label = new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".TimeoutLabel", Common::U32String());
 		_slider = new GUI::SliderWidget(widgetsBoss(), _dialogLayout + ".Timeout",
 				_("Time to buzz and answer, including each bonus picture."), kTimeoutChanged);
 		_slider->setMinValue(0);
 		_slider->setMaxValue(3);
+		if (_alphaDissolvesOption)
+			_alphaDissolves = new GUI::CheckboxWidget(widgetsBoss(), _dialogLayout + ".AlphaDissolves",
+					_(_alphaDissolvesOption->label), _(_alphaDissolvesOption->tooltip));
 	}
 
 	void load() override {
 		_slider->setValue((readQuizTimeoutPercent(_domain) - 100) / 50);
+		if (_alphaDissolves)
+			_alphaDissolves->setState(ConfMan.getBool(_alphaDissolvesOption->configOption, _domain));
 		updateLabel();
 	}
 
 	bool save() override {
 		const int percent = 100 + 50 * _slider->getValue();
-		if (percent == readQuizTimeoutPercent(_domain))
-			return false;
-		ConfMan.setInt(kTimeoutOption, percent, _domain);
-		return true;
+		const bool timeoutChanged = percent != readQuizTimeoutPercent(_domain);
+		const bool alphaChanged = _alphaDissolves &&
+				_alphaDissolves->getState() != ConfMan.getBool(_alphaDissolvesOption->configOption, _domain);
+		if (timeoutChanged)
+			ConfMan.setInt(kTimeoutOption, percent, _domain);
+		if (alphaChanged)
+			ConfMan.setBool(_alphaDissolvesOption->configOption, _alphaDissolves->getState(), _domain);
+		return timeoutChanged || alphaChanged;
 	}
 
 	void handleCommand(GUI::CommandSender *sender, uint32 cmd, uint32 data) override {
@@ -74,6 +86,8 @@ private:
 	enum { kTimeoutChanged = 'wTmo' };
 	GUI::StaticTextWidget *_label;
 	GUI::SliderWidget *_slider;
+	GUI::CheckboxWidget *_alphaDissolves;
+	const ExtraGuiOption *const _alphaDissolvesOption;
 
 	void updateLabel() {
 		const int percent = 100 + 50 * _slider->getValue();
@@ -88,9 +102,10 @@ private:
 		layouts.addDialog(name, overlayedLayout)
 			.addLayout(GUI::ThemeLayout::kLayoutVertical)
 				.addWidget("TimeoutLabel", "", -1, layouts.getVar("Globals.Line.Height"))
-				.addWidget("Timeout", "Slider")
-			.closeLayout()
-		.closeDialog();
+				.addWidget("Timeout", "Slider");
+		if (_alphaDissolves)
+			layouts.addWidget("AlphaDissolves", "Checkbox");
+		layouts.closeLayout().closeDialog();
 	}
 };
 
@@ -99,8 +114,8 @@ void registerDefaultSettings() {
 }
 
 GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name,
-		const Common::String &target) {
-	return new TimeoutOptionsWidget(boss, name, target);
+		const Common::String &target, const ExtraGuiOption *alphaDissolves) {
+	return new TimeoutOptionsWidget(boss, name, target, alphaDissolves);
 }
 
 Common::KeymapArray initKeymaps(const char *target) {

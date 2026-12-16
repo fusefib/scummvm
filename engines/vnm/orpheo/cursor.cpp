@@ -38,6 +38,7 @@ bool Cursor::set(uint16 id) {
 	if (_id == id)
 		return true;
 	if (!id) {
+		_scene.useSceneCursorPalette(false);
 		CursorMan.setDefaultArrowCursor();
 	} else if (_platform == Common::kPlatformMacintosh) {
 		if (!_triedApplication) {
@@ -58,7 +59,7 @@ bool Cursor::set(uint16 id) {
 			return false;
 		// DOS centers on the even row stride. Its mouse driver skips
 		// color 1, the magenta border around the pointer artwork.
-		CursorMan.disableCursorPalette(true);
+		_scene.useSceneCursorPalette(true);
 		CursorMan.replaceCursor(graphic->pixels.data(), graphic->width, graphic->height,
 				(graphic->width + 1) / 2, graphic->height / 2, 1);
 		_scene.releaseGraphic(graphic);

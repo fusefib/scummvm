@@ -22,7 +22,6 @@
 #include "vnm/graphics.h"
 #include "common/system.h"
 #include "graphics/managed_surface.h"
-#include "graphics/paletteman.h"
 #include "gui/gui-manager.h"
 
 namespace VNM {
@@ -34,7 +33,7 @@ bool Scene::drawIndianRegion(int16 x, int16 y, uint16 width, uint16 height, uint
 			const byte shade = color == 256 ? 0 : 255;
 			memset(_paletteSource, shade, sizeof(_paletteSource));
 			memset(_palette + 10 * 3, shade, 236 * 3);
-			_system.getPaletteManager()->setPalette(_palette + 10 * 3, 10, 236);
+			applyPalette(true);
 		}
 		return true;
 	}

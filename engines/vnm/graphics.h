@@ -58,10 +58,17 @@ struct GraphicPart {
 
 class Scene {
 public:
-	Scene(ResourceFile &resources, OSystem &system, Clock &clock, bool windowsPalette = true);
+	Scene(ResourceFile &resources, OSystem &system, Clock &clock, bool windowsPalette = true,
+			bool alphaDissolves = false);
 	~Scene();
 	static bool supportsEffect(uint32 effect);
 	void setDissolveTicks(uint32 ticks) { _dissolveTicks = ticks; }
+	void smoothNextSlide() { _smoothNextSlide = true; }
+	void preserveOrderedDissolves(bool preserve) { _preserveOrderedDissolves = preserve; }
+	bool dissolving() const { return _dissolve.passes != 0; }
+	void advanceDissolve();
+	void finishDissolve();
+	void excludeDrawTime(uint32 started);
 
 	Graphic *loadGraphic(uint16 id);
 	void releaseGraphic(Graphic *graphic);
@@ -83,8 +90,9 @@ public:
 	bool offScreen();
 	bool onScreen(uint32 effect);
 	bool finishBatch();
-	bool present(uint32 effect = 0);
+	bool present(uint32 effect = 0, bool ordered = false);
 	const Graphics::Surface &visibleSurface() const { return _visible; }
+	void useSceneCursorPalette(bool enable);
 	void printIndianArtwork() const;
 	bool unsupported() const { return _unsupported; }
 	void putWindow(uint64 id, uint16 layer, const Common::Array<GraphicPart> &parts,
@@ -105,15 +113,35 @@ private:
 		bool opaque;
 		Common::Array<GraphicPart> parts;
 	};
+	struct Dissolve {
+		Graphics::Surface before;
+		Common::Rect bounds;
+		Common::Rect blendRect;
+		byte oldPalette[768];
+		uint32 started;
+		uint32 delay;
+		uint32 tick;
+		uint32 eventStart;
+		uint passes;
+		uint pass;
+		byte fill;
+		bool excludeTime;
+	};
 	ResourceFile &_resources;
 	OSystem &_system;
 	Clock &_clock;
 	const bool _windowsPalette;
+	const bool _alphaDissolves;
+	bool _smoothNextSlide;
+	bool _preserveOrderedDissolves;
 	uint32 _offscreenDepth;
 	uint32 _dissolveTicks;
 	bool _unsupported;
 	Graphics::Surface _surface;
 	Graphics::Surface _visible;
+	Graphics::Surface _output;
+	uint32 _colorMap[256];
+	bool _sceneCursorPalette;
 	Common::Array<Graphic *> _graphics;
 	Common::Array<Window> _windows;
 	struct {
@@ -130,6 +158,7 @@ private:
 	Common::Array<Common::Rect> _redraw;
 	Common::Array<Common::Rect> _damage;
 	Common::String _error;
+	Dissolve _dissolve;
 
 	bool readPalette(Common::SeekableReadStream &stream, Graphic &graphic);
 	bool decode(Common::SeekableReadStream &stream, Graphic &graphic);
@@ -138,17 +167,20 @@ private:
 	void invalidate(const Window &window);
 	Common::Rect clippedBounds(const Window &window) const;
 	void blitGraphic(const Graphic &graphic, int16 x, int16 y, const Common::Rect &rect, bool opaque);
-	bool update(uint32 effect);
-	void installPalette();
+	bool update(uint32 effect, bool ordered = false);
+	void installPalette(bool repaint = true);
+	void applyPalette(bool repaint);
 	bool grayMap(byte *map, const byte *palette);
 	void reveal(const Common::Rect &bounds, const Graphics::Surface &source,
 		const byte *map, int step, int phase, byte fill = 0);
-	void pixelate(const Common::Rect &bounds,
-		const Graphics::Surface &source, uint ticks, byte fill = 0);
+	bool startDissolve(const Common::Rect &bounds, uint32 ticks, bool gray, byte fill, bool ordered);
+	void startDissolvePass(const byte *grayIndices, bool blend);
+	void crossfade(uint alpha);
 	void slideBlit(const Graphics::Surface &source, const Common::Rect &bounds,
 		const Common::Point &from, const Common::Point &to);
-	void slide(const Common::Rect &bounds, uint kind);
+	void slide(const Common::Rect &bounds, uint kind, bool smooth);
 	void copyToScreen();
+	void copyRectToScreen(const Common::Rect &rect);
 	Scene(const Scene &);
 	Scene &operator=(const Scene &);
 };

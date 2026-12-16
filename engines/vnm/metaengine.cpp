@@ -21,10 +21,20 @@
 
 #include "base/plugins.h"
 #include "common/config-manager.h"
+#include "common/gui_options.h"
 #include "common/translation.h"
 #include "vnm/detection.h"
 #include "vnm/vnm.h"
 #include "vnm/wiener/options.h"
+
+static const ExtraGuiOption kAlphaDissolvesOption = {
+	_s("Alpha-blended dissolves"),
+	_s("Crossfade screen images in place of stepped dissolves"),
+	"vnm_improved_transitions",
+	true,
+	0,
+	0
+};
 
 static const ADExtraGuiOptionsMap optionsList[] = {
 	{
@@ -38,6 +48,7 @@ static const ADExtraGuiOptionsMap optionsList[] = {
 			0
 		}
 	},
+	{GAMEOPTION_ALPHA_DISSOLVES, kAlphaDissolvesOption},
 	AD_EXTRA_GUI_OPTIONS_TERMINATOR
 };
 
@@ -63,8 +74,11 @@ void VNMMetaEngine::registerDefaultSettings(const Common::String &target) const 
 
 GUI::OptionsContainerWidget *VNMMetaEngine::buildEngineOptionsWidget(GUI::GuiObject *boss,
 		const Common::String &name, const Common::String &target) const {
-	if (ConfMan.get("gameid", target) == "wiener")
-		return VNM::Wiener::buildEngineOptionsWidget(boss, name, target);
+	if (ConfMan.get("gameid", target) == "wiener") {
+		const bool hasAlphaOption = Common::checkGameGUIOption(GAMEOPTION_ALPHA_DISSOLVES, ConfMan.get("guioptions", target));
+		return VNM::Wiener::buildEngineOptionsWidget(boss, name, target,
+				hasAlphaOption ? &kAlphaDissolvesOption : nullptr);
+	}
 	return MetaEngine::buildEngineOptionsWidget(boss, name, target);
 }
 
@@ -75,12 +89,14 @@ Common::KeymapArray VNMMetaEngine::initKeymaps(const char *target) const {
 }
 
 Common::Error VNMMetaEngine::createInstance(OSystem *system, Engine **engine, const ADGameDescription *description) const {
+	const bool alphaDissolves = Common::String(description->guiOptions).contains(GAMEOPTION_ALPHA_DISSOLVES) &&
+			ConfMan.getBool(kAlphaDissolvesOption.configOption);
 	if (!strcmp(description->gameId, "wiener"))
-		*engine = new VNM::VNMEngine(system, VNM::kGameWiener);
+		*engine = new VNM::VNMEngine(system, VNM::kGameWiener, alphaDissolves);
 	else if (!strcmp(description->gameId, "indian"))
-		*engine = new VNM::VNMEngine(system, VNM::kGameIndian);
+		*engine = new VNM::VNMEngine(system, VNM::kGameIndian, alphaDissolves);
 	else if (!strcmp(description->gameId, "orpheo"))
-		*engine = new VNM::VNMEngine(system, VNM::kGameOrpheo, description->platform);
+		*engine = new VNM::VNMEngine(system, VNM::kGameOrpheo, alphaDissolves, description->platform);
 	else
 		return Common::kUnsupportedGameidError;
 	return Common::kNoError;

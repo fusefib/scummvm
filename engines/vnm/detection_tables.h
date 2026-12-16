@@ -42,7 +42,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE,
-		GUIO1(GUIO_NOLAUNCHLOAD)
+		GUIO2(GUIO_NOLAUNCHLOAD, GAMEOPTION_ALPHA_DISSOLVES)
 	},
 	{
 		"orpheo",
@@ -51,7 +51,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformDOS,
 		ADGF_UNSTABLE,
-		GUIO1(GUIO_NOLAUNCHLOAD)
+		GUIO2(GUIO_NOLAUNCHLOAD, GAMEOPTION_ALPHA_DISSOLVES)
 	},
 	{
 		"orpheo",
@@ -60,7 +60,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformMacintosh,
 		ADGF_UNSTABLE,
-		GUIO2(GUIO_NOLAUNCHLOAD, GAMEOPTION_ORIGINAL_MAC_MENUS)
+		GUIO3(GUIO_NOLAUNCHLOAD, GAMEOPTION_ORIGINAL_MAC_MENUS, GAMEOPTION_ALPHA_DISSOLVES)
 	},
 	{
 		"wiener",
@@ -71,7 +71,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::kPlatformUnknown, // The Windows and Macintosh releases share these files.
 		ADGF_UNSTABLE,
 		// Quiz sessions have no savegame for the launcher to resume.
-		GUIO2(GUIO_NOMIDI, GUIO_NOLAUNCHLOAD)
+		GUIO3(GUIO_NOMIDI, GUIO_NOLAUNCHLOAD, GAMEOPTION_ALPHA_DISSOLVES)
 	},
 	AD_TABLE_END_MARKER
 };

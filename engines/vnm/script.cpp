@@ -52,7 +52,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	_queuedInputCount(0), _removedInputCount(0), _serviceInterval(1),
 	_eventLockDepth(0), _delayUntil(0), _viewPC(0), _view(),
 	_closeStarted(0), _cachedParameter(0),
-	_transitionMode(1), _firstBackground(false), _keySequence(0), _keyboardArray(0),
+	_transitionMode(1), _firstBackground(false), _navigation(false), _keySequence(0), _keyboardArray(0),
 	_lastKey(0), _keyModifiers(0), _bonusChoiceX(0), _quizTimeoutPercent(quizTimeoutPercent) {
 	for (uint i = 0; i < ARRAYSIZE(_inputFlags); ++i)
 		_inputFlags[i] = 0;
@@ -592,6 +592,7 @@ bool Script::conditional() {
 }
 
 bool Script::changeView() {
+	_navigation = _game == kGameOrpheo && isOrpheoNavigationGoto();
 	_delayUntil = 0;
 	// A goto inside a leave callback closes that same view again. Keep
 	// the pending close until the inner goto supplies the next entry PC.
@@ -655,7 +656,7 @@ bool Script::openView(uint32 operands) {
 	const State state = readView(address, view);
 	if (state != kRunning)
 		return fail(state, state == kUnsupported ? "View descriptor flags are not implemented" : "Invalid view descriptor");
-	return enterView(address, parameter, view);
+	return enterView(address, parameter, view, _navigation);
 }
 
 Script::State Script::readView(uint32 pc, View &view) const {
@@ -678,7 +679,7 @@ Script::State Script::readView(uint32 pc, View &view) const {
 	return kRunning;
 }
 
-bool Script::enterView(uint32 address, uint32 parameter, const View &view) {
+bool Script::enterView(uint32 address, uint32 parameter, const View &view, bool navigation) {
 	debug("VNM room 0x%06X (GNC entry 0x%06X)", address, view.entry);
 	_viewPC = address;
 	_view = view;
@@ -688,6 +689,7 @@ bool Script::enterView(uint32 address, uint32 parameter, const View &view) {
 		_mouse = _indianPointer;
 		_mouseEvents.clear();
 		_scene.setDissolveTicks(0);
+		_scene.preserveOrderedDissolves(isIndianSkyStory());
 	} else if (_game == kGameOrpheo) {
 		// DOS and Mac drain pending clicks before installing the new view's
 		// hotspots. Keep the pointer where the player moved it during speech.
@@ -702,6 +704,7 @@ bool Script::enterView(uint32 address, uint32 parameter, const View &view) {
 		_leftDown = false;
 	}
 	_cachedParameter = parameter;
+	_navigation = navigation;
 	_firstBackground = true;
 	_lockCapture = _refreshHotspots = true;
 	if (!view.entry) {
@@ -753,6 +756,10 @@ bool Script::still(bool open) {
 			if (!_transitionMode)
 				values[4] &= 0xffffff00;
 		}
+		if (background && _transitionMode &&
+				((_navigation && address == (_platform == Common::kPlatformMacintosh ? 0xecU : 0xb0U)) ||
+				(_game == kGameIndian && isIndianNavigationBackground(address))))
+			_scene.smoothNextSlide();
 		if (!_scene.openGraphic(address, uint16(values[0]), graphicX(int16(values[2])), int16(values[3]),
 				uint16(values[1]), values[4], !transparent, background))
 			return fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
@@ -1271,16 +1278,30 @@ void Script::processKey(byte key) {
 	}
 }
 
+static void queueInput(Common::Queue<Common::Event> &queue, const Common::Event &input) {
+	if (input.type == Common::EVENT_MOUSEMOVE && !queue.empty() && queue.back().type == Common::EVENT_MOUSEMOVE)
+		queue.back().mouse = input.mouse;
+	else
+		queue.push(input);
+}
+
 void Script::handleEvent(const Common::Event &input) {
 	if (_state != kRunning)
 		return;
+	if (_scene.dissolving() || !_transitionEvents.empty()) {
+		// The backend moves the cursor now. The script receives clicks and
+		// shortcuts in order after the last frame, as with a blocking draw.
+		queueInput(_transitionEvents, input);
+		return;
+	}
+	deliverInput(input);
+}
+
+void Script::deliverInput(const Common::Event &input) {
 	if (_orpheoMovie.playing()) {
 		if (input.type == Common::EVENT_MOUSEMOVE) {
 			// Both players sample the current pointer when playback returns.
-			if (!_mouseEvents.empty() && _mouseEvents.back().type == Common::EVENT_MOUSEMOVE)
-				_mouseEvents.back().mouse = input.mouse;
-			else
-				_mouseEvents.push(input);
+			queueInput(_mouseEvents, input);
 		} else if (input.type == Common::EVENT_LBUTTONDOWN) {
 			_orpheoMovie.click(input.mouse);
 		}
@@ -1346,6 +1367,8 @@ void Script::handleEvent(const Common::Event &input) {
 			_indianPointer = input.mouse;
 		if (_mouseSuspendDepth)
 			_mouse = input.mouse;
+		else if (_game == kGameOrpheo && _soundWaitOpcode)
+			queueInput(_mouseEvents, input);
 		else if (_game != kGameIndian || input.type != Common::EVENT_MOUSEMOVE)
 			_mouseEvents.push(input);
 		return;
@@ -1425,6 +1448,14 @@ bool Script::waitingForSound(bool interrupted) {
 
 Script::State Script::step() {
 	if (_state != kRunning)
+		return _state;
+	if (_scene.dissolving()) {
+		_scene.advanceDissolve();
+		return _state;
+	}
+	while (!_transitionEvents.empty() && _state == kRunning && !_scene.dissolving())
+		deliverInput(_transitionEvents.pop());
+	if (_state != kRunning || _scene.dissolving())
 		return _state;
 	if (_orpheoMenu && trackingOrpheoMenu())
 		return _state;

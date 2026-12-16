@@ -32,6 +32,16 @@
 
 namespace VNM {
 
+bool Script::isOrpheoNavigationGoto() const {
+	// The direction hands go straight from a button release to a new view.
+	// Story sequences also change views, including some with the same still.
+	const int index = findHotspot(_selectedHotspot);
+	if (index < 0 || !_eventLockDepth)
+		return false;
+	const Hotspot &hotspot = _hotspots[index];
+	return hotspot.up == _instruction && hotspot.cursor >= 13 && hotspot.cursor <= 20;
+}
+
 bool Script::readOrpheoMediaHeader(uint32 &pc, uint16 &flags, uint32 (&callbacks)[3]) {
 	if (!_program.readUint16(pc, flags))
 		return fail(kInvalidData, "Missing media descriptor");
@@ -257,7 +267,7 @@ bool Script::handleOrpheoOpcode() {
 		// top of the screen reach the game's hover strip. With the menu bar
 		// enabled, Command-S can save during the fifth-symbol warning even
 		// though the strip's disc icon is disabled.
-		if (readValue(value) && ConfMan.getBool("original_mac_menus")) {
+		if (readValue(value) && ConfMan.getBool("original_mac_menus") && g_system->getScreenFormat().isCLUT8()) {
 			if (_opcode == 0xd5)
 				declareOrpheoMenu(value);
 			else

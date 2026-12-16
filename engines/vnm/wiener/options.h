@@ -24,6 +24,8 @@
 
 #include "backends/keymapper/keymap.h"
 
+struct ExtraGuiOption;
+
 namespace GUI {
 class GuiObject;
 class OptionsContainerWidget;
@@ -41,7 +43,7 @@ enum WienerAction {
 void registerDefaultSettings();
 int readQuizTimeoutPercent(const Common::String &target);
 GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name,
-		const Common::String &target);
+		const Common::String &target, const ExtraGuiOption *alphaDissolves);
 Common::KeymapArray initKeymaps(const char *target);
 
 } // End of namespace Wiener

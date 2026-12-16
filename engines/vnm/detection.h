@@ -25,6 +25,7 @@
 #include "engines/advancedDetector.h"
 
 #define GAMEOPTION_ORIGINAL_MAC_MENUS GUIO_GAMEOPTIONS1
+#define GAMEOPTION_ALPHA_DISSOLVES GUIO_GAMEOPTIONS2
 
 class VNMMetaEngineDetection : public AdvancedMetaEngineDetection<ADGameDescription> {
 public:

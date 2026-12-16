@@ -452,7 +452,7 @@ bool Text::open(uint32 id, const Common::String &text, uint16 font, int16 x, int
 		result = false;
 	else
 		result = _scene.present(effect) || fail(_scene.getError().c_str());
-	_clock.exclude(started);
+	_scene.excludeDrawTime(started);
 	return result;
 }
 

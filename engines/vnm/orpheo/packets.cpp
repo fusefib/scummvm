@@ -80,7 +80,11 @@ bool Script::loadOrpheoPacket(uint16 id) {
 	_orpheoSavedHotspots.clear();
 	_orpheoSavedKeys.clear();
 	_scene.paintArea(0, 0, 640, 480, 255);
-	if (!_scene.present(1) || !_orpheoCursor.set(_defaultCursor))
+	if (!_scene.present(1))
+		return fail(kInvalidData, _scene.getError().c_str());
+	// Finish blacking out the old view before restoring the saved clock and audio.
+	_scene.finishDissolve();
+	if (!_orpheoCursor.set(_defaultCursor))
 		return fail(kInvalidData, _scene.getError().c_str());
 
 	for (uint i = 0; i < packet.variables.size(); ++i)

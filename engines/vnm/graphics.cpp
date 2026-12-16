@@ -24,14 +24,17 @@
 #include "vnm/resource.h"
 #include "common/stream.h"
 #include "common/system.h"
+#include "graphics/blit.h"
 #include "graphics/cursorman.h"
 #include "graphics/paletteman.h"
 
 namespace VNM {
 
-Scene::Scene(ResourceFile &resources, OSystem &system, Clock &clock, bool windowsPalette)
-	: _resources(resources), _system(system), _clock(clock), _windowsPalette(windowsPalette), _offscreenDepth(0), _dissolveTicks(0),
-	_unsupported(false), _hasPendingPalette(false) {
+Scene::Scene(ResourceFile &resources, OSystem &system, Clock &clock, bool windowsPalette, bool alphaDissolves)
+	: _resources(resources), _system(system), _clock(clock), _windowsPalette(windowsPalette), _alphaDissolves(alphaDissolves),
+	_smoothNextSlide(false), _preserveOrderedDissolves(false), _offscreenDepth(0), _dissolveTicks(0),
+	_unsupported(false), _sceneCursorPalette(false), _hasPendingPalette(false) {
+	_dissolve.passes = 0;
 	memset(_palette, 0, sizeof(_palette));
 	// Windows reserves the first and last ten palette entries. In particular,
 	// the copyright bitmap's magenta at index zero must appear black.
@@ -54,8 +57,11 @@ Scene::Scene(ResourceFile &resources, OSystem &system, Clock &clock, bool window
 	_surface.fillRect(Common::Rect(640, 480), _windowsPalette ? 0 : 255);
 	_visible.create(640, 480, Graphics::PixelFormat::createFormatCLUT8());
 	_visible.fillRect(Common::Rect(640, 480), _windowsPalette ? 0 : 255);
-	_system.getPaletteManager()->setPalette(_palette, 0, 256);
-	_system.copyRectToScreen(_visible.getPixels(), _visible.pitch, 0, 0, _visible.w, _visible.h);
+	const Graphics::PixelFormat format = _system.getScreenFormat();
+	if (format.bytesPerPixel == 2 || format.bytesPerPixel == 4)
+		_output.create(_visible.w, _visible.h, format);
+	applyPalette(false);
+	copyRectToScreen(Common::Rect(_visible.w, _visible.h));
 	_system.updateScreen();
 }
 
@@ -66,6 +72,8 @@ Scene::~Scene() {
 		delete _graphics[i];
 	_surface.free();
 	_visible.free();
+	_output.free();
+	_dissolve.before.free();
 }
 
 bool Scene::fail(const char *message, bool unsupported) {
@@ -349,7 +357,8 @@ bool Scene::drawGraphic(uint16 resource, int16 x, int16 y, uint32 effect) {
 		includeRect(_damage, rect);
 	}
 	releaseGraphic(graphic);
-	return present((grayDestination || blackDestination) ? 1 : effect);
+	const bool ordered = grayDestination || blackDestination;
+	return present(ordered ? 1 : effect, ordered);
 }
 
 void Scene::setOrpheoMacPalette(bool white) {
@@ -505,6 +514,9 @@ bool Scene::restoreOrpheoScreen(uint32 effect) {
 	_damage.clear();
 	_damage.push_back(screen);
 	const bool restored = update(effect);
+	// Restoring a saved screen also restores its raw gray ramp. Finish any
+	// pending palette install before replacing the palette source.
+	finishDissolve();
 	memcpy(_paletteSource, _orpheoScreen.paletteSource, sizeof(_paletteSource));
 	return restored;
 }
@@ -577,7 +589,7 @@ bool Scene::openGraphic(uint64 id, uint16 resource, int16 x, int16 y, uint16 lay
 	}
 	if (hideCursor)
 		CursorMan.showMouse(wasVisible);
-	_clock.exclude(started);
+	excludeDrawTime(started);
 	return result;
 }
 
@@ -636,19 +648,43 @@ void Scene::compose() {
 	_redraw.clear();
 }
 
-void Scene::installPalette() {
+void Scene::useSceneCursorPalette(bool enable) {
+	_sceneCursorPalette = enable;
+	if (enable && _output.getPixels())
+		CursorMan.replaceCursorPalette(_palette, 0, 256);
+	CursorMan.disableCursorPalette(enable && !_output.getPixels());
+}
+
+void Scene::applyPalette(bool repaint) {
+	if (!_output.getPixels()) {
+		_system.getPaletteManager()->setPalette(_palette, 0, 256);
+		return;
+	}
+	Graphics::convertPaletteToMap(_colorMap, _palette, 256, _output.format);
+	if (_sceneCursorPalette)
+		CursorMan.replaceCursorPalette(_palette, 0, 256);
+	// Changing an indexed palette recolors even pixels outside the dirty area.
+	if (repaint)
+		copyRectToScreen(Common::Rect(_visible.w, _visible.h));
+}
+
+void Scene::installPalette(bool repaint) {
 	if (!_hasPendingPalette)
 		return;
 	// Only the last packed update in an offscreen batch is installed.
 	memcpy(_paletteSource, _pendingPalette, sizeof(_paletteSource));
 	const uint first = _windowsPalette ? 10 : 0;
 	const uint end = _windowsPalette ? 246 : 256;
+	bool changed = false;
 	for (uint i = first; i < end; ++i) {
-		if (_pendingWrites[i])
+		if (_pendingWrites[i] && memcmp(_palette + i * 3, _pendingPalette + i * 3, 3)) {
 			memcpy(_palette + i * 3, _pendingPalette + i * 3, 3);
+			changed = true;
+		}
 	}
 	_hasPendingPalette = false;
-	_system.getPaletteManager()->setPalette(_palette, 0, 256);
+	if (changed || !_output.getPixels())
+		applyPalette(repaint);
 }
 
 bool Scene::grayMap(byte *map, const byte *palette) {
@@ -689,38 +725,120 @@ bool Scene::grayMap(byte *map, const byte *palette) {
 
 void Scene::reveal(const Common::Rect &bounds, const Graphics::Surface &source,
 		const byte *map, int step, int phase, byte fill) {
-	int carry = 0;
-	for (int y = bounds.top; y < bounds.bottom; ++y) {
-		const byte *src = (const byte *)source.getBasePtr(bounds.left, y);
-		byte *dst = (byte *)_visible.getBasePtr(bounds.left, y);
-		while (carry < bounds.width() && carry + phase < bounds.width()) {
-			const int x = carry + phase;
-			// Windows skips zero even in the single-pass path; Mac does not always.
-			if (fill)
-				dst[x] = fill;
-			else if (src[x])
-				dst[x] = map[src[x]];
-			carry += step;
+	// Keep the native pattern anchored to the enclosing rectangle. Only the
+	// dirty pixels belong to the displayed image when a later palette changes.
+	for (uint i = 0; i < _damage.size(); ++i) {
+		const Common::Rect &rect = _damage[i];
+		for (int y = rect.top; y < rect.bottom; ++y) {
+			const byte *src = (const byte *)source.getBasePtr(rect.left, y);
+			byte *dst = (byte *)_visible.getBasePtr(rect.left, y);
+			const int offset = (y - bounds.top) * bounds.width() + rect.left - bounds.left;
+			for (int x = (phase + step - offset % step) % step; x < rect.width(); x += step) {
+				if (fill)
+					dst[x] = fill;
+				else if (src[x])
+					dst[x] = map ? map[src[x]] : src[x];
+			}
 		}
-		carry -= bounds.width();
+	}
+}
+
+void Scene::copyRectToScreen(const Common::Rect &rect) {
+	const byte *pixels = (const byte *)_visible.getBasePtr(rect.left, rect.top);
+	if (_output.getPixels()) {
+		byte *rgb = (byte *)_output.getBasePtr(rect.left, rect.top);
+		Graphics::crossBlitMap(rgb, pixels, _output.pitch, _visible.pitch,
+				rect.width(), rect.height(), _output.format.bytesPerPixel, _colorMap);
+		_system.copyRectToScreen(rgb, _output.pitch, rect.left, rect.top, rect.width(), rect.height());
+	} else {
+		_system.copyRectToScreen(pixels, _visible.pitch, rect.left, rect.top, rect.width(), rect.height());
 	}
 }
 
 void Scene::copyToScreen() {
-	// The effect modifies the bounding box, but host copies use the dirty shape.
-	for (uint i = 0; i < _damage.size(); ++i) {
-		const Common::Rect &rect = _damage[i];
-		_system.copyRectToScreen(_visible.getBasePtr(rect.left, rect.top), _visible.pitch,
-			rect.left, rect.top, rect.width(), rect.height());
-	}
+	for (uint i = 0; i < _damage.size(); ++i)
+		copyRectToScreen(_damage[i]);
 	_system.updateScreen();
 }
 
-void Scene::pixelate(const Common::Rect &bounds,
-		const Graphics::Surface &source, uint ticks, byte fill) {
-	byte map[256];
-	for (uint i = 0; i < 256; ++i)
-		map[i] = i;
+// A native tick is 2133/128 ms. Split off whole periods before scaling
+// and keep the starting phase when the millisecond counter wraps.
+static uint32 dissolveTicksSince(uint32 start, uint32 now) {
+	const uint32 delta = now - start;
+	const uint32 phase = (start % 2133 * 128) % 2133;
+	return delta / 2133 * 128 + (delta % 2133 * 128 + phase) / 2133;
+}
+
+void Scene::crossfade(uint alpha) {
+	// Blend the two displayed colors. The same index can mean different
+	// colors on successive pages. Weights totaling 256 keep static text exact.
+	const Common::Rect &rect = _dissolve.blendRect;
+	for (int y = rect.top; y < rect.bottom; ++y) {
+		const byte *from = (const byte *)_dissolve.before.getBasePtr(rect.left, y);
+		const byte *to = (const byte *)_visible.getBasePtr(rect.left, y);
+		for (int x = rect.left; x < rect.right; ++x) {
+			const byte *a = _dissolve.oldPalette + *from++ * 3;
+			const byte *b = _palette + *to++ * 3;
+			const byte r = (a[0] * (256 - alpha) + b[0] * alpha + 128) >> 8;
+			const byte g = (a[1] * (256 - alpha) + b[1] * alpha + 128) >> 8;
+			const byte blue = (a[2] * (256 - alpha) + b[2] * alpha + 128) >> 8;
+			_output.setPixel(x, y, _output.format.RGBToColor(r, g, blue));
+		}
+	}
+	_system.copyRectToScreen(_output.getBasePtr(rect.left, rect.top), _output.pitch,
+			rect.left, rect.top, rect.width(), rect.height());
+	_system.updateScreen();
+}
+
+bool Scene::startDissolve(const Common::Rect &bounds, uint32 ticks, bool gray, byte fill, bool ordered) {
+	byte grayIndices[256];
+	if (gray && !grayMap(grayIndices, _paletteSource))
+		return false;
+	// The original area budget gives a full-screen dissolve three passes,
+	// or one immediate pass for a short effect. Keep those frame deadlines.
+	uint passes = MIN<uint>(15, MIN<uint32>(ticks, 150) * 30720 / (bounds.width() * bounds.height()));
+	while (passes > 1 && bounds.width() % passes == 0)
+		--passes;
+	passes = MAX<uint>(1, passes);
+	const uint32 delay = ticks / passes + (2 * (ticks % passes) >= passes);
+	const bool blend = _alphaDissolves && !ordered && _output.getPixels() &&
+			passes > 1 && delay > 2;
+	_dissolve.bounds = bounds;
+	_dissolve.delay = delay;
+	_dissolve.passes = passes;
+	_dissolve.fill = fill;
+	_dissolve.excludeTime = false;
+	startDissolvePass(gray ? grayIndices : nullptr, blend);
+	if (passes == 1)
+		advanceDissolve();
+	return true;
+}
+
+void Scene::startDissolvePass(const byte *grayIndices, bool blend) {
+	if (blend) {
+		_dissolve.before.copyFrom(_visible);
+		memcpy(_dissolve.oldPalette, _palette, sizeof(_palette));
+	}
+	if (grayIndices) {
+		// The gray underlay survives wherever the incoming picture skips zero.
+		// On RGB the viewer sees a single blend into those final colors.
+		reveal(_dissolve.bounds, _visible, grayIndices, 1, 0);
+		if (!blend)
+			copyToScreen();
+	}
+	if (blend && !_dissolve.fill)
+		installPalette(false);
+	_dissolve.started = _clock.millis();
+	_dissolve.pass = 0;
+	_dissolve.tick = 0;
+	if (blend) {
+		reveal(_dissolve.bounds, _surface, nullptr, 1, 0, _dissolve.fill);
+		_dissolve.blendRect = memcmp(_dissolve.oldPalette, _palette, sizeof(_palette)) ?
+				Common::Rect(_visible.w, _visible.h) : _dissolve.bounds;
+	}
+}
+
+void Scene::advanceDissolve() {
 	static const byte kDissolvePassOrder[15][15] = {
 		{0}, {0, 1}, {0, 2, 1}, {0, 3, 2, 1},
 		{0, 3, 2, 1, 4}, {0, 3, 2, 5, 1, 4},
@@ -734,21 +852,62 @@ void Scene::pixelate(const Common::Rect &bounds,
 		{0, 3, 11, 7, 2, 13, 10, 5, 1, 12, 8, 4, 9, 6},
 		{0, 3, 11, 7, 2, 14, 10, 5, 1, 12, 8, 4, 9, 13, 6}
 	};
-	uint passes = MIN<uint>(15, ticks * 30720 / (bounds.width() * bounds.height()));
-	while (passes > 1 && bounds.width() % passes == 0)
-		--passes;
-	passes = MAX<uint>(1, passes);
-	const uint delay = (((ticks << 10) / passes) + 512) >> 10;
-	const uint32 start = _system.getMillis();
-	const uint32 fraction = (uint64(start) << 8) % 4266;
-	for (uint i = 0; i < passes; ++i) {
-		reveal(bounds, source, map, passes, kDissolvePassOrder[passes - 1][i], fill);
-		if (passes > 1) {
-			// Preserve the native first deadline of one tick, also across millis wrap.
-			while (((uint64(uint32(_system.getMillis() - start)) << 8) + fraction) / 4266 < 1 + i * delay)
-				_system.delayMillis(1);
+	while (dissolving()) {
+		const uint passes = _dissolve.passes;
+		const uint32 tick = dissolveTicksSince(_dissolve.started, _clock.millis());
+		const bool blend = _dissolve.before.getPixels() != nullptr;
+		if (blend) {
+			const uint32 duration = 1 + (passes - 1) * _dissolve.delay;
+			if (tick < duration) {
+				if (tick > _dissolve.tick) {
+					_dissolve.tick = tick;
+					crossfade(tick * 256 / duration);
+				}
+				return;
+			}
+			copyRectToScreen(_dissolve.blendRect);
+			_system.updateScreen();
+			_dissolve.before.free();
+		} else {
+			while (_dissolve.pass < passes) {
+				const uint pass = _dissolve.pass;
+				if (passes > 1 && tick < 1 + pass * _dissolve.delay)
+					return;
+				// A cursor refresh must not expose the incoming palette
+				// before the first ordered pixels are ready to display.
+				if (!pass && !_dissolve.fill)
+					installPalette();
+				reveal(_dissolve.bounds, _surface, nullptr, passes, kDissolvePassOrder[passes - 1][pass], _dissolve.fill);
+				copyToScreen();
+				++_dissolve.pass;
+			}
 		}
-		copyToScreen();
+		if (_dissolve.fill) {
+			// Finish the black leg before installing the incoming palette.
+			_dissolve.fill = 0;
+			startDissolvePass(nullptr, blend);
+		} else {
+			if (_dissolve.excludeTime)
+				_clock.exclude(_dissolve.eventStart);
+			_dissolve.passes = 0;
+			_damage.clear();
+		}
+	}
+}
+
+void Scene::finishDissolve() {
+	while (dissolving()) {
+		advanceDissolve();
+		if (dissolving())
+			_system.delayMillis(1);
+	}
+}
+
+void Scene::excludeDrawTime(uint32 started) {
+	_clock.exclude(started);
+	if (dissolving()) {
+		_dissolve.excludeTime = true;
+		_dissolve.eventStart = _clock.ticks();
 	}
 }
 
@@ -783,7 +942,7 @@ void Scene::slideBlit(const Graphics::Surface &source, const Common::Rect &bound
 	}
 }
 
-void Scene::slide(const Common::Rect &bounds, uint kind) {
+void Scene::slide(const Common::Rect &bounds, uint kind, bool smooth) {
 	// Effects 6-9 slide the new picture over the old, 10-13 push both
 	// pictures, and 14-17 move the outgoing picture over the new one.
 	static const int8 kSlideDirections[4][2] = {{-1, 0}, {1, 0}, {0, 1}, {0, -1}};
@@ -792,24 +951,28 @@ void Scene::slide(const Common::Rect &bounds, uint kind) {
 	const int passes = CLIP(1499999 / (bounds.width() * bounds.height()), 1, 15);
 	const int delay = (((30 << 10) / passes) + 512) >> 10;
 	const Common::Point step(-extent.x / passes, -extent.y / passes);
-	Common::Point outgoing;
-	Common::Point incoming = kind < 14 ? extent : Common::Point();
+	// The original moves by a whole step each time. Fill the gaps between
+	// positions, except when a push would carry pixels across disjoint damage.
+	const bool push = kind >= 10 && kind < 14;
+	const int parts = smooth && passes > 1 && delay > 2 && (!push || _damage.size() == 1) ? delay : 1;
+	Common::Point lastPosition;
 	const uint32 start = _clock.ticks();
-	for (int i = 0; i < passes; ++i) {
-		const Common::Point previous = outgoing;
-		if (kind >= 10)
-			outgoing += step;
-		if (kind < 14)
-			incoming += step;
-		const uint32 due = 1 + i * delay;
+	for (int frame = 0; frame <= (passes - 1) * parts; ++frame) {
+		const uint32 due = 1 + frame * delay / parts;
 		if (_clock.ticks() - start > due)
 			continue;
+		const Common::Point position(step.x + step.x * frame / parts, step.y + step.y * frame / parts);
 		if (kind >= 14)
-			slideBlit(_surface, bounds, Common::Point(), incoming);
-		if (kind >= 10)
-			slideBlit(_visible, bounds, previous, outgoing);
+			slideBlit(_surface, bounds, Common::Point(), Common::Point());
+		if (kind >= 10) {
+			// A smooth push reads from the last position actually drawn.
+			const int phase = (frame + parts - 1) / parts;
+			const Common::Point previous(step.x * phase, step.y * phase);
+			slideBlit(_visible, bounds, push && parts > 1 ? lastPosition : previous, position);
+		}
 		if (kind < 14)
-			slideBlit(_surface, bounds, Common::Point(), incoming);
+			slideBlit(_surface, bounds, Common::Point(), extent + position);
+		lastPosition = position;
 		while (_clock.ticks() - start < due)
 			_system.delayMillis(1);
 		copyToScreen();
@@ -821,7 +984,10 @@ bool Scene::supportsEffect(uint32 effect) {
 	return base <= 17 || base == 0x01000001 || base == 0x06000000 || base == 0x06000001;
 }
 
-bool Scene::update(uint32 effect) {
+bool Scene::update(uint32 effect, bool ordered) {
+	assert(!dissolving());
+	const bool smoothSlide = _smoothNextSlide;
+	_smoothNextSlide = false;
 	if (!supportsEffect(effect))
 		return fail("Screen transition effect is not implemented", true);
 	if (_damage.empty())
@@ -832,9 +998,15 @@ bool Scene::update(uint32 effect) {
 	uint32 ticks = _dissolveTicks;
 	if (!ticks)
 		ticks = (effect & 0x00100000) ? 15 : 30;
-	if ((effect >> 24) == 1)
-		pixelate(bounds, _visible, ticks, _windowsPalette ? 10 : 255);
 	const bool gray = (effect >> 24) == 6;
+	const uint kind = effect & 0xfffff;
+	if (kind == 1) {
+		// Opacity is measured in 256ths. The retail scripts use at most 40 ticks.
+		if (ticks > 0xffffff)
+			return fail("Dissolve duration exceeds the presentation clock range");
+		const byte fill = (effect >> 24) == 1 ? (_windowsPalette ? 10 : 255) : 0;
+		return startDissolve(bounds, ticks, gray, fill, ordered || _preserveOrderedDissolves);
+	}
 	if (gray) {
 		byte map[256];
 		if (!grayMap(map, _paletteSource))
@@ -843,20 +1015,14 @@ bool Scene::update(uint32 effect) {
 		copyToScreen();
 	}
 	installPalette();
-	const uint kind = effect & 0xfffff;
-	if (kind != 1) {
-		// Effects 2 through 5 also use an immediate copy on Windows.
-		if (kind >= 6)
-			slide(bounds, kind);
-		for (uint i = 0; i < _damage.size(); ++i) {
-			const Common::Rect &rect = _damage[i];
-			for (int y = rect.top; y < rect.bottom; ++y)
-				memcpy(_visible.getBasePtr(rect.left, y), _surface.getBasePtr(rect.left, y), rect.width());
-		}
-		copyToScreen();
-	} else {
-		pixelate(bounds, _surface, ticks);
+	// Effects 2 through 5 also use an immediate copy on Windows.
+	if (kind >= 6)
+		slide(bounds, kind, smoothSlide);
+	for (uint i = 0; i < _damage.size(); ++i) {
+		const Common::Rect &rect = _damage[i];
+		_visible.copyRectToSurface(_surface, rect.left, rect.top, rect);
 	}
+	copyToScreen();
 	_damage.clear();
 	return true;
 }
@@ -868,13 +1034,13 @@ bool Scene::closeGraphic(uint64 id, uint32 effect) {
 	compose();
 	closeWindow(id);
 	const bool result = present(effect);
-	_clock.exclude(started);
+	excludeDrawTime(started);
 	return result;
 }
 
-bool Scene::present(uint32 effect) {
+bool Scene::present(uint32 effect, bool ordered) {
 	compose();
-	if (!_offscreenDepth && !update(effect)) {
+	if (!_offscreenDepth && !update(effect, ordered)) {
 		_unsupported = true;
 		return false;
 	}

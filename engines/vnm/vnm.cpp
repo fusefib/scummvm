@@ -41,8 +41,8 @@
 
 namespace VNM {
 
-VNMEngine::VNMEngine(OSystem *system, GameId game, Common::Platform platform)
-	: Engine(system), _game(game), _platform(platform), _clock(nullptr) {
+VNMEngine::VNMEngine(OSystem *system, GameId game, bool alphaDissolves, Common::Platform platform)
+	: Engine(system), _game(game), _platform(platform), _alphaDissolves(alphaDissolves), _clock(nullptr) {
 }
 
 bool VNMEngine::hasFeature(EngineFeature feature) const {
@@ -91,12 +91,26 @@ Common::Error VNMEngine::run() {
 			return Common::Error(Common::kReadingFailed, program.getError());
 	}
 
-	initGraphics(640, 480);
+	const bool macMenus = orpheo && _platform == Common::kPlatformMacintosh &&
+		ConfMan.getBool("original_mac_menus", _targetName);
+	Graphics::ModeWithFormatList modes;
+	// The original Macintosh menus write indexed pixels directly to the screen.
+	if (!macMenus && _system->hasFeature(OSystem::kFeatureCursorPalette)) {
+		const Common::List<Graphics::PixelFormat> formats = _system->getSupportedFormats();
+		for (int bytes = 4; bytes >= 2; bytes -= 2) {
+			for (Common::List<Graphics::PixelFormat>::const_iterator it = formats.begin(); it != formats.end(); ++it) {
+				if (it->bytesPerPixel == bytes)
+					modes.push_back(Graphics::ModeWithFormat(640, 480, *it));
+			}
+		}
+	}
+	modes.push_back(Graphics::ModeWithFormat(640, 480, Graphics::PixelFormat::createFormatCLUT8()));
+	initGraphicsAny(modes);
 	CursorMan.setDefaultArrowCursor();
 	CursorMan.showMouse(!wiener);
 	// Destruction reverses this order: users before resources, sounds before mixer.
 	Clock gameClock(*_system);
-	Scene scene(data, *_system, gameClock, !orpheo);
+	Scene scene(data, *_system, gameClock, !orpheo, _alphaDissolves);
 	Sound sound(data, gameClock, *_mixer, !orpheo);
 	Common::ScopedPtr<Orpheo::SoundEvents> soundEvents;
 	if (orpheo)
@@ -117,15 +131,18 @@ Common::Error VNMEngine::run() {
 	uint32 lastScreenUpdate = _system->getMillis();
 	while (!shouldQuit() && state == Script::kRunning) {
 		if (!pause.isActive()) {
-			for (uint i = 0; i < script.serviceInterval() && state == Script::kRunning; ++i)
+			for (uint i = 0; i < script.serviceInterval() && state == Script::kRunning; ++i) {
 				state = script.step();
+				if (scene.dissolving())
+					break;
+			}
 			if (soundEvents)
 				soundEvents->update();
-			if (wiener) {
+			if (wiener && !scene.dissolving()) {
 				animations.update();
 				script.updateGameplayUI();
 			}
-			if (!scene.present()) {
+			if (!scene.dissolving() && !scene.present()) {
 				result = Common::Error(Common::kReadingFailed, scene.getError());
 				break;
 			}
