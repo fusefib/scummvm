@@ -40,81 +40,168 @@ bool ClubDeadEngine::openPanel(uint16 animation, uint16 still) {
 	return _screen.still(still, true);
 }
 
+struct BagSlot {
+	Common::Rect area;
+	uint16 *item;
+};
+
+static BagSlot *dropTarget(BagSlot *slots, uint count, const Common::Point &pos,
+		const uint16 *source, const uint16 *in) {
+	// In only receives objects from encounters. Moving one out must
+	// leave it empty. Other moves can exchange two occupied slots.
+	BagSlot *best = nullptr;
+	uint distance = 0;
+	for (uint i = 0; i < count; ++i) {
+		BagSlot &slot = slots[i];
+		if (slot.item == in || (source == in && *slot.item))
+			continue;
+		if (slot.area.contains(pos))
+			return &slot;
+		const uint d = pos.sqrDist(slot.area.center());
+		if (!best || d < distance) {
+			best = &slot;
+			distance = d;
+		}
+	}
+	return best;
+}
+
+static void drawItem(Graphics::Surface &dst, const Graphic &icon, int x, int y) {
+	const int left = CLIP<int>(x, 0, dst.w - icon.width);
+	const int top = CLIP<int>(y, 0, dst.h - icon.height);
+	dst.copyRectToSurfaceWithKey(icon.pixels.data(), icon.width, left, top, icon.width, icon.height, 1);
+}
+
 bool ClubDeadEngine::inventory() {
-	uint16 bag[19], icons[5], clock[4];
+	uint16 bag[19], icons[5], clock[4], sounds[6];
 	if (!readWords(_catalog, _tools[8], bag, ARRAYSIZE(bag)) ||
 			!readWords(_catalog, bag[12], icons, ARRAYSIZE(icons)) ||
+			!readWords(_catalog, bag[18], sounds, ARRAYSIZE(sounds)) || sounds[0] != 5 ||
 			!readWords(_catalog, _root[5], clock, ARRAYSIZE(clock)) ||
 			!openPanel(bag[17], bag[4]) || !_screen.button(bag[5], kClose) ||
 			!_screen.button(bag[6], kNone) || !_screen.button(bag[7], kNone) ||
-			!_screen.button(bag[8], kNone) || !_screen.button(bag[14], kNone))
+			!_screen.button(bag[14], kNone))
 		return false;
 
 	// The panel shows 28 of the 30 ordinary slots, plus Ready, In and Out.
-	uint16 slots[1 + 31 * 5];
-	if (!readWords(_catalog, icons[4], slots, ARRAYSIZE(slots)) || slots[0] != 31)
+	BagSlot slots[31];
+	uint16 cells[1 + ARRAYSIZE(slots) * 5];
+	if (!readWords(_catalog, icons[4], cells, ARRAYSIZE(cells)) || cells[0] != ARRAYSIZE(slots))
 		return false;
+	Common::Array<Graphic> pictures;
+	pictures.resize(ARRAYSIZE(_scenario.items));
 	uint next = 0;
-	for (uint i = 0; i < slots[0]; ++i) {
-		const uint16 *cell = slots + 1 + i * 5;
-		uint16 item;
+	for (uint i = 0; i < ARRAYSIZE(slots); ++i) {
+		const uint16 *cell = cells + 1 + i * 5;
+		if (cell[1] + cell[3] > 640 || cell[2] + cell[4] > 480)
+			return false;
+		slots[i].area = Common::Rect(cell[1], cell[2], cell[1] + cell[3], cell[2] + cell[4]);
 		switch (cell[0]) {
 		case 0:
-			item = _scenario.readyItem;
+			slots[i].item = &_scenario.readyItem;
 			break;
 		case 1:
-			item = _scenario.inItem;
+			slots[i].item = &_scenario.inItem;
 			break;
 		case 2:
-			item = _scenario.outItem;
+			slots[i].item = &_scenario.outItem;
 			break;
 		case 3:
 			if (next >= ARRAYSIZE(_scenario.items))
 				return false;
-			item = _scenario.items[next++];
+			slots[i].item = &_scenario.items[next++];
 			break;
 		default:
 			return false;
 		}
+		const uint16 item = *slots[i].item;
 		if (item) {
 			Common::ScopedPtr<Common::SeekableReadStream> data(_art.readResource(icons[3] + item));
-			Graphic image;
-			Graphics::Surface &dst = _screen.canvas();
-			if (!data || image.readRaster(*data, false) || cell[1] + image.width > dst.w ||
-					cell[2] + image.height > dst.h)
+			Graphic &icon = pictures[item];
+			if (!data || icon.readRaster(*data, false) || icon.width > 640 || icon.height > 480)
 				return false;
-			dst.copyRectToSurfaceWithKey(image.pixels.data(), image.width, cell[1], cell[2],
-					image.width, image.height, 1);
 		}
 	}
 
-	Common::Array<Frame> clamp, lamp;
-	Graphic image;
-	if (!readFrames(bag[9], clamp))
+	Common::Array<Frame> clamp, lamp[2];
+	if (!readFrames(bag[9], clamp) || !readFrames(bag[11], lamp[0]) || !readFrames(bag[10], lamp[1]))
 		return false;
-	const Frame &jaw = _scenario.readyItem ? clamp.back() : clamp.front();
-	if (!jaw.readImage(_art, image) || !jaw.draw(_screen.canvas(), image))
+	Graphics::ManagedSurface background;
+	background.copyFrom(_screen.canvas());
+	Graphic jaws[2], lights[2][3];
+	if (!clamp.front().readImage(_art, jaws[0]) || !clamp.back().readImage(_art, jaws[1]) ||
+			lamp[0].size() != 3 || lamp[1].size() != 3)
 		return false;
-	if (!_screen.button(clock[3], kNone) || (_scenario.inItem && !readFrames(bag[11], lamp)))
-		return false;
-
+	BagSlot *drag = nullptr;
+	Common::Point pos;
+	bool redraw = true;
 	uint index = 0;
-	uint32 start = getTotalPlayTime();
+	uint32 nextFlash = getTotalPlayTime() + lamp[0][0].ticks * 1000 / 60;
 	while (!shouldQuit()) {
-		if (!lamp.empty() && (int32)(getTotalPlayTime() - start) >= 0) {
-			const Frame &frame = lamp[index];
-			if (!frame.readImage(_art, image) || !frame.draw(_screen.canvas(), image))
-				return false;
-			start += frame.ticks * 1000 / 60;
-			index = (index + 1) % lamp.size();
-			// The spinner overlaps the top of the In arrows.
-			if (!_screen.button(clock[3], kNone))
-				return false;
-		}
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
 			if (_screen.input(event) == kClose)
-				return true;
+				return playSound(sounds[3], nullptr);
+			if (event.type == Common::EVENT_LBUTTONDOWN) {
+				for (uint i = 0; i < ARRAYSIZE(slots); ++i) {
+					if (*slots[i].item && slots[i].area.contains(event.mouse)) {
+						drag = &slots[i];
+						pos = event.mouse;
+						redraw = true;
+						if (!playSound(sounds[2], nullptr))
+							return false;
+						break;
+					}
+				}
+			} else if (drag && event.type == Common::EVENT_MOUSEMOVE) {
+				pos = event.mouse;
+				redraw = true;
+			} else if (drag && event.type == Common::EVENT_LBUTTONUP) {
+				BagSlot *target = dropTarget(slots, ARRAYSIZE(slots), event.mouse, drag->item, &_scenario.inItem);
+				if (!playSound(sounds[2], nullptr))
+					return false;
+				if (target && target != drag) {
+					SWAP(*target->item, *drag->item);
+					if (_scenario.readyItem && !playSound(sounds[1], nullptr))
+						return false;
+				}
+				drag = nullptr;
+				redraw = true;
+			}
+		}
+
+		if ((int32)(getTotalPlayTime() - nextFlash) >= 0) {
+			if (_scenario.inItem || _scenario.outItem)
+				redraw = true;
+			index = (index + 1) % lamp[0].size();
+			nextFlash += lamp[0][index].ticks * 1000 / 60;
+		}
+		if (redraw) {
+			Graphics::Surface &dst = _screen.canvas();
+			dst.copyRectToSurface(background.rawSurface(), 0, 0, Common::Rect(dst.w, dst.h));
+			const bool ready = _scenario.readyItem && (!drag || drag->item != &_scenario.readyItem);
+			const Frame &jaw = ready ? clamp.back() : clamp.front();
+			if (!jaw.draw(dst, jaws[ready]))
+				return false;
+			for (uint i = 0; i < ARRAYSIZE(slots); ++i) {
+				const uint16 item = *slots[i].item;
+				if (item && &slots[i] != drag)
+					drawItem(dst, pictures[item], slots[i].area.left, slots[i].area.top);
+			}
+			for (uint i = 0; i < 2; ++i) {
+				if (!(i ? _scenario.outItem : _scenario.inItem))
+					continue;
+				const Frame &frame = lamp[i][index];
+				Graphic &image = lights[i][index];
+				if ((image.pixels.empty() && !frame.readImage(_art, image)) || !frame.draw(dst, image))
+					return false;
+			}
+			// The spinner overlaps the top of the In arrows.
+			if (!_screen.button(clock[3], kNone))
+				return false;
+			if (drag)
+				drawItem(dst, pictures[*drag->item], pos.x - 32, pos.y - 32);
+			redraw = false;
 		}
 		_screen.present();
 		_system->delayMillis(10);
