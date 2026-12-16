@@ -40,7 +40,7 @@ struct Scenario {
 	uint16 location;
 	int clip;
 	bool available[41];
-	bool hintsEnabled, dead;
+	bool inLift, hintsEnabled, dead;
 	bool richieOpen, basementOpen;
 	uint16 items[30];
 	uint16 inItem, outItem, readyItem;

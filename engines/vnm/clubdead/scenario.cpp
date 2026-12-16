@@ -415,7 +415,8 @@ void Scenario::advanceTo(uint32 date) {
 
 void Scenario::enter(uint16 destination) {
 	// Evaluate encounters in the lift but remember the landing outside.
-	if (destination != kElevator) {
+	inLift = destination == kElevator;
+	if (!inLift) {
 		location = destination;
 		elapsedAtEntry = minutes - _start;
 	}
