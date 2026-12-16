@@ -66,7 +66,7 @@ private:
 	};
 
 	bool readFrames(uint16 id, Common::Array<Frame> &frames);
-	bool animate(uint16 id, bool reverse, const Graphics::Surface &background);
+	bool animate(uint16 id, bool reverse, uint16 cues, const Graphics::Surface &background);
 	bool transport();
 	bool playButtons(bool playing);
 	bool playFilm(Screen &screen, const Common::Path &name, bool title, uint &action);

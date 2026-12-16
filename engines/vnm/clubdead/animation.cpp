@@ -67,22 +67,44 @@ bool ClubDeadEngine::Frame::draw(Graphics::Surface &dst, const Graphic &image) c
 			image.coverage.data() + offset, dst.pitch, image.width, image.width, w, h, 1);
 }
 
-bool ClubDeadEngine::animate(uint16 id, bool reverse, const Graphics::Surface &background) {
+bool ClubDeadEngine::animate(uint16 id, bool reverse, uint16 cues, const Graphics::Surface &background) {
 	Common::Array<Frame> frames;
 	if (!readFrames(id, frames))
 		return false;
+
+	uint count = 0;
+	uint16 sounds[2][2];
+	if (cues) {
+		Common::ScopedPtr<Common::SeekableReadStream> sound(_catalog.readResource(cues));
+		if (!sound || sound->size() < 2)
+			return false;
+		count = sound->readUint16BE();
+		if (count > ARRAYSIZE(sounds) || sound->size() != 2 + count * 4)
+			return false;
+		for (uint i = 0; i < count; ++i) {
+			sounds[i][0] = sound->readUint16BE();
+			sounds[i][1] = sound->readUint16BE();
+		}
+		if (sound->err() || sound->eos())
+			return false;
+	}
 
 	Graphic image;
 	const uint32 start = getTotalPlayTime();
 	uint32 ticks = 0;
 	for (uint i = 0; i < frames.size() && !shouldQuit(); ++i) {
-		const Frame &frame = frames[reverse ? frames.size() - i - 1 : i];
+		const uint index = reverse ? frames.size() - i - 1 : i;
+		const Frame &frame = frames[index];
 		if (!frame.readImage(_art, image))
 			return false;
 		Graphics::Surface &dst = _screen.canvas();
 		dst.copyRectToSurface(background, 0, 0, Common::Rect(dst.w, dst.h));
 		if (!frame.draw(dst, image))
 			return false;
+		for (uint j = 0; j < count; ++j) {
+			if (sounds[j][0] == index && !playSound(sounds[j][1], nullptr))
+				return false;
+		}
 		ticks += frame.ticks;
 		do {
 			_screen.present();

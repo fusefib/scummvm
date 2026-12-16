@@ -101,8 +101,9 @@ bool ClubDeadEngine::waitForLiftButton(uint16 id, uint &action) {
 }
 
 bool ClubDeadEngine::elevator() {
-	uint16 lift[32];
-	if (!readWords(_catalog, _nav[2], lift, ARRAYSIZE(lift)))
+	uint16 lift[32], sounds[8];
+	if (!readWords(_catalog, _nav[2], lift, ARRAYSIZE(lift)) ||
+			!readWords(_catalog, lift[30], sounds, ARRAYSIZE(sounds)) || sounds[0] != 7)
 		return false;
 
 	_screen.clear();
@@ -115,23 +116,25 @@ bool ClubDeadEngine::elevator() {
 	while (!shouldQuit()) {
 		_screen.clear();
 		if (!_screen.button(lift[4], kDoor) || !_screen.button(lift[5], kPanel) ||
-				!animate(lift[26], !open, cabin.rawSurface()))
+				!animate(lift[26], !open, open ? sounds[3] : sounds[7], cabin.rawSurface()))
 			return false;
 		uint action = kNone;
 		if (!waitForLiftButton(lift[24], action))
 			return false;
 		if (action == kDoor || shouldQuit())
 			return true;
-		if (open && !animate(lift[26], true, cabin.rawSurface()))
+		if (open && !animate(lift[26], true, sounds[7], cabin.rawSurface()))
 			return false;
 
 		Graphics::ManagedSurface closed;
 		closed.copyFrom(_screen.canvas());
-		if (!animate(lift[23], false, closed.rawSurface()) || !pickFloor(lift, action))
+		if (!animate(lift[23], false, sounds[4], closed.rawSurface()) || !pickFloor(lift, action))
 			return false;
 		if (action == kDoor || shouldQuit())
 			return true;
 
+		if (!playSound(sounds[2], nullptr))
+			return false;
 		const uint16 from = _scenario.location;
 		const uint16 to = action - kFloor;
 		// Mac updates the clock before the panel rises, DOS afterwards.
@@ -142,7 +145,7 @@ bool ClubDeadEngine::elevator() {
 				return false;
 			closed.copyFrom(_screen.canvas());
 		}
-		if (!animate(lift[23], true, closed.rawSurface()))
+		if (!animate(lift[23], true, sounds[5], closed.rawSurface()))
 			return false;
 		if (from != to) {
 			if (!_mac)
@@ -151,7 +154,7 @@ bool ClubDeadEngine::elevator() {
 			if (!drawClock(_root[5]))
 				return false;
 			cabin.copyFrom(_screen.canvas());
-			if (!animate(lift[25], false, cabin.rawSurface()))
+			if (!animate(lift[25], false, sounds[6], cabin.rawSurface()))
 				return false;
 			cabin.copyFrom(_screen.canvas());
 		}
