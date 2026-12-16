@@ -49,14 +49,14 @@ static uint32 readDate(Common::SeekableReadStreamEndian &in, bool mac) {
 	return Common::DateTime::dateTimeToInt64(date) / 60;
 }
 
-static bool readScenes(Common::SeekableReadStreamEndian &in, Common::Array<uint16> &scenes, uint limit) {
+static bool readIndices(Common::SeekableReadStreamEndian &in, Common::Array<uint16> &indices, uint limit) {
 	const uint32 count = in.readUint32();
 	if (count > limit || count > (in.size() - in.pos()) / 2)
 		return false;
-	scenes.resize(count);
+	indices.resize(count);
 	for (uint i = 0; i < count; ++i) {
-		scenes[i] = in.readUint16();
-		if (scenes[i] >= limit)
+		indices[i] = in.readUint16();
+		if (indices[i] >= limit)
 			return false;
 	}
 	return !in.err() && !in.eos();
@@ -90,7 +90,18 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 				return false;
 		}
 	}
-	for (int i = 0; i < 6; ++i) {
+	if (!skipList(in, 2) || in.readUint32() != ARRAYSIZE(available))
+		return false;
+	memset(available, 0, sizeof(available));
+	for (uint i = 0; i < ARRAYSIZE(available); ++i) {
+		const uint16 id = in.readUint16();
+		if (id == 0xffff)
+			continue;
+		if (id >= ARRAYSIZE(available))
+			return false;
+		available[id] = true;
+	}
+	for (int i = 2; i < 6; ++i) {
 		if (!skipList(in, 2))
 			return false;
 	}
@@ -118,12 +129,14 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 		if ((windows && (!rule.start || rule.end <= rule.start)) || in.readUint32())
 			return false;
 
-		if (!readScenes(in, rule.required, ARRAYSIZE(_rules)) ||
-				!readScenes(in, rule.excluded, ARRAYSIZE(_rules)))
+		if (!readIndices(in, rule.required, ARRAYSIZE(_rules)) ||
+				!readIndices(in, rule.excluded, ARRAYSIZE(_rules)))
 			return false;
-		// Of the remaining twelve lists only the clip is used in Sam's room.
 		for (int list = 2; list < 14; ++list) {
-			if (list == 7) {
+			if (list == 5 || list == 6) {
+				if (!readIndices(in, list == 5 ? rule.added : rule.removed, ARRAYSIZE(available)))
+					return false;
+			} else if (list == 7) {
 				const uint32 count = in.readUint32();
 				if (count > 1)
 					return false;
@@ -158,6 +171,11 @@ void Scenario::enter(uint16 destination) {
 			continue;
 		if (!matchScenes(rule.required, true) || !matchScenes(rule.excluded, false))
 			continue;
+
+		for (uint j = 0; j < rule.removed.size(); ++j)
+			available[rule.removed[j]] = false;
+		for (uint j = 0; j < rule.added.size(); ++j)
+			available[rule.added[j]] = true;
 
 		// The visit costs time even if the player cuts the film short.
 		if (rule.cost > 0)
