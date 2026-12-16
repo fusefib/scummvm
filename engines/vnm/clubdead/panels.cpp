@@ -315,12 +315,15 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 	uint page = _scenario.pendingEntry >= 0 ? pages.size() : _journalPage;
 	while (!shouldQuit()) {
 		const bool pending = page == pages.size();
+		const bool fax = !pending && pages[page] >= Scenario::kFirstFax;
+		const uint day = fax ? _scenario.faxDays[pages[page] - Scenario::kFirstFax] : 0;
+		const uint still = pending ? pda[15] : (fax ? pda[16] + day : pda[11] + pages[page]);
 		_screen.clearButtons();
 		if ((!first && !_screen.still(pda[3], true)) || !_screen.button(pda[4], kPlay) ||
 				!_screen.button(pda[5], kClose) || !_screen.button(pda[6], kHelp) ||
 				!_screen.button(pda[7], kPrevious) || !_screen.button(pda[8], kNext) ||
 				!_screen.button(pda[9], kDownload, 0, !pending) ||
-				!_screen.slider(0, pda[10]) || !_screen.still(pending ? pda[15] : pda[11] + pages[page], true))
+				!_screen.slider(0, pda[10]) || !_screen.still(still, true))
 			return false;
 		first = false;
 		_screen.progress(page, count - 1);
@@ -334,7 +337,8 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 				return false;
 			const Common::Array<uint16> &links = _scenario.pageLinks[pages[page]];
 			for (uint i = 0; i < links.size(); ++i) {
-				if (!_screen.button(pda[12] + links[i], kLink + links[i]))
+				const uint button = fax ? pda[17] + day : pda[12] + links[i];
+				if (!_screen.button(button, kLink + links[i]))
 					return false;
 			}
 		}
@@ -373,7 +377,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 					const uint link = action - kLink;
 					_scenario.visited[link] = true;
 					const Scenario::Link &info = _scenario.links[link];
-					if (info.voice >= 0 && !playSound(pda[13] + info.voice, &voice, Audio::Mixer::kSpeechSoundType))
+					if (info.voice >= 0 && !playSound(pda[13] + info.voice + day, &voice, Audio::Mixer::kSpeechSoundType))
 						return false;
 					overlay = info.overlay >= 0;
 					if (overlay && !_screen.still(pda[18] + info.overlay, true))

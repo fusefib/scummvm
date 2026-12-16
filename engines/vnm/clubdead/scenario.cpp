@@ -183,6 +183,7 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 	_start = minutes;
 	messages.clear();
 	_rejections = 0;
+	memset(faxDays, 0, sizeof(faxDays));
 	hintsEnabled = false;
 	enter(location);
 	return true;
@@ -437,8 +438,13 @@ void Scenario::enter(uint16 destination) {
 
 		if (rule.chip >= 0)
 			addUnique(chips, rule.chip);
-		if (rule.entry >= 0)
+		if (rule.entry >= 0) {
+			// The first send selects one of four receipt pictures and
+			// voices. Sam can wait past the last day outside the lift.
+			if (rule.entry >= kFirstFax && !rule.played)
+				faxDays[rule.entry - kFirstFax] = MIN<uint>(minutes / 1440 - _start / 1440, 3);
 			stageEntry(rule.entry);
+		}
 
 		// The visit costs time even if the player cuts the film short.
 		if (rule.cost >= 0)

@@ -35,7 +35,7 @@ namespace ClubDead {
 
 // The new-game scenario comes from _DEFAULT.SAV on the disc.
 struct Scenario {
-	enum { kElevator = 40 };
+	enum { kElevator = 40, kFirstFax = 98 };
 
 	uint16 location;
 	int clip;
@@ -47,6 +47,7 @@ struct Scenario {
 	Common::Array<uint16> journal, hotspots;
 	int pendingEntry;
 	uint32 journalDates[127];
+	byte faxDays[127 - kFirstFax];
 	struct Link {
 		int16 voice, overlay;
 	};
