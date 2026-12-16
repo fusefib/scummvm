@@ -27,8 +27,22 @@
 #include "vnm/saves.h"
 #include "vnm/sound.h"
 #include "common/config-manager.h"
+#include "common/textconsole.h"
 
 namespace VNM {
+
+uint32 Script::orpheoSite(uint32 dos10, uint32 dos11, uint32 mac) const {
+	switch (_orpheoEdition) {
+	case kOrpheoDOS10:
+		return dos10;
+	case kOrpheoDOS11:
+		return dos11;
+	case kOrpheoMac:
+		return mac;
+	default:
+		error("Invalid Orpheo edition %d", _orpheoEdition);
+	}
+}
 
 bool Script::isOrpheoNavigationGoto() const {
 	// The direction hands go straight from a button release to a new view.
@@ -38,6 +52,10 @@ bool Script::isOrpheoNavigationGoto() const {
 		return false;
 	const Hotspot &hotspot = _hotspots[index];
 	return hotspot.up == _instruction && hotspot.cursor >= 13 && hotspot.cursor <= 20;
+}
+
+bool Script::isOrpheoNavigationBackground(uint32 descriptor) const {
+	return _navigation && descriptor == orpheoSite(0xb0, 0xd4, 0xec);
 }
 
 bool Script::readOrpheoMediaHeader(uint32 &pc, uint16 &flags, uint32 (&callbacks)[3]) {
@@ -120,13 +138,13 @@ bool Script::playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup
 }
 
 bool Script::isOrpheoCopyrightDraw() const {
-	return _instruction == (_orpheoEdition == kOrpheoMac ? 0x00b290U : 0x00a518U);
+	return _instruction == orpheoSite(0x00a518, 0x00ab4c, 0x00b290);
 }
 
 bool Script::waitingForOrpheoPictureCue() const {
-	const bool mac = _orpheoEdition == kOrpheoMac;
-	const uint32 introOffset = mac ? 0x0d86 : 0;
-	const uint32 stageDoorOffset = mac ? 0x0e32 : 0;
+	// These two sequences moved independently relative to the DOS 1.0 script.
+	const uint32 introOffset = orpheoSite(0, 0x0642, 0x0d86);
+	const uint32 stageDoorOffset = orpheoSite(0, 0x06ee, 0x0e32);
 	uint32 offset;
 	if (_viewPC == 0x00b3bc + introOffset)
 		offset = introOffset;
@@ -162,23 +180,19 @@ bool Script::waitingForOrpheoPictureCue() const {
 
 	uint32 skip;
 	uint32 speechStart;
-	return _program.getVariable(mac ? 392 : 381, skip) && !skip &&
-			_program.getVariable(mac ? 558 : 538, speechStart) &&
+	return _program.getVariable(_orpheoEdition == kOrpheoDOS10 ? 381 : 392, skip) && !skip &&
+			_program.getVariable(orpheoSite(538, 551, 558), speechStart) &&
 			_clock.elapsedTime() - speechStart < cueMillis;
 }
 
 uint32 Script::orpheoStageDoorCue(uint32 millis) const {
-	const uint32 macOffset = _orpheoEdition == kOrpheoMac ? 0x0e32 : 0;
 	// Time the close-ups to speech 509. Let Terry's fade settle as she
 	// starts speaking, then show the magician as he answers.
-	switch (_instruction - macOffset) {
-	case 0x0114ae:
+	if (_instruction == orpheoSite(0x0114ae, 0x011b9c, 0x0122e0))
 		return 16650;
-	case 0x011602:
+	if (_instruction == orpheoSite(0x011602, 0x011cf0, 0x012434))
 		return 21250;
-	default:
-		return millis;
-	}
+	return millis;
 }
 
 bool Script::handleOrpheoOpcode() {

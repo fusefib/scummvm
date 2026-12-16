@@ -365,6 +365,7 @@ private:
 	bool fail(State state, const char *message);
 	void discardExecutionContext();
 	bool handleIndianOpcode();
+	uint32 orpheoSite(uint32 dos10, uint32 dos11, uint32 mac) const;
 	bool handleOrpheoOpcode();
 	bool declareOrpheoMenu(uint32 pc);
 	bool handleOrpheoMenuEvent(const Common::Event &input);
@@ -420,6 +421,7 @@ private:
 	bool conditional();
 	bool changeView();
 	bool isOrpheoNavigationGoto() const;
+	bool isOrpheoNavigationBackground(uint32 descriptor) const;
 	bool isIndianNavigationBackground(uint32 descriptor) const;
 	bool isIndianSkyStory() const;
 	bool isOrpheoCopyrightDraw() const;

@@ -771,7 +771,7 @@ bool Script::still(bool open) {
 			}
 		}
 		if (background && _transitionMode &&
-				((_navigation && address == (_orpheoEdition == kOrpheoMac ? 0xecU : 0xb0U)) ||
+				((_game == kGameOrpheo && isOrpheoNavigationBackground(address)) ||
 				(_game == kGameIndian && isIndianNavigationBackground(address))))
 			_scene.smoothNextSlide();
 		if (!_scene.openGraphic(address, uint16(values[0]), graphicX(int16(values[2])), int16(values[3]),
