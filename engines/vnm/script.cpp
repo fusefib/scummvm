@@ -48,7 +48,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	_orpheoMovie(scene, sound, clock), _movieStarted(0), _afterVideo(0), _orpheoRandomSeed(1),
 	_movies(resources, scene, sound, clock), _waitingMovie(0), _indianRandomSeed(0x5555),
 	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _outsideCursor(0), _mouseSuspendDepth(0),
-	_soundWaitOpcode(0), _soundWaitStarted(0),
+	_soundWaitOpcode(0), _soundWaitStarted(0), _orpheoSpeech(),
 	_queuedInputCount(0), _removedInputCount(0), _serviceInterval(1),
 	_eventLockDepth(0), _delayUntil(0), _viewPC(0), _view(),
 	_closeStarted(0), _cachedParameter(0),
@@ -1298,9 +1298,9 @@ static void queueInput(Common::Queue<Common::Event> &queue, const Common::Event 
 void Script::handleEvent(const Common::Event &input) {
 	if (_state != kRunning)
 		return;
-	if (_scene.dissolving() || !_transitionEvents.empty()) {
-		// The backend moves the cursor now. The script receives clicks and
-		// shortcuts in order after the last frame, as with a blocking draw.
+	if (_scene.dissolving() || _orpheoSpeech.resource || !_transitionEvents.empty()) {
+		// The backend moves the cursor now. Defer clicks and keys until the
+		// draw or speech handoff has completed.
 		queueInput(_transitionEvents, input);
 		return;
 	}
@@ -1468,6 +1468,14 @@ Script::State Script::step() {
 		return _state;
 	if (_scene.dissolving()) {
 		_scene.advanceDissolve();
+		return _state;
+	}
+	if (_orpheoSpeech.resource) {
+		if (_clock.ticks() - _orpheoSpeech.started >= 15) {
+			const uint32 speech = _orpheoSpeech.resource;
+			_orpheoSpeech.resource = 0;
+			playOrpheoSpeech(speech, _orpheoSpeech.callback);
+		}
 		return _state;
 	}
 	while (!_transitionEvents.empty() && _state == kRunning && !_scene.dissolving())

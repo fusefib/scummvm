@@ -315,6 +315,9 @@ private:
 	uint32 _mouseSuspendDepth;
 	uint16 _soundWaitOpcode;
 	uint32 _soundWaitStarted;
+	struct {
+		uint32 resource, started, callback;
+	} _orpheoSpeech;
 	Common::Array<Event> _events;
 	uint32 _queuedInputCount;
 	uint32 _removedInputCount;
@@ -357,6 +360,7 @@ private:
 	bool accessOrpheoSlot(uint16 slot);
 	bool writeOrpheoGame(Common::WriteStream &out, uint16 slot);
 	bool playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup);
+	bool playOrpheoSpeech(uint32 resource, uint32 callback = 0);
 	bool readOrpheoMediaHeader(uint32 &pc, uint16 &flags, uint32 (&callbacks)[3]);
 	bool openIndianMovie(uint32 address, bool afterSetup);
 	uint32 writeIndianSlot(uint32 slot);
