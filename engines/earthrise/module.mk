@@ -5,11 +5,13 @@ MODULE_OBJS := \
 	game_data.o \
 	game_state.o \
 	graphics_profile.o \
+	input.o \
 	metaengine.o \
 	parser.o \
 	random.o \
 	resident_ui.o \
-	resources.o
+	resources.o \
+	user_keys.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_EARTHRISE), DYNAMIC_PLUGIN)
