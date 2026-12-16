@@ -39,6 +39,7 @@ public:
 	bool open(Common::SeekableReadStream *stream);
 	bool hasResource(uint16 id) const;
 	uint32 resourceSize(uint16 id) const;
+	bool preloadResource(uint16 id);
 	Common::SeekableReadStream *readResource(uint16 id);
 	const Common::String &getError() const { return _error; }
 
@@ -59,6 +60,7 @@ private:
 	void close();
 	bool trimCache(uint32 incoming, bool all = false);
 	Common::SharedPtr<byte> loadGroup(uint16 group);
+	Common::SharedPtr<byte> loadResourceGroup(uint16 id);
 	bool fail(const char *message);
 	ResourceFile(const ResourceFile &);
 	ResourceFile &operator=(const ResourceFile &);

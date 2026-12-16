@@ -229,24 +229,33 @@ Common::SharedPtr<byte> ResourceFile::loadGroup(uint16 group) {
 	return entry.data;
 }
 
-Common::SeekableReadStream *ResourceFile::readResource(uint16 id) {
+Common::SharedPtr<byte> ResourceFile::loadResourceGroup(uint16 id) {
 	_error.clear();
 	if (!hasResource(id)) {
 		_error = "Missing resource";
-		return nullptr;
+		return Common::SharedPtr<byte>();
 	}
-	const uint32 size = resourceSize(id);
-	if (!size) {
+	if (!resourceSize(id)) {
 		_error = "Empty resource";
-		return nullptr;
+		return Common::SharedPtr<byte>();
 	}
-	const uint group = _groups[_ids[id]];
-	Common::SharedPtr<byte> data = loadGroup(group);
+	return loadGroup(_groups[_ids[id]]);
+}
+
+bool ResourceFile::preloadResource(uint16 id) {
+	// A preload brings the storage group into memory. Decode individual
+	// members when a script actually opens them.
+	return loadResourceGroup(id).get() != nullptr;
+}
+
+Common::SeekableReadStream *ResourceFile::readResource(uint16 id) {
+	Common::SharedPtr<byte> data = loadResourceGroup(id);
 	if (!data)
 		return nullptr;
+	const uint group = _groups[_ids[id]];
 	const uint32 start = _offsets[_boundaries[group]];
 	const uint32 offset = _offsets[_ids[id]] - start;
-	Common::SeekableReadStream *stream = new ResourceReadStream(data, offset, size);
+	Common::SeekableReadStream *stream = new ResourceReadStream(data, offset, resourceSize(id));
 	if (_packed) {
 		stream = Orpheo::unpackResource(stream);
 		if (!stream)

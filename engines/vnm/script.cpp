@@ -1846,12 +1846,7 @@ bool Script::preloadResource(uint32 resource) {
 	if (!resource || resource >= 0x10000)
 		return true;
 	const uint32 started = _clock.ticks();
-	bool loaded = true;
-	if (_resources.hasResource(resource)) {
-		Common::SeekableReadStream *stream = _resources.readResource(resource);
-		loaded = stream != nullptr;
-		delete stream;
-	}
+	const bool loaded = !_resources.hasResource(resource) || _resources.preloadResource(resource);
 	_clock.exclude(started);
 	return loaded || fail(kInvalidData, _resources.getError().c_str());
 }
