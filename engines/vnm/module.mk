@@ -1,6 +1,7 @@
 MODULE := engines/vnm
 
 MODULE_OBJS := \
+	clubdead/access.o \
 	clubdead/animation.o \
 	clubdead/clock.o \
 	clubdead/clubdead.o \

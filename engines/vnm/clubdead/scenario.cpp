@@ -186,6 +186,7 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 	memset(faxDays, 0, sizeof(faxDays));
 	hintsEnabled = false;
 	dead = false;
+	richieOpen = basementOpen = false;
 	enter(location);
 	return true;
 }
@@ -470,6 +471,12 @@ void Scenario::enter(uint16 destination) {
 		dead = rule.fatal;
 		return;
 	}
+}
+
+bool Scenario::needsCode(uint16 destination) const {
+	// Richie's door locks at 7 am the morning after Sam arrives.
+	return (destination == 19 && !basementOpen) ||
+			(destination == 25 && !richieOpen && minutes >= _start + 19 * 60);
 }
 
 void Scenario::wasteTime() {

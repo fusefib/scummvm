@@ -41,6 +41,7 @@ struct Scenario {
 	int clip;
 	bool available[41];
 	bool hintsEnabled, dead;
+	bool richieOpen, basementOpen;
 	uint16 items[30];
 	uint16 inItem, outItem, readyItem;
 	Common::Array<uint16> chips;
@@ -60,6 +61,7 @@ struct Scenario {
 
 	bool read(Common::SeekableReadStream &file, bool mac);
 	void enter(uint16 destination);
+	bool needsCode(uint16 destination) const;
 	void stowItem() { giveItem(0); }
 	void download();
 	void closeMail();

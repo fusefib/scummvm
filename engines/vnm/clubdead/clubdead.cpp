@@ -386,6 +386,8 @@ Common::Error ClubDeadEngine::run() {
 			}
 			_mixer->stopHandle(_ambience);
 		}
+		if (action >= kRoute && _scenario.needsCode(action - kRoute) && !access(action))
+			return Common::kReadingFailed;
 		if (action == kWait) {
 			_scenario.wasteTime();
 		} else if (action >= kBag && action < kRoute) {

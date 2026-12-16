@@ -60,6 +60,7 @@ private:
 	bool drawRoom(uint tool = kNone);
 	bool drawTools(uint tool = kNone, bool locked = false);
 	bool openPanel(uint16 animation, uint16 still);
+	bool access(uint &action);
 	bool inventory();
 	bool mail(Audio::SoundHandle &voice);
 	bool journal(Audio::SoundHandle &voice);
