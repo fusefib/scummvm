@@ -227,9 +227,6 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 	} else if (type == kConversation) {
 		pos = Common::Point(_player[2], _player[3]);
 	}
-	if (!file.seek(80))
-		return false;
-	const uint32 last = file.readUint32BE();
 
 	// The Mac player borrows the palette until the movie closes. Sparse
 	// room palettes leave some colors untouched, including 158 on floor 17.
@@ -312,7 +309,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 					// Queue the next interval while the current picture is visible.
 					valid = screen.movieFrame(frame, pos.x, pos.y, false, false);
 					if (type == kConversation)
-						screen.progress(count, last);
+						screen.progress(count, reader.last());
 					++count;
 					next = readFrame(reader, file, frame, *sound, _mac);
 					if (next == SCNReader::kEnd)

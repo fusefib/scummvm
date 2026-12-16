@@ -33,6 +33,31 @@ bool SCNReader::open(Common::SeekableReadStream &file, Graphic &frame, bool mac)
 			frame.width > 320 || frame.height > 240)
 		return false;
 
+	file.seek(80);
+	_last = file.readUint32BE();
+	_resume = 0;
+	_snapshotCount = _spacing = 0;
+	if (trackEnd() < file.size()) {
+		// After the main groups, SCN stores a 3 fps preview track.
+		// Its index gives a group, group size and offset for each picture.
+		if (file.size() - trackEnd() < 112 || !file.seek(trackEnd() + 64) ||
+				file.readUint32BE() != 36 || !file.skip(4) || file.readUint32BE() != 0x200)
+			return false;
+		_snapshotCount = file.readUint32BE();
+		if (file.readUint32BE() != 3 || file.readUint32BE() != rate())
+			return false;
+		_spacing = file.readUint32BE();
+		const uint32 index = trackEnd() + 112;
+		// The transport converts frame numbers to 13-bit fixed point.
+		if (!_last || _last > (0xffffffffU >> 13) || !_spacing || _snapshotCount < 2 ||
+				_snapshotCount > (file.size() - index) / 12 ||
+				!file.seek(index - 12) || file.readUint32BE() != 12 + _snapshotCount * 12 ||
+				!file.skip(4) || file.readUint32BE() != 0x100)
+			return false;
+	}
+	if (file.err() || file.eos())
+		return false;
+
 	_mac = mac;
 	// Luma is full size. Each chroma plane has half the width and height.
 	_planes.resize(frame.width * frame.height * 3 / 2);
@@ -170,6 +195,56 @@ static void drawPicture(const byte *samples, Graphic &frame) {
 	}
 }
 
+bool SCNReader::decodePicture(Common::SeekableReadStream &chunk, Graphic &frame) {
+	const int w = frame.width / 2;
+	const int h = frame.height / 2;
+	const bool ok = _mac ? decodePlanes<Common::BitStream8MSB, true>(chunk, _planes.data(), w, h)
+	                     : decodePlanes<Common::BitStream8LSB, false>(chunk, _planes.data(), w, h);
+	if (!ok)
+		return false;
+	drawPicture(_planes.data(), frame);
+	return true;
+}
+
+bool SCNReader::snapshot(Common::SeekableReadStream &file, Graphic &frame, uint index, uint32 &number) {
+	if (index >= _snapshotCount || !file.seek(trackEnd() + 112 + index * 12))
+		return false;
+	const uint32 group = file.readUint32BE();
+	const uint32 size = file.readUint32BE();
+	const uint32 offset = file.readUint32BE();
+	if (group < trackEnd() || size > file.size() - group || offset > size ||
+			size - offset < 28 || !file.seek(group + offset))
+		return false;
+	const uint32 bytes = file.readUint32BE();
+	if (bytes <= 28 || bytes > size - offset || !file.skip(4) || file.readUint32BE() != 0x800)
+		return false;
+	number = file.readUint32BE();
+	file.skip(4); // The preview audio is silent on both discs.
+	uint32 main = file.readUint32BE();
+	if (number >= _last || main >= trackEnd() || trackEnd() - main < 64)
+		return false;
+	// Odd pictures need their even predecessor. In 82A and 96 the
+	// terminal picture occupies a group of its own.
+	if (number & 1) {
+		if (!file.seek(main + 40))
+			return false;
+		if (file.readUint32BE() == number) {
+			const uint32 sector = file.readUint32BE();
+			if (sector >= main / 2048)
+				return false;
+			main = sector * 2048;
+		}
+	}
+	if (file.err() || file.eos())
+		return false;
+
+	frame.hasPalette = false;
+	Common::SeekableSubReadStream chunk(&file, group + offset + 28, group + offset + bytes);
+	seekGroup(main);
+	_resume = number;
+	return decodePicture(chunk, frame);
+}
+
 SCNReader::Result SCNReader::nextFrame(Common::SeekableReadStream &file, Graphic &frame, uint32 &audioOffset) {
 	frame.hasPalette = false;
 	memset(frame.paletteWrites, 0, sizeof(frame.paletteWrites));
@@ -190,15 +265,16 @@ SCNReader::Result SCNReader::nextFrame(Common::SeekableReadStream &file, Graphic
 			frame.hasPalette = true;
 			break;
 		case 0x400: {
-			if (!readPictureHeader(chunk, audioOffset) || !audioOffset)
+			uint32 number;
+			if (!readPictureHeader(chunk, audioOffset, &number) || !audioOffset || (_resume && number > _resume))
 				return kError;
-			const int w = frame.width / 2;
-			const int h = frame.height / 2;
-			const bool ok = _mac ? decodePlanes<Common::BitStream8MSB, true>(chunk, _planes.data(), w, h)
-			                     : decodePlanes<Common::BitStream8LSB, false>(chunk, _planes.data(), w, h);
-			if (!ok)
+			if (number < (_resume & ~1U))
+				break;
+			if (!decodePicture(chunk, frame))
 				return kError;
-			drawPicture(_planes.data(), frame);
+			if (number < _resume)
+				break;
+			_resume = 0;
 			return kFrame;
 		}
 		default:

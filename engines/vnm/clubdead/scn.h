@@ -32,11 +32,23 @@ namespace ClubDead {
 class SCNReader : public UMVTrack {
 public:
 	bool open(Common::SeekableReadStream &file, Graphic &frame, bool mac);
+	void rewind() {
+		_resume = 0;
+		UMVTrack::rewind();
+	}
+	uint32 last() const { return _last; }
+	uint snapshotCount() const { return _snapshotCount; }
+	uint spacing() const { return _spacing; }
+	bool snapshot(Common::SeekableReadStream &file, Graphic &frame, uint index, uint32 &number);
 	Result nextFrame(Common::SeekableReadStream &file, Graphic &frame, uint32 &audioOffset);
 
 private:
 	Common::Array<byte> _planes;
 	bool _mac;
+	uint32 _last, _resume;
+	uint32 _snapshotCount, _spacing;
+
+	bool decodePicture(Common::SeekableReadStream &chunk, Graphic &frame);
 };
 
 } // End of namespace ClubDead

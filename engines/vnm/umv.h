@@ -37,7 +37,7 @@ class UMVTrack {
 public:
 	enum Result { kFrame, kEnd, kError };
 
-	void rewind();
+	void rewind() { seekGroup(0); }
 	void finish() { _next = _end; }
 	uint fps() const { return _fps; }
 	uint rate() const { return _rate; }
@@ -48,9 +48,11 @@ protected:
 	};
 
 	bool openTrack(Common::SeekableReadStream &file, Graphic &frame);
+	uint32 trackEnd() const { return _end; }
+	void seekGroup(uint32 start);
 	bool hasPacket() const { return _next < _end; }
 	bool readPacket(Common::SeekableReadStream &file, Packet &packet);
-	bool readPictureHeader(Common::SeekableReadStream &chunk, uint32 &audioOffset) const;
+	bool readPictureHeader(Common::SeekableReadStream &chunk, uint32 &audioOffset, uint32 *number = nullptr) const;
 
 private:
 	uint32 _group, _groupEnd, _next, _end;

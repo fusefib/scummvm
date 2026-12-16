@@ -56,8 +56,8 @@ bool UMVTrack::openTrack(Common::SeekableReadStream &file, Graphic &frame) {
 	return !file.err() && !file.eos();
 }
 
-void UMVTrack::rewind() {
-	_group = _next = 0;
+void UMVTrack::seekGroup(uint32 start) {
+	_group = _next = start;
 	_groupEnd = _end;
 }
 
@@ -88,8 +88,10 @@ bool UMVTrack::readPacket(Common::SeekableReadStream &file, Packet &packet) {
 	return true;
 }
 
-bool UMVTrack::readPictureHeader(Common::SeekableReadStream &chunk, uint32 &audioOffset) const {
-	chunk.readUint32BE(); // Frame number
+bool UMVTrack::readPictureHeader(Common::SeekableReadStream &chunk, uint32 &audioOffset, uint32 *number) const {
+	const uint32 frame = chunk.readUint32BE();
+	if (number)
+		*number = frame;
 	const uint32 offset = chunk.readUint32BE();
 	const uint bytes = _rate / _fps;
 	if (offset && (!bytes || offset > _groupEnd - _group || bytes > _groupEnd - _group - offset))
