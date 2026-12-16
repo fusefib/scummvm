@@ -151,6 +151,7 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 
 	if (!readRules(in, mac) || !readEvents(in, mac))
 		return false;
+	messages.clear();
 	hintsEnabled = false;
 	enter(location);
 	return true;
@@ -317,6 +318,27 @@ bool Scenario::matchScenes(const Common::Array<uint16> &scenes, bool played) con
 	return true;
 }
 
+void Scenario::updateLocations(const Common::Array<uint16> &removed, const Common::Array<uint16> &added) {
+	for (uint i = 0; i < removed.size(); ++i)
+		available[removed[i]] = false;
+	for (uint i = 0; i < added.size(); ++i)
+		available[added[i]] = true;
+}
+
+void Scenario::advanceTo(uint32 date) {
+	minutes = date;
+	while (!_schedule.empty() && _schedule.front().date <= minutes) {
+		const TimedEvent &event = _events[_schedule.front().event];
+		_schedule.remove_at(0);
+		if (!matchScenes(event.required, true) || !matchScenes(event.excluded, false))
+			continue;
+
+		if (messages.size() < 40)
+			messages.push_back(event.message);
+		updateLocations(event.removed, event.added);
+	}
+}
+
 void Scenario::enter(uint16 destination) {
 	// Evaluate encounters in the lift but remember the landing outside.
 	if (destination != kElevator)
@@ -337,10 +359,7 @@ void Scenario::enter(uint16 destination) {
 			takeItem(rule.takeItem);
 		if (rule.giveItem >= 0)
 			giveItem(rule.giveItem);
-		for (uint j = 0; j < rule.removed.size(); ++j)
-			available[rule.removed[j]] = false;
-		for (uint j = 0; j < rule.added.size(); ++j)
-			available[rule.added[j]] = true;
+		updateLocations(rule.removed, rule.added);
 
 		if (rule.chip >= 0)
 			addUnique(chips, rule.chip);
@@ -348,8 +367,8 @@ void Scenario::enter(uint16 destination) {
 			stageEntry(rule.entry);
 
 		// The visit costs time even if the player cuts the film short.
-		if (rule.cost > 0)
-			minutes += rule.cost;
+		if (rule.cost >= 0)
+			advanceTo(minutes + rule.cost);
 		if (rule.enablesHints)
 			hintsEnabled = true;
 		rule.played = true;
@@ -361,7 +380,7 @@ void Scenario::enter(uint16 destination) {
 void Scenario::changeFloor(uint16 landing) {
 	if (location != landing) {
 		location = landing;
-		minutes += 5;
+		advanceTo(minutes + 5);
 	}
 }
 
