@@ -850,7 +850,7 @@ bool Script::registerHotspot() {
 	hotspot.inside = false;
 	hotspot.enter = callbacks[1];
 	hotspot.leave = callbacks[2];
-	hotspot.drag = _game == kGameIndian ? callbacks[5] : 0;
+	hotspot.drag = _game == kGameWiener ? 0 : callbacks[5];
 	hotspot.down = callbacks[6];
 	hotspot.up = callbacks[7];
 	hotspot.alternate = callbacks[8];
@@ -938,7 +938,7 @@ void Script::processMouse() {
 	if (_mouse != input.mouse) {
 		_mouse = input.mouse;
 		_refreshHotspots = true;
-		// The volume slider and bead board receive their drag before hit testing.
+		// Drag the captured item before its destination gets the enter callback.
 		if (!_mouseSuspendDepth && _capturedHotspot) {
 			const int index = findHotspot(_capturedHotspot);
 			if (index >= 0)
