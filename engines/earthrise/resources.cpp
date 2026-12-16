@@ -25,6 +25,7 @@
 #include "common/file.h"
 #include "common/path.h"
 #include "common/textconsole.h"
+#include "common/util.h"
 
 namespace Earthrise {
 
@@ -33,6 +34,10 @@ namespace {
 static const uint32 kBankSize = 0x2000;
 static const uint32 kPackedLineBytes = 160;
 static const byte kTransparent = 0xFF;
+static const uint kWDSIndexRecordSize = 6;
+static const uint kWDSResponseRecordSize = 19;
+static const byte kWDSTextShift = 0x61;
+static const byte kWDSTextTerminator = 0x84;
 
 bool appendRun(Common::Array<byte> &output, byte value, uint count) {
 	if (output.size() + count > kRoomPlaneSize)
@@ -385,6 +390,97 @@ bool ResourceManager::loadIcon(const Common::String &volume, const Common::Strin
 	if (!readIndexedChunk(volume + ".ICI", volume + ".ICG", selectedName, compressed))
 		return false;
 	return decodeIcon(selectedName, compressed, icon, _graphicsProfile);
+}
+
+bool ResourceManager::loadRoomScript(const Common::String &volume, byte roomNumber, RoomScriptData &room) const {
+	Common::File file;
+	if (!file.open(Common::Path(volume + ".WDS")))
+		return false;
+	const int64 fileSize = file.size();
+	byte roomCount;
+	if (fileSize < 1 || file.read(&roomCount, 1) != 1)
+		return false;
+	const uint tableEnd = 1 + roomCount * kWDSIndexRecordSize;
+	if (tableEnd > fileSize)
+		return false;
+
+	for (uint roomIndex = 0; roomIndex < roomCount; ++roomIndex) {
+		byte index[kWDSIndexRecordSize];
+		if (file.read(index, sizeof(index)) != sizeof(index))
+			return false;
+		if (index[0] != roomNumber)
+			continue;
+		const uint16 chunkOffset = READ_BE_UINT16(index + 1);
+		const uint16 chunkSize = READ_BE_UINT16(index + 3);
+		const byte responseCount = index[5];
+		if (chunkOffset < tableEnd || !chunkSize || (uint32)chunkOffset + chunkSize > fileSize)
+			return false;
+		Common::Array<byte> data(chunkSize);
+		if (!file.seek(chunkOffset) || file.read(data.data(), chunkSize) != chunkSize ||
+				data[0] != responseCount)
+			return false;
+		const uint recordsEnd = 1 + responseCount * kWDSResponseRecordSize;
+		if (recordsEnd > chunkSize)
+			return false;
+
+		RoomScriptData selected;
+		selected.responses.resize(responseCount);
+		for (uint responseIndex = 0; responseIndex < responseCount; ++responseIndex) {
+			const byte *record = data.data() + 1 + responseIndex * kWDSResponseRecordSize;
+			RoomResponseData &response = selected.responses[responseIndex];
+			response.type = record[16];
+			const uint16 textOffset = READ_BE_UINT16(record + 17);
+			if (response.type < kResponseWordGroup || response.type > kResponseProximity ||
+					textOffset < recordsEnd || textOffset >= chunkSize)
+				return false;
+			for (uint word = 0; word < kResponseWordSlots; ++word)
+				response.words[word] = READ_BE_UINT16(record + word * 2);
+
+			const byte *start = data.data() + textOffset;
+			const byte *end = static_cast<const byte *>(memchr(start, kWDSTextTerminator, chunkSize - textOffset));
+			if (!end)
+				return false;
+			response.text.resize(end - start);
+			for (uint i = 0; i < response.text.size(); ++i) {
+				const byte decoded = start[i] - kWDSTextShift;
+				response.text[i] = decoded == '\r' ? '\n' : decoded;
+			}
+		}
+
+		room.responses.swap(selected.responses);
+		return true;
+	}
+	return false;
+}
+
+bool ResourceManager::loadVocabulary(Common::Array<VocabularyWordData> &words) const {
+	Common::Array<byte> data;
+	if (!readWholeFile("VOLUME0.VCB", data))
+		return false;
+
+	words.clear();
+	uint pos = 0;
+	uint16 code = 0;
+	while (pos < data.size()) {
+		const uint length = data[pos++];
+		if (pos + length > data.size())
+			return false;
+		const bool alias = length && ((byte)(data[pos] - 6) == (byte)'!');
+		if (!alias)
+			++code;
+		else if (!code)
+			return false;
+
+		words.push_back(VocabularyWordData());
+		VocabularyWordData &word = words.back();
+		word.code = code;
+		const uint start = alias ? 1 : 0;
+		word.length = MIN<uint>(length - start, sizeof(word.text));
+		for (uint i = 0; i < word.length; ++i)
+			word.text[i] = data[pos + start + i] - 6;
+		pos += length;
+	}
+	return true;
 }
 
 bool ResourceManager::loadFontPage(uint page, FontPageData &font) const {

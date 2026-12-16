@@ -33,6 +33,7 @@ namespace Earthrise {
 static const uint16 kScreenWidth = 320;
 static const uint16 kScreenHeight = 200;
 static const uint32 kRoomPlaneSize = 32767;
+static const uint kResponseWordSlots = 8;
 static const uint kFontGlyphCount = 128;
 static const uint kFontGlyphRows = 8;
 
@@ -51,6 +52,30 @@ struct IconData {
 	uint16 height;
 	byte variant;
 	Common::Array<byte> pixels; // width*height; 0xFF means transparent
+};
+
+// Native WDS response types; keep the on-disk byte unchanged.
+enum RoomResponseType {
+	kResponseWordGroup = 1,
+	kResponseEitherGroup = 2,
+	kResponseSingleWord = 3,
+	kResponseProximity = 4
+};
+
+struct RoomResponseData {
+	uint16 words[kResponseWordSlots];
+	byte type;
+	Common::Array<byte> text; // Decoded CP437 bytes, CR normalized to LF, no '#'.
+};
+
+struct RoomScriptData {
+	Common::Array<RoomResponseData> responses;
+};
+
+struct VocabularyWordData {
+	uint16 code; // One-based canonical parser code.
+	byte length;
+	byte text[15]; // SETCOM uses the first 15 CP437 bytes after the alias marker.
 };
 
 struct FontPageData {
@@ -73,6 +98,12 @@ public:
 	// INITIALIZE checks availability; later image loads validate the index.
 	bool canOpenIconIndex(const Common::String &volume) const;
 
+	// Read the first matching WDS entry; publish only after its responses decode.
+	// The responses own their decoded text.
+	bool loadRoomScript(const Common::String &volume, byte roomNumber, RoomScriptData &room) const;
+
+	// VCB canonical words/aliases and the verified CS1/CS2/CS3 font pages.
+	bool loadVocabulary(Common::Array<VocabularyWordData> &words) const;
 	bool loadFontPage(uint page, FontPageData &font) const;
 
 	// These format decoders are public so they can be exercised without
