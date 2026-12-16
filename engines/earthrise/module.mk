@@ -53,6 +53,7 @@ MODULE_OBJS := \
 	rooms/vol2b_personnel_office.o \
 	rooms/vol2b_station_access.o \
 	rooms/vol2b_station_gate.o \
+	rooms/vol3a_ending.o \
 	rooms/vol3a_radio_room.o \
 	rooms/vol3b_brelt.o \
 	rooms/vol3c_motor_room.o \
@@ -69,15 +70,18 @@ MODULE_OBJS := \
 	rooms/vol4c_zeld_bee.o \
 	rooms/vol5a_bedrooms.o \
 	rooms/vol5a_residence_passages.o \
+	rooms/vol5b_glitten.o \
 	rooms/vol5b_kitchen.o \
 	rooms/vol5b_magnet.o \
+	rooms/vol6a_engine_control.o \
 	rooms/vol6a_oxygen_valves.o \
 	rooms/vol6b_ladder_shaft.o \
 	rooms/vol6b_shaft_control.o \
 	rooms/vol6c_machinery.o \
 	rooms/vol6d_cave_fall.o \
 	rooms/vol6d_mine_access.o \
-	rooms/vol6d_tymak.o
+	rooms/vol6d_tymak.o \
+	rooms/vol6e_navigation_room.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_EARTHRISE), DYNAMIC_PLUGIN)

@@ -100,6 +100,8 @@ bool Route::playEntrySequence() {
 		return faceBrelt();
 	if (_state.roomNumber == 130)
 		return landInCave();
+	if (_state.roomNumber == 101)
+		return playEnding();
 	if (_state.roomNumber == 139)
 		return fallOntoPipes();
 	if (_state.roomNumber == 146)
@@ -125,11 +127,11 @@ bool Route::playEntrySequence() {
 			return false;
 		}
 
-		static const byte dockFrames[] = {5, 6, 7, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
-		const uint count = departing ? ARRAYSIZE(dockFrames) : 1;
+		static const byte kDockFrames[] = {5, 6, 7, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
+		const uint count = departing ? ARRAYSIZE(kDockFrames) : 1;
 		for (uint i = 0; i < count; ++i) {
 			const int holdTime = i == 0 || i + 1 == count ? 500 : 200;
-			if (!drawOrbitFrame(dockFrames[i], 73, 55) || !_host.waitRoomDeadline(_host.gameTime() + holdTime))
+			if (!drawOrbitFrame(kDockFrames[i], 73, 55) || !_host.waitRoomDeadline(_host.gameTime() + holdTime))
 				return false;
 		}
 

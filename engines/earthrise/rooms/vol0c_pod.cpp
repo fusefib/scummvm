@@ -345,7 +345,13 @@ bool Route::usePod(bool enter) {
 	}
 	if (!drawHeld(_work, "R5OPEN5", 32, 118) || !drawHeld(_room.pixels, "R5OPEN5", 32, 118))
 		return false;
-	return sayOverRoomWork(kTextRoom5ComfortFirst, 3, 2);
+	// Native LOAD returns to the preceding MOVE. The pod reads the mission
+	// flag from the current state only after the last frame.
+	if (!_state.flags[kFlagReturnToEarthActive])
+		return sayOverRoomWork(kTextRoom5ComfortFirst, 3, 2);
+	if (!scoreAndPublish(10, kScoreFinishMissionInPod) || !sayOverRoomWork(kTextRoom5MissionFirst, 5))
+		return false;
+	return changeRoom(101);
 }
 
 bool Route::podCommand(const ParsedCommand &parsed) {

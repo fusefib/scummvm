@@ -79,24 +79,8 @@ Route::Route(EarthriseEngine &host, ResourceManager &resources, PlayerFigureSet 
 }
 
 bool Route::supportsRoom(uint16 room) {
-	return (room >= 5 && room <= 7) ||
-			(room >= 1 && room <= 4) || (room >= 64 && room <= 65) || room == 86 || room == 146 ||
-			(room >= 8 && room <= 31) || room == 85 ||
-			(room >= 32 && room <= 34) || (room >= 40 && room <= 47) || room == 49 || room == 51 ||
-			(room >= 53 && room <= 54) || (room >= 60 && room <= 61) || (room >= 66 && room <= 67) ||
-			(room >= 75 && room <= 76) || room == 102 || (room >= 106 && room <= 108) || room == 114 ||
-			room == 116 || (room >= 123 && room <= 124) || (room >= 127 && room <= 128) ||
-			(room >= 132 && room <= 135) ||
-			room == 48 || room == 50 || room == 52 ||
-			room == 88 || (room >= 90 && room <= 91) || (room >= 93 && room <= 96) ||
-			(room >= 98 && room <= 100) || room == 105 || (room >= 136 && room <= 138) || room == 148 ||
-			(room >= 55 && room <= 57) || room == 59 || room == 109 || room == 112 ||
-			(room >= 125 && room <= 126) || room == 149 ||
-			room == 37 || (room >= 129 && room <= 131) ||
-			(room >= 62 && room <= 63) || room == 68 || (room >= 70 && room <= 71) || room == 73 ||
-			room == 115 || (room >= 117 && room <= 122) || room == 139 ||
-			(room >= 35 && room <= 36) || (room >= 38 && room <= 39) ||
-			(room >= 77 && room <= 84) || (room >= 140 && room <= 144);
+	// ROOM147 has a resource assignment but no room procedure in SOLUS.
+	return room != 147 && roomResourceArchive(room);
 }
 
 const IconData *Route::held(const Common::String &name) const {
@@ -260,7 +244,12 @@ bool Route::prepareRoom(uint16 from, bool restore) {
 	const uint16 room = _state.roomNumber;
 	const uint16 entryFrom = restore ? 0 : from;
 	CharacterState &actor = _state.character;
-	if (room == 4) {
+	if (room == 101) {
+		_images.resize(12);
+		for (uint i = 0; i < _images.size(); ++i)
+			if (!_resources.loadIcon(roomResourceArchive(101), numberedResourceName("R101S", i + 1), _images[i].icon))
+				return false;
+	} else if (room == 4) {
 		return prepareEnginePit(entryFrom);
 	} else if (room == 31) {
 		setDepthBands(1, 134);
@@ -342,6 +331,8 @@ bool Route::prepareRoom(uint16 from, bool restore) {
 		return prepareMachinery(entryFrom);
 	} else if (room >= 118 && room <= 122) {
 		prepareMaintenancePassage(entryFrom);
+	} else if (room == 113) {
+		return prepareNavigationRoom(entryFrom);
 	} else if (room == 109) {
 		_state.left = 2;
 		_state.right = 149;
@@ -357,8 +348,12 @@ bool Route::prepareRoom(uint16 from, bool restore) {
 		return prepareMotorRoom(entryFrom);
 	} else if (room == 105) {
 		return prepareMagnetRoom(entryFrom);
+	} else if (room == 111) {
+		return prepareEngineControl(entryFrom);
 	} else if (room == 68) {
 		return prepareOperationsAccess(entryFrom);
+	} else if (room == 110) {
+		return prepareGlittenHall(from, restore);
 	} else if (room == 35) {
 		return prepareRadioRoom(entryFrom);
 	} else if (room == 70 || room == 71) {
@@ -494,14 +489,20 @@ bool Route::drawRoomEntry(byte code) {
 		return drawMachineryEntry(code);
 	} else if (room == 120) {
 		return drawRepairedCable();
+	} else if (room == 113) {
+		return drawNavigationEntry(code);
 	} else if (room == 84) {
 		return drawMotorRoomEntry(code);
 	} else if (room == 105) {
 		return drawMagnetRoomEntry(code);
+	} else if (room == 111) {
+		return drawEngineControlEntry(code);
 	} else if (room == 68) {
 		if ((code != kFirstDoorCode && !draw(_room.pixels, _images[5].icon, 138, 98)) ||
 				!draw(_room.pixels, _images.back().icon, 10, 72) || !draw(_room.pixels, _images[6].icon, 54, 83))
 			return false;
+	} else if (room == 110) {
+		return drawGlittenHall();
 	} else if (room == 35) {
 		if ((code == kFirstDoorCode && !draw(_room.pixels, _images[kRadioLeftDoorBank].icon, 22, 81)) ||
 				(code == kSecondDoorCode && !draw(_room.pixels, _images[kRadioRightDoorBank].icon, 123, 80)))
@@ -621,6 +622,8 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 			return false;
 	}
 	resetWorkFromRoom();
+	if (room == 110 && _state.flags[kFlagGlittenAlive] && !draw(_work, _images[6].icon, 65, 85))
+		return false;
 	if (room == 3 && _state.flags[kFlagShuttleBayOpen] && !drawStars(kFlightDeckStars, _images[kFlightDeckStarBank].icon, false))
 		return false;
 	copyPlane(_work, _live);
@@ -650,6 +653,8 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 	if (room == 130 && _state.flags[kFlagTymakAlive] && !(from == 85 && _state.falling))
 		_cues.push_back(kSoundCueTymak);
 	_ready = true;
+	if (room == 110)
+		return finishGlittenEntry(entryFrom);
 	if (room == 85 && _state.falling && !restore) {
 		_host._status.clear();
 		_host.present();
@@ -685,7 +690,7 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 	} else if (!_state.inHub && !inTransit()) {
 		if (room == 70 && _state.flags[kFlagZeldAlive])
 			_cues.push_back(kSoundCueZeld);
-		_doorCode = room == 2 || room == 70 || room == 117 || room == 126 ? actorSpecial() : code;
+		_doorCode = room == 2 || room == 70 || room == 111 || room == 117 || room == 126 ? actorSpecial() : code;
 		if (room == 68 && !restore && from == 67 && code == kDoorApproachCode) {
 			_host._status.clear();
 			if (!_host.roomHold(500) || !operateTopDoor(10, 72, true, true))
@@ -753,8 +758,12 @@ bool Route::updateScenery(Common::Rect &panel) {
 		return drawProjectionWater(false);
 	if (_state.roomNumber == 117)
 		return updateMachinery();
+	if (_state.roomNumber == 113)
+		return updateNavigationComputer();
 	if (_state.roomNumber == 84 && !_state.flags[kFlagProjectionMotorStopped] && _state.flags[kFlagMotorPanelOpen])
 		return drawPanel(panel, 11 + advancePanel(5, 4), 49, 138, 3, 11);
+	if (_state.roomNumber == 111)
+		return updateControlBeams();
 	if (_state.roomNumber == 39)
 		return updateAntennaWork();
 	if (_bedroom)
@@ -777,6 +786,8 @@ bool Route::updateScenery(Common::Rect &panel) {
 		return drawPanel(panel, advancePanel(5, 5), 31, 95, 7, 14);
 	if (_state.roomNumber == 19 && _state.flags[kFlagForcefieldsActive])
 		return drawExcavationField();
+	if (_state.roomNumber == 110)
+		return updateGlittenWork();
 	if (_state.roomNumber == 35)
 		return updateRadioRoom();
 	if (_state.roomNumber == 57)
@@ -883,6 +894,10 @@ bool Route::moveActor() {
 		copy(_work, _live, 125, 113, 10, 16);
 		copy(_work, _live, 79, 33, 13, 13);
 		copy(_work, _live, 144, 1, 8, 64);
+	} else if (_state.roomNumber == 113) {
+		publishNavigationComputer();
+	} else if (_state.roomNumber == 111) {
+		publishControlBeams();
 	} else if (_state.roomNumber == 130) {
 		copy(_work, _live, 151, 83, 3, 11);
 		if (_state.flags[kFlagTymakAlive])
@@ -906,6 +921,10 @@ bool Route::moveActor() {
 		publishFlightDeck();
 	} else if (_state.roomNumber == 2) {
 		publishAirlockStars();
+	} else if (_state.roomNumber == 110) {
+		if (_state.flags[kFlagGlittenAlive])
+			copy(_work, _live, 65, 85, 29, 49);
+		copy(_work, _live, 96, 88, 12, 10);
 	} else if (_state.roomNumber == 70 || _state.roomNumber == 71) {
 		const bool hall = _state.roomNumber == 70;
 		if (hall && _state.flags[kFlagZeldAlive] && _zeldY)
@@ -1280,6 +1299,8 @@ bool Route::move(bool voiceActive) {
 	}
 	if (_state.roomNumber == 84)
 		return moveMotorRoom();
+	if (_state.roomNumber == 110)
+		return moveGlittenHall();
 	if (_state.roomNumber == 70 || _state.roomNumber == 71)
 		return moveZeldRoom();
 	if (_state.roomNumber == 62 || _state.roomNumber == 63)
@@ -1325,6 +1346,10 @@ bool Route::move(bool voiceActive) {
 		return (int16)_state.character.y >= (int16)_state.top || changeRoom(71);
 	if (room == 105)
 		return moveMagnetRoom();
+	if (room == 111)
+		return moveEngineControl();
+	if (room == 113)
+		return moveNavigationRoom();
 	if (room == 129 || room == 131)
 		return moveMineAccess();
 	if (room >= 136 && room <= 138)
@@ -1514,12 +1539,18 @@ bool Route::command(ParsedCommand &parsed) {
 		return machineryCommand(parsed);
 	} else if (_state.roomNumber == 120) {
 		return cableCommand(parsed);
+	} else if (_state.roomNumber == 113) {
+		return navigationCommand(parsed);
 	} else if (_state.roomNumber == 109 || _state.roomNumber == 112) {
 		return oxygenValveCommand(parsed);
 	} else if (_state.roomNumber == 84) {
 		return motorRoomCommand(parsed);
 	} else if (_state.roomNumber == 105) {
 		return magnetRoomCommand(parsed);
+	} else if (_state.roomNumber == 111) {
+		return engineControlCommand(parsed);
+	} else if (_state.roomNumber == 110) {
+		return glittenCommand(parsed);
 	} else if (_state.roomNumber == 35) {
 		return radioRoomCommand(parsed);
 	} else if (_state.roomNumber == 70 || _state.roomNumber == 71) {

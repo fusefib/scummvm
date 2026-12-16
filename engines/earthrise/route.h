@@ -52,7 +52,7 @@ public:
 	bool moveActor();
 	bool decompressing() const { return _state.decompressionCount >= 30; }
 	bool decompress();
-	bool hasEntrySequence() const { return inTransit() || _state.falling || (_state.roomNumber == 78 && _state.flags[kFlagBreltPresent]) || _state.roomNumber == 139 || _state.roomNumber == 146; }
+	bool hasEntrySequence() const { return inTransit() || _state.falling || (_state.roomNumber == 78 && _state.flags[kFlagBreltPresent]) || _state.roomNumber == 101 || _state.roomNumber == 139 || _state.roomNumber == 146; }
 	bool playEntrySequence();
 	bool busy() const { return hasEntrySequence() || _door || _bottle != kNoBottleAction || _tunnelPhase != kTunnelNoDoor; }
 	int sayTopRow() const { return _bottle != kNoBottleAction ? 2 : -1; }
@@ -187,6 +187,13 @@ private:
 	bool fallbackReply(const ParsedCommand &parsed);
 	bool selectVolume();
 	class BeeFlight;
+	bool prepareGlittenHall(uint16 from, bool restore);
+	bool drawGlittenHall();
+	bool finishGlittenEntry(uint16 from);
+	bool updateGlittenWork();
+	bool moveGlittenHall();
+	bool glittenAttack();
+	bool glittenCommand(const ParsedCommand &parsed);
 	enum {
 		kRadioDisplayFrames = 8, kRadioDoorFrames = 9,
 		kRadioLeftDoorBank = 3 * kRadioDisplayFrames, kRadioRightDoorBank = kRadioLeftDoorBank + kRadioDoorFrames
@@ -219,7 +226,6 @@ private:
 	bool crackCommand(const ParsedCommand &parsed);
 	bool bridgeOrJumpCrack(bool ladder);
 	bool fallOntoPipes();
-	enum { kMachineryGooBank = 24 };
 	bool prepareMachinery(uint16 from);
 	bool drawMachineryEntry(byte code);
 	bool updateMachinery();
@@ -231,6 +237,12 @@ private:
 	bool weldCable();
 	bool holdWeldingFrame(const IconData &frame, uint milliseconds);
 	bool cableCommand(const ParsedCommand &parsed);
+	bool prepareNavigationRoom(uint16 from);
+	bool drawNavigationEntry(byte code);
+	bool updateNavigationComputer();
+	void publishNavigationComputer();
+	bool moveNavigationRoom();
+	bool navigationCommand(ParsedCommand &parsed);
 	void advanceComputerSound(bool powered);
 	bool oxygenValveCommand(const ParsedCommand &parsed);
 	bool prepareMotorRoom(uint16 from);
@@ -245,6 +257,13 @@ private:
 	bool openMotorPanel();
 	bool cutMotorWire();
 	bool motorRoomCommand(ParsedCommand &parsed);
+	bool prepareEngineControl(uint16 from);
+	bool drawEngineControlEntry(byte code);
+	bool updateControlBeams();
+	void publishControlBeams();
+	bool loadControlDoor(bool left);
+	bool moveEngineControl();
+	bool engineControlCommand(ParsedCommand &parsed);
 	bool prepareOperationsAccess(uint16 from);
 	bool moveOperationsAccess();
 	bool operateTopDoor(int xPacked, int y, bool opening, bool timed);
@@ -297,6 +316,8 @@ private:
 	bool usePod(bool enter);
 	bool restorePodExit();
 	void finishPodExit();
+	bool playEnding();
+	bool waitForEndingKey(bool scoreWindow);
 	bool inTransit() const { return _state.roomNumber == 64 || _state.roomNumber == 65; }
 	bool runSurfaceArrival();
 	bool flyShuttle(bool departing);
@@ -346,6 +367,7 @@ private:
 	bool dresserCommand(const ParsedCommand &parsed);
 	// Present the patched scene and run MOVE before returning to the item command.
 	bool applyBedroomItemPatch(const char *name, int xPacked, int y, uint widthPixels, uint height);
+	enum { kMachineryGooBank = 24 };
 	bool dissolveInGoo();
 	bool seaMonster();
 	bool deepWater();
@@ -482,10 +504,19 @@ private:
 	byte _consoleTopPulse;
 	byte _consoleBodyPulse;
 	byte _forcefieldPulse;
+	byte _tapeIdle;
+	byte _tapeSteps;
+	byte _tapeFrame;
+	byte _flashY;
+	int8 _tapeDirection;
+	Common::Point _beam, _beamStep;
+	byte _enginePulse;
 	byte _machineAFrame, _machineBFrame;
 	uint16 _zeldX, _zeldY;
 	byte _zeldPulse;
 	int _radiationFrame, _radiationStep;
+	int _glitterCounter;
+	int _edgeCounter;
 	byte _doorCode;
 	bool _projectionWaterNotice;
 	bool _breltPanel;
