@@ -153,8 +153,35 @@ bool Screen::still(uint16 id, bool keyed, Image *retain) {
 bool Screen::Image::hit(const Common::Point &pos) const {
 	const int col = pos.x - x;
 	const int row = pos.y - y;
-	return col >= 0 && col < bitmap.width && row >= 0 && row < bitmap.height &&
-			bitmap.pixels[row * bitmap.width + col] != 1;
+	if (col < 0 || col >= bitmap.width || row < 0 || row >= bitmap.height)
+		return false;
+	const uint offset = row * bitmap.width + col;
+	return bitmap.coverage.empty() ? bitmap.pixels[offset] != 1 : bitmap.coverage[offset] != 0;
+}
+
+void Screen::Image::clipBehind(const Image &front) {
+	Common::Rect area(x, y, x + bitmap.width, y + bitmap.height);
+	area.clip(Common::Rect(front.x, front.y, front.x + front.bitmap.width, front.y + front.bitmap.height));
+	for (int row = area.top; row < area.bottom; ++row) {
+		for (int col = area.left; col < area.right; ++col) {
+			if (front.hit(Common::Point(col, row)))
+				bitmap.pixels[(row - y) * bitmap.width + col - x] = 1;
+		}
+	}
+}
+
+bool Screen::panel(uint16 id) {
+	Image image;
+	if (!still(id, true, &image))
+		return false;
+
+	// An exposed part of a door still works. Clip both states so a
+	// press cannot repaint the door over the open tool.
+	for (uint i = 0; i < _buttons.size(); ++i) {
+		_buttons[i].up.clipBehind(image);
+		_buttons[i].down.clipBehind(image);
+	}
+	return true;
 }
 
 void Screen::drawButton(const Image &image) {

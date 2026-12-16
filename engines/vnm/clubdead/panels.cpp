@@ -37,7 +37,7 @@ bool ClubDeadEngine::openPanel(uint16 animation, uint16 still) {
 			!animate(animation, false, 0, background.rawSurface()))
 		return false;
 	_screen.canvas().copyRectToSurface(background.rawSurface(), 0, 0, Common::Rect(background.w, background.h));
-	return _screen.still(still, true);
+	return _screen.panel(still);
 }
 
 struct BagSlot {

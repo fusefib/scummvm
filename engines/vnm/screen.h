@@ -44,6 +44,7 @@ public:
 		Graphic bitmap;
 		int16 x, y;
 		bool hit(const Common::Point &pos) const;
+		void clipBehind(const Image &front);
 	};
 
 	Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, DisplayMode mode);
@@ -57,6 +58,7 @@ public:
 		_dirty = true;
 		return *_canvas.surfacePtr();
 	}
+	bool panel(uint16 id);
 	bool button(uint16 id, uint action, uint variant = 0, bool disabled = false);
 	void enableButton(uint action, bool enabled);
 	uint buttonAt(const Common::Point &pos) const;

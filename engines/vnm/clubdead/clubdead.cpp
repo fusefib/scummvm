@@ -173,7 +173,7 @@ bool ClubDeadEngine::drawRoom(uint tool) {
 			return false;
 		// Floor access controls the lift panel. Even after the last
 		// deadline Sam can still leave the room and enter the lift.
-		const uint action = !tool && !locked ? kRoute + destination : kNone;
+		const uint action = !locked ? kRoute + destination : kNone;
 		if (!_screen.button(control, action))
 			return false;
 	}
