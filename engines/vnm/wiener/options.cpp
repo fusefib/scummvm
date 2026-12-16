@@ -103,7 +103,7 @@ GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, cons
 	return new TimeoutOptionsWidget(boss, name, target);
 }
 
-Common::KeymapArray initKeymaps() {
+Common::KeymapArray initKeymaps(const char *target) {
 	Common::Keymap *game = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "wiener-game", _("Game controls"));
 	game->setPartialMatchAllowed(false);
 	Common::Action *action = new Common::Action(Common::kStandardActionLeftClick, _("Left click"));
@@ -142,14 +142,27 @@ Common::KeymapArray initKeymaps() {
 	action->addDefaultInputMapping("JOY_LEFT_SHOULDER");
 	menu->addAction(action);
 
+	// Name entry disables the game and menu maps so that spaces and digits
+	// type normally. Carry over even an explicitly empty Pause binding.
+	const char *oldPause = "keymap_wiener-menu_PAUSE";
+	const char *newPause = "keymap_wiener-controls_PAUSE";
+	if (ConfMan.hasKey(oldPause, target)) {
+		if (!ConfMan.hasKey(newPause, target))
+			ConfMan.set(newPause, ConfMan.get(oldPause, target), target);
+		ConfMan.removeKey(oldPause, target);
+		ConfMan.flushToDisk();
+	}
+	Common::Keymap *controls = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "wiener-controls", _("Engine controls"));
+	controls->setPartialMatchAllowed(false);
 	action = new Common::Action(Common::kStandardActionPause, _("Pause"));
 	action->setCustomEngineActionEvent(kActionPause);
 	action->addDefaultInputMapping("C+p");
-	menu->addAction(action);
+	controls->addAction(action);
 
 	Common::KeymapArray maps;
 	maps.push_back(game);
 	maps.push_back(menu);
+	maps.push_back(controls);
 	return maps;
 }
 

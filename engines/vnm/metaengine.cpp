@@ -70,7 +70,7 @@ GUI::OptionsContainerWidget *VNMMetaEngine::buildEngineOptionsWidget(GUI::GuiObj
 
 Common::KeymapArray VNMMetaEngine::initKeymaps(const char *target) const {
 	if (ConfMan.get("gameid", target) == "wiener")
-		return VNM::Wiener::initKeymaps();
+		return VNM::Wiener::initKeymaps(target);
 	return MetaEngine::initKeymaps(target);
 }
 

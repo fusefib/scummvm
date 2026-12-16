@@ -42,7 +42,7 @@ void registerDefaultSettings();
 int readQuizTimeoutPercent(const Common::String &target);
 GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name,
 		const Common::String &target);
-Common::KeymapArray initKeymaps();
+Common::KeymapArray initKeymaps(const char *target);
 
 } // End of namespace Wiener
 

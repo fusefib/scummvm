@@ -148,6 +148,9 @@ Common::Error VNMEngine::run() {
 					pause.clear();
 				else
 					pause = pauseEngine();
+			} else if (pause.isActive() && event.type == Common::EVENT_MAINMENU) {
+				// The event manager forwards the menu action during an engine pause.
+				openMainMenuDialog();
 			} else if (!pause.isActive()) {
 				script.handleEvent(event);
 			}
