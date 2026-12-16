@@ -20,6 +20,7 @@
  */
 
 #include "base/plugins.h"
+#include "common/config-manager.h"
 #include "engines/advancedDetector.h"
 #include "vnm/wiener/options.h"
 #include "vnm/wiener/wiener.h"
@@ -39,19 +40,27 @@ public:
 
 void VNMMetaEngine::registerDefaultSettings(const Common::String &target) const {
 	MetaEngine::registerDefaultSettings(target);
-	VNM::Wiener::registerDefaultSettings();
+	if (ConfMan.get("gameid", target) == "wiener")
+		VNM::Wiener::registerDefaultSettings();
 }
 
 GUI::OptionsContainerWidget *VNMMetaEngine::buildEngineOptionsWidget(GUI::GuiObject *boss,
 		const Common::String &name, const Common::String &target) const {
-	return VNM::Wiener::buildEngineOptionsWidget(boss, name, target);
+	if (ConfMan.get("gameid", target) == "wiener")
+		return VNM::Wiener::buildEngineOptionsWidget(boss, name, target);
+	return MetaEngine::buildEngineOptionsWidget(boss, name, target);
 }
 
-Common::KeymapArray VNMMetaEngine::initKeymaps(const char *) const {
-	return VNM::Wiener::initKeymaps();
+Common::KeymapArray VNMMetaEngine::initKeymaps(const char *target) const {
+	if (ConfMan.get("gameid", target) == "wiener")
+		return VNM::Wiener::initKeymaps();
+	return MetaEngine::initKeymaps(target);
 }
 
-Common::Error VNMMetaEngine::createInstance(OSystem *system, Engine **engine, const ADGameDescription *) const {
+Common::Error VNMMetaEngine::createInstance(OSystem *system, Engine **engine, const ADGameDescription *description) const {
+	if (strcmp(description->gameId, "wiener") != 0)
+		return Common::kUnsupportedGameidError;
+
 	*engine = new VNM::Wiener::WienerEngine(system);
 	return Common::kNoError;
 }
