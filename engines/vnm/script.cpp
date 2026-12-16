@@ -1196,8 +1196,13 @@ void Script::processKey(byte key) {
 }
 
 void Script::handleEvent(const Common::Event &input) {
-	if (_state != kRunning || _orpheoMovie.playing())
+	if (_state != kRunning)
 		return;
+	if (_orpheoMovie.playing()) {
+		if (input.type == Common::EVENT_LBUTTONDOWN)
+			_orpheoMovie.click(input.mouse);
+		return;
+	}
 	// Native key consumers request fresh key-downs, not repeat events.
 	if (input.type == Common::EVENT_KEYDOWN && input.kbdRepeat)
 		return;

@@ -42,6 +42,8 @@ public:
 	Movie(Scene &scene, Sound &sound, Clock &clock);
 	~Movie();
 	bool open(const Common::Path &path, int16 x, int16 y, bool enlarged, bool mac);
+	void setControls(const Common::Rect &replay, const Common::Rect &exit, uint32 holdTicks);
+	void click(const Common::Point &point);
 	bool update();
 	bool playing() const { return _file.get() != nullptr; }
 	bool enlarged() const { return _enlarged; }
@@ -58,6 +60,9 @@ private:
 	uint32 _fps, _rate, _started, _frames;
 	int16 _x, _y;
 	bool _enlarged, _mac;
+	Common::Rect _replay, _exit;
+	uint32 _holdTicks;
+	bool _replaying;
 
 	bool palette(Common::SeekableReadStream &chunk);
 	bool decode(Common::SeekableReadStream &chunk, uint32 kind);

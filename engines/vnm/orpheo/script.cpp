@@ -48,6 +48,26 @@ bool Script::playOrpheoVideo(uint32 descriptor, bool enlarged, bool afterSetup) 
 				return fail(kInvalidData, "Invalid video field");
 		}
 	}
+	// All retail movie panels have a replay button, an exit button and a
+	// hold time for the last frame after a replay. Unscaled clips have none.
+	Common::Rect controls[2];
+	uint32 holdTicks = 0;
+	if (enlarged) {
+		if ((flags & 0x7c0) != 0x640)
+			return fail(kUnsupported, "Unknown video controls");
+		for (uint i = 0; i < ARRAYSIZE(controls); ++i) {
+			uint16 rect[4];
+			for (uint j = 0; j < ARRAYSIZE(rect); ++j) {
+				if (!_program.readUint16(pc, rect[j]))
+					return fail(kInvalidData, "Truncated video button");
+			}
+			controls[i] = Common::Rect(rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]);
+		}
+		if (!_program.readUint32(pc, holdTicks))
+			return fail(kInvalidData, "Truncated video hold time");
+	}
+	if (fields[0] > 0xffff)
+		return fail(kInvalidData, "Invalid video filename resource");
 	Common::ScopedPtr<Common::SeekableReadStream> name(_resources.readResource(fields[0]));
 	if (!name)
 		return fail(kInvalidData, "Missing video filename");
@@ -56,7 +76,9 @@ bool Script::playOrpheoVideo(uint32 descriptor, bool enlarged, bool afterSetup) 
 	const Common::Path path(filename, '/');
 	if (!_orpheoMovie.open(path, int16(fields[1]), int16(fields[2]), enlarged, _platform == Common::kPlatformMacintosh))
 		return fail(kInvalidData, Common::String::format("Cannot open video %s", filename.c_str()).c_str());
-	if (!enlarged)
+	if (enlarged)
+		_orpheoMovie.setControls(controls[0], controls[1], holdTicks);
+	else
 		_orpheoCursor.show(false);
 	_afterVideo = callbacks[2];
 	return true;

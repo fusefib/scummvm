@@ -34,7 +34,8 @@ namespace Orpheo {
 
 Movie::Movie(Scene &scene, Sound &sound, Clock &clock)
 	: _scene(scene), _sound(sound), _clock(clock), _audio(nullptr), _group(0), _groupEnd(0),
-	_next(0), _end(0), _fps(0), _rate(0), _started(0), _frames(0), _x(0), _y(0), _enlarged(false), _mac(false) {
+	_next(0), _end(0), _fps(0), _rate(0), _started(0), _frames(0), _x(0), _y(0), _enlarged(false), _mac(false),
+	_holdTicks(0), _replaying(false) {
 }
 
 Movie::~Movie() {
@@ -88,7 +89,32 @@ bool Movie::open(const Common::Path &path, int16 x, int16 y, bool enlarged, bool
 	_y = y;
 	_enlarged = enlarged;
 	_mac = mac;
+	_replay = _exit = Common::Rect();
+	_replaying = false;
 	return true;
+}
+
+void Movie::setControls(const Common::Rect &replay, const Common::Rect &exit, uint32 holdTicks) {
+	_replay = replay;
+	_exit = exit;
+	_holdTicks = holdTicks;
+}
+
+void Movie::click(const Common::Point &point) {
+	if (_replay.contains(point)) {
+		if (_audio) {
+			_sound.stop(3);
+			_audio = nullptr;
+		}
+		_next = _group = _frames = 0;
+		_groupEnd = _end;
+		_started = _clock.animationTime();
+		_replaying = true;
+	} else if (_exit.contains(point)) {
+		_next = _end;
+		_frames = 0;
+		_replaying = false;
+	}
 }
 
 bool Movie::palette(Common::SeekableReadStream &chunk) {
@@ -217,6 +243,9 @@ bool Movie::update() {
 			return false;
 		}
 	}
+	if (_replaying && (!_holdTicks || uint64(_clock.animationTime() - _started) * _fps <
+			uint64(_frames) * 1000 + uint64(_holdTicks) * 1000 * _fps / 60))
+		return true;
 	if (_enlarged && _scene.paintArea(_x, _y, 2 * _frame.width, 2 * _frame.height, 255))
 		_scene.present();
 	close();
