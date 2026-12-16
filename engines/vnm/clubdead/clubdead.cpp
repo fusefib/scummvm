@@ -516,7 +516,7 @@ Common::Error ClubDeadEngine::run() {
 		initGraphics(640, 480);
 	CursorMan.setDefaultArrowCursor();
 	CursorMan.showMouse(true);
-	if (!readRoom() || !readRoomSounds() ||
+	if (!readRoom() || !readRoomSounds() || !_clockFont.open(_catalog, _mac, 4, 1769) ||
 			!readWords(_catalog, _tools[17], _toolSounds, ARRAYSIZE(_toolSounds)) ||
 			_toolSounds[0] != ARRAYSIZE(_toolSounds) - 1)
 		return Common::kReadingFailed;

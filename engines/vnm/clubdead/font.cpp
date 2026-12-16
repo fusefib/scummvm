@@ -19,7 +19,6 @@
  *
  */
 
-#include "vnm/clubdead/font.h"
 #include "vnm/clubdead/clubdead.h"
 #include "common/archive.h"
 #include "common/macresman.h"
@@ -151,10 +150,6 @@ bool PanelFont::drawGuideLine(Graphics::Surface &dst, const Common::String &text
 // The clock centers one digit per field. The journal stamp uses the
 // same face, with advances and bearings for the whole line.
 bool ClubDeadEngine::drawFields(const uint16 *fields, uint count, const Common::String &text) {
-	PanelFont font;
-	if (!font.open(_catalog, _mac, 4, 1769))
-		return false;
-
 	Graphics::Surface &dst = _screen.canvas();
 	const uint length = text.size() / count;
 	for (uint i = 0; i < count; ++i) {
@@ -162,7 +157,7 @@ bool ClubDeadEngine::drawFields(const uint16 *fields, uint count, const Common::
 		if (!readWords(_catalog, fields[i], field, ARRAYSIZE(field)))
 			return false;
 		const char *line = text.c_str() + i * length;
-		if (!font.draw(dst, line, length, field[7], field[8], field[2], field[9]))
+		if (!_clockFont.draw(dst, line, length, field[7], field[8], field[2], field[9]))
 			return false;
 	}
 	return true;

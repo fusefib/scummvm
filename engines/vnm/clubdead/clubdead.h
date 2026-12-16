@@ -25,6 +25,7 @@
 #include "audio/mixer.h"
 #include "common/random.h"
 #include "engines/engine.h"
+#include "vnm/clubdead/font.h"
 #include "vnm/clubdead/scenario.h"
 #include "vnm/screen.h"
 
@@ -66,6 +67,7 @@ private:
 	Common::String _lastName;
 	uint _journalPage;
 	uint16 _ambientSounds[6], _toolSounds[8];
+	PanelFont _clockFont;
 	uint16 _clock[15];
 	Graphics::ManagedSurface _clockBack;
 	uint32 _waitStart, _waitTarget;

@@ -20,7 +20,6 @@
  */
 
 #include "vnm/clubdead/clubdead.h"
-#include "vnm/clubdead/font.h"
 #include "common/archive.h"
 #include "common/events.h"
 #include "common/system.h"
