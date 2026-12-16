@@ -53,6 +53,17 @@ private:
 	bool drawTools();
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text);
 	bool drawClock(uint16 id);
+
+	struct Frame {
+		int16 x, y;
+		uint16 ticks, bitmap;
+
+		bool readImage(ResourceFile &art, Graphic &image) const;
+		bool draw(Graphics::Surface &dst, const Graphic &image) const;
+	};
+
+	bool readFrames(uint16 id, Common::Array<Frame> &frames);
+	bool animate(uint16 id, bool reverse, const Graphics::Surface &background);
 	bool transport();
 	bool playButtons(bool playing);
 	bool playFilm(Screen &screen, const Common::Path &name, bool title, uint &action);
