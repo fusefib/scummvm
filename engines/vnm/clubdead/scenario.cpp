@@ -175,11 +175,13 @@ bool Scenario::matchScenes(const Common::Array<uint16> &scenes, bool played) con
 }
 
 void Scenario::enter(uint16 destination) {
-	location = destination;
+	// Evaluate encounters in the lift but remember the landing outside.
+	if (destination != kElevator)
+		location = destination;
 	clip = -1;
 	for (uint i = 0; i < ARRAYSIZE(_rules); ++i) {
 		Rule &rule = _rules[i];
-		if (rule.location != location || (rule.end && (minutes < rule.start || minutes >= rule.end)))
+		if (rule.location != destination || (rule.end && (minutes < rule.start || minutes >= rule.end)))
 			continue;
 		if (!matchScenes(rule.required, true) || !matchScenes(rule.excluded, false))
 			continue;
@@ -197,6 +199,13 @@ void Scenario::enter(uint16 destination) {
 		rule.played = true;
 		clip = rule.clip;
 		return;
+	}
+}
+
+void Scenario::changeFloor(uint16 landing) {
+	if (location != landing) {
+		location = landing;
+		minutes += 5;
 	}
 }
 

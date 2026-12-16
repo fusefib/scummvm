@@ -34,6 +34,8 @@ namespace ClubDead {
 
 // The new-game scenario comes from _DEFAULT.SAV on the disc.
 struct Scenario {
+	enum { kElevator = 40 };
+
 	uint16 location;
 	int clip;
 	bool available[41];
@@ -42,6 +44,7 @@ struct Scenario {
 
 	bool read(Common::SeekableReadStream &file, bool mac);
 	void enter(uint16 destination);
+	void changeFloor(uint16 landing);
 
 private:
 	struct Rule {
