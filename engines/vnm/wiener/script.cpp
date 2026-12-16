@@ -51,10 +51,206 @@ bool Script::readValue(uint32 &value) {
 	return readItem(item) && evaluateItem(item, value);
 }
 
+bool Script::arrayCapacity(uint32 base, uint32 &capacity) {
+	if (base >= _program.variableCount() || _program.variableCount() - base < 3 ||
+		!_program.getVariable(base, capacity) ||
+		capacity > _program.variableCount() - base - 3)
+		return fail(kInvalidData, "Invalid array extent");
+	return true;
+}
+
+bool Script::arrayInfo(uint32 base, uint32 &count, uint32 &cursor) {
+	uint32 capacity = 0;
+	if (!arrayCapacity(base, capacity) ||
+		!_program.getVariable(base + 1, count) ||
+		!_program.getVariable(base + 2, cursor) ||
+		count > capacity ||
+		(count && cursor >= count))
+		return fail(kInvalidData, "Invalid array state");
+	return true;
+}
+
+bool Script::populateArray(bool append) {
+	Item target;
+	Item item;
+	uint32 capacity = 0;
+	uint32 count = 0;
+	if (!readItem(target))
+		return false;
+	if (target.type == kItemArray) {
+		if (!arrayCapacity(target.value, capacity))
+			return false;
+		if (append) {
+			_program.getVariable(target.value + 1, count);
+			if (count > capacity)
+				return fail(kInvalidData, "Invalid array count");
+		} else {
+			_program.setVariable(target.value + 1, 0);
+			_program.setVariable(target.value + 2, 0);
+		}
+	}
+	while (readItem(item)) {
+		if (item.type == 1)
+			return true;
+		uint32 value = 0;
+		// Excess entries are still evaluated and consumed by the original.
+		if (!evaluateItem(item, value))
+			return false;
+		if (count < capacity) {
+			_program.setVariable(target.value + 3 + count++, value);
+			_program.setVariable(target.value + 1, count);
+		}
+	}
+	return false;
+}
+
+bool Script::removeArrayItems() {
+	Item target;
+	Item item;
+	uint32 capacity = 0;
+	uint32 count = 0;
+	uint32 value = 0;
+	if (!readItem(target))
+		return false;
+	const bool array = target.type == kItemArray;
+	if (array) {
+		if (!arrayCapacity(target.value, capacity))
+			return false;
+		_program.getVariable(target.value + 1, count);
+		if (count > capacity)
+			return fail(kInvalidData, "Invalid array count");
+	}
+	// The first removal value is evaluated before the cursor is reset.
+	if (!readItem(item) || (item.type != 1 && !evaluateItem(item, value)))
+		return false;
+	if (array)
+		_program.setVariable(target.value + 2, 0);
+	while (item.type != 1) {
+		for (uint32 i = 0; i < count; ++i) {
+			uint32 entry = 0;
+			_program.getVariable(target.value + 3 + i, entry);
+			if (entry != value)
+				continue;
+			// Do not read beyond a full list to fill its now-unused tail.
+			for (uint32 j = i; j < count && j + 1 < capacity; ++j) {
+				_program.getVariable(target.value + 4 + j, entry);
+				_program.setVariable(target.value + 3 + j, entry);
+			}
+			_program.setVariable(target.value + 1, --count);
+			break;
+		}
+		if (!readItem(item) || (item.type != 1 && !evaluateItem(item, value)))
+			return false;
+	}
+	return true;
+}
+
+bool Script::nextArray() {
+	Item source;
+	Item destination;
+	uint32 count = 0;
+	uint32 cursor = 0;
+	uint32 value = 0;
+	if (!readItem(source) || !readItem(destination))
+		return false;
+	if (source.type == kItemArray) {
+		if (!arrayInfo(source.value, count, cursor))
+			return false;
+		if (count) {
+			_program.getVariable(source.value + 3 + cursor, value);
+			cursor = cursor + 1 == count ? 0 : cursor + 1;
+			_program.setVariable(source.value + 2, cursor);
+		}
+	}
+	if (destination.type == kItemVariable && !_program.setVariable(destination.value, value))
+		return fail(kInvalidData, "Invalid array result target");
+	return true;
+}
+
+int Script::findTable(uint32 id) const {
+	for (uint i = 0; i < _tables.size(); ++i) {
+		if (_tables[i].id == id)
+			return i;
+	}
+	return -1;
+}
+
+bool Script::createTable() {
+	uint32 id = 0;
+	uint32 width = 0;
+	uint32 height = 0;
+	if (!readValue(id) || !readValue(width) || !readValue(height))
+		return false;
+	const int index = findTable(id);
+	uint64 cells = uint64(width) * height;
+	for (uint i = 0; i < _tables.size(); ++i) {
+		if (int(i) != index)
+			cells += _tables[i].cells.size();
+	}
+	// Bound script allocations without reproducing native size overflow.
+	if (cells > 1048576 || (index < 0 && _tables.size() >= 256))
+		return fail(kInvalidData, "Table storage limit exceeded");
+	if (index < 0)
+		_tables.push_back(Table());
+	Table &table = _tables[index < 0 ? _tables.size() - 1 : index];
+	table.id = id;
+	table.width = width;
+	table.height = height;
+	table.cells.clear();
+	table.cells.resize(width * height);
+	_lastResult = width * height;
+	return true;
+}
+
+bool Script::accessTable(bool write) {
+	uint32 id = 0;
+	uint32 x = 0;
+	uint32 y = 0;
+	uint32 value = 0;
+	Item destination;
+	if (!readValue(id) || !readValue(x) || !readValue(y) ||
+		(write ? !readValue(value) : !readItem(destination)))
+		return false;
+	_lastResult = 0;
+	const int index = findTable(id);
+	if (index < 0)
+		return true;
+	Table &table = _tables[index];
+	uint32 target = 0;
+	if (!write) {
+		bool present = false;
+		if (destination.type != kItemVariable && destination.type != kItemArray)
+			return true;
+		if (!variableTarget(destination, target, present))
+			return false;
+		if (!present)
+			return true;
+		// A found table clears the destination even when the coordinates miss.
+		_program.setVariable(target, 0);
+	}
+	if (x >= table.width || y >= table.height)
+		return true;
+	const uint32 cell = y * table.width + x;
+	if (write)
+		table.cells[cell] = value;
+	else
+		_program.setVariable(target, table.cells[cell]);
+	_lastResult = 1;
+	return true;
+}
+
 bool Script::evaluateItem(const Item &item, uint32 &value) {
 	switch (item.type) {
 	case kItemVariable:
 		return _program.getVariable(item.value, value) || fail(kInvalidData, "Invalid variable index");
+	case kItemArray: {
+		uint32 count = 0;
+		uint32 cursor = 0;
+		if (!arrayInfo(item.value, count, cursor))
+			return false;
+		value = 0;
+		return !count || _program.getVariable(item.value + 3 + cursor, value);
+	}
 	case kItemSystem:
 		switch (item.value) {
 		case 0xb0:
@@ -77,6 +273,15 @@ bool Script::variableTarget(const Item &item, uint32 &index, bool &present) {
 	if (item.type == kItemVariable) {
 		index = item.value;
 		return index < _program.variableCount() || fail(kInvalidData, "Invalid assignment target");
+	}
+	if (item.type == kItemArray) {
+		uint32 count = 0;
+		uint32 cursor = 0;
+		if (!arrayInfo(item.value, count, cursor))
+			return false;
+		present = count != 0;
+		index = item.value + 3 + cursor;
+		return true;
 	}
 	return fail(kUnsupported, "Assignment target type is not implemented");
 }
@@ -151,6 +356,23 @@ bool Script::equation(uint32 &pc, uint32 end, uint16 operation, bool &result, ui
 			case 0x2b:
 				term = int32(a) > int32(b);
 				break;
+			case 0x2c: {
+				term = false;
+				if (left.type == kItemArray) {
+					uint32 count = 0;
+					uint32 cursor = 0;
+					if (!arrayInfo(left.value, count, cursor))
+						return false;
+					for (uint32 i = 0; i < count; ++i) {
+						_program.getVariable(left.value + 3 + i, a);
+						if (a == b) {
+							term = true;
+							break;
+						}
+					}
+				}
+				break;
+			}
 			default:
 				return fail(kUnsupported, "Comparison is not implemented");
 			}
@@ -258,6 +480,42 @@ Script::State Script::step() {
 	case kOpDivide:
 		arithmetic();
 		break;
+	case kOpAppendArray:
+	case kOpInitializeArray:
+		populateArray(_opcode == kOpAppendArray);
+		break;
+	case kOpRemoveArrayItems:
+		removeArrayItems();
+		break;
+	case kOpNextArray:
+		nextArray();
+		break;
+	case kOpCreateTable:
+		createTable();
+		break;
+	case kOpDeleteTable:
+		if (readValue(target)) {
+			const int index = findTable(target);
+			_lastResult = index < 0 ? 0 : _tables[index].cells.size();
+			if (index >= 0)
+				_tables.remove_at(index);
+		}
+		break;
+	case kOpWriteTable:
+	case kOpReadTable:
+		accessTable(_opcode == kOpWriteTable);
+		break;
+	case kOpRewindArray:
+	case kOpEmptyArray: {
+		Item item;
+		uint32 capacity = 0;
+		if (readItem(item) && item.type == kItemArray && arrayCapacity(item.value, capacity)) {
+			if (_opcode == kOpEmptyArray)
+				_program.setVariable(item.value + 1, 0);
+			_program.setVariable(item.value + 2, 0);
+		}
+		break;
+	}
 	case kOpJump:
 		if (readValue(target)) {
 			if (target)

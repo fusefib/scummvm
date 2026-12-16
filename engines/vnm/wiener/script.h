@@ -54,12 +54,22 @@ private:
 		kOpSubtract = 0x3a,
 		kOpMultiply = 0x3b,
 		kOpDivide = 0x3c,
+		kOpAppendArray = 0x3d,
+		kOpRemoveArrayItems = 0x3e,
+		kOpInitializeArray = 0x3f,
+		kOpRewindArray = 0x40,
+		kOpNextArray = 0x41,
 		kOpJump = 0x4d,
 		kOpCall = 0x4e,
 		kOpReturn = 0x4f,
 		kOpWait = 0x50,
 		kOpQuit = 0x51,
 		kOpPreloadResource = 0x8c,
+		kOpEmptyArray = 0xb2,
+		kOpCreateTable = 0xe2,
+		kOpDeleteTable = 0xe3,
+		kOpWriteTable = 0xe4,
+		kOpReadTable = 0xe5,
 		kOpCheckFirstTime = 0x117,
 		kOpServiceInterval = 0x118,
 		kOpMarkFirstTime = 0x119
@@ -90,12 +100,27 @@ private:
 		ReturnKind kind;
 	};
 	Common::Array<ReturnPoint> _returns;
+	struct Table {
+		uint32 id;
+		uint32 width;
+		uint32 height;
+		Common::Array<uint32> cells;
+	};
+	Common::Array<Table> _tables;
 	uint16 _serviceInterval;
 
 	bool fail(State state, const char *message);
 	bool readItem(Item &item);
 	bool readValue(uint32 &value);
 	bool evaluateItem(const Item &item, uint32 &value);
+	bool arrayCapacity(uint32 base, uint32 &capacity);
+	bool arrayInfo(uint32 base, uint32 &count, uint32 &cursor);
+	bool populateArray(bool append);
+	bool removeArrayItems();
+	bool nextArray();
+	int findTable(uint32 id) const;
+	bool createTable();
+	bool accessTable(bool write);
 	bool variableTarget(const Item &item, uint32 &index, bool &present);
 	bool arithmetic();
 	bool equation(uint32 &pc, uint32 end, uint16 operation, bool &result, uint depth);
