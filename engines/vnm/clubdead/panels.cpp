@@ -322,7 +322,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 		if ((!first && !_screen.still(pda[3], true)) || !_screen.button(pda[4], kPlay) ||
 				!_screen.button(pda[5], kClose) || !_screen.button(pda[6], kHelp) ||
 				!_screen.button(pda[7], kPrevious) || !_screen.button(pda[8], kNext) ||
-				!_screen.button(pda[9], kDownload, 0, !pending) ||
+				!_screen.button(pda[9], kDownload, 0, _scenario.pendingEntry < 0) ||
 				!_screen.slider(0, pda[10]) || !_screen.still(still, true))
 			return false;
 		first = false;
@@ -386,6 +386,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 				}
 				uint cue;
 				if (action == kDownload) {
+					page = pages.size();
 					_scenario.download();
 					cue = sounds[1];
 				} else if (action == kPrevious) {
