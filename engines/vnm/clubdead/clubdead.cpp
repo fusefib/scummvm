@@ -183,14 +183,15 @@ bool ClubDeadEngine::drawRoom(uint tool) {
 bool ClubDeadEngine::playButtons(uint mode) {
 	// Stop blanks the picture and latches the Pause button on both discs.
 	return _screen.button(_player[11], kPlay, 0, mode == kPlay) &&
-			_screen.button(_player[12], kPause, 0, mode == kStop);
+			_screen.button(_player[12], kPause, 0, mode == kStop) &&
+			_screen.button(_player[14], kRewind, 0, mode == kRewind) &&
+			_screen.button(_player[15], kForward, 0, mode == kForward);
 }
 
 bool ClubDeadEngine::transport() {
 	return _screen.still(_player[7], true) && _screen.still(_player[8], true) &&
 			_screen.button(_player[9], kClose) && _screen.button(_player[10], kRestart) &&
 			playButtons(kPlay) && _screen.button(_player[13], kStop) &&
-			_screen.button(_player[14], kNone) && _screen.button(_player[15], kNone) &&
 			_screen.slider(0, _player[16]);
 }
 
@@ -211,6 +212,36 @@ static SCNReader::Result readFrame(SCNReader &reader, Common::File &file, Graphi
 	}
 	sound.queueBuffer(samples, size, DisposeAfterUse::YES, mac ? Audio::FLAG_UNSIGNED : 0);
 	return SCNReader::kFrame;
+}
+
+uint ClubDeadEngine::filmInput(Screen &screen, Film type, bool &skipPressed) {
+	Common::Event event;
+	while (_eventMan->pollEvent(event)) {
+		if (type == kCredits) {
+			// Ignore the release of Escape used to dismiss E1.
+			if (advance(event))
+				skipPressed = true;
+			if (skipPressed && (event.type == Common::EVENT_KEYUP || event.type == Common::EVENT_LBUTTONUP))
+				return kClose;
+		} else if (type == kTitle) {
+			if (advance(event))
+				return kClose;
+		} else {
+			if (type == kMessage && event.type == Common::EVENT_KEYDOWN &&
+					event.kbd.keycode == Common::KEYCODE_RIGHT && !event.kbdRepeat)
+				return kNextMessage;
+			if (type == kConversation && event.type == Common::EVENT_KEYUP) {
+				if (event.kbd.keycode == Common::KEYCODE_RIGHT)
+					return kForward;
+				if (event.kbd.keycode == Common::KEYCODE_LEFT)
+					return kRewind;
+			}
+			const uint action = screen.input(event);
+			if (action)
+				return action;
+		}
+	}
+	return kNone;
 }
 
 bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film type, uint &action,
@@ -236,106 +267,117 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 	if (_mac)
 		_system->getPaletteManager()->grabPalette(savedPalette, 0, 256);
 
-	bool restart;
-	do {
-		restart = false;
-		reader.rewind();
-		if (type == kConversation && !transport())
-			return false;
-		Audio::SoundHandle handle;
-		Common::ScopedPtr<Audio::QueuingAudioStream> sound(Audio::makeQueuingAudioStream(reader.rate(), false));
-		SCNReader::Result next = readFrame(reader, file, frame, *sound, _mac);
-		if (next != SCNReader::kFrame)
-			return false;
-		_mixer->playStream(Audio::Mixer::kSpeechSoundType, &handle, sound.get(), -1,
-				Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
-		uint32 start = getTotalPlayTime();
-		uint32 count = 0;
-		uint32 pauseTime = 0;
-		uint mode = kPlay;
-		bool skipPressed = false;
-		bool ended = false;
-		bool valid = true;
-		while (!shouldQuit()) {
-			Common::Event event;
-			action = kNone;
-			while (_eventMan->pollEvent(event)) {
-				if (type == kMessage && event.type == Common::EVENT_KEYDOWN &&
-						event.kbd.keycode == Common::KEYCODE_RIGHT && !event.kbdRepeat) {
-					action = kNextMessage;
-				} else if (type == kCredits) {
-					// Ignore the release of Escape used to dismiss E1.
-					if (advance(event))
-						skipPressed = true;
-					if (skipPressed && (event.type == Common::EVENT_KEYUP || event.type == Common::EVENT_LBUTTONUP))
-						action = kClose;
-				} else if (type != kTitle) {
-					action = screen.input(event);
-				} else if (advance(event)) {
-					action = kClose;
-				}
-				if (action != kNone)
-					break;
-			}
-			if (action == kClose || action >= kBag || (type == kMessage && action))
-				break;
-			if (action == kRestart || (mode == kStop && action == kPlay)) {
-				restart = true;
-				break;
-			}
-			const uint32 now = getTotalPlayTime();
-			if (action == kStop && mode != kStop) {
-				mode = kStop;
-				_mixer->stopHandle(handle);
-				screen.canvas().fillRect(Common::Rect(pos.x, pos.y, pos.x + frame.width, pos.y + frame.height), 158);
-				valid = playButtons(mode);
-			} else if (!ended && (action == kPause || action == kPlay)) {
-				mode = mode == kPlay ? kPause : kPlay;
+	if (type == kConversation && !transport())
+		return false;
+
+	Audio::SoundHandle handle;
+	Common::ScopedPtr<Audio::QueuingAudioStream> sound;
+	SCNReader::Result next = SCNReader::kEnd;
+	uint mode = kPlay;
+	uint32 position = 0;
+	uint32 start = 0;
+	uint32 count = 0;
+	uint32 pauseTime = 0;
+	uint snapshot = 0;
+	bool skipPressed = false;
+	bool valid = true;
+	while (!shouldQuit()) {
+		action = filmInput(screen, type, skipPressed);
+		if (action == kClose || action >= kBag || (type == kMessage && action))
+			break;
+
+		const uint previous = mode;
+		const uint32 now = getTotalPlayTime();
+		if (action == kRestart || (mode == kStop && action == kPlay)) {
+			position = 0;
+			reader.rewind();
+			mode = kPlay;
+		} else if (action == kStop && mode != kStop) {
+			mode = kStop;
+			screen.canvas().fillRect(Common::Rect(pos.x, pos.y, pos.x + frame.width, pos.y + frame.height), 158);
+		} else if ((action == kForward || action == kRewind) && action != mode && reader.snapshotCount()) {
+			mode = action;
+			if (previous == kStop)
+				position = 0;
+			snapshot = position / reader.spacing();
+			if (mode == kForward && position % reader.spacing())
+				++snapshot;
+			snapshot = MIN(snapshot, reader.snapshotCount() - 1);
+			start = now;
+			count = 0;
+		} else if (mode != kHold && (action == kPause || action == kPlay)) {
+			mode = action == kPlay || previous == kPause ? kPlay : kPause;
+			if (sound && previous != mode) {
 				_mixer->pauseHandle(handle, mode == kPause);
 				if (mode == kPause)
 					pauseTime = now;
 				else
 					start += now - pauseTime;
-				valid = playButtons(mode);
 			}
-			if (!valid)
-				break;
-			if (!ended && mode == kPlay && !isPaused() && (now - start) * reader.fps() >= count * 1000) {
-				if (next == SCNReader::kEnd) {
-					if (_mixer->isSoundHandleActive(handle) && !sound->endOfData()) {
-						_system->delayMillis(5);
-						continue;
-					}
-					// Conversations hold their last picture until the player leaves.
+		}
+
+		if (action == kRestart || (mode != previous && mode != kPause && mode != kPlay)) {
+			_mixer->stopHandle(handle);
+			sound.reset();
+		}
+		if (mode == kPlay && !sound) {
+			sound.reset(Audio::makeQueuingAudioStream(reader.rate(), false));
+			next = readFrame(reader, file, frame, *sound, _mac);
+			if (next != SCNReader::kFrame)
+				return false;
+			_mixer->playStream(Audio::Mixer::kSpeechSoundType, &handle, sound.get(), -1,
+					Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
+			start = now;
+			count = 0;
+		}
+
+		// Both scan directions run the silent preview track at 3 fps.
+		if ((mode == kForward || mode == kRewind) && !isPaused() && (now - start) * 3 >= count * 1000) {
+			if (!reader.snapshot(file, frame, snapshot, position))
+				return false;
+			valid = screen.movieFrame(frame, pos.x, pos.y, false, false);
+			screen.progress(position, reader.last());
+			++count;
+			if (mode == kForward) {
+				if (++snapshot == reader.snapshotCount())
+					mode = kHold;
+			} else if (snapshot) {
+				--snapshot;
+			} else {
+				mode = kPause;
+			}
+		} else if (mode == kPlay && !isPaused() && (now - start) * reader.fps() >= count * 1000) {
+			if (next == SCNReader::kEnd) {
+				if (!_mixer->isSoundHandleActive(handle) || sound->endOfData()) {
 					if (type != kConversation)
 						break;
-					ended = true;
-					mode = kPause;
-					valid = playButtons(mode);
-				} else {
-					// Queue the next interval while the current picture is visible.
-					valid = screen.movieFrame(frame, pos.x, pos.y, false, false);
-					if (type == kConversation)
-						screen.progress(count, reader.last());
-					++count;
-					next = readFrame(reader, file, frame, *sound, _mac);
-					if (next == SCNReader::kEnd)
-						sound->finish();
+					mode = kHold;
 				}
-				if (!valid || next == SCNReader::kError)
-					break;
+			} else {
+				// Queue the next interval while the current picture is visible.
+				valid = screen.movieFrame(frame, pos.x, pos.y, false, false);
+				if (count)
+					++position;
+				if (type == kConversation)
+					screen.progress(position, reader.last());
+				++count;
+				next = readFrame(reader, file, frame, *sound, _mac);
+				if (next == SCNReader::kEnd)
+					sound->finish();
 			}
-			screen.present();
-			_system->delayMillis(5);
 		}
-		_mixer->stopHandle(handle);
+		if (previous != mode && !playButtons(mode))
+			valid = false;
 		if (!valid || next == SCNReader::kError)
-			return false;
-	} while (restart);
+			break;
+		screen.present();
+		_system->delayMillis(5);
+	}
+	_mixer->stopHandle(handle);
 
 	if (_mac)
 		_system->getPaletteManager()->setPalette(savedPalette, 0, 256);
-	return true;
+	return valid && next != SCNReader::kError;
 }
 
 Common::Error ClubDeadEngine::run() {

@@ -39,7 +39,10 @@ public:
 	bool hasFeature(EngineFeature feature) const override;
 
 private:
-	enum Action { kNone, kClose, kRestart, kPlay, kPause, kStop, kNextMessage, kWait, kBag, kChips, kJournal, kMail, kRoute };
+	enum Action {
+		kNone, kClose, kRestart, kPlay, kPause, kStop, kRewind, kForward, kHold,
+		kNextMessage, kWait, kBag, kChips, kJournal, kMail, kRoute
+	};
 
 	const bool _mac;
 	ResourceFile _catalog, _art, _scenes, _sounds;
@@ -87,6 +90,7 @@ private:
 	bool playButtons(uint mode);
 	enum { kWinningFilm = 112 };
 	enum Film { kTitle, kConversation, kMessage, kCredits };
+	uint filmInput(Screen &screen, Film type, bool &skipPressed);
 	bool playFilm(Screen &screen, const Common::Path &name, Film type, uint &action,
 			Common::Point pos = Common::Point());
 };
