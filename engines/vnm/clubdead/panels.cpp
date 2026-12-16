@@ -424,15 +424,18 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 	return true;
 }
 
+bool ClubDeadEngine::mailButtons(const uint16 *panel) {
+	return _screen.button(panel[4], kClose) && _screen.button(panel[5], kNone) &&
+			_screen.button(panel[6], kNextMessage) && _screen.button(panel[7], kPlay);
+}
+
 bool ClubDeadEngine::mail(Audio::SoundHandle &voice) {
 	uint16 panel[18], origin[4], counters[21], sounds[4];
 	if (!readWords(_catalog, _tools[5], panel, ARRAYSIZE(panel)) ||
 			!readWords(_catalog, panel[14], origin, ARRAYSIZE(origin)) ||
 			!readWords(_catalog, panel[15], counters, ARRAYSIZE(counters)) || counters[0] != 20 ||
 			!readWords(_catalog, panel[17], sounds, ARRAYSIZE(sounds)) || sounds[0] != 3 ||
-			!openPanel(panel[8], panel[3]) || !_screen.button(panel[4], kClose) ||
-			!_screen.button(panel[5], kNone) || !_screen.button(panel[6], kNextMessage) ||
-			!_screen.button(panel[7], kPlay))
+			!openPanel(panel[8], panel[3]) || !mailButtons(panel))
 		return false;
 
 	// The flashing count starts one pixel to the left of the films.
@@ -456,6 +459,13 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice) {
 		if (action == kPlay || action == kNextMessage) {
 			_mixer->stopHandle(voice);
 			announce = false;
+			if (!counter.empty()) {
+				// The message replaces the count until the panel closes.
+				// Repaint the exposed left edge before starting the film.
+				counter.clear();
+				if (!_screen.still(panel[3], true) || !mailButtons(panel))
+					return false;
+			}
 			if (action == kNextMessage)
 				index = (index + 1) % count;
 			const uint id = _scenario.messages[index];
@@ -464,7 +474,6 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice) {
 			if (!playSound(sounds[action == kNextMessage ? 1 : 2], nullptr) ||
 					!playFilm(_screen, path, kMessage, action, Common::Point(origin[2], origin[3])))
 				return false;
-			next = getTotalPlayTime();
 			continue;
 		}
 
@@ -473,7 +482,7 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice) {
 			if (!playSound(panel[12] + MIN(count, 20U) - 1, &voice, Audio::Mixer::kSpeechSoundType))
 				return false;
 		}
-		if ((int32)(getTotalPlayTime() - next) >= 0) {
+		if (!counter.empty() && (int32)(getTotalPlayTime() - next) >= 0) {
 			const Frame &number = counter[frame];
 			if (!number.readImage(_art, image) || !number.draw(_screen.canvas(), image))
 				return false;

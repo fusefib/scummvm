@@ -66,6 +66,7 @@ private:
 	bool openPanel(uint16 animation, uint16 still);
 	bool access(uint &action);
 	bool inventory();
+	bool mailButtons(const uint16 *panel);
 	bool mail(Audio::SoundHandle &voice);
 	bool journal(Audio::SoundHandle &voice);
 	bool chipman(Audio::SoundHandle &voice);
