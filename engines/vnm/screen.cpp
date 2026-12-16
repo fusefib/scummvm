@@ -191,7 +191,7 @@ bool Screen::button(uint16 id, uint action, uint variant, bool disabled) {
 		return true;
 	button.action = action;
 	button.enabled = !disabled && !words[3];
-	if (button.enabled) {
+	if (!disabled) {
 		if (v[1] && !load(button.down, v[1], v[5], v[6]))
 			return false;
 		button.key = words[10] >> 8;
@@ -205,6 +205,15 @@ bool Screen::button(uint16 id, uint action, uint variant, bool disabled) {
 	}
 	_buttons.push_back(Common::move(button));
 	return true;
+}
+
+void Screen::enableButton(uint action, bool enabled) {
+	for (uint i = 0; i < _buttons.size(); ++i) {
+		if (_buttons[i].action == action) {
+			_buttons[i].enabled = enabled;
+			return;
+		}
+	}
 }
 
 uint Screen::buttonAt(const Common::Point &pos) const {

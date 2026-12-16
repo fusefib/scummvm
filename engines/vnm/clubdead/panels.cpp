@@ -79,7 +79,7 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
 			!readWords(_catalog, bag[18], sounds, ARRAYSIZE(sounds)) || sounds[0] != 5 ||
 			!readWords(_catalog, _root[5], clock, ARRAYSIZE(clock)) ||
 			!openPanel(bag[17], bag[4]) || !_screen.button(bag[5], kClose) ||
-			!_screen.button(bag[6], kNone) || !_screen.button(bag[7], kNone) ||
+			!_screen.button(bag[6], kPlay) || !_screen.button(bag[7], kNone) ||
 			!_screen.button(bag[14], kHelp))
 		return false;
 
@@ -149,12 +149,14 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
 	while (!shouldQuit()) {
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
+			_screen.enableButton(kPlay, selected && !holding);
 			const uint action = _screen.input(event);
 			if (action == kClose)
 				return playSound(sounds[3], nullptr);
-			if (action == kHelp) {
+			if (action == kHelp || (action == kPlay && selected)) {
 				_mixer->stopHandle(voice);
-				if (!playSound(bag[15], &voice, Audio::Mixer::kSpeechSoundType))
+				const uint16 sound = action == kHelp ? bag[15] : bag[3] + *selected->item;
+				if (!playSound(sound, &voice, Audio::Mixer::kSpeechSoundType))
 					return false;
 				continue;
 			}
