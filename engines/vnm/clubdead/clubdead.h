@@ -55,6 +55,7 @@ private:
 	bool newGame();
 	bool readRoom();
 	bool death(uint &action);
+	bool victory();
 	bool playSound(uint16 id, Audio::SoundHandle *handle, Audio::Mixer::SoundType type = Audio::Mixer::kSFXSoundType);
 	bool playAmbience(const uint16 *sounds);
 	bool drawRoom(uint tool = kNone);
@@ -84,7 +85,8 @@ private:
 	bool animate(uint16 id, bool reverse, uint16 cues, const Graphics::Surface &background);
 	bool transport();
 	bool playButtons(bool playing);
-	enum Film { kTitle, kConversation, kMessage };
+	enum { kWinningFilm = 112 };
+	enum Film { kTitle, kConversation, kMessage, kCredits };
 	bool playFilm(Screen &screen, const Common::Path &name, Film type, uint &action,
 			Common::Point pos = Common::Point());
 };

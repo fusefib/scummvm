@@ -162,6 +162,7 @@ bool ClubDeadEngine::drawRoom(uint tool) {
 	Common::ScopedPtr<Common::SeekableReadStream> routes(_catalog.readResource(exits));
 	if (!routes || routes->size() < 2)
 		return false;
+	const bool locked = _scenario.dead || _scenario.clip == kWinningFilm;
 	const uint count = routes->readUint16BE();
 	if (routes->size() != 2 + count * 4)
 		return false;
@@ -172,11 +173,11 @@ bool ClubDeadEngine::drawRoom(uint tool) {
 			return false;
 		// Floor access controls the lift panel. Even after the last
 		// deadline Sam can still leave the room and enter the lift.
-		const uint action = !tool && !_scenario.dead ? kRoute + destination : kNone;
+		const uint action = !tool && !locked ? kRoute + destination : kNone;
 		if (!_screen.button(control, action))
 			return false;
 	}
-	return !routes->err() && !routes->eos() && drawTools(tool, _scenario.dead);
+	return !routes->err() && !routes->eos() && drawTools(tool, locked);
 }
 
 bool ClubDeadEngine::playButtons(bool playing) {
@@ -253,6 +254,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 		uint32 count = 0;
 		uint32 pauseTime = 0;
 		bool paused = false;
+		bool skipPressed = false;
 		bool ended = false;
 		bool valid = true;
 		while (!shouldQuit()) {
@@ -260,12 +262,19 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 			action = kNone;
 			while (_eventMan->pollEvent(event)) {
 				if (type == kMessage && event.type == Common::EVENT_KEYDOWN &&
-						event.kbd.keycode == Common::KEYCODE_RIGHT && !event.kbdRepeat)
+						event.kbd.keycode == Common::KEYCODE_RIGHT && !event.kbdRepeat) {
 					action = kNextMessage;
-				else if (type != kTitle)
+				} else if (type == kCredits) {
+					// Ignore the release of Escape used to dismiss E1.
+					if (advance(event))
+						skipPressed = true;
+					if (skipPressed && (event.type == Common::EVENT_KEYUP || event.type == Common::EVENT_LBUTTONUP))
+						action = kClose;
+				} else if (type != kTitle) {
 					action = screen.input(event);
-				else if (advance(event))
+				} else if (advance(event)) {
 					action = kClose;
+				}
 				if (action != kNone)
 					break;
 			}
@@ -366,10 +375,14 @@ Common::Error ClubDeadEngine::run() {
 			return Common::kReadingFailed;
 		action = kNone;
 		if (_scenario.clip >= 0) {
+			// Both editions check the film number on return from 95.SCN.
+			const bool won = _scenario.clip == kWinningFilm;
 			const Common::Path scene = readPath(_scenes, _scenario.clip);
 			_scenario.clip = -1;
 			if (!playFilm(_screen, scene, kConversation, action))
 				return Common::Error(Common::kReadingFailed, scene.toString());
+			if (won && !shouldQuit())
+				return victory() ? Common::kNoError : Common::kReadingFailed;
 		} else {
 			// A conversation owns the sound until its player is closed.
 			while (!shouldQuit() && !action) {

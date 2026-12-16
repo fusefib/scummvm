@@ -53,6 +53,24 @@ bool ClubDeadEngine::death(uint &action) {
 	return true;
 }
 
+bool ClubDeadEngine::victory() {
+	uint16 room[7], credits[8];
+	uint action = kNone;
+	_screen.clear();
+	if (!readWords(_catalog, _nav[4], room, ARRAYSIZE(room)) ||
+			!_screen.still(room[3]) || !playFilm(_screen, readPath(_scenes, 174), kConversation, action))
+		return false;
+	if (shouldQuit())
+		return true;
+
+	// E1 uses the usual player. The credits have their own frame
+	// and finish on their own if the player doesn't skip them.
+	_screen.clear();
+	return readWords(_catalog, room[6], credits, ARRAYSIZE(credits)) &&
+			_screen.still(room[5]) && _screen.still(credits[7], true) &&
+			playFilm(_screen, readPath(_scenes, 175), kCredits, action, Common::Point(credits[2], credits[3]));
+}
+
 } // End of namespace ClubDead
 
 } // End of namespace VNM
