@@ -23,6 +23,7 @@
 #define VNM_WIENER_TEXT_H
 
 #include "common/array.h"
+#include "common/hashmap.h"
 #include "common/ptr.h"
 #include "common/random.h"
 #include "common/str.h"
@@ -79,6 +80,7 @@ private:
 class Text {
 public:
 	Text(ResourceFile &resources, Scene &scene, Clock &clock);
+	BitmapFont *getFont(uint16 id);
 	// Windows substitutes a fixed window ID when a stored text field is numbered zero.
 	static uint32 fieldWindowId(uint32 id) { return id ? id : 1234567890U; }
 	bool begin(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint16 length, bool nameControls = false);
@@ -108,7 +110,7 @@ private:
 	Scene &_scene;
 	Clock &_clock;
 	bool _unsupported;
-	BitmapFont _font;
+	Common::HashMap<uint16, Common::ScopedPtr<BitmapFont> > _fonts;
 	Common::Array<Field> _fields;
 	Common::String _buffer;
 	Common::String _error;

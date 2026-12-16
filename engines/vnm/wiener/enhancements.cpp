@@ -66,9 +66,9 @@ bool Script::positionBonusChoice(int16 &x, int16 &y) {
 	// Windows places the list low in the marquee. Center all five labels as
 	// one block so removing a wrong answer leaves the other numbers in place.
 	if (cursor == 1) {
-		Wiener::BitmapFont font;
-		if (!font.load(_resources, 114))
-			return fail(kInvalidData, font.getError().c_str());
+		Wiener::BitmapFont *font = _text.getFont(114);
+		if (!font)
+			return fail(kInvalidData, _text.getError().c_str());
 		int width = 0;
 		for (uint i = 0; i < kBonusChoices; ++i) {
 			Common::String label;
@@ -76,7 +76,7 @@ bool Script::positionBonusChoice(int16 &x, int16 &y) {
 			if (!_program.getVariable(kBonusArray + 3 + i, id) ||
 					!_program.contains(id, 8) || !_program.readString(id + 8, label))
 				return fail(kInvalidData, "Invalid bonus answer text");
-			width = MAX(width, font.getStringWidth(label));
+			width = MAX(width, font->getStringWidth(label));
 		}
 		_bonusChoiceX = panel.left + (panel.width() - width) / 2;
 	}
@@ -163,10 +163,6 @@ bool Wiener::Text::setBonusBuzzers(byte mask, uint32 players) {
 	// strip to the right of the prize box equally among the original players.
 	// An eliminated player leaves an empty slot during a handoff.
 	const int prizeRight = 150; // The box covers x=13 through 149.
-	BitmapFont font;
-	// Font 119 is the outlined player-name lettering above the ordinary scores.
-	if ((mask & ~_bonusBuzzers) && !font.load(_resources, 119))
-		return fail(font.getError().c_str());
 	for (uint i = 0; i < _fields.size(); ++i) {
 		const Field &field = _fields[i];
 		const uint32 player = field.id == fieldWindowId(0) ? 0 : field.id;
@@ -174,6 +170,10 @@ bool Wiener::Text::setBonusBuzzers(byte mask, uint32 players) {
 			continue;
 		const uint64 id = bonusNameId(player);
 		if (mask & (1 << player)) {
+			// Font 119 is the outlined lettering above the ordinary scores.
+			BitmapFont *font = getFont(119);
+			if (!font)
+				return false;
 			// Name entry pads to seven characters. Drop that padding so the
 			// displayed label and its click target end together.
 			Common::String name = field.value;
@@ -181,7 +181,7 @@ bool Wiener::Text::setBonusBuzzers(byte mask, uint32 players) {
 				name.deleteLastChar();
 			const int centerX = prizeRight + (2 * player + 1) * (640 - prizeRight) / (2 * players);
 			const int slotWidth = (640 - prizeRight) / players;
-			if (!drawWindow(id, font, name, centerX, 40 - font.getFontHeight() / 2, 50, 1, false, slotWidth))
+			if (!drawWindow(id, *font, name, centerX, 40 - font->getFontHeight() / 2, 50, 1, false, slotWidth))
 				return false;
 		} else {
 			_scene.closeWindow(id);
@@ -281,18 +281,15 @@ bool Wiener::Text::drawNameControls() {
 	}
 
 	// Fonts 119 and 120 are the silver and gold outlined lettering.
-	BitmapFont font;
 	const bool randomHover = _nameHover == kNameRandomize;
 	const bool okHover = _nameHover == kNameOK;
-	if (!font.load(_resources, randomHover ? 120 : 119))
-		return fail(font.getError().c_str());
-	if (!drawWindow(kRandomizeWindow, font, "RANDOMIZE", randomizeHit().center().x,
-			137 - font.getFontHeight() / 2 + (randomHover && _namePressed == kNameRandomize), layer, 1, false, 94))
+	BitmapFont *font = getFont(randomHover ? 120 : 119);
+	if (!font || !drawWindow(kRandomizeWindow, *font, "RANDOMIZE", randomizeHit().center().x,
+			137 - font->getFontHeight() / 2 + (randomHover && _namePressed == kNameRandomize), layer, 1, false, 94))
 		return false;
-	if (!font.load(_resources, okHover ? 119 : 120))
-		return fail(font.getError().c_str());
-	return drawWindow(kNameOKWindow, font, "OK", nameOKHit().center().x,
-			nameOKHit().center().y - font.getFontHeight() / 2 + (okHover && _namePressed == kNameOK), layer, 1);
+	font = getFont(okHover ? 119 : 120);
+	return font && drawWindow(kNameOKWindow, *font, "OK", nameOKHit().center().x,
+			nameOKHit().center().y - font->getFontHeight() / 2 + (okHover && _namePressed == kNameOK), layer, 1);
 }
 
 void Wiener::Text::closeNameControls() {

@@ -45,7 +45,7 @@ bool BitmapFont::load(ResourceFile &resources, uint16 id) {
 	_glyphs.clear();
 	_height = 0;
 	Common::ScopedPtr<Common::SeekableReadStream> source(resources.readResource(id));
-	if (!source || source->size() < 11 || source->readUint16BE() != 0xf0aa || !source->seek(0))
+	if (!source || source->size() < 11)
 		return fail("Invalid bitmap font header");
 	_data.resize(source->size());
 	if (source->read(_data.data(), _data.size()) != _data.size() || source->err()) {
@@ -232,9 +232,23 @@ Text::Text(ResourceFile &resources, Scene &scene, Clock &clock)
 	_nameControls(false), _nameHover(kNameNone), _namePressed(kNameNone) {
 }
 
+BitmapFont *Text::getFont(uint16 id) {
+	Common::ScopedPtr<BitmapFont> &font = _fonts[id];
+	if (!font) {
+		font.reset(new BitmapFont());
+		if (!font->load(_resources, id)) {
+			fail(font->getError().c_str());
+			_fonts.erase(id);
+			return nullptr;
+		}
+	}
+	return font.get();
+}
+
 bool Text::draw() {
 	const Field &field = _fields[_active];
-	return drawWindow(field.id, _font, _buffer, field.x, field.y, field.layer);
+	BitmapFont *font = getFont(field.font);
+	return font && drawWindow(field.id, *font, _buffer, field.x, field.y, field.layer);
 }
 
 void Text::shadeSelectedAnswer(Graphic &graphic) {
@@ -317,8 +331,8 @@ bool Text::begin(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint16 le
 	_active = -1;
 	if (!length || length >= 255)
 		return _scene.present() || fail(_scene.getError().c_str());
-	if (!_font.load(_resources, font))
-		return fail(_font.getError().c_str());
+	if (!getFont(font))
+		return false;
 	_active = index;
 	_cursor = 0;
 	_hidden = ' ';
@@ -375,9 +389,8 @@ bool Text::showNumber(uint32 id, uint16 font, int16 x, int16 y, byte layer, int3
 bool Text::display(const Field &field, uint alignment) {
 	if (!field.font || field.value.empty())
 		return true;
-	if (!_font.load(_resources, field.font))
-		return fail(_font.getError().c_str());
-	if (!drawWindow(field.id, _font, field.value, field.x, field.y, field.layer, alignment))
+	BitmapFont *font = getFont(field.font);
+	if (!font || !drawWindow(field.id, *font, field.value, field.x, field.y, field.layer, alignment))
 		return false;
 	return _scene.present() || fail(_scene.getError().c_str());
 }
@@ -444,16 +457,12 @@ bool Text::open(uint32 id, const Common::String &text, uint16 font, int16 x, int
 		return fail("Text transition effects are not implemented", true);
 	const uint32 started = _clock.ticks();
 	_scene.compose();
-	BitmapFont bitmap;
 	// Windows draws the selected answer with font 116. Font 115 has the same
 	// glyph coverage and spacing, with finer edge shades for the highlight.
 	const bool selectedAnswer = font == 116;
-	bool result = bitmap.load(_resources, selectedAnswer ? 115 : font);
-	if (!result)
-		fail(bitmap.getError().c_str());
-	else if (!drawWindow(id, bitmap, text, x, y, layer, 0, selectedAnswer))
-		result = false;
-	else
+	BitmapFont *bitmap = getFont(selectedAnswer ? 115 : font);
+	bool result = bitmap && drawWindow(id, *bitmap, text, x, y, layer, 0, selectedAnswer);
+	if (result)
 		result = _scene.present(effect) || fail(_scene.getError().c_str());
 	_scene.excludeDrawTime(started);
 	return result;
