@@ -19,15 +19,13 @@
  *
  */
 
+#include "vnm/script.h"
 #include "graphics/cursorman.h"
 #include "vnm/wiener/clock.h"
 #include "vnm/wiener/graphics.h"
-#include "vnm/wiener/script.h"
 #include "vnm/wiener/text.h"
 
 namespace VNM {
-
-namespace Wiener {
 
 // Quiz response time
 
@@ -67,7 +65,7 @@ bool Script::positionBonusChoice(int16 &x, int16 &y) {
 	// Windows places the list low in the marquee. Center all five labels as
 	// one block so removing a wrong answer leaves the other numbers in place.
 	if (cursor == 1) {
-		BitmapFont font;
+		Wiener::BitmapFont font;
 		if (!font.load(_resources, 114))
 			return fail(kInvalidData, font.getError().c_str());
 		int width = 0;
@@ -155,7 +153,7 @@ byte Script::bonusBuzzers(uint32 players) const {
 	return mask;
 }
 
-bool Text::setBonusBuzzers(byte mask, uint32 players) {
+bool Wiener::Text::setBonusBuzzers(byte mask, uint32 players) {
 	if (mask == _bonusBuzzers)
 		return true;
 	// Windows only identifies the player who has already buzzed. Divide the
@@ -255,7 +253,5 @@ void Script::updateGameplayUI() {
 	if (visible != CursorMan.isVisible())
 		CursorMan.showMouse(visible);
 }
-
-} // End of namespace Wiener
 
 } // End of namespace VNM

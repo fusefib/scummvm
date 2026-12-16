@@ -2,9 +2,11 @@ MODULE := engines/vnm
 
 MODULE_OBJS := \
 	indian/saves.o \
+	indian/script.o \
 	metaengine.o \
 	program.o \
 	resource.o \
+	script.o \
 	vnm.o \
 	wiener/animation.o \
 	wiener/enhancements.o \

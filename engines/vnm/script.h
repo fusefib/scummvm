@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef VNM_WIENER_SCRIPT_H
-#define VNM_WIENER_SCRIPT_H
+#ifndef VNM_SCRIPT_H
+#define VNM_SCRIPT_H
 
 #include "vnm/program.h"
 #include "vnm/vnm.h"
@@ -30,12 +30,12 @@
 namespace VNM {
 
 namespace Wiener {
-
 class AnimationPlayer;
 class Clock;
 class Scene;
 class Sound;
 class Text;
+}
 
 class Script {
 public:
@@ -46,8 +46,8 @@ public:
 		kInvalidData
 	};
 
-	Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
-		Sound &sound, AnimationPlayer &animations, Text &text, uint quizTimeoutPercent);
+	Script(GameId game, Program &program, ResourceFile &resources, Wiener::Clock &clock, Wiener::Scene &scene,
+		Wiener::Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent);
 	State step();
 	void handleEvent(const Common::Event &input);
 	void updateGameplayUI();
@@ -148,11 +148,11 @@ private:
 	const GameId _game;
 	Program &_program;
 	ResourceFile &_resources;
-	Clock &_clock;
-	Scene &_scene;
-	Sound &_sound;
-	AnimationPlayer &_animations;
-	Text &_text;
+	Wiener::Clock &_clock;
+	Wiener::Scene &_scene;
+	Wiener::Sound &_sound;
+	Wiener::AnimationPlayer &_animations;
+	Wiener::Text &_text;
 	uint32 _lastResult;
 	Common::String _saveSlotName;
 	uint32 _pc;
@@ -239,7 +239,9 @@ private:
 	const uint _quizTimeoutPercent;
 
 	bool fail(State state, const char *message);
-	bool isIndianStartupOpcode() const;
+	bool handleIndianOpcode();
+	void executeWienerOpcode();
+	bool wienerInput(const Common::Event &input, uint32 &key);
 	bool readItem(Item &item);
 	bool readValue(uint32 &value);
 	bool evaluateItem(const Item &item, uint32 &value);
@@ -288,8 +290,6 @@ private:
 	void finishBlock();
 };
 
-} // End of namespace Wiener
-
 } // End of namespace VNM
 
-#endif // VNM_WIENER_SCRIPT_H
+#endif // VNM_SCRIPT_H

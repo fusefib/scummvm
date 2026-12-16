@@ -1,0 +1,74 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "vnm/script.h"
+#include "vnm/indian/saves.h"
+#include "vnm/wiener/clock.h"
+#include "vnm/wiener/sound.h"
+
+namespace VNM {
+
+bool Script::handleIndianOpcode() {
+	// The Windows interpreters assign different services to some opcode
+	// numbers. Share only the instructions traced through Indian's startup.
+	switch (_opcode) {
+	case kOpIf:
+	case kOpAssign:
+	case kOpInitializeArray:
+	case kOpRewindArray:
+	case kOpNextArray:
+	case kOpLocalHotspot:
+	case kOpGotoView:
+	case kOpReturn:
+	case kOpWait:
+	case kOpQuit:
+	case kOpOffScreen:
+	case kOpOnScreen:
+	case kOpOpenStill:
+	case 0x5b: // Call
+	case kOpGlobalKey:
+	case kOpOpenGraphic:
+	case kOpPreloadResource:
+		return false; // Use the shared GNC handler.
+	case kOpStopSound2:
+	case kOpStopSound0: {
+		// Indian stops channel pairs with 0x8D (2, 3) and 0xF2 (0, 1).
+		const uint channel = _opcode == kOpStopSound2 ? 2 : 0;
+		_sound.stop(channel);
+		_sound.stop(channel + 1);
+		break;
+	}
+	case kOpQuerySaveSlot: {
+		uint32 slot;
+		if (readValue(slot)) {
+			const uint32 started = _clock.ticks();
+			_lastResult = Indian::readSaveSlot(uint16(slot), _program.saveSignature(), _saveSlotName);
+			_clock.exclude(started);
+		}
+		break;
+	}
+	default:
+		fail(kUnsupported, "Opcode service is not implemented for Indian");
+	}
+	return true;
+}
+
+} // End of namespace VNM
