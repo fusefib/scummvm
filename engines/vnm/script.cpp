@@ -1513,7 +1513,7 @@ Script::State Script::step() {
 			_delayUntil = 0;
 		return _state;
 	}
-	if (_game == kGameOrpheo && waitingForOrpheoIntroCue())
+	if (_game == kGameOrpheo && waitingForOrpheoPictureCue())
 		return _state;
 	if (_skipQuizIntro && !advanceWienerQuizIntroSkip())
 		return _state;

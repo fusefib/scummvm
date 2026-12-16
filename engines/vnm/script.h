@@ -394,7 +394,7 @@ private:
 	bool isIndianNavigationBackground(uint32 descriptor) const;
 	bool isIndianSkyStory() const;
 	bool isOrpheoCopyrightDraw() const;
-	bool waitingForOrpheoIntroCue() const;
+	bool waitingForOrpheoPictureCue() const;
 	uint32 orpheoStageDoorCue(uint32 millis) const;
 	void deliverInput(const Common::Event &input);
 	bool openView(uint32 operands);

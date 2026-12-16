@@ -124,17 +124,21 @@ bool Script::isOrpheoCopyrightDraw() const {
 	return _instruction == (_platform == Common::kPlatformMacintosh ? 0x00b290U : 0x00a518U);
 }
 
-bool Script::waitingForOrpheoIntroCue() const {
+bool Script::waitingForOrpheoPictureCue() const {
 	const bool mac = _platform == Common::kPlatformMacintosh;
-	// This view and its picture cues move together in the Mac GNC.
-	const uint32 macOffset = mac ? 0x0d86 : 0;
-	if (_viewPC != 0x00b3bc + macOffset)
+	const uint32 introOffset = mac ? 0x0d86 : 0;
+	const uint32 stageDoorOffset = mac ? 0x0e32 : 0;
+	uint32 offset;
+	if (_viewPC == 0x00b3bc + introOffset)
+		offset = introOffset;
+	else if (_viewPC == 0x01180a + stageDoorOffset)
+		offset = stageDoorOffset;
+	else
 		return false;
 
-	// The GNC starts the crystal-ball window at 42 seconds and the next
-	// panel at 51.5 seconds. Pace the intervening pictures to speech 299.
 	uint32 cueMillis;
-	switch (_pc - macOffset) {
+	switch (_pc - offset) {
+	// The campfire script draws the window at 42 s and the next panel at 51.5 s.
 	case 0x00b09a:
 		cueMillis = 44500; // The window close-up as Josh's street is described.
 		break;
@@ -144,6 +148,14 @@ bool Script::waitingForOrpheoIntroCue() const {
 		break;
 	case 0x00b128:
 		cueMillis = 48200; // The wide view as the theatre's history begins.
+		break;
+	// The GNC draws all three fog pictures back to back. Let the fog
+	// thin and clear as the roar at the start of speech 509 dies down.
+	case 0x011462:
+		cueMillis = 1000;
+		break;
+	case 0x01147c:
+		cueMillis = 3000;
 		break;
 	default:
 		return false;
