@@ -1560,7 +1560,7 @@ Script::State Script::step() {
 		if (_game == kGameWiener)
 			executeWienerOpcode();
 		else
-			fail(kUnsupported, "Opcode service is not implemented for Indian");
+			fail(kUnsupported, "Opcode service is not implemented for this game");
 		break;
 	}
 	return _state;

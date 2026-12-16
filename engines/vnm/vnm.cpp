@@ -32,13 +32,15 @@
 #include "backends/keymapper/keymapper.h"
 #include "common/events.h"
 #include "common/file.h"
+#include "common/macresman.h"
 #include "common/system.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
 
 namespace VNM {
 
-VNMEngine::VNMEngine(OSystem *system, GameId game) : Engine(system), _game(game), _clock(nullptr) {
+VNMEngine::VNMEngine(OSystem *system, GameId game, Common::Platform platform)
+	: Engine(system), _game(game), _platform(platform), _clock(nullptr) {
 }
 
 bool VNMEngine::hasFeature(EngineFeature feature) const {
@@ -57,19 +59,22 @@ void VNMEngine::pauseEngineIntern(bool pause) {
 
 Common::Error VNMEngine::run() {
 	const bool wiener = _game == kGameWiener;
-	const char *dataName = wiener ? "WIENER.DTA" : "INDIAN.DTA";
-	const char *codeName = wiener ? "WIENER.GNC" : "INDIAN.GNC";
-	Common::File *dataFile = new Common::File();
-	if (!dataFile->open(dataName)) {
-		delete dataFile;
+	const bool orpheo = _game == kGameOrpheo;
+	const char *dataName = orpheo ? "AFRAID.DTA" : wiener ? "WIENER.DTA" : "INDIAN.DTA";
+	Common::SeekableReadStream *dataFile = _platform == Common::kPlatformMacintosh
+		? Common::MacResManager::openFileOrDataFork(dataName) : SearchMan.createReadStreamForMember(dataName);
+	if (!dataFile)
 		return Common::Error(Common::kNoGameDataFoundError, Common::String::format("%s is required", dataName));
-	}
-	ResourceFile data;
+	ResourceFile data(orpheo);
 	if (!data.open(dataFile))
 		return Common::Error(Common::kReadingFailed, data.getError());
 
 	Program program;
-	{
+	if (orpheo) {
+		if (!program.load(data))
+			return Common::Error(Common::kReadingFailed, program.getError());
+	} else {
+		const char *codeName = wiener ? "WIENER.GNC" : "INDIAN.GNC";
 		Common::File *codeFile = new Common::File();
 		if (!codeFile->open(codeName)) {
 			delete codeFile;

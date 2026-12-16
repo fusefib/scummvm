@@ -23,16 +23,17 @@
 #define VNM_VNM_H
 
 #include "engines/engine.h"
+#include "common/platform.h"
 
 namespace VNM {
 
-enum GameId { kGameWiener, kGameIndian };
+enum GameId { kGameWiener, kGameIndian, kGameOrpheo };
 
 class Clock;
 
 class VNMEngine : public Engine {
 public:
-	VNMEngine(OSystem *system, GameId game);
+	VNMEngine(OSystem *system, GameId game, Common::Platform platform = Common::kPlatformWindows);
 
 	Common::Error run() override;
 	bool hasFeature(EngineFeature feature) const override;
@@ -43,6 +44,7 @@ protected:
 
 private:
 	const GameId _game;
+	const Common::Platform _platform;
 	// Borrowed from run() only while its session is alive.
 	Clock *_clock;
 };
