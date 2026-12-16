@@ -1,0 +1,253 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef EARTHRISE_GAME_STATE_H
+#define EARTHRISE_GAME_STATE_H
+
+#include "common/scummsys.h"
+
+namespace Earthrise {
+
+static const uint kGameFlagCount = 71;
+static const uint kInventorySlotCount = 26;
+static const uint kScoreFlagCount = 66; // Unused index 0, native flags 1..65.
+static const uint kDepthRowCount = 180;
+static const uint kCommandStorageSize = 256;
+static const uint kSayMaximumCharacters = 36;
+
+// HEADER sets the default CHECKMOVE bounds, also used at surface crossings.
+enum {
+	kRoomLeft = 1,
+	kRoomRight = 148,
+	kRoomTop = 6,
+	kRoomBottom = 145
+};
+
+// Native C.DIREC and C.LDIREC values. Keep the serialized fields as uint16.
+enum MovementDirection {
+	kDirectionNone = 0,
+	kDirectionUp = 1,
+	kDirectionDown = 2,
+	kDirectionLeft = 3,
+	kDirectionRight = 4,
+	kDirectionUpRight = 5,
+	kDirectionDownRight = 6,
+	kDirectionDownLeft = 7,
+	kDirectionUpLeft = 8,
+	kDirectionCount = 9
+};
+
+// Native C.SPEED values; keep the serialized field as uint16.
+enum MovementSpeed {
+	kSpeedSlow = 8,
+	kSpeedNormal = 9,
+	kSpeedFast = 10
+};
+
+// C.BEEIN combines the bee's location with a running suffocation timer.
+// Zero also represents the absence of a carried bee; see inventory.
+// Values 1..39 count time in the cylinder; 40 triggers suffocation.
+enum BeeInValue {
+	kBeeInJar0 = 0,
+	kBeeCylinderTimerStart1 = 1,
+	kBeeCylinderSuffocation40 = 40,
+	kBeeDeadInCylinder50 = 50,
+	kBeeDeadInJar100 = 100
+};
+
+// The three-bit room attribute is contextual, not a global terrain type.
+static const byte kSpecialNone = 0;
+
+// DOS initializes flag 1 false and flag 7 true; their purposes are unknown.
+// Other unnamed flags (13, 14, 18, 28, 29, 33, 34, 38, 39, 64..70) start false.
+// Original F/INV positions are part of the save format; keep their values.
+enum GameFlag {
+	kFlagUnknown17 = 17, // Initialized by DOS; purpose unknown.
+	kFlagStationGateClosed = 24,
+	kFlagHelmetWorn = 31,
+	kFlagMultiuse41 = 41, // Seating, pod occupancy, shuttle travel and hub elevation.
+	kFlagAntennaScrewPresent = 43,
+	kFlagArchiveDoorOpen = 45,
+	kFlagAirlockPressurized = 46,
+	kFlagSlimeAlive = 63
+};
+
+enum InventoryItem {
+	kInventoryLadder = 0,
+	kInventoryCake = 1,
+	kInventoryHacksaw = 2,
+	kInventoryBee = 3,
+	kInventoryCylinder = 4,
+	kInventoryLaser = 5,
+	kInventoryLamp = 6,
+	kInventoryRegularScrewdriver = 7,
+	kInventoryPhillipsScrewdriver = 8,
+	kInventoryGlasses = 9,
+	kInventoryWrench = 10,
+	kInventoryWire = 11,
+	kInventoryCutters = 12,
+	kInventoryHammer = 13,
+	kInventoryKnife = 14,
+	kInventoryHelmet = 15,
+	kInventoryNugget = 17,
+	kInventoryMagnet = 18,
+	kInventoryTorch = 19,
+	kInventoryOxygenBottle = 20,
+	kInventoryGun = 21,
+	kInventoryComb = 22,
+	kInventorySock = 23,
+	kInventoryBadge = 24,
+	kInventoryJar = 25
+};
+
+enum SoundCueCode {
+	kSoundCueNone = 0,
+	kSoundCueTaps,
+	kSoundCueLaser,
+	kSoundCueOpenLock,
+	kSoundCueCloseLock,
+	kSoundCueComputer,
+	kSoundCueOpenNormal,
+	kSoundCueCloseNormal,
+	kSoundCueOpenCabinet,
+	kSoundCueCloseCabinet,
+	kSoundCueKarik,
+	kSoundCueBreltFire,
+	kSoundCueForcefield,
+	kSoundCueScore,
+	kSoundCueAudrey,
+	kSoundCueRoom6Computer,
+	kSoundCueRoom48Console,
+	kSoundCueGlitten,
+	kSoundCueTymak,
+	kSoundCueBrelt,
+	kSoundCueZeld,
+	kSoundCueAlarm,
+	kSoundCueWinter
+};
+
+/**
+ * Verified fields of the original 359-byte CHARACTER record (global C).
+ *
+ * Names follow the TDINFO member names where they are unambiguous. X counts
+ * packed pixel pairs and Y counts scanlines. These native 16-bit values can
+ * wrap at room exits.
+ */
+struct CharacterState {
+	uint16 x;              // C.PX
+	uint16 y;              // C.PY
+	uint16 room;           // C.PPOS
+	uint16 direction;      // C.DIREC, 0..8
+	uint16 lastDirection;  // C.LDIREC
+	uint16 figureCount;    // C.FIGCOUNT
+	uint16 keyPosition;    // C.KPOS
+	uint16 speed;          // C.SPEED
+	uint16 beeIn;          // C.BEEIN, see BeeInValue
+	uint16 oxygen;         // C.O2
+	uint16 lampPower;      // C.LPOW
+	uint16 turns;          // C.TURNS
+	uint16 combo;          // C.COMBO
+	uint16 zeldCorpsePosition; // C.DMPOS
+	uint16 magnetPower;    // C.MPOW
+	uint16 deviceStep;     // C.DSTEP
+	uint16 score;          // C.SCORE
+	uint16 lastLocationX;  // C.LLX
+	uint16 lastLocationY;  // C.LLY
+	bool scored[kScoreFlagCount];
+	byte commandString[kCommandStorageSize]; // C.COMSTR
+
+	void setPosition(uint16 xPacked, uint16 yPixels) {
+		x = xPacked;
+		y = yPixels;
+	}
+
+	void setPositionAndDirection(uint16 xPacked, uint16 yPixels, uint16 heading) {
+		setPosition(xPacked, yPixels);
+		direction = lastDirection = heading;
+	}
+};
+
+// The DOS save also holds ten user key definitions, owned by UserKeys.
+struct SavedGameData {
+	CharacterState character;
+	// F[41] is reused for seating, pod occupancy, and travel selection. Its
+	// meaning belongs to the active room rather than a global seated flag.
+	bool flags[kGameFlagCount];
+	bool inventory[kInventorySlotCount];
+};
+
+struct GameState : SavedGameData {
+	byte depth[kDepthRowCount];
+
+	uint16 roomNumber;     // RN: room procedure currently executing
+	uint16 left;           // LEF
+	uint16 right;          // RIG
+	uint16 top;            // TOP
+	uint16 bottom;         // BOT
+
+	uint16 previousX;          // LX
+	uint16 previousY;          // LY
+	uint16 turnCounter;        // TURNCOUNTER
+	uint16 moveCounter;        // MCOUNT
+	uint16 beeCounter;         // BEECOUNT
+	uint16 decompressionCount; // POPCOUNT
+	uint16 specialCode;        // SCODE, interpreted by the active room
+
+	int16 commandCursor; // CUR, independent of C.COMSTR's Pascal length
+	bool gameOver;     // GAMEOVER, observed by the current room before the postgame menu.
+	bool restored;     // RESTORED
+	bool moved;        // MOVED: cadence pulse, not coordinate inequality
+	bool initialRun;   // INITIALRUN
+	bool inHub;        // INHUB
+	bool falling;      // Shuttle takeoff, docking and landing, or falling through the mine shaft.
+
+	bool soundOn;
+	uint32 pendingComputerSeed; // transient construction input, valid for Computer cue
+	bool pendingScoreFeedback; // transient SHOWSCORE status request
+	uint32 randomSeed;
+
+	// ROOM5 and resident tunnel panels use TC3/TC4.
+	uint16 panelCounter;
+	uint16 panelFrame;
+
+	// VOL0C
+	uint16 room6ComputerACounter; // native TC3
+	uint16 room6ComputerAFrame;   // native TC4
+	uint16 room6ComputerBCounter; // native TC5
+	uint16 room6ComputerBFrame;   // native TC6
+	uint16 computerSoundCountdown;
+};
+
+/** Reset the verified state to the original INITIALIZE/HEADER defaults. */
+void resetGameState(GameState &state, bool initialRun = true);
+void initializePlayer(GameState &state);
+
+/** Restore the absolute room bounds written by SOLUS:MAIN before dispatch. */
+void resetRoomBoundaries(GameState &state);
+bool isRoomPressurized(uint16 room, const GameState &state);
+
+/** Original HEADER direction-vector tables, indexed by C.DIREC (0..8). */
+int16 directionDeltaX(uint16 direction);
+int16 directionDeltaY(uint16 direction);
+
+} // End of namespace Earthrise
+
+#endif // EARTHRISE_GAME_STATE_H

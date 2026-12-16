@@ -2,9 +2,11 @@ MODULE := engines/earthrise
 
 MODULE_OBJS := \
 	game_data.o \
+	game_state.o \
 	graphics_profile.o \
 	metaengine.o \
 	parser.o \
+	random.o \
 	resources.o
 
 # This module can be built as a plugin
