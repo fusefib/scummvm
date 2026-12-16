@@ -3,6 +3,7 @@ MODULE := engines/earthrise
 MODULE_OBJS := \
 	audio.o \
 	audio_queue.o \
+	audio_stream.o \
 	figures.o \
 	game_data.o \
 	game_state.o \
