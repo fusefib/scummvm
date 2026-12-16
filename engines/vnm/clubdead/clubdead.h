@@ -90,6 +90,8 @@ private:
 	bool useTool(uint &action);
 	bool guide(Audio::SoundHandle &voice, uint &action);
 	bool diskAccess();
+	bool handleShortcut(const Common::Event &event);
+	bool fileCommand(uint action);
 	bool confirmLeave();
 	bool mainHelp(Audio::SoundHandle &voice);
 	bool openPanel(uint16 animation, uint16 still, Graphics::ManagedSurface *room = nullptr);

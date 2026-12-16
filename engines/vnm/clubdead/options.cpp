@@ -56,6 +56,49 @@ bool ClubDeadEngine::confirmLeave() {
 	return answer == GUI::kMessageAlt || (answer == GUI::kMessageOK && saveGameDialog());
 }
 
+enum { kQuitGame = 1, kResume, kSave, kSaveAs, kNew, kOpen, kSwitch };
+
+bool ClubDeadEngine::handleShortcut(const Common::Event &event) {
+	if (!_mac || event.type != Common::EVENT_KEYDOWN || event.kbdRepeat ||
+			!event.kbd.hasFlags(Common::KBD_META) || _screen.tracking() || _waitStep >= 0)
+		return true;
+
+	// The Mac File menu assigns Command-S to Save As. It goes
+	// dim after a save, unlike the button in Disk Access.
+	switch (event.kbd.keycode) {
+	case Common::KEYCODE_s:
+		return !_promptSave || fileCommand(kSaveAs);
+	case Common::KEYCODE_o:
+		return fileCommand(kOpen);
+	case Common::KEYCODE_n:
+		return fileCommand(kNew);
+	case Common::KEYCODE_q:
+		return fileCommand(kQuitGame);
+	default:
+		return true;
+	}
+}
+
+bool ClubDeadEngine::fileCommand(uint action) {
+	if (action == kSave || action == kSaveAs) {
+		if (action == kSaveAs || !_lastSlot)
+			saveGameDialog();
+		else if (saveGameState(_lastSlot, _lastName).getCode() != Common::kNoError)
+			showSaveError();
+	} else if (confirmLeave()) {
+		if (action == kNew) {
+			_mixer->stopHandle(_ambience);
+			_restored = true;
+			return newGame();
+		}
+		if (action == kOpen)
+			loadGameDialog();
+		else if (action == kQuitGame)
+			quitGame();
+	}
+	return true;
+}
+
 bool ClubDeadEngine::diskAccess() {
 	uint16 panel[29], sounds[12], meter[9], spinner[9];
 	if (!readWords(_catalog, _tools[3], panel, ARRAYSIZE(panel)) ||
@@ -64,7 +107,7 @@ bool ClubDeadEngine::diskAccess() {
 			!readWords(_catalog, panel[25], spinner, ARRAYSIZE(spinner)) || !spinner[4] || !spinner[6])
 		return false;
 
-	enum { kQuitGame = 1, kResume, kSave, kSaveAs, kNew, kOpen, kSwitch };
+	const uint fileCues[] = {0, 8, 9, 10, 10, 5, 7};
 	const uint cues[] = {2, 3, 6, 4, 1};
 	uint frame = 0;
 	uint32 next = getTotalPlayTime();
@@ -117,34 +160,18 @@ bool ClubDeadEngine::diskAccess() {
 					return false;
 				continue;
 			}
+			if (!handleShortcut(event))
+				return false;
 			if (_mac && event.type == Common::EVENT_KEYDOWN && event.kbd.keycode != Common::KEYCODE_ESCAPE)
 				continue;
 			const uint action = _screen.input(event);
-			if (action == kResume)
-				return playEffect(sounds[9]);
-			if (action == kSave || action == kSaveAs) {
-				if (!playEffect(sounds[10]))
+			if (action && action < kSwitch) {
+				if (!playEffect(sounds[fileCues[action]]))
 					return false;
-				if (action == kSaveAs || !_lastSlot)
-					saveGameDialog();
-				else if (saveGameState(_lastSlot, _lastName).getCode() != Common::kNoError)
-					showSaveError();
-			} else if (action == kNew || action == kOpen || action == kQuitGame) {
-				const uint cue = action == kNew ? 5 : (action == kOpen ? 7 : 8);
-				if (!playEffect(sounds[cue]))
+				if (action == kResume)
+					return true;
+				if (!fileCommand(action))
 					return false;
-				if (!confirmLeave())
-					continue;
-				if (action == kQuitGame) {
-					quitGame();
-					return true;
-				}
-				if (action == kNew) {
-					_restored = true;
-					return newGame();
-				}
-				if (loadGameDialog())
-					return true;
 			} else if (action >= kSwitch) {
 				const uint index = action - kSwitch;
 				if (!playEffect(sounds[cues[index]]))

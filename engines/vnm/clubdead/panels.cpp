@@ -170,6 +170,17 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 		const int step = _waitStep;
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
+			if (_mac && event.type == Common::EVENT_KEYDOWN && !holding && pressed < 0 && !target) {
+				// The File menu can save the settled inventory while
+				// the Bag stays open. Never capture a drag.
+				_atCheckpoint = true;
+				const bool ok = handleShortcut(event);
+				_atCheckpoint = false;
+				if (!ok || _restored) {
+					action = kClose;
+					return ok;
+				}
+			}
 			_screen.enableButton(kPlay, selected && !holding);
 			action = roomInput(event);
 			if (action == kClose || action >= kBag)

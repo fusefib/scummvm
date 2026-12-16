@@ -99,6 +99,8 @@ bool ClubDeadEngine::waitForLiftButton(uint16 id, uint &action) {
 		}
 		Common::Event event;
 		while (_eventMan->pollEvent(event) && !_restored) {
+			if (!handleShortcut(event))
+				return false;
 			action = roomInput(event);
 			if (action)
 				return true;

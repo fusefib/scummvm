@@ -571,6 +571,8 @@ Common::Error ClubDeadEngine::run() {
 					return Common::kReadingFailed;
 				Common::Event event;
 				while (_eventMan->pollEvent(event) && !_restored) {
+					if (!handleShortcut(event))
+						return Common::kReadingFailed;
 					action = roomInput(event);
 					if (action != kNone)
 						break;
