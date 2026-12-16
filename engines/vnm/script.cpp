@@ -204,6 +204,13 @@ bool Script::createTable() {
 	uint32 height = 0;
 	if (!readValue(id) || !readValue(width) || !readValue(height))
 		return false;
+	if (!resizeTable(id, width, height))
+		return fail(kInvalidData, "Table storage limit exceeded");
+	_lastResult = width * height;
+	return true;
+}
+
+bool Script::resizeTable(uint32 id, uint32 width, uint32 height) {
 	const int index = findTable(id);
 	uint64 cells = uint64(width) * height;
 	for (uint i = 0; i < _tables.size(); ++i) {
@@ -212,7 +219,7 @@ bool Script::createTable() {
 	}
 	// Bound script allocations without reproducing native size overflow.
 	if (cells > 1048576 || (index < 0 && _tables.size() >= 256))
-		return fail(kInvalidData, "Table storage limit exceeded");
+		return false;
 	if (index < 0)
 		_tables.push_back(Table());
 	Table &table = _tables[index < 0 ? _tables.size() - 1 : index];
@@ -221,7 +228,6 @@ bool Script::createTable() {
 	table.height = height;
 	table.cells.clear();
 	table.cells.resize(width * height);
-	_lastResult = width * height;
 	return true;
 }
 

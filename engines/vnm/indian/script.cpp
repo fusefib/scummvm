@@ -399,6 +399,10 @@ bool Script::handleIndianOpcode() {
 	case kOpSetSaveTag:
 		readValue(_indianSaveTag);
 		break;
+	case kOpSaveTable:
+	case kOpLoadTable:
+		indianTableFile(_opcode == kOpSaveTable);
+		break;
 	default:
 		// Words beyond the Windows dispatch table end the current block.
 		// Some volume callbacks reach that return through adjacent GNC data.

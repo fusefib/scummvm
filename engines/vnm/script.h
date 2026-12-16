@@ -144,6 +144,8 @@ private:
 		kOpDeleteTable = 0xe3,
 		kOpWriteTable = 0xe4,
 		kOpReadTable = 0xe5,
+		kOpSaveTable = 0xe6,
+		kOpLoadTable = 0xe7,
 		kOpPauseMovie = 0xec,
 		kOpResumeMovie = 0xed,
 		kOpPlaySound0 = 0xee,
@@ -314,6 +316,8 @@ private:
 	bool nextArray();
 	int findTable(uint32 id) const;
 	bool createTable();
+	bool resizeTable(uint32 id, uint32 width, uint32 height);
+	void indianTableFile(bool save);
 	bool accessTable(bool write);
 	bool variableTarget(const Item &item, uint32 &index, bool &present);
 	bool arithmetic();
