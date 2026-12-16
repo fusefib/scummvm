@@ -277,7 +277,10 @@ Audio::AudioStream *Sound::loadStream(Common::SeekableReadStream *input) {
 		fail("Invalid or unsupported PCM");
 		return nullptr;
 	}
-	stream->seek(sampleOffset);
+	if (!stream->seek(sampleOffset)) {
+		fail("Could not seek to PCM data");
+		return nullptr;
+	}
 	Common::SeekableReadStream *pcm = stream->readStream(frames);
 	valid = pcm && uint64(pcm->size()) == frames && !stream->err();
 	stream.reset();
