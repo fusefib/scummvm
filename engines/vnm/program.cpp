@@ -130,9 +130,13 @@ bool Program::readUint32(uint32 &pc, uint32 &value) const {
 }
 
 bool Program::readItem(uint32 &pc, Item &item) const {
-	if (!contains(pc, 6))
+	const byte *data = locate(pc, 6);
+	if (!data)
 		return false;
-	return readUint16(pc, item.type) && readUint32(pc, item.value);
+	item.type = READ_BE_UINT16(data);
+	item.value = READ_BE_UINT32(data + 2);
+	pc += 6;
+	return true;
 }
 
 bool Program::readString(uint32 pc, Common::String &value) const {
