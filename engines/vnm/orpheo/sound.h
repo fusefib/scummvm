@@ -41,6 +41,12 @@ namespace Orpheo {
 
 class Song;
 
+struct SampleZone {
+	byte lastNote;
+	byte baseNote;
+	Common::Path path;
+};
+
 // MUSIC.BIN selects loose AIFF loops on Macintosh. The DOS edition also
 // sequences its environmental samples with Standard MIDI Files.
 class SoundEvents {
@@ -77,7 +83,7 @@ private:
 	Common::ScopedPtr<Common::SeekableReadStream> _bank;
 	Effect _effects[32];
 	Sequence _sequences[32];
-	Common::Path _samples[16];
+	Common::Array<SampleZone> _samples[16];
 	Common::HashMap<uint16, bool> _enabled;
 	Common::Array<byte> _playlist;
 	uint _nextSong;

@@ -33,9 +33,69 @@ namespace VNM {
 
 namespace Orpheo {
 
+// A SampleCell instrument maps key ranges to the loose AIFFs named in
+// FILP. DOS loads the upper key, file index and root key from each split.
+static bool loadSampleCell(const Common::Path &path, Common::Array<SampleZone> &zones) {
+	Common::ScopedPtr<Common::SeekableReadStream> file(SearchMan.createReadStreamForMember(path));
+	if (!file || file->size() < 12 || file->readUint32BE() != MKTAG('F', 'O', 'R', 'M'))
+		return false;
+	const int64 end = 8 + int64(file->readUint32BE());
+	if (end > file->size() || file->readUint32BE() != MKTAG('S', 'C', 'i', 'n'))
+		return false;
+	Common::Array<Common::Path> files;
+	int64 splits = 0;
+	uint32 splitSize = 0;
+	while (file->pos() + 8 <= end) {
+		const uint32 tag = file->readUint32BE();
+		const uint32 size = file->readUint32BE();
+		const int64 start = file->pos();
+		if (size > end - start)
+			return false;
+		if (tag == MKTAG('F', 'I', 'L', 'P')) {
+			const uint32 count = file->readUint32BE();
+			const uint32 stride = file->readUint32BE();
+			if (size < 8 || stride < 33 || count > (size - 8) / stride)
+				return false;
+			for (uint32 i = 0; i < count; ++i) {
+				file->seek(start + 8 + i * stride + 32);
+				const byte length = file->readByte();
+				if (!length || length > stride - 33)
+					return false;
+				files.push_back(path.getParent().join(file->readString(0, length)));
+			}
+		} else if (tag == MKTAG('K', 'e', 'y', 'P')) {
+			splits = start;
+			splitSize = size;
+		}
+		file->seek(start + size + (size & 1));
+	}
+	if (splitSize < 6 || !file->seek(splits))
+		return false;
+	const uint16 count = file->readUint16BE();
+	if (!count || count > (splitSize - 6) / 24)
+		return false;
+	zones.clear();
+	for (uint i = 0; i < count; ++i) {
+		file->seek(splits + 6 + i * 24);
+		const uint high = file->readUint16BE();
+		file->skip(6);
+		const uint index = file->readUint16BE();
+		file->skip(12);
+		const uint root = file->readUint16BE();
+		if (index >= files.size() || high > 127 || root > 127 || (i && high <= zones.back().lastNote))
+			return false;
+		SampleZone zone;
+		zone.lastNote = high;
+		zone.baseNote = root;
+		zone.path = files[index];
+		zones.push_back(zone);
+	}
+	return !file->err();
+}
+
 class Song : public MidiDriver_BASE {
 public:
-	Song(Sound &sound, Audio::Mixer &mixer, const Common::Path *samples)
+	Song(Sound &sound, Audio::Mixer &mixer, const Common::Array<SampleZone> *samples)
 		: _sound(sound), _mixer(mixer), _samples(samples), _volume(0) {
 		for (uint i = 0; i < ARRAYSIZE(_voices); ++i) {
 			_voices[i].volume = _voices[i].velocity = 127;
@@ -89,17 +149,19 @@ public:
 			break;
 		case 0x90:
 			if (value) {
-				if (_samples[channel].empty())
+				const Common::Array<SampleZone> &zones = _samples[channel];
+				uint i = 0;
+				while (i < zones.size() && key > zones[i].lastNote)
+					++i;
+				if (i == zones.size())
 					break;
-				Audio::AudioStream *sample = _sound.loadStream(SearchMan.createReadStreamForMember(_samples[channel]));
+				Audio::AudioStream *sample = _sound.loadStream(SearchMan.createReadStreamForMember(zones[i].path));
 				if (!sample)
 					break;
 				_mixer.stopHandle(voice.handle);
 				voice.note = key;
 				voice.velocity = value;
-				// The four exterior instruments specify MIDI note 60 as
-				// the base pitch in their AIFF INST chunks.
-				const uint rate = uint(sample->getRate() * pow(2.0, (int(key) - 60) / 12.0) + 0.5);
+				const uint rate = uint(sample->getRate() * pow(2.0, (int(key) - zones[i].baseNote) / 12.0) + 0.5);
 				_mixer.playStream(Audio::Mixer::kMusicSoundType, &voice.handle, sample);
 				_mixer.setChannelRate(voice.handle, rate);
 				setVolume(channel);
@@ -124,7 +186,7 @@ private:
 	};
 	Sound &_sound;
 	Audio::Mixer &_mixer;
-	const Common::Path *_samples;
+	const Common::Array<SampleZone> *_samples;
 	Common::Array<byte> _data;
 	Common::ScopedPtr<MidiParser> _parser;
 	Voice _voices[16];
@@ -295,14 +357,22 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 			code.skip(code.readByte());
 			break;
 		case 3:
+		case 4:
 		case 5: {
 			const uint slot = code.readByte();
 			if (!slot || slot > ARRAYSIZE(_samples))
 				return false;
-			if (op == 3)
-				_samples[slot - 1] = readPath(code);
-			else
-				_samples[slot - 1].clear();
+			Common::Array<SampleZone> &zones = _samples[slot - 1];
+			zones.clear();
+			if (op == 3) {
+				SampleZone zone;
+				zone.lastNote = 127;
+				zone.baseNote = 60;
+				zone.path = readPath(code);
+				zones.push_back(zone);
+			} else if (op == 4 && !loadSampleCell(readPath(code), zones)) {
+				return false;
+			}
 			break;
 		}
 		case 6:
