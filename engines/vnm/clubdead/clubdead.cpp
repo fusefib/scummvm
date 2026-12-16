@@ -253,27 +253,31 @@ static SCNReader::Result readFrame(SCNReader &reader, Common::File &file, Graphi
 	return SCNReader::kFrame;
 }
 
-uint ClubDeadEngine::filmInput(Screen &screen, Film type, bool &skipPressed, uint last, uint &target) {
+bool ClubDeadEngine::filmInput(Film type, uint mode, bool &skipPressed, uint last, uint &target, uint &action) {
+	action = kNone;
 	Common::Event event;
-	while (_eventMan->pollEvent(event)) {
+	while (!action && _eventMan->pollEvent(event)) {
 		if (type == kCredits) {
 			// Ignore the release of Escape used to dismiss E1.
 			if (advance(event))
 				skipPressed = true;
 			if (skipPressed && (event.type == Common::EVENT_KEYUP || event.type == Common::EVENT_LBUTTONUP))
-				return kClose;
+				action = kClose;
 		} else if (type == kTitle) {
 			if (advance(event))
-				return kClose;
+				action = kClose;
+		} else if (last && _screen.dragSlider(event, last, target)) {
+			action = event.type == Common::EVENT_LBUTTONUP ? kPlay : kSeek;
+		} else if (mode == kStop && type == kConversation && !_scenario.dead) {
+			// Stop releases the Mac menu keys. Pause and EOF keep them
+			// with the player, even though the picture has stopped moving.
+			if (!toolInput(event, action))
+				return false;
 		} else {
-			if (type == kConversation && last && screen.dragSlider(event, last, target))
-				return event.type == Common::EVENT_LBUTTONUP ? kPlay : kSeek;
-			const uint action = roomInput(event);
-			if (action)
-				return action;
+			action = roomInput(event);
 		}
 	}
-	return kNone;
+	return true;
 }
 
 bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film type, uint &action,
@@ -284,12 +288,13 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 	if (name.empty() || !file.open(name) || !reader.open(file, frame, _mac))
 		return false;
 
+	const bool controls = type == kConversation || type == kEnding;
 	if (type == kTitle) {
 		Graphics::Surface &canvas = screen.canvas();
 		canvas.fillRect(Common::Rect(canvas.w, canvas.h), 158);
 		pos.x = _mac ? (canvas.w - frame.width) / 2 : 0;
 		pos.y = _mac ? (canvas.h - frame.height) / 2 : 0;
-	} else if (type == kConversation) {
+	} else if (controls) {
 		pos = Common::Point(_player[2], _player[3]);
 	}
 
@@ -299,7 +304,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 	if (_mac)
 		_system->getPaletteManager()->grabPalette(savedPalette, 0, 256);
 
-	if (type == kConversation && !transport())
+	if (controls && !transport())
 		return false;
 
 	Audio::SoundHandle handle;
@@ -315,7 +320,11 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 	bool valid = true;
 	while (!shouldQuit()) {
 		uint target = 0;
-		action = filmInput(screen, type, skipPressed, reader.snapshotCount() ? reader.last() : 0, target);
+		const uint last = controls && reader.snapshotCount() ? reader.last() : 0;
+		if (!filmInput(type, mode, skipPressed, last, target, action)) {
+			valid = false;
+			break;
+		}
 		if (action == kClose || action >= kBag || (type == kMessage && action))
 			break;
 
@@ -403,7 +412,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 		} else if (mode == kPlay && !isPaused() && (now - start) * reader.fps() >= count * 1000) {
 			if (next == SCNReader::kEnd) {
 				if (!_mixer->isSoundHandleActive(handle) || sound->endOfData()) {
-					if (type != kConversation)
+					if (!controls)
 						break;
 					mode = kHold;
 				}
@@ -412,7 +421,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 				valid = screen.movieFrame(frame, pos.x, pos.y, false, false);
 				if (count)
 					++position;
-				if (type == kConversation)
+				if (controls)
 					screen.progress(position, reader.last());
 				++count;
 				next = readFrame(reader, file, frame, *sound, _mac);
@@ -424,7 +433,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 			valid = false;
 		if (!valid || next == SCNReader::kError)
 			break;
-		if ((type == kMessage && !updateRoom()) || (type == kConversation && !updateClock())) {
+		if ((type == kMessage && !updateRoom()) || (controls && !updateClock())) {
 			valid = false;
 			break;
 		}
@@ -548,6 +557,8 @@ Common::Error ClubDeadEngine::run() {
 			const Common::Path scene = readPath(_scenes, _scenario.clip);
 			if (!playFilm(_screen, scene, kConversation, action))
 				return Common::Error(Common::kReadingFailed, scene.toString());
+			if (_restored)
+				continue;
 			// Closing 71 or using the crest sends Sam straight to the
 			// lab. There is no intervening lift ride.
 			if (toMedlab && !shouldQuit()) {

@@ -127,8 +127,8 @@ private:
 	bool transport();
 	bool playButtons(uint mode);
 	enum { kMedlabFilm = 82, kWinningFilm = 112 };
-	enum Film { kTitle, kConversation, kMessage, kCredits };
-	uint filmInput(Screen &screen, Film type, bool &skipPressed, uint last, uint &target);
+	enum Film { kTitle, kConversation, kMessage, kCredits, kEnding };
+	bool filmInput(Film type, uint mode, bool &skipPressed, uint last, uint &target, uint &action);
 	bool playFilm(Screen &screen, const Common::Path &name, Film type, uint &action,
 			Common::Point pos = Common::Point());
 };

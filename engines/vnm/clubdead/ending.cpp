@@ -31,7 +31,7 @@ bool ClubDeadEngine::death(uint &action) {
 	uint16 room[5], prompt[6];
 	_screen.clear();
 	if (!readWords(_catalog, _nav[5], room, ARRAYSIZE(room)) ||
-			!_screen.still(room[3]) || !playFilm(_screen, readPath(_scenes, 173), kConversation, action))
+			!_screen.still(room[3]) || !playFilm(_screen, readPath(_scenes, 173), kEnding, action))
 		return false;
 
 	// Restart goes straight to the opening visit in Sam's room.
@@ -61,7 +61,7 @@ bool ClubDeadEngine::victory() {
 	uint action = kNone;
 	_screen.clear();
 	if (!readWords(_catalog, _nav[4], room, ARRAYSIZE(room)) ||
-			!_screen.still(room[3]) || !playFilm(_screen, readPath(_scenes, 174), kConversation, action))
+			!_screen.still(room[3]) || !playFilm(_screen, readPath(_scenes, 174), kEnding, action))
 		return false;
 	if (shouldQuit())
 		return true;

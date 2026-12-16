@@ -122,7 +122,8 @@ bool ClubDeadEngine::liftFilm(uint16 still, uint &action) {
 		return false;
 	if (!playFilm(_screen, readPath(_scenes, _scenario.clip), kConversation, action))
 		return false;
-	_scenario.finishLiftFilm();
+	if (!_restored)
+		_scenario.finishLiftFilm();
 	return true;
 }
 
@@ -165,7 +166,7 @@ bool ClubDeadEngine::elevator() {
 	if (_scenario.clip >= 0) {
 		if (!liftFilm(lift[3], action))
 			return false;
-		if (_scenario.dead || shouldQuit())
+		if (_restored || _scenario.dead || shouldQuit())
 			return true;
 	}
 	_screen.clear();
@@ -243,7 +244,7 @@ bool ClubDeadEngine::elevator() {
 		if (floorFilm) {
 			if (!liftFilm(lift[3], action))
 				return false;
-			if (_scenario.dead || shouldQuit())
+			if (_restored || _scenario.dead || shouldQuit())
 				return true;
 			_screen.clear();
 			if (!_screen.still(lift[3]) || !drawTools())
