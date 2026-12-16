@@ -83,6 +83,7 @@ public:
 	bool onScreen(uint32 effect);
 	bool finishBatch();
 	bool present(uint32 effect = 0);
+	const Graphics::Surface &visibleSurface() const { return _visible; }
 	void printIndianArtwork() const;
 	bool unsupported() const { return _unsupported; }
 	void putWindow(uint64 id, uint16 layer, const Common::Array<GraphicPart> &parts,

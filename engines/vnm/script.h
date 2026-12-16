@@ -40,6 +40,7 @@ class Scene;
 class Sound;
 
 namespace Orpheo {
+struct MacMenuState;
 class SoundEvents;
 struct SoundState;
 }
@@ -201,6 +202,8 @@ private:
 	const Common::Platform _platform;
 	Orpheo::SoundEvents *_soundEvents;
 	uint32 _orpheoDemoFlag;
+	Common::SharedPtr<Orpheo::MacMenuState> _orpheoMenu;
+	uint32 _orpheoMenuUpdate;
 	Program &_program;
 	ResourceFile &_resources;
 	Clock &_clock;
@@ -230,7 +233,8 @@ private:
 		kOpenMovie,
 		kPlayVideo,
 		kPlayEnlargedVideo,
-		kPlayAnimation
+		kPlayAnimation,
+		kMacMenuUpdate
 	};
 	struct ReturnPoint {
 		uint32 address;
@@ -339,6 +343,11 @@ private:
 	bool fail(State state, const char *message);
 	bool handleIndianOpcode();
 	bool handleOrpheoOpcode();
+	bool declareOrpheoMenu(uint32 pc);
+	bool handleOrpheoMenuEvent(const Common::Event &input);
+	bool trackingOrpheoMenu() const;
+	void showOrpheoMenu();
+	void closeOrpheoMenu();
 	void recordOrpheoPacket(uint16 id);
 	bool loadOrpheoPacket(uint16 id);
 	bool playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup);

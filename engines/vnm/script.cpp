@@ -36,7 +36,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 		Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent,
 		Common::Platform platform, Orpheo::SoundEvents *soundEvents)
 	: _game(game), _platform(platform), _soundEvents(soundEvents), _orpheoDemoFlag(game == kGameOrpheo &&
-			platform == Common::kPlatformMacintosh && SearchMan.hasFile("demo")),
+			platform == Common::kPlatformMacintosh && SearchMan.hasFile("demo")), _orpheoMenuUpdate(0),
 	_program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
 	_animations(animations), _text(text), _lastResult(0), _saveTag(0), _slotFont(nullptr, DisposeAfterUse::NO),
 	_slotCaret(-1), _slotEditStarted(0),
@@ -548,10 +548,15 @@ void Script::finishBlock() {
 			}
 			return;
 		}
-		if (next.kind == kEvent) {
+		if (next.kind == kEvent || next.kind == kMacMenuUpdate) {
 			if (_eventLockDepth)
 				--_eventLockDepth;
 			_delayUntil = next.deadline;
+			if (next.kind == kMacMenuUpdate) {
+				jump(next.address);
+				showOrpheoMenu();
+				return;
+			}
 		}
 		// Zero can be a loop header, but denotes an absent continuation.
 		if (next.address || next.kind == kLoop || next.kind == kEvent) {
@@ -1266,6 +1271,8 @@ void Script::handleEvent(const Common::Event &input) {
 	// Native key consumers request fresh key-downs, not repeat events.
 	if (input.type == Common::EVENT_KEYDOWN && input.kbdRepeat)
 		return;
+	if (_orpheoMenu && _slotCaret < 0 && handleOrpheoMenuEvent(input))
+		return;
 	uint32 key = 0;
 	if (input.type == Common::EVENT_KEYDOWN || input.type == Common::EVENT_KEYUP) {
 		key = encodeKey(input);
@@ -1396,6 +1403,8 @@ bool Script::waitingForSound(bool interrupted) {
 
 Script::State Script::step() {
 	if (_state != kRunning)
+		return _state;
+	if (_orpheoMenu && trackingOrpheoMenu())
 		return _state;
 	if (_orpheoMovie.playing()) {
 		const bool animation = _orpheoMovie.isAnimation();

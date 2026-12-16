@@ -1,0 +1,208 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "vnm/script.h"
+#include "vnm/clock.h"
+#include "vnm/graphics.h"
+#include "common/system.h"
+#include "graphics/macgui/macmenu.h"
+#include "graphics/macgui/macwindowmanager.h"
+#include "graphics/paletteman.h"
+
+namespace VNM {
+
+namespace Orpheo {
+
+struct MacMenuState {
+	Graphics::ManagedSurface screen;
+	Graphics::MacWindowManager wm;
+	Common::Queue<Common::Event> input;
+	uint32 started;
+	int selection;
+	bool updating, tracking;
+
+	MacMenuState() : wm(Graphics::kWMModeNoDesktop | Graphics::kWMModeAutohideMenu |
+			Graphics::kWMNoScummVMWallpaper | Graphics::kWMModeNoCursorOverride),
+			started(0), selection(0), updating(false), tracking(false) {
+		screen.create(640, 480, Graphics::PixelFormat::createFormatCLUT8());
+		wm.setScreen(&screen);
+		Graphics::MacMenu *menu = wm.addMenu();
+		// addStaticMenus supplies the leading Apple menu.
+		static const Graphics::MacMenuData kEmptyMenuList[] = {{0, nullptr, 0, 0, false}};
+		menu->addStaticMenus(kEmptyMenuList);
+		menu->setCommandsCallback(select, this);
+	}
+
+	static void select(int action, Common::String &, void *data) {
+		((MacMenuState *)data)->selection = action;
+	}
+};
+
+} // End of namespace Orpheo
+
+bool Script::declareOrpheoMenu(uint32 pc) {
+	Item item;
+	uint32 enabled;
+	uint32 id;
+	uint16 count;
+	byte length;
+	if (!_program.readItem(pc, item) || !evaluateItem(item, enabled) ||
+			!_program.readItem(pc, item) || !evaluateItem(item, id) ||
+			!_program.readUint16(pc, count) || !_program.readByte(pc, length))
+		return fail(kInvalidData, "Truncated Mac menu header");
+	Common::String title;
+	while (length--) {
+		byte ch;
+		if (!_program.readByte(pc, ch))
+			return fail(kInvalidData, "Truncated Mac menu title");
+		title += char(ch);
+	}
+	pc += pc & 1;
+
+	if (!_orpheoMenu)
+		_orpheoMenu.reset(new Orpheo::MacMenuState());
+	Graphics::MacMenu *menu = _orpheoMenu->wm.getMenu();
+	int index = 1;
+	while (index < menu->numberOfMenus() && menu->getMenuItem(index)->action != int(id))
+		++index;
+	if (index == menu->numberOfMenus()) {
+		menu->addMenuItem(nullptr, title);
+		menu->addSubMenu(nullptr, index);
+	} else {
+		menu->clearSubMenu(index);
+	}
+	Graphics::MacMenuItem *parent = menu->getMenuItem(index);
+	parent->action = id;
+	parent->enabled = enabled != 0;
+	uint32 handler;
+	while (_program.readUint32(pc, handler)) {
+		if (handler == 0xffffffff)
+			return true;
+		if (!handler) {
+			menu->addMenuItem(parent->submenu, Common::String(), 0, 0, 0, false);
+			continue;
+		}
+		Common::String label;
+		if (!_program.contains(handler, 2) || !_program.readItem(pc, item) || !evaluateItem(item, enabled) ||
+				!_program.readString(pc, label))
+			break;
+		pc += label.size() + 1;
+		pc += pc & 1;
+		char shortcut = 0;
+		if (label.size() >= 2 && label[label.size() - 2] == '/') {
+			shortcut = label.lastChar();
+			label.erase(label.size() - 2);
+		}
+		label.trim();
+		menu->addMenuItem(parent->submenu, label, handler, 0, shortcut, enabled != 0);
+	}
+	return fail(kInvalidData, "Truncated Mac menu items");
+}
+
+bool Script::trackingOrpheoMenu() const {
+	return _orpheoMenu->tracking;
+}
+
+void Script::showOrpheoMenu() {
+	Orpheo::MacMenuState &state = *_orpheoMenu;
+	state.updating = false;
+	Common::Event event = state.input.pop();
+	Graphics::MacMenu *menu = state.wm.getMenu();
+	if (event.type == Common::EVENT_LBUTTONDOWN) {
+		byte palette[768];
+		g_system->getPaletteManager()->grabPalette(palette, 0, 256);
+		state.wm.passPalette(palette, 256);
+		menu->calcDimensions();
+		menu->setVisible(true);
+		state.tracking = true;
+	}
+	menu->processEvent(event);
+	if (state.tracking) {
+		state.screen.blitFrom(_scene.visibleSurface());
+		menu->draw(&state.screen, true);
+	} else {
+		closeOrpheoMenu();
+	}
+	while (!state.input.empty() && !state.updating)
+		handleEvent(state.input.pop());
+}
+
+void Script::closeOrpheoMenu() {
+	Orpheo::MacMenuState &state = *_orpheoMenu;
+	if (state.tracking) {
+		const Graphics::Surface &room = _scene.visibleSurface();
+		g_system->copyRectToScreen(room.getPixels(), room.pitch, 0, 0, room.w, room.h);
+		state.tracking = false;
+	}
+	_clock.exclude(state.started);
+	if (state.selection) {
+		// CheckForEvent gives MenuSelect and MenuKey callbacks the same
+		// input priority, immediately after the game's key handlers.
+		Event selected = {};
+		selected.handler = state.selection;
+		selected.priority = 127;
+		addEvent(selected);
+		state.selection = 0;
+	}
+	_refreshHotspots = true;
+}
+
+bool Script::handleOrpheoMenuEvent(const Common::Event &input) {
+	Orpheo::MacMenuState &state = *_orpheoMenu;
+	Graphics::MacMenu *menu = state.wm.getMenu();
+	if (state.updating) {
+		state.input.push(input);
+		return true;
+	}
+	if (state.tracking) {
+		Common::Event event(input);
+		if (event.type == Common::EVENT_MOUSEMOVE || event.type == Common::EVENT_LBUTTONUP)
+			menu->processEvent(event);
+		if (event.type == Common::EVENT_LBUTTONUP) {
+			closeOrpheoMenu();
+		} else if (menu->isDirty()) {
+			state.screen.blitFrom(_scene.visibleSurface());
+			menu->draw(&state.screen);
+		}
+		return true;
+	}
+
+	// The original hides the system menu bar. A press in its 20-pixel
+	// strip or a Command-key down runs the GNC's update procedure before
+	// MenuSelect or MenuKey tests enabled items. Motion alone reaches GNC.
+	if (!(input.type == Common::EVENT_LBUTTONDOWN && input.mouse.y < 20) &&
+			!(input.type == Common::EVENT_KEYDOWN && (input.kbd.flags & Common::KBD_META)))
+		return false;
+	state.input.push(input);
+	state.started = _clock.ticks();
+	if (_orpheoMenuUpdate) {
+		if (pushReturn(_pc, kMacMenuUpdate) && jump(_orpheoMenuUpdate)) {
+			++_eventLockDepth;
+			_delayUntil = 0;
+			state.updating = true;
+		}
+	} else {
+		showOrpheoMenu();
+	}
+	return true;
+}
+
+} // End of namespace VNM

@@ -204,11 +204,12 @@ bool Script::handleOrpheoOpcode() {
 	}
 	case 0xd5:
 	case 0xd6:
-		// The Macintosh program declares its menu bar and update procedure
-		// here. Neither declaration calls the procedure during startup.
 		if (_platform != Common::kPlatformMacintosh)
 			return false;
-		readValue(value);
+		if (_opcode == 0xd6)
+			readValue(_orpheoMenuUpdate);
+		else if (readValue(value))
+			declareOrpheoMenu(value);
 		break;
 	case 0xce:
 		// InitOptions tests for the Macintosh "demo" file. The script can

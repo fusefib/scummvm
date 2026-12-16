@@ -10,6 +10,7 @@ MODULE_OBJS := \
 	indian/tables.o \
 	metaengine.o \
 	orpheo/cursor.o \
+	orpheo/macmenu.o \
 	orpheo/movie.o \
 	orpheo/packets.o \
 	orpheo/resource.o \
