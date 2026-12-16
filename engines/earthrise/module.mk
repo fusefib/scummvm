@@ -1,6 +1,8 @@
 MODULE := engines/earthrise
 
 MODULE_OBJS := \
+	audio.o \
+	audio_queue.o \
 	figures.o \
 	game_data.o \
 	game_state.o \
@@ -12,7 +14,8 @@ MODULE_OBJS := \
 	resident_ui.o \
 	resources.o \
 	savegame.o \
-	user_keys.o
+	user_keys.o \
+	winter_score.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_EARTHRISE), DYNAMIC_PLUGIN)
