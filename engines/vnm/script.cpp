@@ -942,7 +942,8 @@ bool Script::registerHotspot() {
 	uint index = 0;
 	while (index < _hotspots.size() && _hotspots[index].priority < values[0])
 		++index;
-	_hotspots.insert_at(index, hotspot);
+	_hotspots.insert_at(index, Hotspot());
+	_hotspots[index] = Common::move(hotspot);
 	_refreshHotspots = true;
 	return true;
 }
