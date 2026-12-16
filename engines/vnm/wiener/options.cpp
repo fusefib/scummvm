@@ -47,7 +47,8 @@ Common::KeymapArray initKeymaps() {
 		{"ANSWER1", Common::KeyState(Common::KEYCODE_1, '1'), "1", _s("Answer 1")},
 		{"ANSWER2", Common::KeyState(Common::KEYCODE_2, '2'), "2", _s("Answer 2")},
 		{"ANSWER3", Common::KeyState(Common::KEYCODE_3, '3'), "3", _s("Answer 3")},
-		{"ANSWER4", Common::KeyState(Common::KEYCODE_4, '4'), "4", _s("Answer 4")}
+		{"ANSWER4", Common::KeyState(Common::KEYCODE_4, '4'), "4", _s("Answer 4")},
+		{"ANSWER5", Common::KeyState(Common::KEYCODE_5, '5'), "5", _s("Answer 5")}
 	};
 	for (uint i = 0; i < ARRAYSIZE(keys); ++i) {
 		action = new Common::Action(keys[i].id, _(keys[i].description));

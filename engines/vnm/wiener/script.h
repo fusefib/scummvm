@@ -49,6 +49,7 @@ public:
 		Sound &sound, AnimationPlayer &animations, Text &text);
 	State step();
 	void handleEvent(const Common::Event &input);
+	void updateGameplayUI();
 	uint16 serviceInterval() const { return _serviceInterval; }
 	const Common::String &getError() const { return _error; }
 
@@ -256,6 +257,10 @@ private:
 	bool still(bool open);
 	int16 graphicX(int16 x) const;
 	bool positionBonusChoice(int16 &x, int16 &y);
+	enum QuizInput { kNoQuizInput, kBuzzerInput, kAnswerInput, kBonusAnswerInput };
+	QuizInput quizInput() const;
+	byte quizKeyAt(Common::Point point) const;
+	bool eligiblePlayer(uint player, uint flag) const;
 	bool registerKey();
 	bool removeKey();
 	uint32 encodeKey(const Common::Event &event);

@@ -1110,6 +1110,8 @@ void Script::handleEvent(const Common::Event &input) {
 	uint32 key = 0;
 	if (input.type == Common::EVENT_KEYDOWN || input.type == Common::EVENT_KEYUP)
 		key = encodeKey(input);
+	else if (input.type == Common::EVENT_LBUTTONDOWN && !_capturedHotspot)
+		key = quizKeyAt(input.mouse);
 	// The native recognizer and key latch also see the modal editor's keys.
 	if (key) {
 		_lastKey = key;
@@ -1125,8 +1127,11 @@ void Script::handleEvent(const Common::Event &input) {
 		return;
 	}
 	switch (input.type) {
-	case Common::EVENT_MOUSEMOVE:
 	case Common::EVENT_LBUTTONDOWN:
+		if (key)
+			break;
+		// fall through
+	case Common::EVENT_MOUSEMOVE:
 	case Common::EVENT_LBUTTONUP:
 	case Common::EVENT_RBUTTONDOWN:
 	case Common::EVENT_RBUTTONUP:

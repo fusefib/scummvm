@@ -84,7 +84,7 @@ Common::Error WienerEngine::run() {
 
 	initGraphics(640, 480);
 	CursorMan.setDefaultArrowCursor();
-	CursorMan.showMouse(true);
+	CursorMan.showMouse(false);
 	// Destruction reverses this order: users before resources, sounds before mixer.
 	Clock gameClock(*_system);
 	Scene scene(data, *_system, gameClock);
@@ -103,6 +103,7 @@ Common::Error WienerEngine::run() {
 		for (uint i = 0; i < script.serviceInterval() && state == Script::kRunning; ++i)
 			state = script.step();
 		animations.update();
+		script.updateGameplayUI();
 		if (!scene.present()) {
 			result = Common::Error(Common::kReadingFailed, scene.getError());
 			break;

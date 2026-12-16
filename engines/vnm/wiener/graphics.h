@@ -80,6 +80,7 @@ public:
 	void closeWindow(uint64 id);
 	bool hasWindow(uint64 id) const;
 	bool windowBounds(uint64 id, int32 &left, int32 &top, int32 &right, int32 &bottom) const;
+	bool hitAnswerRow(uint32 id, const Common::Rect &panel, Common::Point point, bool &hasInk) const;
 	void clear();
 	void compose();
 	const Common::String &getError() const { return _error; }

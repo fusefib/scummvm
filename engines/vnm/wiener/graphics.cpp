@@ -291,6 +291,25 @@ bool Scene::windowBounds(uint64 id, int32 &left, int32 &top, int32 &right, int32
 	return false;
 }
 
+bool Scene::hitAnswerRow(uint32 id, const Common::Rect &panel, Common::Point point, bool &hasInk) const {
+	for (uint i = 0; i < _windows.size(); ++i) {
+		const Window &window = _windows[i];
+		if (window.id != id || window.parts.size() != 1)
+			continue;
+		const GraphicPart &part = window.parts[0];
+		const Graphic &glyphs = *part.graphic;
+		// Some original labels extend past the usual TV margins or wrap below them.
+		const Common::Rect row(MIN<int>(panel.left, part.x), part.y,
+			MAX<int>(panel.right, part.x + glyphs.width), part.y + glyphs.height);
+		if (!row.contains(point))
+			return false;
+		const byte *scanline = &glyphs.coverage[(point.y - part.y) * glyphs.width];
+		hasInk = memchr(scanline, 1, glyphs.width) != nullptr;
+		return true;
+	}
+	return false;
+}
+
 void Scene::closeWindow(uint64 id) {
 	for (uint i = 0; i < _windows.size(); ++i) {
 		if (_windows[i].id == id) {
