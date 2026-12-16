@@ -341,28 +341,9 @@ bool Script::handleIndianOpcode() {
 		slotName();
 		break;
 	case kOpPrint:
-	case kOpPrintAt: {
-		uint32 x = 40, y = 460;
-		if (_opcode == kOpPrintAt && (!readValue(x) || !readValue(y)))
-			break;
-		Item item;
-		Common::String text;
-		if (!readItem(item))
-			break;
-		if (item.type == 9) {
-			if (!_program.readInlineString(_pc, item.value, text)) {
-				fail(kInvalidData, "Invalid inline text");
-				break;
-			}
-		} else {
-			uint32 number;
-			if (!evaluateItem(item, number))
-				break;
-			text = Common::String::format("%d", int32(number));
-		}
-		drawFixedText(text, int16(x), int16(y), 11, 10);
+	case kOpPrintAt:
+		printText(11, 10);
 		break;
-	}
 	case kOpQuerySaveSlot:
 	case kOpClearSaveSlot: {
 		uint32 slot;

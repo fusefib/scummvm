@@ -358,6 +358,7 @@ private:
 	bool openIndianMovie(uint32 address, bool afterSetup);
 	uint32 writeIndianSlot(uint32 slot);
 	bool loadIndianSlot(uint32 slot);
+	void printText(byte ink, byte background);
 	void drawFixedText(const Common::String &text, int16 x, int16 y, byte ink, byte background, bool editing = false);
 	void loadOrpheoSlotFont();
 	void slotName();

@@ -27,6 +27,28 @@
 
 namespace VNM {
 
+void Script::printText(byte ink, byte background) {
+	uint32 x = 40, y = 460;
+	if (_opcode == kOpPrintAt && (!readValue(x) || !readValue(y)))
+		return;
+	Item item;
+	Common::String text;
+	if (!readItem(item))
+		return;
+	if (item.type == 9) {
+		if (!_program.readInlineString(_pc, item.value, text)) {
+			fail(kInvalidData, "Invalid inline text");
+			return;
+		}
+	} else {
+		uint32 number;
+		if (!evaluateItem(item, number))
+			return;
+		text = Common::String::format("%d", int32(number));
+	}
+	drawFixedText(text, int16(x), int16(y), ink, background);
+}
+
 void Script::drawFixedText(const Common::String &text, int16 x, int16 y, byte ink, byte background, bool editing) {
 	const bool indian = _game == kGameIndian;
 	const int cell = indian ? 11 : 9;

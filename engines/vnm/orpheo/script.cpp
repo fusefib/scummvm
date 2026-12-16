@@ -202,6 +202,10 @@ bool Script::handleOrpheoOpcode() {
 			_keys.clear();
 		_keys.swap(_orpheoSavedKeys);
 		break;
+	case kOpPrint:
+	case kOpPrintAt:
+		printText(2, 255);
+		break;
 	case kOpDrawSlotName:
 	case kOpEditSlotName:
 		slotName();
