@@ -289,18 +289,25 @@ bool Script::handleIndianOpcode() {
 		// The two channel waits ignore cues that belong to a running movie.
 		if (_opcode != kOpPlaySoundAndWait && !_sound.isStandaloneActive(2) && !_sound.isStandaloneActive(3))
 			break;
-		if (_soundCursor && (_opcode == kOpWaitSoundWithCursor || resource) && !_indianCursor.set(_soundCursor)) {
+		// The CD button waits for its short opening sound in the original.
+		// Let the menu open while the sound plays.
+		const bool waitForSound = _instruction != 0x001468;
+		if (waitForSound && _soundCursor && (_opcode == kOpWaitSoundWithCursor || resource) &&
+				!_indianCursor.set(_soundCursor)) {
 			fail(kInvalidData, _scene.getError().c_str());
 			break;
 		}
-		_soundWaitStarted = _clock.ticks();
+		const uint32 started = _clock.ticks();
 		if (_opcode == kOpPlaySoundAndWait && !_sound.play(resource, 2)) {
 			fail(_sound.unsupported() ? kUnsupported : kInvalidData, _sound.getError().c_str());
 			break;
 		}
 		// The original pumps the mixer and allows a key to skip narration.
 		// Script callbacks resume only after the blocking sound service returns.
-		_soundWaitOpcode = _opcode;
+		if (waitForSound) {
+			_soundWaitStarted = started;
+			_soundWaitOpcode = _opcode;
+		}
 		break;
 	}
 	case kOpDrawRegion: {
