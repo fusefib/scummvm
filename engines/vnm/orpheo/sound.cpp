@@ -817,7 +817,8 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 				const uint level = code.readByte();
 				effect.level.set(level, code.readByte(), now);
 			} else if (op == 27) {
-				if (!startEffect(slot))
+				// Advancing a story panel can unload the effect before its play cue.
+				if (!effect.path.empty() && !startEffect(slot))
 					return kEventError;
 			} else {
 				_mixer.stopHandle(effect.handle);
