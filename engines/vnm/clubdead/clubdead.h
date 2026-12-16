@@ -40,8 +40,8 @@ public:
 
 private:
 	enum Action {
-		kNone, kClose, kRestart, kPlay, kPause, kStop, kRewind, kForward, kSeek, kHold,
-		kNextMessage, kMessageHelp, kWait, kBag, kChips, kJournal, kMail, kRoute
+		kNone, kClose, kRestart, kHelp, kPlay, kPause, kStop, kRewind, kForward, kSeek, kHold,
+		kNextMessage, kWait, kBag, kChips, kJournal, kMail, kRoute
 	};
 
 	const bool _mac;
@@ -65,7 +65,7 @@ private:
 	bool drawTools(uint tool = kNone, bool locked = false);
 	bool openPanel(uint16 animation, uint16 still);
 	bool access(uint &action);
-	bool inventory();
+	bool inventory(Audio::SoundHandle &voice);
 	bool mailButtons(const uint16 *panel);
 	bool mail(Audio::SoundHandle &voice);
 	bool journal(Audio::SoundHandle &voice);

@@ -72,7 +72,7 @@ static void drawItem(Graphics::Surface &dst, const Graphic &icon, int x, int y) 
 	dst.copyRectToSurfaceWithKey(icon.pixels.data(), icon.width, left, top, icon.width, icon.height, 1);
 }
 
-bool ClubDeadEngine::inventory() {
+bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
 	uint16 bag[19], icons[5], clock[4], sounds[6];
 	if (!readWords(_catalog, _tools[8], bag, ARRAYSIZE(bag)) ||
 			!readWords(_catalog, bag[12], icons, ARRAYSIZE(icons)) ||
@@ -80,7 +80,7 @@ bool ClubDeadEngine::inventory() {
 			!readWords(_catalog, _root[5], clock, ARRAYSIZE(clock)) ||
 			!openPanel(bag[17], bag[4]) || !_screen.button(bag[5], kClose) ||
 			!_screen.button(bag[6], kNone) || !_screen.button(bag[7], kNone) ||
-			!_screen.button(bag[14], kNone))
+			!_screen.button(bag[14], kHelp))
 		return false;
 
 	// The panel shows 28 of the 30 ordinary slots, plus Ready, In and Out.
@@ -141,8 +141,15 @@ bool ClubDeadEngine::inventory() {
 	while (!shouldQuit()) {
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
-			if (_screen.input(event) == kClose)
+			const uint action = _screen.input(event);
+			if (action == kClose)
 				return playSound(sounds[3], nullptr);
+			if (action == kHelp) {
+				_mixer->stopHandle(voice);
+				if (!playSound(bag[15], &voice, Audio::Mixer::kSpeechSoundType))
+					return false;
+				continue;
+			}
 			// Only occupied boxes have active arrows. Their idle button
 			// descriptors start disabled, so use the flashing pictures.
 			int arrow = -1;
@@ -299,7 +306,7 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice) {
 }
 
 bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
-	enum { kPrevious = kPlay + 1, kNext, kDownload, kHelp, kLink };
+	enum { kPrevious = kPlay + 1, kNext, kDownload, kLink };
 	uint16 pda[27], sounds[5];
 	if (!readWords(_catalog, _tools[4], pda, ARRAYSIZE(pda)) ||
 			!readWords(_catalog, pda[25], sounds, ARRAYSIZE(sounds)) || sounds[0] != 4 ||
@@ -425,7 +432,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 }
 
 bool ClubDeadEngine::mailButtons(const uint16 *panel) {
-	return _screen.button(panel[4], kClose) && _screen.button(panel[5], kMessageHelp) &&
+	return _screen.button(panel[4], kClose) && _screen.button(panel[5], kHelp) &&
 			_screen.button(panel[6], kNextMessage) && _screen.button(panel[7], kPlay);
 }
 
@@ -456,10 +463,10 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice) {
 			_scenario.closeMail();
 			return playSound(sounds[3], nullptr);
 		}
-		if (action == kPlay || action == kNextMessage || action == kMessageHelp) {
+		if (action == kPlay || action == kNextMessage || action == kHelp) {
 			_mixer->stopHandle(voice);
 			announce = false;
-			const bool help = action == kMessageHelp;
+			const bool help = action == kHelp;
 			// Remove the count on first playback. Help leaves it alone
 			// but clears any message from the viewer.
 			if (!help)

@@ -480,7 +480,7 @@ Common::Error ClubDeadEngine::run() {
 			bool ok;
 			switch (action) {
 			case kBag:
-				ok = inventory();
+				ok = inventory(voice);
 				break;
 			case kChips:
 				ok = chipman(voice);
