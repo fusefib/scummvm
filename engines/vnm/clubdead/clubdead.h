@@ -86,6 +86,7 @@ private:
 	bool drawClock();
 	bool liftFilm(uint16 still);
 	bool elevator();
+	bool cabinTools(const uint16 *lift, uint &action, Graphics::ManagedSurface &closed);
 	bool waitForLiftButton(uint16 id, uint &action);
 	bool pickFloor(const uint16 *lift, uint &action);
 

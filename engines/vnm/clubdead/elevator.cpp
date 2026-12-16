@@ -27,7 +27,7 @@ namespace VNM {
 
 namespace ClubDead {
 
-enum LiftAction { kDoor = 1, kPanel, kFloor };
+enum LiftAction { kPanel = 1, kFloor };
 
 bool ClubDeadEngine::pickFloor(const uint16 *lift, uint &action) {
 	uint16 floors[15], names[42], numbers[42];
@@ -51,7 +51,7 @@ bool ClubDeadEngine::pickFloor(const uint16 *lift, uint &action) {
 		while (_eventMan->pollEvent(event)) {
 			if (event.type == Common::EVENT_MOUSEMOVE) {
 				const uint over = _screen.buttonAt(event.mouse);
-				const uint16 floor = over >= kFloor ? over - kFloor : _scenario.location;
+				const uint16 floor = over >= kFloor && over < kWait ? over - kFloor : _scenario.location;
 				if (floor != shown) {
 					if (!_screen.still(numbers[floor + 1]) || !_screen.still(names[floor + 1]))
 						return false;
@@ -66,11 +66,11 @@ bool ClubDeadEngine::pickFloor(const uint16 *lift, uint &action) {
 					Common::Rect(225, 309, 418, 364).contains(event.mouse));
 			if (covered && event.type == Common::EVENT_LBUTTONDOWN)
 				continue;
-			action = _screen.input(event);
-			if (action >= kFloor || (action == kDoor && !covered))
+			action = roomInput(event);
+			if (action && (action != kRoute || !covered))
 				return true;
 		}
-		if (!playAmbience())
+		if (!updateRoom())
 			return false;
 		_screen.present();
 		_system->delayMillis(10);
@@ -99,11 +99,11 @@ bool ClubDeadEngine::waitForLiftButton(uint16 id, uint &action) {
 		}
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
-			action = _screen.input(event);
+			action = roomInput(event);
 			if (action)
 				return true;
 		}
-		if (!playAmbience())
+		if (!updateRoom())
 			return false;
 		_screen.present();
 		_system->delayMillis(5);
@@ -121,6 +121,32 @@ bool ClubDeadEngine::liftFilm(uint16 still) {
 	if (!playFilm(_screen, readPath(_scenes, _scenario.clip), kConversation, action))
 		return false;
 	_scenario.finishLiftFilm();
+	return true;
+}
+
+bool ClubDeadEngine::cabinTools(const uint16 *lift, uint &action, Graphics::ManagedSurface &closed) {
+	// Keep the last lamp picture, but only the exposed door responds
+	// until the tool closes. Restore the clock face under the digits.
+	uint16 still[3];
+	if (!readWords(_catalog, lift[3], still, ARRAYSIZE(still)))
+		return false;
+	closed.blitFrom(_clockBack, Common::Point());
+	while (!shouldQuit()) {
+		_screen.clear();
+		if (!_screen.palette(still[2]) || !_screen.button(lift[4], kRoute))
+			return false;
+		_screen.canvas().copyRectToSurface(closed.rawSurface(), 0, 0, Common::Rect(closed.w, closed.h));
+		if (action == kClose)
+			action = kNone;
+		if (!drawTools(action))
+			return false;
+		if (action == kNone)
+			return _screen.button(lift[5], kPanel);
+		if (!useTool(action))
+			return false;
+		if (action == kRoute)
+			break;
+	}
 	return true;
 }
 
@@ -147,31 +173,45 @@ bool ClubDeadEngine::elevator() {
 		return false;
 	Graphics::ManagedSurface cabin;
 	cabin.copyFrom(_screen.canvas());
+	const uint tools = _screen.buttonCount();
+	if (!_screen.button(lift[4], kRoute) || !_screen.button(lift[5], kPanel) ||
+			!animate(lift[26], true, sounds[7], cabin.rawSurface()))
+		return false;
 
 	bool open = false;
 	while (!shouldQuit()) {
-		_screen.clear();
-		if (!_screen.button(lift[4], kDoor) || !_screen.button(lift[5], kPanel) ||
-				!animate(lift[26], !open, open ? sounds[3] : sounds[7], cabin.rawSurface()))
-			return false;
 		uint action = kNone;
 		if (!waitForLiftButton(lift[24], action))
 			return false;
-		if (action == kDoor || shouldQuit())
+		if (action == kRoute || shouldQuit())
 			return true;
+		cabin.blitFrom(_screen.canvas(), clockRect, Common::Point());
 		if (open && !animate(lift[26], true, sounds[7], cabin.rawSurface()))
 			return false;
 
 		Graphics::ManagedSurface closed;
 		closed.copyFrom(_screen.canvas());
-		// Floor 13 covers the lamp that opened the panel. Only the
-		// door remains clickable behind the floor buttons.
-		_screen.clearButtons();
-		if (!_screen.button(lift[4], kDoor) || !animate(lift[23], false, sounds[4], closed.rawSurface()) ||
-				!pickFloor(lift, action))
-			return false;
-		if (action == kDoor || shouldQuit())
-			return true;
+		if (action == kPanel) {
+			// Floor 13 covers the lamp. The tools and exposed door stay live.
+			_screen.clearButtons(tools + 1);
+			if (!animate(lift[23], false, sounds[4], closed.rawSurface()) || !pickFloor(lift, action))
+				return false;
+			if (action == kRoute || shouldQuit())
+				return true;
+			closed.blitFrom(_screen.canvas(), clockRect, Common::Point());
+			cabin.blitFrom(_screen.canvas(), clockRect, Common::Point());
+			if (action >= kBag && !animate(lift[23], true, sounds[5], closed.rawSurface()))
+				return false;
+		}
+
+		if (action >= kBag) {
+			if (!cabinTools(lift, action, closed))
+				return false;
+			if (action == kRoute || shouldQuit())
+				return true;
+			open = false;
+			continue;
+		}
 
 		if (!playSound(sounds[2], nullptr))
 			return false;
@@ -195,6 +235,7 @@ bool ClubDeadEngine::elevator() {
 				return false;
 			if (_scenario.dead || shouldQuit())
 				return true;
+			_screen.clear();
 			if (!_screen.still(lift[3]) || !drawTools())
 				return false;
 			cabin.copyFrom(_screen.canvas());
@@ -203,6 +244,10 @@ bool ClubDeadEngine::elevator() {
 				return false;
 			cabin.copyFrom(_screen.canvas());
 		}
+		_screen.clearButtons(tools);
+		if (!_screen.button(lift[4], kRoute) || !_screen.button(lift[5], kPanel) ||
+				!animate(lift[26], false, sounds[3], cabin.rawSurface()))
+			return false;
 		open = true;
 	}
 	return true;
