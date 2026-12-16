@@ -102,7 +102,7 @@ bool ClubDeadEngine::guide(Audio::SoundHandle &voice, uint &action) {
 				return true;
 			if (action == kClose) {
 				_mixer->stopHandle(voice);
-				return playSound(sounds[1], nullptr) && animate(panel[16], true, 0, room.rawSurface());
+				return playEffect(sounds[1]) && animate(panel[16], true, 0, room.rawSurface());
 			}
 			if (action == kHelp || (action == kPlay && selected >= 0)) {
 				_mixer->stopHandle(voice);
@@ -111,7 +111,7 @@ bool ClubDeadEngine::guide(Audio::SoundHandle &voice, uint &action) {
 					return false;
 			} else if (action >= firstPage && action < firstPage + ARRAYSIZE(pages)) {
 				_mixer->stopHandle(voice);
-				if (!playSound(sounds[2 + action - firstPage], nullptr))
+				if (!playEffect(sounds[2 + action - firstPage]))
 					return false;
 				page = pages[action - firstPage];
 				pressed = highlight = selected = -1;
@@ -202,7 +202,7 @@ bool ClubDeadEngine::mainHelp(Audio::SoundHandle &voice) {
 	if (!playSound(panel[5], &voice, Audio::Mixer::kSpeechSoundType))
 		return false;
 	while (!shouldQuit()) {
-		if (!_mixer->isSoundHandleActive(_ambience) && !playSound(panel[27], &_ambience))
+		if (_options[kGameMusic] && !_mixer->isSoundHandleActive(_ambience) && !playSound(panel[27], &_ambience))
 			return false;
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
@@ -211,7 +211,7 @@ bool ClubDeadEngine::mainHelp(Audio::SoundHandle &voice) {
 				continue;
 			_mixer->stopHandle(voice);
 			if (button == 1)
-				return playSound(panel[26], nullptr);
+				return playEffect(panel[26]);
 			if (!playSound(panel[3 + 2 * button], &voice, Audio::Mixer::kSpeechSoundType))
 				return false;
 		}

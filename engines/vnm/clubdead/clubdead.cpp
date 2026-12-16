@@ -39,6 +39,8 @@ namespace ClubDead {
 ClubDeadEngine::ClubDeadEngine(OSystem *system, bool mac)
 	: Engine(system), _mac(mac), _screen(*system, _catalog, _art, mac ? kMac : kSVGA), _rng("clubdead"), _journalPage(0),
 	_waitStart(0), _waitStep(-1) {
+	for (uint i = 0; i < kOptionCount; ++i)
+		_options[i] = true;
 }
 
 bool ClubDeadEngine::hasFeature(EngineFeature feature) const {
@@ -102,13 +104,17 @@ bool ClubDeadEngine::playSound(uint16 id, Audio::SoundHandle *handle, Audio::Mix
 	return true;
 }
 
+bool ClubDeadEngine::playEffect(uint16 id) {
+	return !_options[kGameEffects] || playSound(id, nullptr);
+}
+
 bool ClubDeadEngine::readRoomSounds() {
 	return readWords(_catalog, _room[5], _ambientSounds, ARRAYSIZE(_ambientSounds)) &&
 			_ambientSounds[0] == ARRAYSIZE(_ambientSounds) - 1;
 }
 
 bool ClubDeadEngine::playAmbience() {
-	return _mixer->isSoundHandleActive(_ambience) ||
+	return !_options[_scenario.inLift ? kLiftMusic : kGameMusic] || _mixer->isSoundHandleActive(_ambience) ||
 			playSound(_ambientSounds[_rng.getRandomNumberRng(1, _ambientSounds[0])], &_ambience);
 }
 
@@ -437,25 +443,25 @@ bool ClubDeadEngine::useTool(uint &action) {
 	bool ok;
 	switch (action) {
 	case kGuide:
-		ok = playSound(_toolSounds[1], nullptr) && guide(voice, action);
+		ok = playEffect(_toolSounds[1]) && guide(voice, action);
 		break;
 	case kMainHelp:
 		_mixer->stopHandle(_ambience);
-		ok = playSound(_toolSounds[4], nullptr) && mainHelp(voice);
+		ok = playEffect(_toolSounds[4]) && mainHelp(voice);
 		_mixer->stopHandle(_ambience);
 		action = kClose;
 		break;
 	case kBag:
-		ok = playSound(_toolSounds[5], nullptr) && inventory(voice, action);
+		ok = playEffect(_toolSounds[5]) && inventory(voice, action);
 		break;
 	case kChips:
-		ok = playSound(_toolSounds[2], nullptr) && chipman(voice, action);
+		ok = playEffect(_toolSounds[2]) && chipman(voice, action);
 		break;
 	case kJournal:
-		ok = playSound(_toolSounds[7], nullptr) && journal(voice, action);
+		ok = playEffect(_toolSounds[7]) && journal(voice, action);
 		break;
 	case kMail:
-		ok = playSound(_toolSounds[6], nullptr) && mail(voice, action);
+		ok = playEffect(_toolSounds[6]) && mail(voice, action);
 		break;
 	default:
 		return false;
@@ -549,7 +555,7 @@ Common::Error ClubDeadEngine::run() {
 			// or a tool leaves Sam in the room until he uses the exit.
 			if (endingPending)
 				return victory() ? Common::kNoError : Common::kReadingFailed;
-			if (!playSound(_room[6], nullptr))
+			if (!playEffect(_room[6]))
 				return Common::kReadingFailed;
 			const uint16 destination = action - kRoute;
 			_scenario.enter(destination);

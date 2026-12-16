@@ -102,7 +102,7 @@ bool ClubDeadEngine::animate(uint16 id, bool reverse, uint16 cues, const Graphic
 		if (!frame.draw(dst, image))
 			return false;
 		for (uint j = 0; j < count; ++j) {
-			if (sounds[j][0] == index && !playSound(sounds[j][1], nullptr))
+			if (sounds[j][0] == index && _options[kLiftEffects] && !playEffect(sounds[j][1]))
 				return false;
 		}
 		ticks += frame.ticks;

@@ -173,7 +173,7 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 			_screen.enableButton(kPlay, selected && !holding);
 			action = roomInput(event);
 			if (action == kClose || action >= kBag)
-				return action != kClose || playSound(sounds[3], nullptr);
+				return action != kClose || playEffect(sounds[3]);
 			if (action == kHelp || (action == kPlay && selected)) {
 				_mixer->stopHandle(voice);
 				const uint16 sound = action == kHelp ? bag[15] : bag[3] + *selected->item;
@@ -207,7 +207,7 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 						selected = choice;
 						redraw = true;
 						_mixer->stopHandle(voice);
-						if (!playSound(sounds[2], nullptr))
+						if (!playEffect(sounds[2]))
 							return false;
 					}
 					break;
@@ -228,7 +228,7 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 				if (!target)
 					continue;
 				_mixer->stopHandle(voice);
-				if (!playSound(sounds[2], nullptr))
+				if (!playEffect(sounds[2]))
 					return false;
 				if (target == selected)
 					target = selected = nullptr;
@@ -245,14 +245,14 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 				}
 				pressed = -1;
 				if (arrow == 0 && _scenario.inItem) {
-					if (!playSound(sounds[4], nullptr))
+					if (!playEffect(sounds[4]))
 						return false;
 					if (selected && selected->item == &_scenario.inItem)
 						selected = nullptr;
 					_scenario.stowItem();
 					redraw = true;
 				} else if (arrow == 1 && _scenario.outItem) {
-					if (!playSound(sounds[5], nullptr))
+					if (!playEffect(sounds[5]))
 						return false;
 					if (selected && selected->item == &_scenario.outItem)
 						selected = nullptr;
@@ -310,7 +310,7 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 			if (moving) {
 				moveItem(selected->area, target->area, *target->item != 0);
 				SWAP(*target->item, *selected->item);
-				if (_scenario.readyItem && !playSound(sounds[1], nullptr))
+				if (_scenario.readyItem && !playEffect(sounds[1]))
 					return false;
 				target = selected = nullptr;
 				continue;
@@ -354,7 +354,7 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice, uint &action) {
 		while (_eventMan->pollEvent(event)) {
 			action = roomInput(event);
 			if (action == kClose || action >= kBag)
-				return action != kClose || playSound(sounds[2], nullptr);
+				return action != kClose || playEffect(sounds[2]);
 			if (action == kHelp) {
 				queued = 0;
 				_mixer->stopHandle(voice);
@@ -365,7 +365,7 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice, uint &action) {
 				_mixer->stopHandle(voice);
 				queued = selected;
 			} else if (action >= first) {
-				if (!playSound(sounds[1], nullptr) || !_screen.still(panel[3], true))
+				if (!playEffect(sounds[1]) || !_screen.still(panel[3], true))
 					return false;
 				selected ^= 1U << (action - first);
 				redraw = true;
@@ -450,7 +450,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice, uint &action) {
 					if (target == page)
 						continue;
 					_mixer->stopHandle(voice);
-					if (event.type != Common::EVENT_LBUTTONUP && !playSound(sounds[4], nullptr))
+					if (event.type != Common::EVENT_LBUTTONUP && !playEffect(sounds[4]))
 						return false;
 					page = target;
 					redraw = true;
@@ -474,7 +474,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice, uint &action) {
 					continue;
 				_mixer->stopHandle(voice);
 				if (action == kClose || action >= kBag)
-					return action != kClose || playSound(sounds[2], nullptr);
+					return action != kClose || playEffect(sounds[2]);
 				if (action == kPlay || action == kHelp) {
 					const int sound = action == kHelp ? pda[21] : pda[19] + pages[page];
 					if (!playSound(sound, &voice, Audio::Mixer::kSpeechSoundType))
@@ -507,7 +507,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice, uint &action) {
 					++page;
 					cue = sounds[4];
 				}
-				if (!playSound(cue, nullptr))
+				if (!playEffect(cue))
 					return false;
 				redraw = true;
 				break;
@@ -553,7 +553,7 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice, uint &action) {
 	while (!shouldQuit()) {
 		if (action == kClose || action >= kBag) {
 			_scenario.closeMail();
-			return action != kClose || playSound(sounds[3], nullptr);
+			return action != kClose || playEffect(sounds[3]);
 		}
 		if (action == kPlay || action == kNextMessage || action == kHelp) {
 			_mixer->stopHandle(voice);
@@ -576,7 +576,7 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice, uint &action) {
 			const uint id = _scenario.messages[index];
 			_scenario.readMessages[id] = true;
 			const Common::Path path = readPath(_scenes, panel[13] + id);
-			if (!playSound(sounds[action == kNextMessage ? 1 : 2], nullptr) ||
+			if (!playEffect(sounds[action == kNextMessage ? 1 : 2]) ||
 					!playFilm(_screen, path, kMessage, action, Common::Point(origin[2], origin[3])))
 				return false;
 			continue;

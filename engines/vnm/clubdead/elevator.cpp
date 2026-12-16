@@ -213,7 +213,9 @@ bool ClubDeadEngine::elevator() {
 			continue;
 		}
 
-		if (!playSound(sounds[2], nullptr))
+		// The floor button has its own switch. Motion cues also pass
+		// through Game SFX in the animation player.
+		if (_options[kLiftEffects] && !playSound(sounds[2], nullptr))
 			return false;
 		const uint16 from = _scenario.location;
 		const uint16 to = action - kFloor;

@@ -44,7 +44,7 @@ bool ClubDeadEngine::access(uint &action) {
 	// Selecting a tool dismisses the terminal without entering the room.
 	const bool basement = action == kRoute + 19;
 	uint prompt = basement ? 6 : 5;
-	if (!drawRoom() || !playSound(panel[13], nullptr))
+	if (!drawRoom() || !playEffect(panel[13]))
 		return false;
 	_screen.clearButtons();
 	if (!drawTools() || !openPanel(panel[10], panel[3]))
@@ -85,7 +85,7 @@ bool ClubDeadEngine::access(uint &action) {
 			if (flash >= 0)
 				continue;
 			if (button == kPlay) {
-				if (!playSound(panel[12], nullptr))
+				if (!playEffect(panel[12]))
 					return false;
 				if (prompt == 6 && line.equalsIgnoreCase("lumiel")) {
 					++prompt;

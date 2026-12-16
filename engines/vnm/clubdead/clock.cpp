@@ -38,7 +38,7 @@ uint ClubDeadEngine::roomInput(const Common::Event &event) {
 	_waitTarget = _scenario.minutes + 15;
 	_waitStart = getTotalPlayTime();
 	_waitStep = 0;
-	if (!playSound(_clock[14], nullptr))
+	if (!playEffect(_clock[14]))
 		warning("Could not play the clock sound");
 	return kNone;
 }

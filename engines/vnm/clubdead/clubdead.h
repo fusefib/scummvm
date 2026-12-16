@@ -46,6 +46,9 @@ private:
 		kWait = 256, kBag, kChips, kJournal, kMail, kGuide, kMainHelp, kRoute
 	};
 
+	enum Option { kLiftEffects, kLiftMusic, kGameEffects, kGameMusic, kAnimations, kOptionCount };
+	bool _options[kOptionCount];
+
 	const bool _mac;
 	ResourceFile _catalog, _art, _scenes, _sounds;
 	Screen _screen;
@@ -66,6 +69,7 @@ private:
 	bool death(uint &action);
 	bool victory();
 	bool playSound(uint16 id, Audio::SoundHandle *handle, Audio::Mixer::SoundType type = Audio::Mixer::kSFXSoundType);
+	bool playEffect(uint16 id);
 	bool readRoomSounds();
 	bool playAmbience();
 	bool updateRoom();
