@@ -43,6 +43,7 @@ public:
 	void stop(uint channel);
 	void stopMovie(uint32 movie);
 	bool isActive(uint channel) const;
+	bool isStandaloneActive(uint channel) const;
 	void setVolume(uint channel, uint32 percent);
 	void setIndianVolume(uint32 volume);
 	uint indianVolume() const { return _indianVolume; }

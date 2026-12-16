@@ -88,13 +88,14 @@ bool Script::openIndianMovie(uint32 address, bool afterSetup) {
 
 bool Script::waitingForIndianSound(bool interrupted) {
 	const bool pair = _soundWaitOpcode != kOpPlaySoundAndWait;
-	if (interrupted) {
+	const bool playing = pair ? (_sound.isStandaloneActive(2) || _sound.isStandaloneActive(3)) : _sound.isActive(2);
+	if (playing) {
+		if (!interrupted)
+			return true;
 		_sound.stop(2);
 		if (pair)
 			_sound.stop(3);
 	}
-	if (_sound.isActive(2) || (pair && _sound.isActive(3)))
-		return true;
 	if (_soundWaitOpcode != kOpWaitSound2)
 		_clock.exclude(_soundWaitStarted);
 	_soundWaitOpcode = 0;
@@ -288,7 +289,8 @@ bool Script::handleIndianOpcode() {
 		uint32 resource = 0;
 		if (_opcode == kOpPlaySoundAndWait && !readValue(resource))
 			break;
-		if (_opcode != kOpPlaySoundAndWait && !_sound.isActive(2) && !_sound.isActive(3))
+		// The two channel waits ignore cues that belong to a running movie.
+		if (_opcode != kOpPlaySoundAndWait && !_sound.isStandaloneActive(2) && !_sound.isStandaloneActive(3))
 			break;
 		if (_soundCursor && (_opcode == kOpWaitSoundWithCursor || resource) && !_indianCursor.set(_soundCursor)) {
 			fail(kInvalidData, _scene.getError().c_str());

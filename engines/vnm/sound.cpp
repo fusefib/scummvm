@@ -97,6 +97,10 @@ bool Sound::isActive(uint channel) const {
 	return channel < ARRAYSIZE(_sounds) && _mixer.isSoundHandleActive(_sounds[channel]);
 }
 
+bool Sound::isStandaloneActive(uint channel) const {
+	return isActive(channel) && !_movies[channel];
+}
+
 bool Sound::play(uint32 resource, uint channel, uint32 movie) {
 	if (channel >= ARRAYSIZE(_sounds) || resource > 65535)
 		return fail("Invalid sound channel or resource");
