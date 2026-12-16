@@ -110,6 +110,8 @@ bool PanelFont::draw(Graphics::Surface &dst, const char *text, uint length, int 
 	return !font.err() && !font.eos();
 }
 
+// The clock centers one digit per field. The journal stamp uses the
+// same face, with advances and bearings for the whole line.
 bool ClubDeadEngine::drawFields(const uint16 *fields, uint count, const Common::String &text) {
 	PanelFont font;
 	if (!font.open(_catalog, _mac, 4, 1769))

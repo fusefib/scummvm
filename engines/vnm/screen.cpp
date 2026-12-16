@@ -61,10 +61,14 @@ Screen::Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, Displa
 	clear();
 }
 
-void Screen::clear() {
+void Screen::clearButtons() {
 	_buttons.resize(0);
 	_capture = -1;
 	_pressed = false;
+}
+
+void Screen::clear() {
+	clearButtons();
 	_canvas.clear(_mac ? 255 : 0);
 	_dirty = true;
 }

@@ -37,7 +37,7 @@ namespace VNM {
 namespace ClubDead {
 
 ClubDeadEngine::ClubDeadEngine(OSystem *system, bool mac)
-	: Engine(system), _mac(mac), _screen(*system, _catalog, _art, mac ? kMac : kSVGA), _rng("clubdead") {
+	: Engine(system), _mac(mac), _screen(*system, _catalog, _art, mac ? kMac : kSVGA), _rng("clubdead"), _journalPage(0) {
 }
 
 bool ClubDeadEngine::hasFeature(EngineFeature feature) const {
@@ -101,7 +101,7 @@ bool ClubDeadEngine::playAmbience(const uint16 *sounds) {
 }
 
 bool ClubDeadEngine::drawTools(uint tool) {
-	const Action actions[] = {kNone, kNone, kNone, kNone, kNone, kBag, kChips};
+	const Action actions[] = {kNone, kJournal, kNone, kNone, kNone, kBag, kChips};
 	for (uint i = 0; i < ARRAYSIZE(actions); ++i) {
 		const bool dim = (i == 1 && !_scenario.hintsEnabled) || (tool && tool == actions[i]);
 		if (!_screen.button(_tools[10 + i], tool ? kNone : actions[i], 0, dim))
@@ -376,7 +376,20 @@ Common::Error ClubDeadEngine::run() {
 			if (!drawRoom(action))
 				return Common::kReadingFailed;
 			Audio::SoundHandle voice;
-			const bool ok = action == kBag ? inventory() : chipman(voice);
+			bool ok;
+			switch (action) {
+			case kBag:
+				ok = inventory();
+				break;
+			case kChips:
+				ok = chipman(voice);
+				break;
+			case kJournal:
+				ok = journal(voice);
+				break;
+			default:
+				return Common::kUnknownError;
+			}
 			_mixer->stopHandle(voice);
 			if (!ok)
 				return Common::kReadingFailed;

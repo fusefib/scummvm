@@ -23,6 +23,7 @@
 #include "common/events.h"
 #include "common/stream.h"
 #include "common/system.h"
+#include "common/util.h"
 
 namespace VNM {
 
@@ -168,6 +169,111 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice) {
 		}
 		_screen.present();
 		_system->delayMillis(10);
+	}
+	return true;
+}
+
+bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
+	enum { kPrevious = kPlay + 1, kNext, kDownload, kHelp, kLink };
+	uint16 pda[27], sounds[5];
+	if (!readWords(_catalog, _tools[4], pda, ARRAYSIZE(pda)) ||
+			!readWords(_catalog, pda[25], sounds, ARRAYSIZE(sounds)) || sounds[0] != 4 ||
+			!openPanel(pda[24], pda[3]))
+		return false;
+
+	// An undownloaded entry occupies one extra page at the end.
+	const Common::Array<uint16> &pages = _scenario.journal;
+	const uint count = pages.size() + (_scenario.pendingEntry >= 0);
+	if (!count)
+		return false;
+	bool first = true;
+	uint page = _scenario.pendingEntry >= 0 ? pages.size() : _journalPage;
+	while (!shouldQuit()) {
+		const bool pending = page == pages.size();
+		_screen.clearButtons();
+		if ((!first && !_screen.still(pda[3], true)) || !_screen.button(pda[4], kPlay) ||
+				!_screen.button(pda[5], kClose) || !_screen.button(pda[6], kHelp) ||
+				!_screen.button(pda[7], kPrevious) || !_screen.button(pda[8], kNext) ||
+				!_screen.button(pda[9], kDownload, 0, !pending) ||
+				!_screen.slider(0, pda[10]) || !_screen.still(pending ? pda[15] : pda[11] + pages[page], true))
+			return false;
+		first = false;
+		_screen.progress(page, count - 1);
+		if (!pending) {
+			_journalPage = page;
+			const TimeDate date = Common::DateTime::int64ToTimeDate(_scenario.journalDates[page] * 60);
+			const int hour = date.tm_hour % 12;
+			const Common::String stamp = Common::String::format("%02d:%02d %s %02d/%02d",
+					hour ? hour : 12, date.tm_min, date.tm_hour < 12 ? "am" : "pm", date.tm_mon + 1, date.tm_mday);
+			if (!drawFields(pda + 26, 1, stamp))
+				return false;
+			const Common::Array<uint16> &links = _scenario.pageLinks[pages[page]];
+			for (uint i = 0; i < links.size(); ++i) {
+				if (!_screen.button(pda[12] + links[i], kLink + links[i]))
+					return false;
+			}
+		}
+
+		bool overlay = false;
+		bool redraw = false;
+		while (!redraw && !shouldQuit()) {
+			Common::Event event;
+			while (_eventMan->pollEvent(event)) {
+				if (overlay && event.type == Common::EVENT_LBUTTONDOWN &&
+						Common::Rect(201, 47, 442, 222).contains(event.mouse)) {
+					_mixer->stopHandle(voice);
+					redraw = true;
+					break;
+				}
+				uint action = _screen.input(event);
+				if (event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat) {
+					if (event.kbd.keycode == Common::KEYCODE_LEFT)
+						action = kPrevious;
+					if (event.kbd.keycode == Common::KEYCODE_RIGHT)
+						action = kNext;
+				}
+				if (!action || (action == kPlay && pending) || (action == kPrevious && !page) ||
+						(action == kNext && page + 1 >= count))
+					continue;
+				_mixer->stopHandle(voice);
+				if (action == kClose)
+					return playSound(sounds[2], nullptr);
+				if (action == kPlay || action == kHelp) {
+					const int sound = action == kHelp ? pda[21] : pda[19] + pages[page];
+					if (!playSound(sound, &voice, Audio::Mixer::kSpeechSoundType))
+						return false;
+					continue;
+				}
+				if (action >= kLink) {
+					const uint link = action - kLink;
+					_scenario.visited[link] = true;
+					const Scenario::Link &info = _scenario.links[link];
+					if (info.voice >= 0 && !playSound(pda[13] + info.voice, &voice, Audio::Mixer::kSpeechSoundType))
+						return false;
+					overlay = info.overlay >= 0;
+					if (overlay && !_screen.still(pda[18] + info.overlay, true))
+						return false;
+					continue;
+				}
+				uint cue;
+				if (action == kDownload) {
+					_scenario.download();
+					cue = sounds[1];
+				} else if (action == kPrevious) {
+					--page;
+					cue = sounds[3];
+				} else {
+					++page;
+					cue = sounds[4];
+				}
+				if (!playSound(cue, nullptr))
+					return false;
+				redraw = true;
+				break;
+			}
+			_screen.present();
+			_system->delayMillis(10);
+		}
 	}
 	return true;
 }

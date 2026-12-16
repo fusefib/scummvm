@@ -39,7 +39,7 @@ public:
 	bool hasFeature(EngineFeature feature) const override;
 
 private:
-	enum Action { kNone, kClose, kRestart, kPlay, kPause, kBag, kChips, kRoute };
+	enum Action { kNone, kClose, kRestart, kPlay, kPause, kBag, kChips, kJournal, kRoute };
 
 	const bool _mac;
 	ResourceFile _catalog, _art, _scenes, _sounds;
@@ -47,6 +47,7 @@ private:
 	Scenario _scenario;
 	Common::RandomSource _rng;
 	Audio::SoundHandle _ambience;
+	uint _journalPage;
 	uint16 _liftSounds[5];
 	uint16 _root[6], _nav[4], _room[7], _player[17], _tools[17];
 
@@ -58,6 +59,7 @@ private:
 	bool drawTools(uint tool = kNone);
 	bool openPanel(uint16 animation, uint16 still);
 	bool inventory();
+	bool journal(Audio::SoundHandle &voice);
 	bool chipman(Audio::SoundHandle &voice);
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text);
 	bool drawClock(uint16 id);
