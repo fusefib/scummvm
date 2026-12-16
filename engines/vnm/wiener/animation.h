@@ -38,7 +38,7 @@ public:
 	~AnimationPlayer();
 
 	bool replace(uint32 address);
-	void remove(uint32 address, bool stopSound = true);
+	void remove(uint32 address);
 	bool isActive(uint32 address) const;
 	void update();
 	bool clear();
@@ -87,7 +87,7 @@ private:
 	Clock &_clock;
 	Scene &_scene;
 	Sound &_sound;
-	Common::Array<Animation *> _animations;
+	Animation *_current;
 	uint32 _frameTicks;
 	uint32 _latenessLimit;
 	uint32 _nextWindow;
@@ -100,7 +100,7 @@ private:
 	bool loadAnimation(Animation &animation);
 	void dispose(Animation *animation);
 	void showFrame(Animation &animation, Stream &stream);
-	void advance(Animation &animation, uint32 now, bool &deferred);
+	void advance(Animation &animation, uint32 now);
 	AnimationPlayer(const AnimationPlayer &);
 	AnimationPlayer &operator=(const AnimationPlayer &);
 };

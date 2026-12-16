@@ -29,18 +29,18 @@ namespace VNM {
 namespace Wiener {
 
 AnimationPlayer::AnimationPlayer(Program &program, Clock &clock, Scene &scene, Sound &sound)
-	: _program(program), _clock(clock), _scene(scene), _sound(sound),
+	: _program(program), _clock(clock), _scene(scene), _sound(sound), _current(nullptr),
 	_frameTicks(0), _latenessLimit(0), _nextWindow(1), _unsupported(false) {
 }
 
 AnimationPlayer::~AnimationPlayer() {
-	while (!_animations.empty())
-		remove(_animations[0]->address);
+	if (_current)
+		remove(_current->address);
 }
 
 bool AnimationPlayer::clear() {
-	while (!_animations.empty()) {
-		remove(_animations[0]->address);
+	if (_current) {
+		remove(_current->address);
 		if (!_scene.present())
 			return fail(_scene.getError().c_str());
 	}
@@ -200,7 +200,6 @@ bool AnimationPlayer::replace(uint32 address) {
 		dispose(animation);
 		return fail(_sound.getError().c_str(), _sound.unsupported());
 	}
-	const uint32 previous = _animations.empty() ? 0 : _animations[0]->address;
 	remove(address);
 	if (sound) {
 		_sound.stop(3);
@@ -225,32 +224,25 @@ bool AnimationPlayer::replace(uint32 address) {
 		}
 		stream.nextEntry = stream.entries.size() > 1 ? animation->start + stream.entries[1].offset : 0;
 	}
-	_animations.insert_at(0, animation);
-	// Opcode 0x104 replaces the previous front animation without stopping its sound.
-	if (previous && previous != address)
-		remove(previous, false);
+	// When 0x104 replaces a different animation, the new windows open
+	// before the old ones close. A silent replacement keeps the old sound.
+	if (_current)
+		dispose(_current);
+	_current = animation;
 	return true;
 }
 
 bool AnimationPlayer::isActive(uint32 address) const {
-	for (uint i = 0; i < _animations.size(); ++i) {
-		if (_animations[i]->address == address)
-			return _animations[i]->active;
-	}
-	return false;
+	return _current && _current->address == address && _current->active;
 }
 
-void AnimationPlayer::remove(uint32 address, bool stopSound) {
-	for (uint i = 0; i < _animations.size(); ++i) {
-		Animation *animation = _animations[i];
-		if (animation->address != address)
-			continue;
-		if (stopSound && animation->sound)
-			_sound.stop(3);
-		dispose(animation);
-		_animations.remove_at(i);
+void AnimationPlayer::remove(uint32 address) {
+	if (!_current || _current->address != address)
 		return;
-	}
+	if (_current->sound)
+		_sound.stop(3);
+	dispose(_current);
+	_current = nullptr;
 }
 
 static uint32 clockDistance(uint32 a, uint32 b) {
@@ -258,17 +250,15 @@ static uint32 clockDistance(uint32 a, uint32 b) {
 	return (difference & 0x80000000U) ? 0U - difference : difference;
 }
 
-void AnimationPlayer::advance(Animation &animation, uint32 now, bool &deferred) {
+void AnimationPlayer::advance(Animation &animation, uint32 now) {
 	uint active = 0;
-	for (uint i = 0; i < animation.streams.size() && !deferred; ++i) {
+	for (uint i = 0; i < animation.streams.size(); ++i) {
 		Stream &stream = animation.streams[i];
 		if (stream.entry < 0)
 			continue;
 		bool pending = stream.nextEntry != 0;
-		if (stream.nextEntry && clockDistance(stream.nextEntry, now) > 90000) {
-			deferred = true;
+		if (stream.nextEntry && clockDistance(stream.nextEntry, now) > 90000)
 			break;
-		}
 		if (stream.nextEntry && now >= stream.nextEntry) {
 			++stream.entry;
 			stream.mode = stream.entries[stream.entry].mode;
@@ -281,10 +271,8 @@ void AnimationPlayer::advance(Animation &animation, uint32 now, bool &deferred) 
 		}
 		const Snippet &snippet = animation.snippets[stream.entries[stream.entry].snippet];
 		if (!snippet.frames.empty() && stream.nextFrame) {
-			if (clockDistance(stream.nextFrame, now) > 90000) {
-				deferred = true;
+			if (clockDistance(stream.nextFrame, now) > 90000)
 				break;
-			}
 			pending = true;
 			if (now >= stream.nextFrame) {
 				if (stream.mode <= 1) {
@@ -328,15 +316,13 @@ void AnimationPlayer::advance(Animation &animation, uint32 now, bool &deferred) 
 }
 
 void AnimationPlayer::update() {
+	if (!_current)
+		return;
 	const uint32 now = _clock.animationTime();
-	bool deferred = false;
-	for (uint i = 0; i < _animations.size(); ++i) {
-		Animation &animation = *_animations[i];
-		if (animation.active)
-			advance(animation, now, deferred);
-		if (_latenessLimit && clockDistance(now, animation.lastProgress) > _latenessLimit)
-			animation.active = false;
-	}
+	if (_current->active)
+		advance(*_current, now);
+	if (_latenessLimit && clockDistance(now, _current->lastProgress) > _latenessLimit)
+		_current->active = false;
 }
 
 } // End of namespace Wiener
