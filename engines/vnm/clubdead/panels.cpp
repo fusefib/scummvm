@@ -166,6 +166,8 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 	uint index = 0;
 	uint32 nextFlash = getTotalPlayTime() + lamp[0][0].ticks * 1000 / 60;
 	while (!shouldQuit()) {
+		const bool noMail = _scenario.messages.empty();
+		const int step = _waitStep;
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
 			_screen.enableButton(kPlay, selected && !holding);
@@ -269,6 +271,17 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 			index = (index + 1) % lamp[0].size();
 			nextFlash += lamp[0][index].ticks * 1000 / 60;
 		}
+		if (!updateRoom())
+			return false;
+		if (step != _waitStep)
+			background.blitFrom(_screen.canvas(), Common::Rect(104, 84), Common::Point());
+		// The Ready clamp sits in front of the On Line button. A
+		// delivery lights the button underneath the clamp.
+		if (noMail && !_scenario.messages.empty()) {
+			const Common::Rect mail(564, 10, 632, 75);
+			background.blitFrom(_screen.canvas(), mail, Common::Point(mail.left, mail.top));
+			redraw = true;
+		}
 		if (redraw) {
 			Graphics::Surface &dst = _screen.canvas();
 			dst.copyRectToSurface(background.rawSurface(), 0, 0, Common::Rect(dst.w, dst.h));
@@ -298,8 +311,6 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 				drawItem(dst, pictures[*drag->item], pos.x - 32, pos.y - 32);
 			redraw = false;
 		}
-		if (!updateRoom(&background))
-			return false;
 		_screen.present();
 		_system->delayMillis(10);
 	}

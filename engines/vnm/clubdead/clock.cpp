@@ -51,7 +51,7 @@ void ClubDeadEngine::finishWait() {
 		_screen.enableButton(kMail, true);
 }
 
-bool ClubDeadEngine::updateClock(Graphics::ManagedSurface *background) {
+bool ClubDeadEngine::updateClock() {
 	if (_waitStep < 0)
 		return true;
 
@@ -63,12 +63,7 @@ bool ClubDeadEngine::updateClock(Graphics::ManagedSurface *background) {
 	_waitStep = step;
 	if (step == 15)
 		finishWait();
-	if (!drawClock())
-		return false;
-	// The bag restores its background every time an arrow flashes.
-	if (background)
-		background->blitFrom(_screen.canvas(), Common::Rect(_screen.canvas().w, 84), Common::Point());
-	return true;
+	return drawClock();
 }
 
 bool ClubDeadEngine::drawClock() {

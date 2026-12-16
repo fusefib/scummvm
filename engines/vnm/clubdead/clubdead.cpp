@@ -112,8 +112,8 @@ bool ClubDeadEngine::playAmbience() {
 			playSound(_ambientSounds[_rng.getRandomNumberRng(1, _ambientSounds[0])], &_ambience);
 }
 
-bool ClubDeadEngine::updateRoom(Graphics::ManagedSurface *background) {
-	return playAmbience() && updateClock(background);
+bool ClubDeadEngine::updateRoom() {
+	return playAmbience() && updateClock();
 }
 
 bool ClubDeadEngine::drawTools(uint tool, bool locked) {

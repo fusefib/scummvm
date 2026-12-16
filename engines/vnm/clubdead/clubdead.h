@@ -68,7 +68,7 @@ private:
 	bool playSound(uint16 id, Audio::SoundHandle *handle, Audio::Mixer::SoundType type = Audio::Mixer::kSFXSoundType);
 	bool readRoomSounds();
 	bool playAmbience();
-	bool updateRoom(Graphics::ManagedSurface *background = nullptr);
+	bool updateRoom();
 	bool drawRoom(uint tool = kNone);
 	bool drawTools(uint tool = kNone, bool locked = false);
 	bool useTool(uint &action);
@@ -82,7 +82,7 @@ private:
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text, int *stops = nullptr);
 	uint roomInput(const Common::Event &event);
 	void finishWait();
-	bool updateClock(Graphics::ManagedSurface *background = nullptr);
+	bool updateClock();
 	bool drawClock();
 	bool liftFilm(uint16 still);
 	bool elevator();
