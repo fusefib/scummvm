@@ -37,7 +37,7 @@ public:
 	bool hasFeature(EngineFeature feature) const override;
 
 private:
-	enum Action { kNone, kClose, kRestart, kPlay, kPause };
+	enum Action { kNone, kClose, kRestart, kPlay, kPause, kRoute };
 
 	const bool _mac;
 	ResourceFile _catalog, _art, _scenes;

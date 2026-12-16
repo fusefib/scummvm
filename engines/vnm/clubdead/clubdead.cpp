@@ -80,9 +80,8 @@ bool ClubDeadEngine::readRoom() {
 
 bool ClubDeadEngine::drawRoom() {
 	uint16 root[6], nav[4], room[5], locations[42];
-	uint16 descriptor, selector[3], routes[3], tools[17];
-	// Location 30 uses a single still and one exit. Other rooms can have
-	// multiple presentations selected by the scenario clock.
+	uint16 descriptor, selector[3], tools[17];
+	// Both rooms have one presentation regardless of the time of day.
 	if (!readWords(_catalog, 6, root, ARRAYSIZE(root)) ||
 			!readWords(_catalog, root[2], nav, ARRAYSIZE(nav)) ||
 			!readWords(_catalog, nav[3], room, ARRAYSIZE(room)) ||
@@ -90,7 +89,6 @@ bool ClubDeadEngine::drawRoom() {
 			locations[0] != 41 || _scenario.location >= locations[0] ||
 			!readWords(_catalog, locations[1 + _scenario.location], &descriptor, 1) ||
 			!readWords(_catalog, descriptor, selector, ARRAYSIZE(selector)) || selector[0] != 1 ||
-			!readWords(_catalog, selector[2], routes, ARRAYSIZE(routes)) || routes[0] != 1 ||
 			!readWords(_catalog, root[3], tools, ARRAYSIZE(tools)) ||
 			!readWords(_catalog, room[4], _player, ARRAYSIZE(_player)))
 		return false;
@@ -102,7 +100,21 @@ bool ClubDeadEngine::drawRoom() {
 		if (!_screen.button(tools[10 + i], kNone, 0, i == 1))
 			return false;
 	}
-	return _screen.button(routes[1], kNone) && drawClock(root[5]);
+	Common::ScopedPtr<Common::SeekableReadStream> routes(_catalog.readResource(selector[2]));
+	if (!routes || routes->size() < 2)
+		return false;
+	const uint count = routes->readUint16BE();
+	if (routes->size() != 2 + count * 4)
+		return false;
+	for (uint i = 0; i < count; ++i) {
+		const uint16 control = routes->readUint16BE();
+		const uint16 destination = routes->readUint16BE();
+		// The elevator has its own panel, which isn't implemented yet.
+		const uint action = destination == 40 ? kNone : kRoute + destination;
+		if (destination >= locations[0] || !_screen.button(control, action))
+			return false;
+	}
+	return !routes->err() && !routes->eos() && drawClock(root[5]);
 }
 
 bool ClubDeadEngine::playButtons(bool playing) {
@@ -263,18 +275,32 @@ Common::Error ClubDeadEngine::run() {
 		initGraphics(640, 480);
 	CursorMan.setDefaultArrowCursor();
 	CursorMan.showMouse(true);
-	if (!readRoom() || !drawRoom())
-		return Common::kReadingFailed;
-	const Common::Path scene = readPath(_scenes, _scenario.clip);
-	if (!playFilm(_screen, scene, false))
-		return Common::Error(Common::kReadingFailed, scene.toString());
-	if (!shouldQuit() && !drawRoom())
+	if (!readRoom())
 		return Common::kReadingFailed;
 	while (!shouldQuit()) {
-		Common::Event event;
-		while (_eventMan->pollEvent(event)) {}
-		_screen.present();
-		_system->delayMillis(10);
+		if (!drawRoom())
+			return Common::kReadingFailed;
+		if (_scenario.clip >= 0) {
+			const Common::Path scene = readPath(_scenes, _scenario.clip);
+			_scenario.clip = -1;
+			if (!playFilm(_screen, scene, false))
+				return Common::Error(Common::kReadingFailed, scene.toString());
+			continue;
+		}
+
+		uint action = kNone;
+		while (!shouldQuit() && !action) {
+			Common::Event event;
+			while (_eventMan->pollEvent(event)) {
+				action = _screen.input(event);
+				if (action != kNone)
+					break;
+			}
+			_screen.present();
+			_system->delayMillis(10);
+		}
+		if (action >= kRoute)
+			_scenario.enter(action - kRoute);
 	}
 	return Common::kNoError;
 }
