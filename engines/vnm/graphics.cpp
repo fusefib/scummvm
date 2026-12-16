@@ -299,14 +299,15 @@ Graphics::Surface *Scene::paintArea(int x, int y, uint16 width, uint16 height, b
 	return &_surface;
 }
 
-static void blitGraphic(Graphics::Surface &surface, const Graphic &graphic, int16 x, int16 y,
-		const Common::Rect &rect, bool opaque) {
+void Scene::blitGraphic(const Graphic &graphic, int16 x, int16 y, const Common::Rect &rect, bool opaque) {
+	// Raw overlays use index 1 for transparency on both Orpheo discs.
+	// The Windows games use index 0. Packet sprites carry their own mask.
+	const byte transparent = _windowsPalette ? 0 : 1;
 	for (int row = rect.top; row < rect.bottom; ++row) {
-		byte *dst = (byte *)surface.getBasePtr(rect.left, row);
+		byte *dst = (byte *)_surface.getBasePtr(rect.left, row);
 		uint at = (row - y) * graphic.width + rect.left - x;
 		for (int col = rect.left; col < rect.right; ++col, ++dst, ++at) {
-			// Packet literals remain opaque, even when their index is zero.
-			if (graphic.coverage[at] && (opaque || graphic.packet || graphic.pixels[at]))
+			if (graphic.coverage[at] && (opaque || graphic.packet || graphic.pixels[at] != transparent))
 				*dst = graphic.pixels[at];
 		}
 	}
@@ -337,7 +338,7 @@ bool Scene::drawGraphic(uint16 resource, int16 x, int16 y, uint32 effect) {
 					*dst = map[*dst];
 			}
 		} else {
-			blitGraphic(_surface, *graphic, x, y, rect, false);
+			blitGraphic(*graphic, x, y, rect, false);
 		}
 		includeRect(_damage, rect);
 	}
@@ -379,7 +380,7 @@ void Scene::drawOrpheoSprite(const Graphic &frame, int x, int y, Graphics::Surfa
 	}
 	previous = screenRect(x, y, frame.width, frame.height);
 	if (!previous.isEmpty()) {
-		blitGraphic(_surface, frame, x, y, previous, false);
+		blitGraphic(frame, x, y, previous, false);
 		includeRect(_damage, previous);
 	}
 	update(0);
@@ -563,7 +564,7 @@ void Scene::compose() {
 					continue;
 				if (window.usePalette)
 					stagePalette(graphic);
-				blitGraphic(_surface, graphic, part.x, part.y, Common::Rect(left, top, right, bottom), window.opaque);
+				blitGraphic(graphic, part.x, part.y, Common::Rect(left, top, right, bottom), window.opaque);
 			}
 		}
 	}

@@ -126,6 +126,7 @@ private:
 	void discardWindow(uint index);
 	void invalidate(const Window &window);
 	Common::Rect clippedBounds(const Window &window) const;
+	void blitGraphic(const Graphic &graphic, int16 x, int16 y, const Common::Rect &rect, bool opaque);
 	bool update(uint32 effect);
 	void installPalette();
 	bool grayMap(byte *map, const byte *palette);
