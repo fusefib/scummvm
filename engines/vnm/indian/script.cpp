@@ -254,6 +254,8 @@ bool Script::handleIndianOpcode() {
 		break;
 	case kOpSuspendMouse:
 		if (_mouseSuspendDepth++ == 0) {
+			// Windows drains pending buttons while the CD panel opens.
+			_mouseEvents.clear();
 			_leftDown = false;
 			if (!_indianCursor.set(_busyCursor))
 				fail(kInvalidData, _scene.getError().c_str());
