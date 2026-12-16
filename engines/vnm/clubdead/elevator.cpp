@@ -168,7 +168,11 @@ bool ClubDeadEngine::elevator() {
 
 		Graphics::ManagedSurface closed;
 		closed.copyFrom(_screen.canvas());
-		if (!animate(lift[23], false, sounds[4], closed.rawSurface()) || !pickFloor(lift, action))
+		// Floor 13 covers the lamp that opened the panel. Only the
+		// door remains clickable behind the floor buttons.
+		_screen.clearButtons();
+		if (!_screen.button(lift[4], kDoor) || !animate(lift[23], false, sounds[4], closed.rawSurface()) ||
+				!pickFloor(lift, action))
 			return false;
 		if (action == kDoor || shouldQuit())
 			return true;
