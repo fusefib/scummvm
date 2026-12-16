@@ -180,14 +180,16 @@ bool ClubDeadEngine::drawRoom(uint tool) {
 	return !routes->err() && !routes->eos() && drawTools(tool, locked);
 }
 
-bool ClubDeadEngine::playButtons(bool playing) {
-	return _screen.button(_player[11], kPlay, 0, playing) && _screen.button(_player[12], kPause);
+bool ClubDeadEngine::playButtons(uint mode) {
+	// Stop blanks the picture and latches the Pause button on both discs.
+	return _screen.button(_player[11], kPlay, 0, mode == kPlay) &&
+			_screen.button(_player[12], kPause, 0, mode == kStop);
 }
 
 bool ClubDeadEngine::transport() {
 	return _screen.still(_player[7], true) && _screen.still(_player[8], true) &&
 			_screen.button(_player[9], kClose) && _screen.button(_player[10], kRestart) &&
-			playButtons(true) && _screen.button(_player[13], kNone) &&
+			playButtons(kPlay) && _screen.button(_player[13], kStop) &&
 			_screen.button(_player[14], kNone) && _screen.button(_player[15], kNone) &&
 			_screen.slider(0, _player[16]);
 }
@@ -250,7 +252,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 		uint32 start = getTotalPlayTime();
 		uint32 count = 0;
 		uint32 pauseTime = 0;
-		bool paused = false;
+		uint mode = kPlay;
 		bool skipPressed = false;
 		bool ended = false;
 		bool valid = true;
@@ -277,24 +279,28 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 			}
 			if (action == kClose || action >= kBag || (type == kMessage && action))
 				break;
-			if (action == kRestart || (ended && action == kPlay)) {
+			if (action == kRestart || (mode == kStop && action == kPlay)) {
 				restart = true;
 				break;
 			}
 			const uint32 now = getTotalPlayTime();
-			if (!ended && (action == kPause || action == kPlay)) {
-				paused = !paused;
-				_mixer->pauseHandle(handle, paused);
-				if (paused)
+			if (action == kStop && mode != kStop) {
+				mode = kStop;
+				_mixer->stopHandle(handle);
+				screen.canvas().fillRect(Common::Rect(pos.x, pos.y, pos.x + frame.width, pos.y + frame.height), 158);
+				valid = playButtons(mode);
+			} else if (!ended && (action == kPause || action == kPlay)) {
+				mode = mode == kPlay ? kPause : kPlay;
+				_mixer->pauseHandle(handle, mode == kPause);
+				if (mode == kPause)
 					pauseTime = now;
 				else
 					start += now - pauseTime;
-				if (!playButtons(!paused)) {
-					valid = false;
-					break;
-				}
+				valid = playButtons(mode);
 			}
-			if (!ended && !paused && !isPaused() && (now - start) * reader.fps() >= count * 1000) {
+			if (!valid)
+				break;
+			if (!ended && mode == kPlay && !isPaused() && (now - start) * reader.fps() >= count * 1000) {
 				if (next == SCNReader::kEnd) {
 					if (_mixer->isSoundHandleActive(handle) && !sound->endOfData()) {
 						_system->delayMillis(5);
@@ -304,7 +310,8 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 					if (type != kConversation)
 						break;
 					ended = true;
-					valid = playButtons(false);
+					mode = kPause;
+					valid = playButtons(mode);
 				} else {
 					// Queue the next interval while the current picture is visible.
 					valid = screen.movieFrame(frame, pos.x, pos.y, false, false);
