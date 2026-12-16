@@ -480,6 +480,21 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 			if (op == 24)
 				clearPlaylist();
 			break;
+		case 17: {
+			const byte slot = code.readByte();
+			if (_mac || _playlistSong < 0 || slot >= ARRAYSIZE(_sequences) || _sequences[slot].path.empty())
+				break;
+			// The lobby cue lets the current song finish, then continues
+			// at the first matching entry. DOS ignores a match at index 0.
+			for (uint i = 0; i < _playlist.size(); ++i) {
+				if (_playlist[i] == slot) {
+					if (i)
+						_nextSong = i;
+					break;
+				}
+			}
+			break;
+		}
 		case 22: {
 			// The stage door fades the playlist independently of the
 			// wind and traffic sequences, then releases all three.
