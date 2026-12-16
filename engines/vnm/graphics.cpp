@@ -380,12 +380,28 @@ void Scene::blitGraphic(const Graphic &graphic, int16 x, int16 y, const Common::
 	// Orpheo's raw overlays use index 1 for transparency.
 	// Wiener and Indian use index 0. Packet sprites carry their own mask.
 	const byte transparent = _windowsPalette ? 0 : 1;
-	for (int row = rect.top; row < rect.bottom; ++row) {
-		byte *dst = (byte *)_surface.getBasePtr(rect.left, row);
-		uint at = (row - y) * graphic.width + rect.left - x;
-		for (int col = rect.left; col < rect.right; ++col, ++dst, ++at) {
-			if (graphic.covers(at) && (opaque || graphic.packet || graphic.pixels[at] != transparent))
-				*dst = graphic.pixels[at];
+	const bool useKey = !opaque && !graphic.packet;
+	const uint offset = (rect.top - y) * graphic.width + (rect.left - x);
+	const byte *src = graphic.pixels.data() + offset;
+	const int w = rect.width(), h = rect.height();
+	if (graphic.coverage.empty()) {
+		if (useKey)
+			_surface.copyRectToSurfaceWithKey(src, graphic.width, rect.left, rect.top, w, h, transparent);
+		else
+			_surface.copyRectToSurface(src, graphic.width, rect.left, rect.top, w, h);
+		return;
+	}
+	const byte *mask = graphic.coverage.data() + offset;
+	byte *dst = (byte *)_surface.getBasePtr(rect.left, rect.top);
+	if (!useKey) {
+		Graphics::maskBlit(dst, src, mask, _surface.pitch, graphic.width, graphic.width, w, h, 1);
+		return;
+	}
+	for (int row = 0; row < h; ++row) {
+		const uint start = row * graphic.width;
+		for (int col = 0; col < w; ++col) {
+			if (mask[start + col] && src[start + col] != transparent)
+				dst[row * _surface.pitch + col] = src[start + col];
 		}
 	}
 }
