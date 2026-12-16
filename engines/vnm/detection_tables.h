@@ -46,8 +46,17 @@ static const ADGameDescription gameDescriptions[] = {
 	},
 	{
 		"orpheo",
-		nullptr,
+		"1.0",
 		AD_ENTRY1s("AFRAID.DTA", "ff54d4a4f31cc6814b216d9405d97f77", 328362419),
+		Common::EN_ANY,
+		Common::kPlatformDOS,
+		ADGF_UNSTABLE,
+		GUIO2(GUIO_NOLAUNCHLOAD, GAMEOPTION_ALPHA_DISSOLVES)
+	},
+	{
+		"orpheo",
+		"1.1",
+		AD_ENTRY1s("AFRAID.DTA", "8ef8292bfbb88240e7384681b3e7bd18", 329087397),
 		Common::EN_ANY,
 		Common::kPlatformDOS,
 		ADGF_UNSTABLE,
