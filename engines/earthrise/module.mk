@@ -8,6 +8,7 @@ MODULE_OBJS := \
 	metaengine.o \
 	parser.o \
 	random.o \
+	resident_ui.o \
 	resources.o
 
 # This module can be built as a plugin
