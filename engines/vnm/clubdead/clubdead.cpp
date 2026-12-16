@@ -508,24 +508,25 @@ Common::Error ClubDeadEngine::run() {
 			_toolSounds[0] != ARRAYSIZE(_toolSounds) - 1)
 		return Common::kReadingFailed;
 
-	bool endingPending = false;
+	bool playEncounter = true;
 	while (!shouldQuit()) {
-		if (_scenario.dead && _scenario.clip < 0) {
+		if (_scenario.dead && (!playEncounter || _scenario.clip < 0)) {
 			if (!death(action))
 				return Common::kReadingFailed;
 			if (action != kRestart || shouldQuit())
 				break;
 			if (!newGame())
 				return Common::kReadingFailed;
+			playEncounter = true;
 		}
 		if (!drawRoom())
 			return Common::kReadingFailed;
 		action = kNone;
-		if (_scenario.clip >= 0) {
-			endingPending = _scenario.clip == kWinningFilm;
+		// Disk Access remembers the encounter even after the player
+		// closes. Only entering the room or loading a save starts it.
+		if (playEncounter && _scenario.clip >= 0) {
 			const bool toMedlab = _scenario.clip == kMedlabFilm;
 			const Common::Path scene = readPath(_scenes, _scenario.clip);
-			_scenario.clip = -1;
 			if (!playFilm(_screen, scene, kConversation, action))
 				return Common::Error(Common::kReadingFailed, scene.toString());
 			// Closing 71 or using the crest sends Sam straight to the
@@ -549,6 +550,7 @@ Common::Error ClubDeadEngine::run() {
 				_system->delayMillis(10);
 			}
 		}
+		playEncounter = false;
 		// A tool can hand control straight to another tool. Only entering
 		// a room should run its encounter again.
 		while (action >= kBag && !shouldQuit()) {
@@ -563,12 +565,13 @@ Common::Error ClubDeadEngine::run() {
 			_mixer->stopHandle(_ambience);
 			// The crest triggers the ending. Dismissing 95 with Escape
 			// or a tool leaves Sam in the room until he uses the exit.
-			if (endingPending)
+			if (_scenario.clip == kWinningFilm)
 				return victory() ? Common::kNoError : Common::kReadingFailed;
 			if (!playEffect(_room[6]))
 				return Common::kReadingFailed;
 			const uint16 destination = action - kRoute;
 			_scenario.enter(destination);
+			playEncounter = true;
 			if (destination == Scenario::kElevator) {
 				const bool ok = elevator();
 				_mixer->stopHandle(_ambience);
