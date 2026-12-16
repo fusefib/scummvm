@@ -147,6 +147,7 @@ private:
 		kOpReadTable = 0xe5,
 		kOpSaveTable = 0xe6,
 		kOpLoadTable = 0xe7,
+		kOpPrintArtwork = 0xe8,
 		kOpPauseMovie = 0xec,
 		kOpResumeMovie = 0xed,
 		kOpPlaySound0 = 0xee,

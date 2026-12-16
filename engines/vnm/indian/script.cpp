@@ -407,6 +407,9 @@ bool Script::handleIndianOpcode() {
 	case kOpLoadTable:
 		indianTableFile(_opcode == kOpSaveTable);
 		break;
+	case kOpPrintArtwork:
+		_scene.printIndianArtwork();
+		break;
 	case kOpFindArray: {
 		Item array;
 		uint32 needle;

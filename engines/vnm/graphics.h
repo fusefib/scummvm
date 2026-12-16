@@ -76,6 +76,7 @@ public:
 	bool onScreen(uint32 effect);
 	bool finishBatch();
 	bool present(uint32 effect = 0);
+	void printIndianArtwork() const;
 	bool unsupported() const { return _unsupported; }
 	void putWindow(uint64 id, uint16 layer, const Common::Array<GraphicPart> &parts,
 		bool usePalette = false, bool opaque = false);

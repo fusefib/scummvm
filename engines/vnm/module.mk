@@ -3,6 +3,7 @@ MODULE := engines/vnm
 MODULE_OBJS := \
 	graphics.o \
 	indian/cursor.o \
+	indian/graphics.o \
 	indian/movie.o \
 	indian/saves.o \
 	indian/script.o \
