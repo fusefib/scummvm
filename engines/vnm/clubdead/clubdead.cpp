@@ -20,6 +20,9 @@
  */
 
 #include "vnm/clubdead/clubdead.h"
+#include "vnm/clubdead/scn.h"
+#include "audio/audiostream.h"
+#include "audio/mixer.h"
 #include "common/archive.h"
 #include "common/file.h"
 
@@ -72,6 +75,25 @@ bool ClubDeadEngine::transport() {
 			playButtons(true) && _screen.button(_player[13], kNone) &&
 			_screen.button(_player[14], kNone) && _screen.button(_player[15], kNone) &&
 			_screen.slider(0, _player[16]);
+}
+
+static inline SCNReader::Result readFrame(SCNReader &reader, Common::File &file, Graphic &frame,
+		Audio::QueuingAudioStream &sound) {
+	uint32 offset;
+	const SCNReader::Result result = reader.nextFrame(file, frame, offset);
+	if (result != SCNReader::kFrame)
+		return result;
+
+	const uint size = reader.rate() / reader.fps();
+	if (!file.seek(offset))
+		return SCNReader::kError;
+	byte *samples = (byte *)malloc(size);
+	if (!samples || file.read(samples, size) != size) {
+		free(samples);
+		return SCNReader::kError;
+	}
+	sound.queueBuffer(samples, size, DisposeAfterUse::YES, 0);
+	return SCNReader::kFrame;
 }
 
 } // End of namespace ClubDead
