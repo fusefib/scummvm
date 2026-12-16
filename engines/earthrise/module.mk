@@ -10,11 +10,13 @@ MODULE_OBJS := \
 	game_state.o \
 	graphics_profile.o \
 	input.o \
+	key_panels.o \
 	metaengine.o \
 	parser.o \
 	random.o \
 	resident_ui.o \
 	resources.o \
+	route.o \
 	savegame.o \
 	sol_intro.o \
 	user_keys.o \

@@ -1,0 +1,314 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "earthrise/route.h"
+#include "common/util.h"
+
+namespace Earthrise {
+
+namespace {
+
+// Shared movement also handles room-specific checks and animation during
+// nested door and scripted actions. These small constants belong to that
+// shared pass; their values are not global terrain or resource identities.
+// Room/routine-specific values of the native special attribute.
+enum {
+	kLadderMountCode = 1,
+	kLadderExitCode = 2,
+	kLadderDropCode = 3,
+	kLadderBlockedCode = 4
+};
+
+// Entry fills consecutive native image slots. MOVE reuses their decoded pixels.
+// ROOM5 loads R5D(7), R5PAN(6), R5OPEN(5), in that order.
+enum {
+	kRoom5PanelBank = 7
+};
+
+// The resident FAR routine compares signed word distances after a 16-bit NEG.
+int16 wordDistance(uint16 a, uint16 b) {
+	uint16 difference = a - b;
+	return (int16)((difference & 0x8000) ? (uint16)(0 - difference) : difference);
+}
+
+void nextFrame(uint16 &counter, uint16 &frame, uint16 period, int limit, uint16 reset = 0) {
+	if (++counter >= period) {
+		counter = reset;
+		if ((int16)++frame > limit)
+			frame = 1;
+	}
+}
+
+} // End of anonymous namespace
+
+Route::Route(EarthriseEngine &host, ResourceManager &resources, PlayerFigureSet &figures, GameState &state)
+	: _host(host), _resources(resources), _figures(figures), _state(state), _ready(false) {
+}
+
+bool Route::supportsRoom(uint16 room) {
+	return room == 5;
+}
+
+const IconData *Route::held(const Common::String &name) const {
+	for (uint i = 0; i < _images.size(); ++i)
+		if (name == _images[i].name)
+			return &_images[i].icon;
+	return nullptr;
+}
+
+bool Route::loadValidatedIcon(IconData &icon, const Common::String &name, const char *archive,
+		uint width, uint height, byte variant, bool opaque, ImageUsage usage) {
+	if (!_resources.loadIcon(archive, name, icon, usage) || icon.width != width ||
+			icon.height != height || icon.variant != variant || icon.pixels.size() != width * height)
+		return false;
+	if (opaque) {
+		for (uint p = 0; p < icon.pixels.size(); ++p)
+			if (icon.pixels[p] > 15)
+				return false;
+	}
+	return true;
+}
+
+bool Route::loadHeldImage(HeldImage &image, const Common::String &name, const char *archive,
+		uint width, uint height, byte variant, bool opaque) {
+	if (Common::strlcpy(image.name, name.c_str(), sizeof(image.name)) >= sizeof(image.name))
+		return false;
+	return loadValidatedIcon(image.icon, name, archive, width, height, variant, opaque);
+}
+
+bool Route::loadHeldImages(const char *prefix, uint count, uint width, uint height, byte variant, bool opaque,
+		const char *archive) {
+	if (!archive)
+		archive = roomResourceArchive(_state.roomNumber);
+	_images.reserve(_images.size() + count);
+	for (uint i = 1; i <= count; ++i) {
+		_images.resize(_images.size() + 1);
+		if (!loadHeldImage(_images.back(), count == 1 ? Common::String(prefix) : numberedResourceName(prefix, i),
+				archive, width, height, variant, opaque))
+			return false;
+	}
+	return true;
+}
+
+bool Route::draw(Common::Array<byte> &plane, const IconData &icon, int xPacked, int y, byte depth) {
+	if (plane.size() != kScreenWidth * kScreenHeight || icon.pixels.size() != uint(icon.width) * icon.height)
+		return false;
+	const int x = 2 * xPacked;
+	for (int sy = MAX(0, -y); sy < MIN<int>(icon.height, kScreenHeight - y); ++sy) {
+		for (int sx = MAX(0, -x); sx < MIN<int>(icon.width, kScreenWidth - x); ++sx) {
+			const byte color = icon.pixels[sy * icon.width + sx];
+			if (color != kFigureTransparent && (!depth || depth <= _room.priorityAt(x + sx, y + sy)))
+				plane[(y + sy) * kScreenWidth + x + sx] = color;
+		}
+	}
+	return true;
+}
+
+bool Route::drawHeld(Common::Array<byte> &plane, const Common::String &name, int xPacked, int y) {
+	const IconData *icon = held(name);
+	return icon && draw(plane, *icon, xPacked, y);
+}
+
+void Route::resetWorkFromRoom() {
+	copyPlane(_room.pixels, _work);
+}
+
+void Route::copyPlane(const Common::Array<byte> &src, Common::Array<byte> &dst) {
+	dst.resize(src.size());
+	if (!src.empty())
+		memcpy(dst.data(), src.data(), src.size());
+}
+
+Common::Rect Route::copy(const Common::Array<byte> &src, Common::Array<byte> &dst,
+		int xPacked, int y, int widthPacked, int height) {
+	const int left = MAX(0, 2 * xPacked), right = MIN<int>(kScreenWidth, 2 * (xPacked + widthPacked));
+	const int top = MAX(0, y), bottom = MIN<int>(kScreenHeight, y + height);
+	if (left >= right || top >= bottom)
+		return Common::Rect();
+	for (int row = top; row < bottom; ++row) {
+		const int offset = row * kScreenWidth + left;
+		memcpy(dst.begin() + offset, src.begin() + offset, right - left);
+	}
+	return Common::Rect(left, top, right, bottom);
+}
+
+byte Route::attribute(int xPacked, int y) const {
+	const byte row = (byte)y;
+	const uint offset = (row & 3) * 8192 + (row >> 2) * 160 + (byte)xPacked;
+	return offset < _room.attributes.size() ? _room.attributes[offset] : 0xFF;
+}
+
+void Route::setDepthBands(uint firstRow, uint last8, uint last6, uint last4) {
+	for (uint row = firstRow; row < kDepthRowCount; ++row)
+		_state.depth[row] = row <= last8 ? 8 : row <= last6 ? 6 : row <= last4 ? 4 : 2;
+}
+
+bool Route::prepareRoom(uint16 from, bool restore) {
+	const uint16 room = _state.roomNumber;
+	CharacterState &actor = _state.character;
+	if (room == 5) {
+		setDepthBands(1, 137);
+		if (!loadHeldImages("R5D", 7, 16, 72, 1, false) || !loadHeldImages("R5PAN", 6, 18, 7, 1, false) ||
+				!loadHeldImages("R5OPEN", 5, 54, 20, 1, false))
+			return false;
+		_state.right = 110; // Leave the actor clear of the closed east door.
+		_state.top = 19;
+		if (!restore && from == 6)
+			actor.setPosition(127, 103);
+	}
+	return true;
+}
+
+bool Route::drawRoomEntry() {
+	return drawHeld(_room.pixels, "R5D7", 120, 68) &&
+			(!_state.flags[kFlagMultiuse41] || drawHeld(_room.pixels, "R5OPEN5", 32, 118));
+}
+
+bool Route::enter(uint16 room, uint16 from, bool restore) {
+	_ready = false;
+	_images.resize(0);
+	if (!supportsRoom(room))
+		return false;
+	_state.inHub = room == 45 || room == 108;
+	_images.reserve(18);
+	resetRoomBoundaries(_state);
+	_state.roomNumber = _state.character.room = room;
+	uint16 &x = _state.character.x;
+	uint16 &y = _state.character.y;
+	if (!_state.inHub)
+		_state.panelCounter = _state.panelFrame = 1;
+	if (!prepareRoom(from, restore))
+		return false;
+
+	const char *archive = roomResourceArchive(room);
+	const HallwayOverlayContract *hallway;
+	if (!_resources.loadRoom(archive, resourceNameForRoom(room, hallway), _room) ||
+			_room.pixels.size() != kScreenWidth * kScreenHeight || _room.attributes.size() != kRoomPlaneSize)
+		return false;
+	if (!drawRoomEntry())
+		return false;
+
+	// Shared room artwork does not change the WDS script number.
+	if (!_resources.loadRoomScript(archive, (byte)room, _script))
+		return false;
+	resetWorkFromRoom();
+	copyPlane(_work, _live);
+	_state.previousX = x;
+	_state.previousY = y;
+	_ready = true;
+	return _ready;
+}
+
+bool Route::canWalk(int x, int foot, uint16 direction) const {
+	if (x > _state.right)
+		return false;
+	const bool right = direction >= kDirectionRight && direction <= kDirectionDownRight;
+	const int left = direction < kDirectionLeft ? 2 : right ? 4 : 0;
+	const int last = direction < kDirectionLeft || right ? 7 : 3;
+	for (int dx = left; dx <= last; ++dx)
+		if (attribute(x + dx, foot) & 1)
+			return false;
+	if (direction >= kDirectionUpRight && direction <= kDirectionUpLeft) {
+		const int edge = foot + (direction == kDirectionUpRight || direction == kDirectionUpLeft ? -1 : 1);
+		return !(attribute(x, edge) & 1) && !(attribute(x + 5, edge) & 1) && !(attribute(x + 10, edge) & 1);
+	}
+	return true;
+}
+
+uint Route::advancePanel(uint16 period, int limit, uint16 reset) {
+	nextFrame(_state.panelCounter, _state.panelFrame, period, limit, reset);
+	return _state.panelFrame - 1;
+}
+
+bool Route::drawPanel(Common::Rect &panel, uint frame, int xPacked, int y, int widthPacked, int height) {
+	// Some panels publish a larger rectangle than the artwork after MOVEIT draws the actor.
+	panel = Common::Rect(2 * xPacked, y, 2 * (xPacked + widthPacked), y + height);
+	return draw(_work, _images[frame].icon, xPacked, y);
+}
+
+bool Route::updateScenery(Common::Rect &panel) {
+	return drawPanel(panel, kRoom5PanelBank + advancePanel(5, 6), 67, 94, 9, 7);
+}
+
+bool Route::moveActor() {
+	if (!_ready)
+		return false;
+	CharacterState &character = _state.character;
+	const uint16 dir = character.direction < kDirectionCount ? character.direction : (uint16)kDirectionNone;
+	// Native MOVE cadence: one at fast, two at normal, three at slow.
+	const uint16 cadence = character.speed < 11 ? 11 - character.speed : 0;
+	_state.moved = ++_state.moveCounter >= cadence;
+	if (_state.moved) {
+		_state.moveCounter = 0;
+		if (character.beeIn > kBeeInJar0 && character.beeIn < kBeeDeadInCylinder50)
+			++_state.beeCounter;
+	}
+	const int x = character.x + directionDeltaX(dir), y = character.y + directionDeltaY(dir);
+	const int sample = dir < kDirectionLeft ? 5 : dir >= kDirectionRight && dir <= kDirectionDownRight ? 7 : 2;
+	const int foot = y + footOffset();
+	_state.specialCode = (attribute(x + sample, foot) >> 1) & 7;
+	const bool blocked = _state.flags[kFlagOnLadder] ? _state.specialCode == kLadderBlockedCode : !canWalk(x, foot, dir);
+	if (blocked) {
+		character.direction = kDirectionNone;
+	} else if (_state.moved) {
+		character.setPosition(x, y);
+	}
+	// COMSUBS repairs the previous actor before modifying room work, then
+	// publishes the player followed by the updated room rectangles.
+	const int oldX = (int16)_state.previousX - 1, oldY = (int16)_state.previousY - 2;
+	copy(_room.pixels, _work, oldX, oldY, 13, 37);
+	if (wordDistance(_state.previousX, character.x) > 1 || wordDistance(_state.previousY, character.y) > 2)
+		copy(_room.pixels, _live, oldX, oldY + 1, 13, 36);
+	_state.previousX = character.x;
+	_state.previousY = character.y;
+	Common::Rect panel;
+	if (!updateScenery(panel))
+		return false;
+	if (character.direction && _state.moved && ++character.figureCount > (_state.inHub ? 8 : 7))
+		character.figureCount = 1;
+	if (!renderPlayerFigure(_figures, _state, _room, _work))
+		return false;
+	copy(_work, _live, (int16)character.x - 1, (int16)character.y - 2, 12, 37);
+	restoreLiveFromWork(panel);
+	return true;
+}
+
+bool Route::updateLadder() {
+	CharacterState &character = _state.character;
+	if (!_state.flags[kFlagOnLadder] && _state.specialCode == kLadderMountCode) {
+		character.y -= 2;
+		_state.flags[kFlagOnLadder] = true;
+	} else if (_state.flags[kFlagOnLadder] && _state.specialCode == kLadderExitCode) {
+		character.x += directionDeltaX(character.direction) * 8;
+		character.y += directionDeltaY(character.direction) * 8;
+		_state.flags[kFlagOnLadder] = false;
+	} else if (_state.flags[kFlagOnLadder] && _state.specialCode == kLadderDropCode) {
+		character.y += 4;
+		character.direction = kDirectionNone;
+		character.lastDirection = kDirectionDown;
+		_state.flags[kFlagOnLadder] = false;
+	} else {
+		return true;
+	}
+	return moveActor();
+}
+
+} // End of namespace Earthrise
