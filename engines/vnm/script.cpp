@@ -646,7 +646,10 @@ bool Script::enterView(uint32 address, uint32 parameter, const View &view) {
 	}
 	_cachedParameter = parameter;
 	_firstBackground = true;
-	_outsideCursor = 0;
+	if (_game == kGameIndian) {
+		_outsideCursor = 0;
+		_scene.setDissolveTicks(0);
+	}
 	_lockCapture = _refreshHotspots = true;
 	if (!view.entry) {
 		_state = kFinished;

@@ -61,6 +61,7 @@ public:
 	Scene(ResourceFile &resources, OSystem &system, Clock &clock);
 	~Scene();
 	static bool supportsEffect(uint32 effect);
+	void setDissolveTicks(uint32 ticks) { _dissolveTicks = ticks; }
 
 	Graphic *loadGraphic(uint16 id);
 	void releaseGraphic(Graphic *graphic);
@@ -100,6 +101,7 @@ private:
 	OSystem &_system;
 	Clock &_clock;
 	uint32 _offscreenDepth;
+	uint32 _dissolveTicks;
 	bool _unsupported;
 	Graphics::Surface _surface;
 	Graphics::Surface _visible;

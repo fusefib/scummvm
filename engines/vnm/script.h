@@ -153,6 +153,7 @@ private:
 		kOpPauseMovie = 0xec,
 		kOpResumeMovie = 0xed,
 		kOpPlaySound0 = 0xee,
+		kOpDissolveTicks = 0xef,
 		kOpStopSound0 = 0xf2,
 		kOpPlaySound0Alias = 0xf3,
 		kOpStopSound0Alias = 0xf4,

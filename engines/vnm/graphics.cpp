@@ -30,7 +30,7 @@
 namespace VNM {
 
 Scene::Scene(ResourceFile &resources, OSystem &system, Clock &clock)
-	: _resources(resources), _system(system), _clock(clock), _offscreenDepth(0),
+	: _resources(resources), _system(system), _clock(clock), _offscreenDepth(0), _dissolveTicks(0),
 	_unsupported(false), _hasPendingPalette(false) {
 	memset(_palette, 0, sizeof(_palette));
 	// Windows reserves the first and last ten palette entries. In particular,
@@ -713,7 +713,9 @@ bool Scene::update(uint32 effect) {
 	Common::Rect bounds = _damage[0];
 	for (uint i = 1; i < _damage.size(); ++i)
 		bounds.extend(_damage[i]);
-	const uint ticks = (effect & 0x00100000) ? 15 : 30;
+	uint32 ticks = _dissolveTicks;
+	if (!ticks)
+		ticks = (effect & 0x00100000) ? 15 : 30;
 	if ((effect >> 24) == 1)
 		pixelate(bounds, _visible, ticks, 10);
 	const bool gray = (effect >> 24) == 6;

@@ -423,6 +423,12 @@ bool Script::handleIndianOpcode() {
 	case kOpPrintArtwork:
 		_scene.printIndianArtwork();
 		break;
+	case kOpDissolveTicks: {
+		uint32 ticks;
+		if (readValue(ticks))
+			_scene.setDissolveTicks(ticks);
+		break;
+	}
 	case kOpFindArray: {
 		Item array;
 		uint32 needle;
