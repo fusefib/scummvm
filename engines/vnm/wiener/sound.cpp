@@ -1,0 +1,241 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "vnm/wiener/sound.h"
+#include "vnm/wiener/clock.h"
+#include "vnm/resource.h"
+#include "audio/audiostream.h"
+#include "audio/decoders/raw.h"
+#include "common/endian.h"
+#include "common/ptr.h"
+
+namespace VNM {
+
+namespace Wiener {
+
+Sound::Sound(ResourceFile &resources, Clock &clock, Audio::Mixer &mixer)
+	: _resources(resources), _clock(clock), _mixer(mixer), _unsupported(false) {
+	for (uint i = 0; i < ARRAYSIZE(_volumes); ++i)
+		_volumes[i] = 100;
+}
+
+Sound::~Sound() {
+	for (uint i = 0; i < ARRAYSIZE(_sounds); ++i)
+		stop(i);
+}
+
+void Sound::stop(uint channel) {
+	if (channel < ARRAYSIZE(_sounds))
+		_mixer.stopHandle(_sounds[channel]);
+}
+
+void Sound::start(Audio::AudioStream *stream, uint channel) {
+	assert(channel < ARRAYSIZE(_sounds));
+	_mixer.playStream(Audio::Mixer::kSFXSoundType, &_sounds[channel], stream, -1, _volumes[channel] * 255 / 100);
+}
+
+bool Sound::fail(const char *message, bool unsupported) {
+	_error = message;
+	_unsupported = unsupported;
+	return false;
+}
+
+void Sound::setVolume(uint channel, uint32 percent) {
+	if (channel >= 4)
+		return;
+	_volumes[channel] = MIN<uint32>(percent, 100);
+	_mixer.setChannelVolume(_sounds[channel], _volumes[channel] * 255 / 100);
+}
+
+bool Sound::isActive(uint channel) const {
+	return channel < ARRAYSIZE(_sounds) && _mixer.isSoundHandleActive(_sounds[channel]);
+}
+
+bool Sound::play(uint32 resource, uint channel) {
+	if (channel >= ARRAYSIZE(_sounds) || resource > 65535)
+		return fail("Invalid sound channel or resource");
+	const bool replacing = isActive(channel);
+	stop(channel);
+	if (!resource)
+		return true;
+	// Windows leaves a fifteen-tick gap on these channels.
+	if (replacing && channel > 1)
+		_clock.wait(15);
+	Audio::AudioStream *stream = load(resource);
+	if (!stream)
+		return false;
+	start(stream, channel);
+	return true;
+}
+
+Audio::AudioStream *Sound::load(uint16 resource) {
+	Common::ScopedPtr<Common::SeekableReadStream> stream(_resources.readResource(resource));
+	if (!stream) {
+		fail("Missing sound resource");
+		return nullptr;
+	}
+	uint32 rate = 0;
+	uint32 frames = 0;
+	uint32 sampleOffset = 0;
+	uint32 sampleBytes = 0;
+	uint32 loopStart = 0;
+	uint32 loopEnd = 0;
+	uint32 markerOffset = 0;
+	uint32 markerBytes = 0;
+	uint loopMode = 0;
+	uint begin = 0;
+	uint finish = 0;
+	bool hasInstrument = false;
+	bool valid = stream->size() >= 12 && stream->readUint32BE() == MKTAG('F', 'O', 'R', 'M');
+	uint64 end = valid ? uint64(stream->readUint32BE()) + 8 : 0;
+	valid = valid && end >= 12 && end <= uint64(stream->size()) && stream->readUint32BE() == MKTAG('A', 'I', 'F', 'F');
+	while (valid && uint64(stream->pos()) < end) {
+		if (end - stream->pos() < 8) {
+			valid = false;
+			break;
+		}
+		const uint32 tag = stream->readUint32BE();
+		const uint32 size = stream->readUint32BE();
+		const uint64 payloadEnd = uint64(stream->pos()) + size;
+		const uint64 next = payloadEnd + (size & 1);
+		if (payloadEnd > end) {
+			// Some files have an unframed trailer after complete PCM.
+			if (tag != MKTAG('C', 'O', 'M', 'M') && tag != MKTAG('S', 'S', 'N', 'D') &&
+				tag != MKTAG('M', 'A', 'R', 'K') && tag != MKTAG('I', 'N', 'S', 'T') &&
+				rate && sampleOffset && frames == sampleBytes)
+				break;
+			valid = false;
+			break;
+		}
+		// An odd final payload can keep its pad outside FORM.
+		if (next > uint64(stream->size())) {
+			valid = false;
+			break;
+		}
+		if (tag == MKTAG('C', 'O', 'M', 'M')) {
+			if (rate || size != 18 || stream->readUint16BE() != 1) {
+				valid = false;
+				break;
+			}
+			frames = stream->readUint32BE();
+			if (stream->readUint16BE() != 8) {
+				valid = false;
+				break;
+			}
+			// The supplied Windows reader uses these mantissa bits as the rate.
+			rate = (stream->readUint32BE() & 0xfffe) >> 1;
+		} else if (tag == MKTAG('S', 'S', 'N', 'D')) {
+			if (sampleOffset || size < 8 || stream->readUint32BE() || stream->readUint32BE()) {
+				valid = false;
+				break;
+			}
+			sampleOffset = stream->pos();
+			sampleBytes = size - 8;
+		} else if (tag == MKTAG('M', 'A', 'R', 'K')) {
+			if (markerOffset) {
+				valid = false;
+				break;
+			}
+			markerOffset = stream->pos();
+			markerBytes = size;
+		} else if (tag == MKTAG('I', 'N', 'S', 'T')) {
+			if (hasInstrument || size != 20) {
+				valid = false;
+				break;
+			}
+			hasInstrument = true;
+			stream->skip(8);
+			loopMode = stream->readUint16BE();
+			begin = stream->readUint16BE();
+			finish = stream->readUint16BE();
+			if (loopMode > 1 || (!loopMode && (begin || finish))) {
+				fail("Sound loop mode is not implemented", true);
+				return nullptr;
+			}
+			if (loopMode && !markerOffset) {
+				valid = false;
+				break;
+			}
+			for (uint i = 0; i < 3; ++i) {
+				if (stream->readUint16BE()) {
+					fail("Sound release loops are not implemented", true);
+					return nullptr;
+				}
+			}
+		}
+		valid = stream->seek(next) && !stream->err();
+	}
+	// Only active sustain loops consume marker records.
+	if (valid && loopMode) {
+		uint32 markers[100];
+		for (uint i = 0; i < ARRAYSIZE(markers); ++i)
+			markers[i] = 0xffffffffU;
+		valid = markerBytes >= 2 && stream->seek(markerOffset);
+		const uint count = valid ? stream->readUint16BE() : 0;
+		const uint64 markerEnd = uint64(markerOffset) + markerBytes;
+		valid = valid && count <= ARRAYSIZE(markers) && begin < ARRAYSIZE(markers) && finish < ARRAYSIZE(markers);
+		for (uint i = 0; i < count && valid; ++i) {
+			if (markerEnd - stream->pos() < 7) {
+				valid = false;
+				break;
+			}
+			const uint marker = stream->readUint16BE();
+			const uint32 position = stream->readUint32BE();
+			const uint nameBytes = (stream->readByte() + 2) & ~1U;
+			if (marker >= ARRAYSIZE(markers) || markers[marker] != 0xffffffffU ||
+				nameBytes - 1 > markerEnd - stream->pos()) {
+				valid = false;
+				break;
+			}
+			markers[marker] = position;
+			valid = stream->skip(nameBytes - 1);
+		}
+		valid = valid && uint64(stream->pos()) == markerEnd && !stream->err();
+		if (valid) {
+			// Windows resolves marker IDs, not their order in the MARK chunk.
+			loopStart = markers[begin];
+			loopEnd = markers[finish];
+			valid = loopStart != 0xffffffffU && loopEnd != 0xffffffffU && loopStart < loopEnd && loopEnd <= frames;
+		}
+	}
+	if (!valid || !rate || !frames || frames != sampleBytes || !sampleOffset) {
+		fail("Invalid or unsupported PCM");
+		return nullptr;
+	}
+	stream->seek(sampleOffset);
+	Common::SeekableReadStream *pcm = stream->readStream(sampleBytes);
+	valid = pcm && uint64(pcm->size()) == sampleBytes && !stream->err();
+	stream.reset();
+	if (!valid) {
+		delete pcm;
+		fail("Truncated PCM");
+		return nullptr;
+	}
+	Audio::SeekableAudioStream *sound = Audio::makeRawStream(pcm, rate, 0, DisposeAfterUse::YES);
+	if (loopEnd)
+		return new Audio::SubLoopingAudioStream(sound, 0, Audio::Timestamp(0, loopStart, rate),
+			Audio::Timestamp(0, loopEnd, rate));
+	return sound;
+}
+
+} // End of namespace Wiener
+
+} // End of namespace VNM

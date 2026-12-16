@@ -1,0 +1,74 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef VNM_WIENER_SOUND_H
+#define VNM_WIENER_SOUND_H
+
+#include "audio/mixer.h"
+#include "common/str.h"
+
+namespace Audio {
+class AudioStream;
+}
+
+namespace VNM {
+
+class ResourceFile;
+
+namespace Wiener {
+
+class Clock;
+
+class Sound {
+public:
+	Sound(ResourceFile &resources, Clock &clock, Audio::Mixer &mixer);
+	~Sound();
+
+	bool play(uint32 resource, uint channel);
+	void stop(uint channel);
+	bool isActive(uint channel) const;
+	void setVolume(uint channel, uint32 percent);
+
+	Audio::AudioStream *load(uint16 resource);
+	// Takes ownership of a decoded stream, also used by animation replacement.
+	void start(Audio::AudioStream *stream, uint channel);
+	bool unsupported() const { return _unsupported; }
+	const Common::String &getError() const { return _error; }
+
+private:
+	ResourceFile &_resources;
+	Clock &_clock;
+	Audio::Mixer &_mixer;
+	Audio::SoundHandle _sounds[4];
+	uint32 _volumes[4];
+	Common::String _error;
+	bool _unsupported;
+
+	bool fail(const char *message, bool unsupported = false);
+	Sound(const Sound &);
+	Sound &operator=(const Sound &);
+};
+
+} // End of namespace Wiener
+
+} // End of namespace VNM
+
+#endif // VNM_WIENER_SOUND_H

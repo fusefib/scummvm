@@ -30,6 +30,7 @@ namespace Wiener {
 
 class Clock;
 class Scene;
+class Sound;
 
 class Script {
 public:
@@ -40,7 +41,7 @@ public:
 		kInvalidData
 	};
 
-	Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene);
+	Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene, Sound &sound);
 	State step();
 	uint16 serviceInterval() const { return _serviceInterval; }
 	const Common::String &getError() const { return _error; }
@@ -72,13 +73,27 @@ private:
 		kOpCloseStill = 0x57,
 		kOpOpenGraphic = 0x7d,
 		kOpCloseGraphic = 0x7e,
+		kOpPlaySound2 = 0x7f,
+		kOpWaitSound2 = 0x8a,
 		kOpPreloadResource = 0x8c,
+		kOpStopSound2 = 0x8d,
+		kOpSetVolume2 = 0xa4,
+		kOpSetVolume0 = 0xa5,
 		kOpTransitionMode = 0xa6,
 		kOpEmptyArray = 0xb2,
 		kOpCreateTable = 0xe2,
 		kOpDeleteTable = 0xe3,
 		kOpWriteTable = 0xe4,
 		kOpReadTable = 0xe5,
+		kOpPlaySound0 = 0xee,
+		kOpStopSound0 = 0xf2,
+		kOpPlaySound0Alias = 0xf3,
+		kOpStopSound0Alias = 0xf4,
+		kOpPlaySound1 = 0x10b,
+		kOpWaitSound1 = 0x10e,
+		kOpSetVolume1 = 0x10c,
+		kOpSetVolume3 = 0x10d,
+		kOpStopSound1 = 0x111,
 		kOpCheckFirstTime = 0x117,
 		kOpServiceInterval = 0x118,
 		kOpMarkFirstTime = 0x119
@@ -95,6 +110,7 @@ private:
 	ResourceFile &_resources;
 	Clock &_clock;
 	Scene &_scene;
+	Sound &_sound;
 	uint32 _lastResult;
 	uint32 _pc;
 	uint32 _instruction;

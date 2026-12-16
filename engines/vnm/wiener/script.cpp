@@ -23,17 +23,18 @@
 #include "vnm/wiener/clock.h"
 #include "vnm/wiener/graphics.h"
 #include "vnm/resource.h"
+#include "vnm/wiener/sound.h"
 #include "common/config-manager.h"
 
 namespace VNM {
 
 namespace Wiener {
 
-Script::Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene)
-	: _program(program), _resources(resources), _clock(clock), _scene(scene), _lastResult(0), _pc(0),
-	_instruction(0), _opcode(0), _state(kRunning), _serviceInterval(1), _closingView(false),
-	_viewPC(0), _viewExit(0), _closeStarted(0), _viewItems(0), _viewItemCount(0), _cachedParameter(0),
-	_transitionMode(1), _firstBackground(false) {
+Script::Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene, Sound &sound)
+	: _program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
+	_lastResult(0), _pc(0), _instruction(0), _opcode(0), _state(kRunning), _serviceInterval(1),
+	_closingView(false), _viewPC(0), _viewExit(0), _closeStarted(0), _viewItems(0), _viewItemCount(0),
+	_cachedParameter(0), _transitionMode(1), _firstBackground(false) {
 }
 
 bool Script::fail(State state, const char *message) {
@@ -261,6 +262,10 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 			return true;
 		case 0x22:
 			value = _cachedParameter;
+			return true;
+		case 0x96:
+			value = _sound.isActive(0) || _sound.isActive(1) ||
+				_sound.isActive(2) || _sound.isActive(3);
 			return true;
 		case 0xb0:
 			value = _lastResult;
@@ -732,9 +737,37 @@ Script::State Script::step() {
 			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
 		break;
 	}
+	case kOpSetVolume2:
+	case kOpSetVolume0:
+	case kOpSetVolume1:
+	case kOpSetVolume3:
+		if (readValue(target))
+			_sound.setVolume(_opcode == kOpSetVolume2 ? 2 :
+					_opcode == kOpSetVolume0 ? 0 :
+					_opcode == kOpSetVolume1 ? 1 : 3, target);
+		break;
 	case kOpTransitionMode:
 		if (readValue(target))
 			_transitionMode = target;
+		break;
+	case kOpPlaySound0:
+	case kOpPlaySound0Alias:
+	case kOpPlaySound1:
+	case kOpPlaySound2:
+		if (readValue(target) && !_sound.play(target,
+			_opcode == kOpPlaySound1 ? 1 : _opcode == kOpPlaySound2 ? 2 : 0))
+			fail(_sound.unsupported() ? kUnsupported : kInvalidData, _sound.getError().c_str());
+		break;
+	case kOpWaitSound1:
+	case kOpWaitSound2:
+		if (_sound.isActive(_opcode == kOpWaitSound1 ? 1 : 2))
+			_pc = _instruction;
+		break;
+	case kOpStopSound0:
+	case kOpStopSound0Alias:
+	case kOpStopSound1:
+	case kOpStopSound2:
+		_sound.stop(_opcode == kOpStopSound1 ? 1 : _opcode == kOpStopSound2 ? 2 : 0);
 		break;
 	case kOpPreloadResource:
 		if (readValue(target))
@@ -759,6 +792,7 @@ Script::State Script::step() {
 bool Script::clearView() {
 	if (!_scene.finishBatch())
 		return fail(kInvalidData, _scene.getError().c_str());
+	_sound.stop(0);
 	// Closing records must not erase their already-presented pixels.
 	_scene.clear();
 	_clock.exclude(_closeStarted);
