@@ -301,7 +301,6 @@ private:
 	uint16 _serviceInterval;
 	uint32 _eventLockDepth;
 	uint32 _delayUntil;
-	bool _closingView;
 	uint32 _viewPC;
 	struct View {
 		uint32 entry;

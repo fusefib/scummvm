@@ -48,7 +48,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _outsideCursor(0), _mouseSuspendDepth(0),
 	_soundWaitOpcode(0), _soundWaitStarted(0),
 	_queuedInputCount(0), _removedInputCount(0), _serviceInterval(1),
-	_eventLockDepth(0), _delayUntil(0), _closingView(false), _viewPC(0), _view(),
+	_eventLockDepth(0), _delayUntil(0), _viewPC(0), _view(),
 	_closeStarted(0), _cachedParameter(0),
 	_transitionMode(1), _firstBackground(false), _keySequence(0), _keyboardArray(0),
 	_lastKey(0), _keyModifiers(0), _bonusChoiceX(0), _quizTimeoutPercent(quizTimeoutPercent) {
@@ -529,8 +529,13 @@ void Script::finishBlock() {
 		}
 		if (next.kind == kViewChange) {
 			closeView();
-			if (_state == kRunning)
-				openView(next.address);
+			if (_state == kRunning && openView(next.address) && !_returns.empty()) {
+				// A leave callback redirected the transition. Its entry PC
+				// survives the outer close, which clears the current view.
+				_returns.clear();
+				_viewPC = 0;
+				_view = View();
+			}
 			return;
 		}
 		if (next.kind == kEvent) {
@@ -572,13 +577,14 @@ bool Script::conditional() {
 }
 
 bool Script::changeView() {
-	if (_closingView)
-		return fail(kUnsupported, "View changes from exit callbacks are not implemented");
 	_delayUntil = 0;
-	_returns.clear();
-	_closeStarted = _clock.ticks();
+	// A goto inside a leave callback closes that same view again. Keep
+	// the pending close until the inner goto supplies the next entry PC.
+	while (!_returns.empty() && _returns.back().kind != kViewChange)
+		_returns.pop_back();
+	if (_returns.empty())
+		_closeStarted = _clock.ticks();
 	if (_viewPC && _view.exit) {
-		_closingView = true;
 		return pushReturn(_pc, kViewChange) && jump(_view.exit);
 	}
 	const uint32 operands = _pc;
@@ -587,6 +593,8 @@ bool Script::changeView() {
 }
 
 void Script::closeView() {
+	if (!_viewPC)
+		return;
 	for (uint i = 0; i < _hotspots.size();) {
 		if (_hotspots[i].owner == _viewPC)
 			removeHotspot(i);
@@ -609,7 +617,6 @@ void Script::closeView() {
 		return;
 	_viewPC = 0;
 	_view = View();
-	_closingView = false;
 }
 
 bool Script::openView(uint32 operands) {

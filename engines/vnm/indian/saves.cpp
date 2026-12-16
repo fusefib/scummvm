@@ -310,7 +310,7 @@ bool Script::loadIndianSlot(uint32 slot) {
 	_returns.clear();
 	_queuedInputCount = _removedInputCount = 0;
 	_selectedHotspot = _capturedHotspot = 0;
-	_leftDown = _closingView = false;
+	_leftDown = false;
 	_eventLockDepth = _delayUntil = 0;
 	_indianSaveTag = tag;
 	_saveSlotName = name;
