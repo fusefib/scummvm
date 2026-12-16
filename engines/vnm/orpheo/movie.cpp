@@ -49,6 +49,8 @@ void Movie::close() {
 		_sound.stop(3);
 	}
 	_file.reset();
+	_frame.pixels.clear();
+	_frame.coverage.clear();
 	_backdrop.free();
 	_lastSprite = Common::Rect();
 	_animationMode = 0;
