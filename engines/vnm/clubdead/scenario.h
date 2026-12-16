@@ -26,6 +26,7 @@
 
 namespace Common {
 class SeekableReadStream;
+class SeekableReadStreamEndian;
 }
 
 namespace VNM {
@@ -55,13 +56,33 @@ private:
 		int16 clip;
 		int16 giveItem, needItem, takeItem, atHand;
 		int16 chip;
+		Common::Array<uint16> delayedEvents;
 		uint32 start, end;
 		Common::Array<uint16> required, excluded;
 		Common::Array<uint16> added, removed;
 		bool played, enablesHints;
 	};
 
+	struct TimedEvent {
+		uint32 date;
+		int delay;
+		uint16 message;
+		Common::Array<uint16> required, excluded;
+		Common::Array<uint16> added, removed;
+	};
+
+	struct Appointment {
+		uint32 date;
+		uint16 event;
+	};
+
 	Rule _rules[182];
+	TimedEvent _events[34];
+	Common::Array<uint16> _links[127];
+	Common::Array<Appointment> _schedule;
+
+	bool readRules(Common::SeekableReadStreamEndian &in, bool mac);
+	bool readEvents(Common::SeekableReadStreamEndian &in, bool mac);
 
 	bool hasItem(uint16 item) const;
 	void takeItem(uint16 item);

@@ -149,7 +149,14 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 			return false;
 	}
 
+	if (!readRules(in, mac) || !readEvents(in, mac))
+		return false;
 	hintsEnabled = false;
+	enter(location);
+	return true;
+}
+
+bool Scenario::readRules(Common::SeekableReadStreamEndian &in, bool mac) {
 	if (in.readUint32() != ARRAYSIZE(_rules))
 		return false;
 	for (uint i = 0; i < ARRAYSIZE(_rules); ++i) {
@@ -169,7 +176,7 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 		}
 		rule.location = in.readSint32();
 		rule.cost = in.readSint32();
-		if (rule.cost < -1 || rule.cost >= 1440 || !in.skip(dateSize) || in.readSint16() != 100)
+		if (rule.cost < -1 || rule.cost >= 1440 || !in.skip(mac ? 8 : 6) || in.readSint16() != 100)
 			return false;
 		rule.played = in.readUint32() != 0;
 		if (!in.skip(8))
@@ -201,13 +208,66 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 				return false;
 		}
 		// Neither edition takes chips away.
-		if (!readIndex(in, rule.chip, 5) || in.readUint32() != 0 || !skipList(in, 2))
+		if (!readIndex(in, rule.chip, 5) || in.readUint32() != 0 ||
+				!readIndices(in, rule.delayedEvents, ARRAYSIZE(_events)))
 			return false;
 	}
-	if (in.err() || in.eos())
+	return !in.err() && !in.eos();
+}
+
+static bool emptyLists(Common::SeekableReadStreamEndian &in, uint count) {
+	for (uint i = 0; i < count; ++i) {
+		if (in.readUint32() != 0)
+			return false;
+	}
+	return !in.err() && !in.eos();
+}
+
+bool Scenario::readEvents(Common::SeekableReadStreamEndian &in, bool mac) {
+	if (in.readUint32() != ARRAYSIZE(_events))
 		return false;
-	enter(location);
-	return true;
+	for (uint i = 0; i < ARRAYSIZE(_events); ++i) {
+		TimedEvent &event = _events[i];
+		if (!skipList(in, 1))
+			return false;
+		event.date = readDate(in, mac);
+		event.delay = in.readSint32();
+		// All retail events deliver a message and may change room access.
+		if (event.delay < -1 || (event.delay == -1 && !event.date) ||
+				in.readSint16() != 100 || in.readUint16() != 0)
+			return false;
+		event.message = in.readUint16();
+		if (event.message >= 34 || !in.skip(12) ||
+				!readIndices(in, event.required, ARRAYSIZE(_rules)) ||
+				!readIndices(in, event.excluded, ARRAYSIZE(_rules)))
+			return false;
+		// The three item lists before the locations and the message,
+		// hotspot and child-event lists after them are always empty.
+		if (!emptyLists(in, 3) || !readIndices(in, event.added, ARRAYSIZE(available)) ||
+				!readIndices(in, event.removed, ARRAYSIZE(available)) || !emptyLists(in, 3))
+			return false;
+	}
+
+	if (in.readUint32() != ARRAYSIZE(_links))
+		return false;
+	for (uint i = 0; i < ARRAYSIZE(_links); ++i) {
+		if (!readIndices(in, _links[i], 203))
+			return false;
+	}
+
+	// Only the dated entries in the saved queue are pending at startup.
+	const uint32 count = in.readUint32();
+	if (count > ARRAYSIZE(_events))
+		return false;
+	_schedule.resize(count);
+	for (uint i = 0; i < count; ++i) {
+		Appointment &entry = _schedule[i];
+		entry.date = readDate(in, mac);
+		entry.event = in.readUint16();
+		if (!entry.date || entry.event >= ARRAYSIZE(_events) || (i && entry.date < _schedule[i - 1].date))
+			return false;
+	}
+	return !in.err() && !in.eos();
 }
 
 bool Scenario::hasItem(uint16 item) const {
