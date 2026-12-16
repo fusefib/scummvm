@@ -299,7 +299,7 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 			value = _clock.eventMillis();
 			return true;
 		}
-		if (_game == kGameOrpheo && _orpheoEdition == kOrpheoMac && item.value == 0xcf) {
+		if (_game == kGameOrpheo && item.value == 0xcf && _orpheoEdition != kOrpheoDOS10) {
 			value = _orpheoDemoFlag;
 			return true;
 		}

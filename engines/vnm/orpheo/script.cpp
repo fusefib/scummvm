@@ -333,9 +333,9 @@ bool Script::handleOrpheoOpcode() {
 		}
 		break;
 	case 0xce:
-		// InitOptions tests for the Macintosh "demo" file. The script can
-		// subsequently change the same flag through this instruction.
-		if (_orpheoEdition != kOrpheoMac)
+		// DOS 1.1 starts with the user flag clear. The Mac player also
+		// checks for a "demo" file. Both let the script set the flag.
+		if (_orpheoEdition == kOrpheoDOS10)
 			return false;
 		readValue(_orpheoDemoFlag);
 		break;
