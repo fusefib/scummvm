@@ -213,14 +213,32 @@ bool Script::handleOrpheoOpcode() {
 			_soundCursor = uint16(value);
 		}
 		break;
-	case kOpWaitSoundWithCursor:
-		if (_sound.isActive(2)) {
-			_soundWaitOpcode = _opcode;
-			_soundWaitStarted = _clock.ticks();
-			if (_soundCursor && !_orpheoCursor.set(_soundCursor))
-				fail(kInvalidData, _scene.getError().c_str());
+	case kOpPlaySoundAndWait:
+	case kOpWaitSoundWithCursor: {
+		uint32 speech = 0;
+		if (_opcode == kOpPlaySoundAndWait) {
+			if (!readValue(speech))
+				break;
+			if (!speech) {
+				_sound.stop(2);
+				_refreshHotspots = true;
+				break;
+			}
+		} else if (!_sound.isActive(2)) {
+			break;
 		}
+		if (_soundCursor && !_orpheoCursor.set(_soundCursor)) {
+			fail(kInvalidData, _scene.getError().c_str());
+			break;
+		}
+		_soundWaitStarted = _clock.ticks();
+		if (speech && !_sound.play(speech, 2)) {
+			fail(_sound.unsupported() ? kUnsupported : kInvalidData, _sound.getError().c_str());
+			break;
+		}
+		_soundWaitOpcode = _opcode;
 		break;
+	}
 	default:
 		return false;
 	}
