@@ -101,11 +101,10 @@ bool Scene::readPalette(Common::SeekableReadStream &stream, Graphic &graphic) {
 		const uint count = MIN<uint>(last - first + 1, remaining);
 		if (stream.size() - stream.pos() < int64(count * 3))
 			return fail("Truncated palette colours");
-		for (uint i = first; i < first + count; ++i) {
-			if (stream.read(graphic.palette + i * 3, 3) != 3)
-				return fail("Palette read failed");
+		if (stream.read(graphic.palette + first * 3, count * 3) != count * 3)
+			return fail("Palette read failed");
+		for (uint i = first; i < first + count; ++i)
 			graphic.paletteWrites[i] = true;
-		}
 		remaining -= count;
 	}
 	return !stream.err() || fail("Palette read failed");
