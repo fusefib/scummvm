@@ -32,7 +32,7 @@ namespace VNM {
 Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
 		Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent)
 	: _game(game), _program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
-	_animations(animations), _text(text), _lastResult(0), _pc(0), _instruction(0),
+	_animations(animations), _text(text), _lastResult(0), _slotCaret(-1), _slotEditStarted(0), _pc(0), _instruction(0),
 	_opcode(0), _state(kRunning),
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
 	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
@@ -1126,6 +1126,11 @@ void Script::handleEvent(const Common::Event &input) {
 		return;
 	if (key)
 		_lastKey = key;
+	if (_slotCaret >= 0) {
+		if (key)
+			editSlotName(byte(key));
+		return;
+	}
 	if (_waitingMovie && key) {
 		bufferKey(key);
 		_movies.skip(_waitingMovie);
@@ -1227,7 +1232,7 @@ Script::State Script::step() {
 		_waitingMovie = 0;
 	}
 	// The native editor services audio/animation but does not dispatch script callbacks.
-	if (_text.active())
+	if (_text.active() || _slotCaret >= 0)
 		return _state;
 	if (_soundWaitOpcode && waitingForIndianSound(false))
 		return _state;

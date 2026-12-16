@@ -117,6 +117,9 @@ private:
 		kOpSetVolume2 = 0xa4,
 		kOpSetVolume0 = 0xa5,
 		kOpTransitionMode = 0xa6,
+		kOpClearSlotName = 0xa9,
+		kOpEditSlotName = 0xaa,
+		kOpDrawSlotName = 0xab,
 		kOpQuerySaveSlot = 0xac,
 		kOpEmptyArray = 0xb2,
 		kOpRemoveKey = 0xb4,
@@ -182,6 +185,10 @@ private:
 	Wiener::Text &_text;
 	uint32 _lastResult;
 	Common::String _saveSlotName;
+	Common::String _previousSlotName;
+	Common::Point _slotNamePos;
+	int _slotCaret;
+	uint32 _slotEditStarted;
 	uint32 _pc;
 	uint32 _instruction;
 	uint16 _opcode;
@@ -281,6 +288,9 @@ private:
 	bool handleIndianOpcode();
 	bool openIndianMovie(uint32 address, bool afterSetup);
 	bool waitingForIndianSound(bool interrupted);
+	void drawSlotName(int16 x, int16 y, bool editing);
+	void startSlotName(int16 x, int16 y);
+	void editSlotName(byte key);
 	void executeWienerOpcode();
 	bool wienerInput(const Common::Event &input, uint32 &key);
 	bool readItem(Item &item);

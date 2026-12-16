@@ -281,6 +281,14 @@ static Common::Rect screenRect(int16 x, int16 y, uint16 width, uint16 height) {
 			CLIP<int>(int(x) + width, 0, 640), CLIP<int>(int(y) + height, 0, 480));
 }
 
+Graphics::Surface &Scene::restoreArea(int16 x, int16 y, uint16 width, uint16 height) {
+	const Common::Rect rect = screenRect(x, y, width, height);
+	if (!rect.isEmpty())
+		includeRect(_redraw, rect);
+	compose();
+	return _surface;
+}
+
 bool Scene::drawRegion(int16 x, int16 y, uint16 width, uint16 height, uint32 color, uint32 effect) {
 	// Indian uses two extra color values for an immediate black or white palette.
 	if (color >= 256) {
@@ -296,11 +304,11 @@ bool Scene::drawRegion(int16 x, int16 y, uint16 width, uint16 height, uint32 col
 	const Common::Rect rect = screenRect(x, y, width, height);
 	if (rect.isEmpty())
 		return true;
-	compose();
 	if (color == 0) {
 		// A zero color asks the original window manager to repaint the area.
-		includeRect(_redraw, rect);
+		restoreArea(x, y, width, height);
 	} else {
+		compose();
 		_surface.fillRect(rect, color);
 		includeRect(_damage, rect);
 	}
