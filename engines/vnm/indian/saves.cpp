@@ -90,12 +90,8 @@ bool Script::syncIndianSlot(Common::SeekableReadStream *in, Common::WriteStream 
 	s.syncAsUint32BE(slot.tag);
 	s.syncAsUint32BE(slot.clock);
 	s.syncAsUint16BE(slot.seed);
-	if (in) {
-		View view = {};
-		if (readView(slot.view, view) != kRunning || !view.entry)
-			return false;
+	if (in)
 		slot.variables.resize(_program.variableCount());
-	}
 	for (uint i = 0; i < slot.variables.size(); ++i)
 		s.syncAsUint32BE(slot.variables[i]);
 	if (!syncCount(s, slot.keys, 65535))
@@ -161,7 +157,7 @@ bool Script::loadIndianSlot(uint32 number, bool loadAutosave, Engine *autosaver)
 		return false;
 
 	View view = {};
-	if (readView(slot.view, view) != kRunning)
+	if (readView(slot.view, view) != kRunning || !view.entry)
 		return false;
 	if (autosaver)
 		autosaver->saveAutosaveIfEnabled();
