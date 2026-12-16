@@ -95,25 +95,30 @@ bool ClubDeadEngine::playSound(uint16 id, Audio::SoundHandle *handle) {
 	return true;
 }
 
+bool ClubDeadEngine::drawTools() {
+	uint16 tools[17];
+	if (!readWords(_catalog, _root[3], tools, ARRAYSIZE(tools)))
+		return false;
+	for (int i = 0; i < 7; ++i) {
+		if (!_screen.button(tools[10 + i], kNone, 0, i == 1 && !_scenario.hintsEnabled))
+			return false;
+	}
+	return drawClock(_root[5]);
+}
+
 bool ClubDeadEngine::drawRoom() {
 	uint16 locations[42];
-	uint16 descriptor, selector[3], tools[17];
-	// Both rooms have one presentation regardless of the time of day.
+	uint16 descriptor, selector[3];
 	if (!readWords(_catalog, _room[3], locations, ARRAYSIZE(locations)) ||
 			locations[0] != 41 || _scenario.location >= locations[0] ||
 			!readWords(_catalog, locations[1 + _scenario.location], &descriptor, 1) ||
 			!readWords(_catalog, descriptor, selector, ARRAYSIZE(selector)) || selector[0] != 1 ||
-			!readWords(_catalog, _root[3], tools, ARRAYSIZE(tools)) ||
 			!readWords(_catalog, _room[4], _player, ARRAYSIZE(_player)))
 		return false;
 
 	_screen.clear();
 	if (!_screen.still(selector[1]))
 		return false;
-	for (int i = 0; i < 7; ++i) {
-		if (!_screen.button(tools[10 + i], kNone, 0, i == 1 && !_scenario.hintsEnabled))
-			return false;
-	}
 	Common::ScopedPtr<Common::SeekableReadStream> routes(_catalog.readResource(selector[2]));
 	if (!routes || routes->size() < 2)
 		return false;
@@ -128,7 +133,7 @@ bool ClubDeadEngine::drawRoom() {
 		if (destination >= locations[0] || !_screen.button(control, action))
 			return false;
 	}
-	return !routes->err() && !routes->eos() && drawClock(_root[5]);
+	return !routes->err() && !routes->eos() && drawTools();
 }
 
 bool ClubDeadEngine::playButtons(bool playing) {

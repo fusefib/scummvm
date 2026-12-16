@@ -50,6 +50,7 @@ private:
 	bool readRoom();
 	bool playSound(uint16 id, Audio::SoundHandle *handle);
 	bool drawRoom();
+	bool drawTools();
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text);
 	bool drawClock(uint16 id);
 	bool transport();
