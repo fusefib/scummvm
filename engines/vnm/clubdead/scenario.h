@@ -44,6 +44,8 @@ struct Scenario {
 	uint16 items[30];
 	uint16 inItem, outItem, readyItem;
 	Common::Array<uint16> chips;
+	Common::Array<uint16> journal, hotspots;
+	int pendingEntry;
 	uint32 minutes; // Game calendar, in minutes since 1970.
 
 	bool read(Common::SeekableReadStream &file, bool mac);
@@ -55,7 +57,7 @@ private:
 		int location, cost;
 		int16 clip;
 		int16 giveItem, needItem, takeItem, atHand;
-		int16 chip;
+		int16 chip, entry;
 		Common::Array<uint16> delayedEvents;
 		uint32 start, end;
 		Common::Array<uint16> required, excluded;
@@ -87,6 +89,7 @@ private:
 	bool hasItem(uint16 item) const;
 	void takeItem(uint16 item);
 	void giveItem(uint16 item);
+	void stageEntry(uint16 entry);
 	bool matchScenes(const Common::Array<uint16> &scenes, bool played) const;
 };
 

@@ -142,12 +142,12 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 			return false;
 		available[id] = true;
 	}
-	if (!readSlots(in, chips, 5))
+	Common::Array<uint16> pending;
+	if (!readSlots(in, chips, 5) || !readSlots(in, hotspots, 203) ||
+			!readSlots(in, pending, ARRAYSIZE(_links)) || pending.size() > 1 ||
+			!readSlots(in, journal, ARRAYSIZE(_links)))
 		return false;
-	for (int i = 3; i < 6; ++i) {
-		if (!skipList(in, 2))
-			return false;
-	}
+	pendingEntry = pending.empty() ? -1 : pending.front();
 
 	if (!readRules(in, mac) || !readEvents(in, mac))
 		return false;
@@ -201,9 +201,10 @@ bool Scenario::readRules(Common::SeekableReadStreamEndian &in, bool mac) {
 				!readIndex(in, rule.takeItem, ARRAYSIZE(items)) ||
 				!readIndices(in, rule.added, ARRAYSIZE(available)) ||
 				!readIndices(in, rule.removed, ARRAYSIZE(available)) ||
-				!readIndex(in, rule.clip, 139))
+				!readIndex(in, rule.clip, 139) ||
+				!readIndex(in, rule.entry, ARRAYSIZE(_links)))
 			return false;
-		for (int list = 8; list < 11; ++list) {
+		for (int list = 9; list < 11; ++list) {
 			if (!skipList(in, 2))
 				return false;
 		}
@@ -296,6 +297,18 @@ void Scenario::giveItem(uint16 item) {
 	inItem = item;
 }
 
+void Scenario::stageEntry(uint16 entry) {
+	// Only a PDA download records the entry. A new scene replaces the
+	// pending one, but the links from earlier scenes remain accessible.
+	pendingEntry = -1;
+	if (Common::find(journal.begin(), journal.end(), entry) != journal.end())
+		return;
+	pendingEntry = entry;
+	const Common::Array<uint16> &links = _links[entry];
+	for (uint i = 0; i < links.size(); ++i)
+		addUnique(hotspots, links[i]);
+}
+
 bool Scenario::matchScenes(const Common::Array<uint16> &scenes, bool played) const {
 	for (uint i = 0; i < scenes.size(); ++i) {
 		if (_rules[scenes[i]].played != played)
@@ -331,6 +344,8 @@ void Scenario::enter(uint16 destination) {
 
 		if (rule.chip >= 0)
 			addUnique(chips, rule.chip);
+		if (rule.entry >= 0)
+			stageEntry(rule.entry);
 
 		// The visit costs time even if the player cuts the film short.
 		if (rule.cost > 0)
