@@ -101,6 +101,11 @@ bool Sound::play(uint32 resource, uint channel, uint32 movie) {
 	return true;
 }
 
+static bool hasSampleFrames(uint32 frames, uint32 bytes) {
+	// Some Indian sounds include an alignment byte in the SSND length.
+	return frames && bytes >= frames && bytes - frames <= (frames & 1);
+}
+
 Audio::AudioStream *Sound::load(uint16 resource) {
 	Common::ScopedPtr<Common::SeekableReadStream> stream(_resources.readResource(resource));
 	if (!stream) {
@@ -121,7 +126,9 @@ Audio::AudioStream *Sound::load(uint16 resource) {
 	bool hasInstrument = false;
 	bool valid = stream->size() >= 12 && stream->readUint32BE() == MKTAG('F', 'O', 'R', 'M');
 	uint64 end = valid ? uint64(stream->readUint32BE()) + 8 : 0;
-	valid = valid && end >= 12 && end <= uint64(stream->size()) && stream->readUint32BE() == MKTAG('A', 'I', 'F', 'F');
+	// The disc can omit the final alignment byte counted by its FORM.
+	valid = valid && end >= 12 && end <= uint64(stream->size()) + 1 && stream->readUint32BE() == MKTAG('A', 'I', 'F', 'F');
+	end = MIN<uint64>(end, stream->size());
 	while (valid && uint64(stream->pos()) < end) {
 		if (end - stream->pos() < 8) {
 			valid = false;
@@ -130,18 +137,13 @@ Audio::AudioStream *Sound::load(uint16 resource) {
 		const uint32 tag = stream->readUint32BE();
 		const uint32 size = stream->readUint32BE();
 		const uint64 payloadEnd = uint64(stream->pos()) + size;
-		const uint64 next = payloadEnd + (size & 1);
+		const uint64 next = MIN<uint64>(payloadEnd + (size & 1), end);
 		if (payloadEnd > end) {
 			// Some files have an unframed trailer after complete PCM.
 			if (tag != MKTAG('C', 'O', 'M', 'M') && tag != MKTAG('S', 'S', 'N', 'D') &&
 				tag != MKTAG('M', 'A', 'R', 'K') && tag != MKTAG('I', 'N', 'S', 'T') &&
-				rate && sampleOffset && frames == sampleBytes)
+				rate && sampleOffset && hasSampleFrames(frames, sampleBytes))
 				break;
-			valid = false;
-			break;
-		}
-		// An odd final payload can keep its pad outside FORM.
-		if (next > uint64(stream->size())) {
 			valid = false;
 			break;
 		}
@@ -181,7 +183,8 @@ Audio::AudioStream *Sound::load(uint16 resource) {
 			loopMode = stream->readUint16BE();
 			begin = stream->readUint16BE();
 			finish = stream->readUint16BE();
-			if (loopMode > 1 || (!loopMode && (begin || finish))) {
+			// Inactive sustain loops can carry arbitrary marker IDs.
+			if (loopMode > 1) {
 				fail("Sound loop mode is not implemented", true);
 				return nullptr;
 			}
@@ -231,13 +234,13 @@ Audio::AudioStream *Sound::load(uint16 resource) {
 			valid = loopStart != 0xffffffffU && loopEnd != 0xffffffffU && loopStart < loopEnd && loopEnd <= frames;
 		}
 	}
-	if (!valid || !rate || !frames || frames != sampleBytes || !sampleOffset) {
+	if (!valid || !rate || !hasSampleFrames(frames, sampleBytes) || !sampleOffset) {
 		fail("Invalid or unsupported PCM");
 		return nullptr;
 	}
 	stream->seek(sampleOffset);
-	Common::SeekableReadStream *pcm = stream->readStream(sampleBytes);
-	valid = pcm && uint64(pcm->size()) == sampleBytes && !stream->err();
+	Common::SeekableReadStream *pcm = stream->readStream(frames);
+	valid = pcm && uint64(pcm->size()) == frames && !stream->err();
 	stream.reset();
 	if (!valid) {
 		delete pcm;
