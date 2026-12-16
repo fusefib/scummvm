@@ -1378,9 +1378,11 @@ void Script::deliverInput(const Common::Event &input) {
 	case Common::EVENT_MBUTTONUP:
 		if (_game == kGameIndian)
 			_indianPointer = input.mouse;
+		// Keep the latest Orpheo pointer position between button events so
+		// a held slider cannot build up a queue of stale positions.
 		if (_mouseSuspendDepth)
 			_mouse = input.mouse;
-		else if (_game == kGameOrpheo && _soundWaitOpcode)
+		else if (_game == kGameOrpheo)
 			queueInput(_mouseEvents, input);
 		else if (_game != kGameIndian || input.type != Common::EVENT_MOUSEMOVE)
 			_mouseEvents.push(input);
