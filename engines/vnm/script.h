@@ -287,6 +287,7 @@ private:
 	Orpheo::Movie _orpheoMovie;
 	uint32 _movieStarted;
 	uint32 _afterVideo;
+	uint32 _orpheoRandomSeed;
 	Indian::MoviePlayer _movies;
 	uint32 _waitingMovie;
 	uint16 _indianRandomSeed;

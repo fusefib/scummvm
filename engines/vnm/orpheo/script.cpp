@@ -99,6 +99,31 @@ bool Script::handleOrpheoOpcode() {
 		// changes the view. Its return goes back to this instruction.
 		pushReturn(_instruction, kLoop);
 		break;
+	case kOpRandom: {
+		Item target;
+		uint32 index;
+		uint32 limit;
+		bool present;
+		if (!readItem(target) || !readValue(limit) || !variableTarget(target, index, present) || !present)
+			break;
+		if (limit == UINT32_MAX) {
+			fail(kInvalidData, "Invalid random range");
+			break;
+		}
+		uint32 choice = 0;
+		if (limit) {
+			// Both releases use the same 15-bit draw. The boxes move one
+			// pixel left, right or neither by asking for three choices.
+			do {
+				_orpheoRandomSeed = _orpheoRandomSeed * 1103515245U + 12345U;
+				const uint32 draw = (_orpheoRandomSeed >> 16) & 0x7fff;
+				choice = (draw * (limit + 1)) >> 15;
+			} while (!choice);
+			--choice;
+		}
+		_program.setVariable(index, choice);
+		break;
+	}
 	case kOpSuspendMouse:
 	case kOpResumeMouse:
 		suspendMouse(_opcode == kOpSuspendMouse);
