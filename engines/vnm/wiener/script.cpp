@@ -155,6 +155,13 @@ bool Script::wienerInput(const Common::Event &input, uint32 &key) {
 	return true;
 }
 
+bool Script::isWienerSecondVoice(uint32 resource) const {
+	// Name reactions select a voice from a table. The other spoken setup
+	// and bonus lines share channel one with button sounds and quiz stings.
+	return _instruction == 0x34870 || (resource >= 1769 && resource <= 1770) ||
+			(resource >= 2596 && resource <= 2597) || (resource >= 2705 && resource <= 2730);
+}
+
 void Script::executeWienerOpcode() {
 	uint32 target = 0;
 	switch (_opcode) {

@@ -1460,7 +1460,11 @@ bool Script::playSpeech(uint32 resource, uint32 callback) {
 		_pendingSpeech.callback = callback;
 		return true;
 	}
-	if (!_sound.play(resource, 2))
+	// The Indian logo and CD button share the narrator's channel. Orpheo's
+	// two sound descriptors play mechanical effects on that channel too.
+	const bool effect = (_game == kGameIndian && (resource == 42 || resource == 2338)) ||
+			(_game == kGameOrpheo && _opcode == 0x5a);
+	if (!_sound.play(resource, 2, 0, effect ? Audio::Mixer::kSFXSoundType : Audio::Mixer::kSpeechSoundType))
 		return fail(_sound.unsupported() ? kUnsupported : kInvalidData, _sound.getError().c_str());
 	return !callback || (pushReturn(_pc) && jump(callback));
 }
@@ -1779,8 +1783,12 @@ Script::State Script::step() {
 	case kOpPlaySound0:
 	case kOpPlaySound0Alias:
 	case kOpPlaySound1:
-		if (readValue(target) && !_sound.play(target, _opcode == kOpPlaySound1 ? 1 : 0))
-			fail(_sound.unsupported() ? kUnsupported : kInvalidData, _sound.getError().c_str());
+		if (readValue(target)) {
+			const uint channel = _opcode == kOpPlaySound1 ? 1 : 0;
+			const bool speech = channel == 1 && _game == kGameWiener && isWienerSecondVoice(target);
+			if (!_sound.play(target, channel, 0, speech ? Audio::Mixer::kSpeechSoundType : Audio::Mixer::kSFXSoundType))
+				fail(_sound.unsupported() ? kUnsupported : kInvalidData, _sound.getError().c_str());
+		}
 		break;
 	case kOpPlaySound2:
 		if (readValue(target))

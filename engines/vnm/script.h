@@ -374,6 +374,7 @@ private:
 	void drawSlotName(bool editing);
 	void drawSlotCaret(int caret, byte color);
 	void editSlotName(byte key);
+	bool isWienerSecondVoice(uint32 resource) const;
 	void executeWienerOpcode();
 	bool wienerInput(const Common::Event &input, uint32 &key);
 	bool skipWienerSetup();

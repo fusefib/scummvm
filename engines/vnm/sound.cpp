@@ -56,12 +56,12 @@ void Sound::stopMovie(uint32 movie) {
 	}
 }
 
-void Sound::start(Audio::AudioStream *stream, uint channel) {
+void Sound::start(Audio::AudioStream *stream, uint channel, Audio::Mixer::SoundType type) {
 	assert(channel < ARRAYSIZE(_sounds));
 	if (channel == 2 && _orpheoSpeechVolume >= 0)
 		_volumes[channel] = _orpheoSpeechVolume;
 	_movies[channel] = 0;
-	_mixer.playStream(Audio::Mixer::kSFXSoundType, &_sounds[channel], stream, -1, mixerVolume(channel));
+	_mixer.playStream(type, &_sounds[channel], stream, -1, mixerVolume(channel));
 }
 
 bool Sound::fail(const char *message, bool unsupported) {
@@ -113,7 +113,7 @@ bool Sound::isStandaloneActive(uint channel) const {
 	return isActive(channel) && !_movies[channel];
 }
 
-bool Sound::play(uint32 resource, uint channel, uint32 movie) {
+bool Sound::play(uint32 resource, uint channel, uint32 movie, Audio::Mixer::SoundType type) {
 	if (channel >= ARRAYSIZE(_sounds) || resource > 65535)
 		return fail("Invalid sound channel or resource");
 	stop(channel);
@@ -124,7 +124,7 @@ bool Sound::play(uint32 resource, uint channel, uint32 movie) {
 		return false;
 	if (movie)
 		setVolume(channel, 100);
-	start(stream, channel);
+	start(stream, channel, type);
 	_movies[channel] = movie;
 	return true;
 }

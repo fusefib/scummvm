@@ -42,7 +42,7 @@ public:
 	Sound(ResourceFile &resources, Audio::Mixer &mixer, bool windowsRate = true);
 	~Sound();
 
-	bool play(uint32 resource, uint channel, uint32 movie = 0);
+	bool play(uint32 resource, uint channel, uint32 movie = 0, Audio::Mixer::SoundType type = Audio::Mixer::kSFXSoundType);
 	void stop(uint channel);
 	void stopMovie(uint32 movie);
 	bool isActive(uint channel) const;
@@ -55,7 +55,7 @@ public:
 	Audio::AudioStream *load(uint16 resource);
 	Audio::AudioStream *loadStream(Common::SeekableReadStream *input);
 	// Takes ownership of a decoded stream, also used by animation replacement.
-	void start(Audio::AudioStream *stream, uint channel);
+	void start(Audio::AudioStream *stream, uint channel, Audio::Mixer::SoundType type = Audio::Mixer::kSFXSoundType);
 	bool unsupported() const { return _unsupported; }
 	const Common::String &getError() const { return _error; }
 
