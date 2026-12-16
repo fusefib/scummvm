@@ -56,7 +56,7 @@ public:
 	uint input(const Common::Event &event);
 	bool movieFrame(const Graphic &frame, int x, int y, bool doubled, bool border);
 	bool slider(uint16 track, uint16 thumb, bool interactive = false);
-	bool dragSlider(const Common::Event &event, uint last, uint &target);
+	bool dragSlider(const Common::Event &event, uint last, uint &target, bool snap = false);
 	void progress(uint frame, uint last);
 	void present();
 
@@ -89,7 +89,8 @@ private:
 	bool load(Image &image, uint16 bitmap, int16 x, int16 y, bool packet = false);
 	void draw(const Image &image, bool keyed);
 	void drawButton(const Image &image);
-	void moveThumb(int x, bool pressed);
+	int thumbPosition(uint frame, uint last) const;
+	void moveThumb(int x);
 	void setPalette(const Graphic &graphic);
 };
 

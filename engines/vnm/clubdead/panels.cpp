@@ -323,7 +323,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 				!_screen.button(pda[5], kClose) || !_screen.button(pda[6], kHelp) ||
 				!_screen.button(pda[7], kPrevious) || !_screen.button(pda[8], kNext) ||
 				!_screen.button(pda[9], kDownload, 0, _scenario.pendingEntry < 0) ||
-				!_screen.slider(0, pda[10]) || !_screen.still(still, true))
+				!_screen.slider(0, pda[10], true) || !_screen.still(still, true))
 			return false;
 		first = false;
 		_screen.progress(page, count - 1);
@@ -348,6 +348,17 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 		while (!redraw && !shouldQuit()) {
 			Common::Event event;
 			while (_eventMan->pollEvent(event)) {
+				uint target;
+				if (_screen.dragSlider(event, count - 1, target, true)) {
+					if (target == page)
+						continue;
+					_mixer->stopHandle(voice);
+					if (event.type != Common::EVENT_LBUTTONUP && !playSound(sounds[4], nullptr))
+						return false;
+					page = target;
+					redraw = true;
+					break;
+				}
 				if (overlay && event.type == Common::EVENT_LBUTTONDOWN &&
 						Common::Rect(201, 47, 442, 222).contains(event.mouse)) {
 					_mixer->stopHandle(voice);

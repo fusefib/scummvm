@@ -70,6 +70,7 @@ void Screen::clearButtons() {
 
 void Screen::clear() {
 	clearButtons();
+	_grip = -1;
 	_canvas.clear(_mac ? 255 : 0);
 	_dirty = true;
 }
@@ -261,7 +262,6 @@ bool Screen::slider(uint16 track, uint16 thumb, bool interactive) {
 	if ((track && !still(track)) || !readWords(_catalog, thumb, knob, interactive ? 12 : 11) ||
 			!load(_thumb, knob[3], knob[6], knob[7]))
 		return false;
-	_grip = -1;
 	_trackHeight = interactive ? knob[11] : 0;
 	if (interactive && (!load(_thumbDown, knob[4], knob[8], knob[9]) ||
 			_thumbDown.bitmap.width != _thumb.bitmap.width || _thumbDown.bitmap.height != _thumb.bitmap.height))
@@ -274,17 +274,17 @@ bool Screen::slider(uint16 track, uint16 thumb, bool interactive) {
 	// strip under the thumb so moving it leaves adjacent buttons alone.
 	_track.copyFrom(_canvas.getSubArea(Common::Rect(_origin, _thumb.y,
 			_origin + knob[10], _thumb.y + _thumb.bitmap.height)));
-	draw(_thumb, true);
+	draw(_grip >= 0 ? _thumbDown : _thumb, true);
 	return true;
 }
 
-void Screen::moveThumb(int x, bool pressed) {
+void Screen::moveThumb(int x) {
 	_thumb.x = _thumbDown.x = x;
 	_canvas.blitFrom(_track, Common::Point(_origin, _thumb.y));
-	draw(pressed ? _thumbDown : _thumb, true);
+	draw(_grip >= 0 ? _thumbDown : _thumb, true);
 }
 
-bool Screen::dragSlider(const Common::Event &event, uint last, uint &target) {
+bool Screen::dragSlider(const Common::Event &event, uint last, uint &target, bool snap) {
 	if (_capture >= 0 || !_trackHeight || !_travel)
 		return false;
 	if (_grip < 0) {
@@ -300,18 +300,23 @@ bool Screen::dragSlider(const Common::Event &event, uint last, uint &target) {
 	const int delta = CLIP(event.mouse.x - _origin - _grip, 0, _travel);
 	if (event.type == Common::EVENT_LBUTTONUP)
 		_grip = -1;
-	moveThumb(_origin + delta, _grip >= 0);
 	target = (((last << 13) / _travel) * delta + 0xfff) >> 13;
+	if (snap)
+		moveThumb(thumbPosition(target, last));
+	else
+		moveThumb(_origin + delta);
 	return true;
 }
 
-void Screen::progress(uint frame, uint last) {
-	if (!last)
-		return;
+int Screen::thumbPosition(uint frame, uint last) const {
 	// The DOS slider truncates the step before rounding the position.
-	const int x = _origin + ((((_travel << 15) / last) * MIN(frame, last) + 0x3fff) >> 15);
+	return last ? _origin + ((((_travel << 15) / last) * MIN(frame, last) + 0x3fff) >> 15) : _origin;
+}
+
+void Screen::progress(uint frame, uint last) {
+	const int x = thumbPosition(frame, last);
 	if (x != _thumb.x)
-		moveThumb(x, false);
+		moveThumb(x);
 }
 
 bool Screen::movieFrame(const Graphic &frame, int x, int y, bool doubled, bool border) {
