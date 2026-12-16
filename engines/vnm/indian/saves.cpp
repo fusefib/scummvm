@@ -171,8 +171,8 @@ bool Script::loadIndianSlot(uint32 number, bool loadAutosave, Engine *autosaver)
 		_program.setVariable(i, slot.variables[i]);
 	_indianRandomSeed = slot.seed;
 	_tables.clear();
-	_keys = slot.keys;
-	_events = slot.timers;
+	_keys.swap(slot.keys);
+	_events.swap(slot.timers);
 	_hotspots.clear();
 	_mouseEvents.clear();
 	_transitionEvents.clear();
