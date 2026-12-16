@@ -248,6 +248,25 @@ uint Screen::buttonAt(const Common::Point &pos) const {
 	return 0;
 }
 
+void Screen::pressButton(const Button &button, bool down) {
+	_pressed = down;
+	const Image &image = button.down;
+	if (image.bitmap.pixels.empty())
+		return;
+
+	// The guide's Services button grows when pressed. Restore its
+	// surroundings on release, including a drag off the button.
+	// Movie controls already redraw over the moving slider.
+	if (!_trackHeight) {
+		if (down)
+			_buttonBack.copyFrom(_canvas.getSubArea(Common::Rect(image.x, image.y,
+					image.x + image.bitmap.width, image.y + image.bitmap.height)));
+		else
+			_canvas.blitFrom(_buttonBack, Common::Point(image.x, image.y));
+	}
+	drawButton(down ? image : button.up);
+}
+
 uint Screen::input(const Common::Event &event) {
 	if (_capture < 0) {
 		for (uint i = 0; i < _buttons.size(); ++i) {
@@ -258,9 +277,7 @@ uint Screen::input(const Common::Event &event) {
 				return button.action;
 			if (event.type == Common::EVENT_LBUTTONDOWN && button.up.hit(event.mouse)) {
 				_capture = i;
-				_pressed = true;
-				if (!button.down.bitmap.pixels.empty())
-					drawButton(button.down);
+				pressButton(button, true);
 				break;
 			}
 		}
@@ -268,11 +285,8 @@ uint Screen::input(const Common::Event &event) {
 		const Button &button = _buttons[_capture];
 		const bool hit = button.up.hit(event.mouse) || (_pressed && button.down.hit(event.mouse));
 		const bool release = event.type == Common::EVENT_LBUTTONUP;
-		if (_pressed != (hit && !release)) {
-			_pressed = hit && !release;
-			if (!button.down.bitmap.pixels.empty())
-				drawButton(_pressed ? button.down : button.up);
-		}
+		if (_pressed != (hit && !release))
+			pressButton(button, hit && !release);
 		if (release) {
 			_capture = -1;
 			return hit ? button.action : 0;

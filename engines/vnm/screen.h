@@ -83,7 +83,7 @@ private:
 	const bool _mac;
 	Graphics::ManagedSurface _canvas;
 	Common::Array<Button> _buttons;
-	Graphics::ManagedSurface _track;
+	Graphics::ManagedSurface _track, _buttonBack;
 	Image _thumb, _thumbDown;
 	int _origin, _travel, _trackHeight, _grip;
 	int _capture;
@@ -93,6 +93,7 @@ private:
 	bool load(Image &image, uint16 bitmap, int16 x, int16 y, bool packet = false);
 	void draw(const Image &image, bool keyed);
 	void drawButton(const Image &image);
+	void pressButton(const Button &button, bool down);
 	int thumbPosition(uint frame, uint last) const;
 	void moveThumb(int x);
 	void setPalette(const Graphic &graphic);
