@@ -1152,6 +1152,25 @@ uint32 Script::encodeKey(const Common::Event &event) {
 	return character && character <= 255 ? (uint32(_keyModifiers) << 16) | character : 0;
 }
 
+void Script::processKey(byte key) {
+	const bool indian = _game == kGameIndian;
+	const char *sequence = indian ? "hatmanhodojo" : "HATMANDIRTNAP";
+	if (!sequence[_keySequence])
+		return;
+	if (key != sequence[_keySequence]) {
+		// Both games let the player retry the suffix. Wiener only keeps
+		// the prefix after the first letter of its suffix has matched.
+		_keySequence = _keySequence >= (indian ? 6 : 7) ? 6 : 0;
+	}
+	if (key == sequence[_keySequence]) {
+		++_keySequence;
+		if (_keySequence == 6)
+			_inputFlags[3] = 123;
+		if (!sequence[_keySequence])
+			_inputFlags[2] = 123;
+	}
+}
+
 void Script::handleEvent(const Common::Event &input) {
 	if (_state != kRunning)
 		return;
@@ -1163,8 +1182,10 @@ void Script::handleEvent(const Common::Event &input) {
 		key = encodeKey(input);
 	if (_game == kGameWiener && !wienerInput(input, key))
 		return;
-	if (key)
+	if (key) {
+		processKey(byte(key));
 		_lastKey = key;
+	}
 	if (_slotCaret >= 0) {
 		if (key)
 			editSlotName(byte(key));

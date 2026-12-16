@@ -35,23 +35,6 @@ int16 Script::graphicX(int16 x) const {
 	return _game == kGameWiener && _viewPC == 0x3ecf0 ? x + (640 - 600) / 2 : x;
 }
 
-void Script::processKey(byte key) {
-	static const char sequence[] = "HATMANDIRTNAP";
-	if (_keySequence >= sizeof(sequence) - 1)
-		return;
-	if (key == sequence[_keySequence]) {
-		++_keySequence;
-		if (_keySequence == 6)
-			_inputFlags[3] = 123;
-		if (_keySequence == 13)
-			_inputFlags[2] = 123;
-	} else {
-		_keySequence = _keySequence > 6 ? 6 : 0;
-		if (key == sequence[_keySequence])
-			++_keySequence;
-	}
-}
-
 bool Script::wienerInput(const Common::Event &input, uint32 &key) {
 	// Only the mapped action opens the Space panel. The name editor uses literal spaces.
 	if (key == ' ' && !_text.active())
@@ -66,8 +49,6 @@ bool Script::wienerInput(const Common::Event &input, uint32 &key) {
 		if (phase == kBuzzerInput && key >= '1' && key <= '4' && !bufferKey('q'))
 			return false;
 	}
-	if (key)
-		processKey(byte(key));
 	return true;
 }
 
