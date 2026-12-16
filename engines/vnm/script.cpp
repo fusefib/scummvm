@@ -688,6 +688,14 @@ bool Script::enterView(uint32 address, uint32 parameter, const View &view) {
 		_mouse = _indianPointer;
 		_mouseEvents.clear();
 		_scene.setDissolveTicks(0);
+	} else if (_game == kGameOrpheo) {
+		// DOS and Mac drain pending clicks before installing the new view's
+		// hotspots. Keep the pointer where the player moved it during speech.
+		if (!_mouseEvents.empty())
+			_mouse = _mouseEvents.back().mouse;
+		_mouseEvents.clear();
+		_capturedHotspot = 0;
+		_leftDown = false;
 	}
 	if (_mouseSuspendDepth) {
 		_mouseSuspendDepth = 0;
