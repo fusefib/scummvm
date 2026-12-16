@@ -28,9 +28,11 @@ MODULE_OBJS := \
 	sol_intro.o \
 	user_keys.o \
 	winter_score.o \
+	rooms/cracked_passage.o \
 	rooms/disintegrator.o \
 	rooms/engine_pit.o \
 	rooms/hub.o \
+	rooms/maintenance_passage.o \
 	rooms/quarters.o \
 	rooms/shore.o \
 	rooms/surface.o \
@@ -66,6 +68,7 @@ MODULE_OBJS := \
 	rooms/vol6a_oxygen_valves.o \
 	rooms/vol6b_ladder_shaft.o \
 	rooms/vol6b_shaft_control.o \
+	rooms/vol6c_machinery.o \
 	rooms/vol6d_cave_fall.o \
 	rooms/vol6d_mine_access.o \
 	rooms/vol6d_tymak.o

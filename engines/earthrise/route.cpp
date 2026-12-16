@@ -93,7 +93,8 @@ bool Route::supportsRoom(uint16 room) {
 			(room >= 55 && room <= 57) || room == 59 || room == 109 || room == 112 ||
 			(room >= 125 && room <= 126) || room == 149 ||
 			room == 37 || (room >= 129 && room <= 131) ||
-			(room >= 62 && room <= 63) || room == 68 || (room >= 70 && room <= 71) || room == 73;
+			(room >= 62 && room <= 63) || room == 68 || (room >= 70 && room <= 71) || room == 73 ||
+			room == 115 || (room >= 117 && room <= 122) || room == 139;
 }
 
 const IconData *Route::held(const Common::String &name) const {
@@ -312,6 +313,12 @@ bool Route::prepareRoom(uint16 from, bool restore) {
 		return prepareShaftControl(entryFrom);
 	} else if (room == 126) {
 		return prepareLadderRoom(entryFrom);
+	} else if (room == 115) {
+		return prepareCrackedPassage();
+	} else if (room == 117) {
+		return prepareMachinery(entryFrom);
+	} else if (room >= 118 && room <= 122) {
+		prepareMaintenancePassage(entryFrom);
 	} else if (room == 109) {
 		_state.left = 2;
 		_state.right = 149;
@@ -437,6 +444,12 @@ bool Route::drawRoomEntry(byte code) {
 		return drawShaftControlEntry(code);
 	} else if (room == 126) {
 		return drawLadderEntry();
+	} else if (room == 115) {
+		return drawCrackedPassageEntry();
+	} else if (room == 117) {
+		return drawMachineryEntry(code);
+	} else if (room == 120) {
+		return drawRepairedCable();
 	} else if (room == 105) {
 		return drawMagnetRoomEntry(code);
 	} else if (room == 68) {
@@ -570,6 +583,8 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 		if (from == 24 || from == 126)
 			y = from == 24 ? 5 : 145;
 	}
+	if (room == 115 && !restore)
+		placePassageActor(from == 114, from == 116);
 	if (room == 37) {
 		if (_state.flags[kFlagKarikAlive] && !draw(_live, _images[6].icon, 70, 88))
 			return false;
@@ -610,7 +625,7 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 	} else if (!_state.inHub && !inTransit()) {
 		if (room == 70 && _state.flags[kFlagZeldAlive])
 			_cues.push_back(kSoundCueZeld);
-		_doorCode = room == 2 || room == 70 || room == 126 ? actorSpecial() : code;
+		_doorCode = room == 2 || room == 70 || room == 117 || room == 126 ? actorSpecial() : code;
 		if (room == 68 && !restore && from == 67 && code == kDoorApproachCode) {
 			_host._status.clear();
 			if (!_host.roomHold(500) || !operateTopDoor(10, 72, true, true))
@@ -668,8 +683,10 @@ bool Route::drawPanel(Common::Rect &panel, uint frame, int xPacked, int y, int w
 bool Route::updateScenery(Common::Rect &panel) {
 	if (_state.roomNumber == 126)
 		return drawPanel(panel, 15 + advancePanel(5, 4, 1), 28, 110, 5, 11);
-	if (_state.roomNumber == 37)
+	if (_state.roomNumber == 37 || _state.roomNumber == 115)
 		return drawPanel(panel, nextStationPanel(), 110, 90, 12, 10);
+	if (_state.roomNumber == 117)
+		return updateMachinery();
 	if (_bedroom)
 		return drawBedroomMirror();
 	if (_state.roomNumber == 88 || _state.roomNumber == 95) {
@@ -786,6 +803,10 @@ bool Route::moveActor() {
 	copy(_work, _live, (int16)character.x - 1, (int16)character.y - 2, 12, 37);
 	if (!panel.isEmpty()) {
 		restoreLiveFromWork(panel);
+	} else if (_state.roomNumber == 117) {
+		copy(_work, _live, 125, 113, 10, 16);
+		copy(_work, _live, 79, 33, 13, 13);
+		copy(_work, _live, 144, 1, 8, 64);
 	} else if (_state.roomNumber == 130) {
 		copy(_work, _live, 151, 83, 3, 11);
 		if (_state.flags[kFlagTymakAlive])
@@ -1140,6 +1161,12 @@ bool Route::move(bool voiceActive) {
 		return moveShaftControl();
 	if (_state.roomNumber == 126)
 		return moveLadderRoom();
+	if (_state.roomNumber == 115)
+		return moveCrackedPassage();
+	if (_state.roomNumber == 117)
+		return moveMachinery();
+	if (_state.roomNumber >= 118 && _state.roomNumber <= 122)
+		return moveMaintenancePassage();
 	if (_state.roomNumber == 109 || _state.roomNumber == 112) {
 		CharacterState &actor = _state.character;
 		if (_state.roomNumber == 109) {
@@ -1356,6 +1383,12 @@ bool Route::command(ParsedCommand &parsed) {
 		return toggleShaftControlDoor();
 	} else if (_state.roomNumber == 126) {
 		return ladderRoomCommand(parsed);
+	} else if (_state.roomNumber == 115) {
+		return crackCommand(parsed);
+	} else if (_state.roomNumber == 117) {
+		return machineryCommand(parsed);
+	} else if (_state.roomNumber == 120) {
+		return cableCommand(parsed);
 	} else if (_state.roomNumber == 109 || _state.roomNumber == 112) {
 		return oxygenValveCommand(parsed);
 	} else if (_state.roomNumber == 105) {

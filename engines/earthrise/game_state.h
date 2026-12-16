@@ -89,6 +89,7 @@ enum GameFlag {
 	kFlagAntennaBoxLocked = 9,
 	kFlagAntennaBoxCoverAttached = 10,
 	kFlagForcefieldsActive = 11,
+	kFlagEngineCableRepaired = 12,
 	kFlagSecurityDoorDamaged = 15,
 	kFlagUnknown17 = 17, // Initialized by DOS; purpose unknown.
 	kFlagLampOn = 19,
@@ -120,6 +121,7 @@ enum GameFlag {
 	kFlagRoom95RightDoorOpen = 52,
 	kFlagGunCaseOpen = 53,
 	kFlagOxygenDoorOpen = 54,
+	kFlagRoom117DoorOpen = 55,
 	kFlagMineHatchOpen = 57,
 	kFlagRoom137DoorOpen = 58,
 	kFlagMainEngineStarted = 59,
@@ -189,7 +191,9 @@ enum ScoreFlag {
 	kScoreDefeatZeldWithBee = 35,
 	kScoreReturnBee = 36,
 	kScoreTakeLadder = 37,
+	kScoreTakeWrench = 38,
 	kScoreCutLadderChains = 39,
+	kScoreRepairEngineCable = 41,
 	kScoreCutVines = 43,
 	kScoreTakeLamp = 44,
 	kScoreTakeCutters = 46,
@@ -206,6 +210,7 @@ enum ScoreFlag {
 	kScoreReturnHelmet = 60,
 	kScoreFeedSlimeCake = 61,
 	kScoreFinishMissionInPod = 62,
+	kScoreBridgeCrack = 63,
 	kScoreOpenShuttleBay = 64,
 	kScoreFillOxygenBottle = 65
 };

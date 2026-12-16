@@ -52,7 +52,7 @@ public:
 	bool moveActor();
 	bool decompressing() const { return _state.decompressionCount >= 30; }
 	bool decompress();
-	bool hasEntrySequence() const { return inTransit() || _state.falling || _state.roomNumber == 146; }
+	bool hasEntrySequence() const { return inTransit() || _state.falling || _state.roomNumber == 139 || _state.roomNumber == 146; }
 	bool playEntrySequence();
 	bool busy() const { return hasEntrySequence() || _door || _bottle != kNoBottleAction || _tunnelPhase != kTunnelNoDoor; }
 	int sayTopRow() const { return _bottle != kNoBottleAction ? 2 : -1; }
@@ -192,6 +192,24 @@ private:
 	bool jumpPose(const IconData &pose, int xPacked, int y, uint milliseconds);
 	bool jumpToRungs();
 	bool ladderRoomCommand(const ParsedCommand &parsed);
+	bool prepareCrackedPassage();
+	bool drawCrackedPassageEntry();
+	bool moveCrackedPassage();
+	bool crackCommand(const ParsedCommand &parsed);
+	bool bridgeOrJumpCrack(bool ladder);
+	bool fallOntoPipes();
+	enum { kMachineryGooBank = 24 };
+	bool prepareMachinery(uint16 from);
+	bool drawMachineryEntry(byte code);
+	bool updateMachinery();
+	bool moveMachinery();
+	bool machineryCommand(ParsedCommand &parsed);
+	void prepareMaintenancePassage(uint16 from);
+	bool moveMaintenancePassage();
+	bool drawRepairedCable();
+	bool weldCable();
+	bool holdWeldingFrame(const IconData &frame, uint milliseconds);
+	bool cableCommand(const ParsedCommand &parsed);
 	void advanceComputerSound(bool powered);
 	bool oxygenValveCommand(const ParsedCommand &parsed);
 	bool prepareMagnetRoom(uint16 from);
@@ -286,7 +304,6 @@ private:
 	bool dresserCommand(const ParsedCommand &parsed);
 	// Present the patched scene and run MOVE before returning to the item command.
 	bool applyBedroomItemPatch(const char *name, int xPacked, int y, uint widthPixels, uint height);
-	enum { kMachineryGooBank = 24 };
 	bool dissolveInGoo();
 	bool seaMonster();
 	bool deepWater();
@@ -419,6 +436,7 @@ private:
 	byte _consoleTopPulse;
 	byte _consoleBodyPulse;
 	byte _forcefieldPulse;
+	byte _machineAFrame, _machineBFrame;
 	uint16 _zeldX, _zeldY;
 	byte _zeldPulse;
 	byte _doorCode;
