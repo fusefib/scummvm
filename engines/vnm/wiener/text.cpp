@@ -234,8 +234,21 @@ bool Text::draw() {
 	return drawWindow(field.id, _font, _buffer, field.x, field.y, field.layer);
 }
 
+void Text::shadeSelectedAnswer(Graphic &graphic) {
+	// Font 116 uses solid pale blue from shade 26 of the ordinary glyphs.
+	// Keep that stroke weight and graduate the outer edge into the TV blue.
+	static const byte edgeShades[] = {20, 22, 23, 24, 25, 27, 9, 9, 9, 9, 9, 9};
+	for (uint i = 0; i < graphic.pixels.size(); ++i) {
+		byte &pixel = graphic.pixels[i];
+		if (pixel == 11)
+			pixel = 9;
+		else if (pixel >= 20 && pixel <= 31)
+			pixel = edgeShades[pixel - 20];
+	}
+}
+
 bool Text::drawWindow(uint32 id, BitmapFont &font, const Common::String &text,
-		int16 x, int16 y, byte layer, uint alignment) {
+		int16 x, int16 y, byte layer, uint alignment, bool selectedAnswer) {
 	Graphic *graphic = new Graphic();
 	graphic->references = 1;
 	uint32 textEnd = 0;
@@ -243,6 +256,8 @@ bool Text::drawWindow(uint32 id, BitmapFont &font, const Common::String &text,
 		delete graphic;
 		return fail(font.getError().c_str());
 	}
+	if (selectedAnswer)
+		shadeSelectedAnswer(*graphic);
 	Common::Array<GraphicPart> parts;
 	GraphicPart part;
 	part.graphic = graphic;
@@ -410,10 +425,13 @@ bool Text::open(uint32 id, const Common::String &text, uint16 font, int16 x, int
 	const uint32 started = _clock.ticks();
 	_scene.compose();
 	BitmapFont bitmap;
-	bool result = bitmap.load(_resources, font);
+	// Windows draws the selected answer with font 116. Font 115 has the same
+	// glyph coverage and spacing, with finer edge shades for the highlight.
+	const bool selectedAnswer = font == 116;
+	bool result = bitmap.load(_resources, selectedAnswer ? 115 : font);
 	if (!result)
 		fail(bitmap.getError().c_str());
-	else if (!drawWindow(id, bitmap, text, x, y, layer))
+	else if (!drawWindow(id, bitmap, text, x, y, layer, 0, selectedAnswer))
 		result = false;
 	else
 		result = _scene.present(effect) || fail(_scene.getError().c_str());

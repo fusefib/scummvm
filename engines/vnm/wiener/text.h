@@ -113,7 +113,8 @@ private:
 	bool key(byte character);
 	bool draw();
 	bool drawWindow(uint32 id, BitmapFont &font, const Common::String &text,
-		int16 x, int16 y, byte layer, uint alignment = 0);
+		int16 x, int16 y, byte layer, uint alignment = 0, bool selectedAnswer = false);
+	static void shadeSelectedAnswer(Graphic &graphic);
 	bool display(const Field &field, uint alignment);
 	Text(const Text &);
 	Text &operator=(const Text &);
