@@ -26,6 +26,7 @@
 #include "common/memstream.h"
 #include "common/ptr.h"
 #include "common/substream.h"
+#include "common/util.h"
 
 namespace VNM {
 
@@ -117,14 +118,18 @@ Common::SeekableReadStream *unpackResource(Common::SeekableReadStream *stored) {
 	const uint32 kind = stored->readUint32BE();
 	const uint32 size = stored->readUint32BE();
 	if (kind == 0) {
-		if (size > stored->size() - 8)
+		if (size > UINT32_MAX - 8 || size > stored->size() - 8)
 			return nullptr;
-		return new Common::SeekableSubReadStream(owner.release(), 8, 8 + int64(size), DisposeAfterUse::YES);
+		return new Common::SeekableSubReadStream(owner.release(), 8, 8 + size, DisposeAfterUse::YES);
 	}
 	const uint maxBits = kind == 1 ? readBlockHeader(*stored, size) : 0;
 	if (!maxBits)
 		return nullptr;
-	Common::SeekableSubReadStream packed(stored, stored->pos(), stored->size());
+	// The bit reader counts bits in uint32 and reads whole 32-bit words.
+	const uint32 maxPackedBytes = (UINT32_MAX / 32) * 4;
+	const uint32 start = stored->pos();
+	const uint32 packedBytes = MIN<int64>(stored->size() - start, maxPackedBytes);
+	Common::SeekableSubReadStream packed(stored, start, start + packedBytes);
 	byte *output = (byte *)malloc(size);
 	if (!output || !unpackLZW(packed, maxBits, output, size)) {
 		free(output);
