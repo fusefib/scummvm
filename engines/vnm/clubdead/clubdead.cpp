@@ -139,7 +139,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool tit
 	Common::File file;
 	SCNReader reader;
 	Graphic frame;
-	if (name.empty() || !file.open(name) || !reader.open(file, frame))
+	if (name.empty() || !file.open(name) || !reader.open(file, frame, _mac))
 		return false;
 
 	int x, y;

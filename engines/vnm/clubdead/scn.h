@@ -31,11 +31,12 @@ namespace ClubDead {
 
 class SCNReader : public UMVTrack {
 public:
-	bool open(Common::SeekableReadStream &file, Graphic &frame);
+	bool open(Common::SeekableReadStream &file, Graphic &frame, bool mac);
 	Result nextFrame(Common::SeekableReadStream &file, Graphic &frame, uint32 &audioOffset);
 
 private:
 	Common::Array<byte> _planes;
+	bool _mac;
 };
 
 } // End of namespace ClubDead
