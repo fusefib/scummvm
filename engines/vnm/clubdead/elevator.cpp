@@ -229,6 +229,7 @@ bool ClubDeadEngine::elevator() {
 			return false;
 		const bool floorFilm = _scenario.changeFloor(to);
 		if (from != to) {
+			_promptSave = true;
 			if (!drawClock())
 				return false;
 			cabin.blitFrom(_screen.canvas(), clockRect, Common::Point());

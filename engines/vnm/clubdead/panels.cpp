@@ -250,6 +250,7 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 					if (selected && selected->item == &_scenario.inItem)
 						selected = nullptr;
 					_scenario.stowItem();
+					_promptSave = true;
 					redraw = true;
 				} else if (arrow == 1 && _scenario.outItem) {
 					if (!playEffect(sounds[5]))
@@ -257,6 +258,7 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 					if (selected && selected->item == &_scenario.outItem)
 						selected = nullptr;
 					_scenario.outItem = 0;
+					_promptSave = true;
 					redraw = true;
 				}
 			}

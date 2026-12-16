@@ -1,3 +1,4 @@
+engines/vnm/clubdead/options.cpp
 engines/vnm/metaengine.cpp
 engines/vnm/saves.cpp
 engines/vnm/wiener/options.cpp

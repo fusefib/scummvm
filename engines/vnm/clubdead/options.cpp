@@ -24,6 +24,8 @@
 #include "common/events.h"
 #include "common/stream.h"
 #include "common/system.h"
+#include "common/translation.h"
+#include "gui/message.h"
 
 namespace VNM {
 
@@ -41,6 +43,17 @@ static bool drawIndicator(Screen &screen, ResourceFile &art, const uint16 *strip
 		return false;
 	dst.copyRectToSurfaceWithKey(image.pixels.data(), image.width, strip[7], strip[8], image.width, image.height, 1);
 	return true;
+}
+
+bool ClubDeadEngine::confirmLeave() {
+	if (!_promptSave)
+		return true;
+	Common::U32StringArray choices;
+	choices.push_back(_("Don't save"));
+	choices.push_back(_("Cancel"));
+	GUI::MessageDialog prompt(_("Do you want to save your game?"), _("Save"), choices);
+	const int answer = runDialog(prompt);
+	return answer == GUI::kMessageAlt || (answer == GUI::kMessageOK && saveGameDialog());
 }
 
 bool ClubDeadEngine::diskAccess() {
@@ -62,7 +75,7 @@ bool ClubDeadEngine::diskAccess() {
 			if (!_screen.still(panel[3]))
 				return false;
 			for (uint i = 0; i < 6; ++i) {
-				if (!_screen.button(panel[4 + i], i == 0 || i == 4 ? 0U : i + 1))
+				if (!_screen.button(panel[4 + i], i + 1))
 					return false;
 			}
 			for (uint i = 0; i < kOptionCount; ++i) {
@@ -116,14 +129,23 @@ bool ClubDeadEngine::diskAccess() {
 					saveGameDialog();
 				else if (saveGameState(_lastSlot, _lastName).getCode() != Common::kNoError)
 					showSaveError();
-			}
-			if (action == kOpen) {
-				if (!playEffect(sounds[7]))
+			} else if (action == kNew || action == kOpen || action == kQuitGame) {
+				const uint cue = action == kNew ? 5 : (action == kOpen ? 7 : 8);
+				if (!playEffect(sounds[cue]))
 					return false;
+				if (!confirmLeave())
+					continue;
+				if (action == kQuitGame) {
+					quitGame();
+					return true;
+				}
+				if (action == kNew) {
+					_restored = true;
+					return newGame();
+				}
 				if (loadGameDialog())
 					return true;
-			}
-			if (action >= kSwitch) {
+			} else if (action >= kSwitch) {
 				const uint index = action - kSwitch;
 				if (!playEffect(sounds[cues[index]]))
 					return false;

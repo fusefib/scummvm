@@ -151,6 +151,7 @@ Common::Error ClubDeadEngine::saveGameState(int slot, const Common::String &desc
 	if (!isAutosave) {
 		_lastSlot = slot;
 		_lastName = desc;
+		_promptSave = false;
 	}
 	return Common::kNoError;
 }
@@ -189,6 +190,7 @@ Common::Error ClubDeadEngine::loadGameState(int slot) {
 	_scenario = Common::move(restored);
 	_lastSlot = slot;
 	_lastName = name;
+	_promptSave = true;
 	_journalPage = 0;
 	_restored = true;
 	return Common::kNoError;

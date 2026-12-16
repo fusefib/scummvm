@@ -41,8 +41,6 @@ ClubDeadEngine::ClubDeadEngine(OSystem *system, bool mac)
 	_screen(*system, _catalog, _art, mac ? kMac : kSVGA), _rng("clubdead"),
 	_atCheckpoint(false), _restored(false), _lastSlot(0), _journalPage(0),
 	_waitStart(0), _waitStep(-1) {
-	for (uint i = 0; i < kOptionCount; ++i)
-		_options[i] = true;
 }
 
 bool ClubDeadEngine::hasFeature(EngineFeature feature) const {
@@ -79,7 +77,11 @@ bool ClubDeadEngine::disclaimer() {
 
 bool ClubDeadEngine::newGame() {
 	Common::File scenario;
+	for (uint i = 0; i < kOptionCount; ++i)
+		_options[i] = true;
+	// Don't let Save silently overwrite the previous game's slot after New.
 	_lastSlot = 0;
+	_promptSave = true;
 	_journalPage = 0;
 	_waitStep = -1;
 	return scenario.open("_DEFAULT.SAV") && _scenario.read(scenario, _mac);
@@ -597,6 +599,7 @@ Common::Error ClubDeadEngine::run() {
 			if (!playEffect(_room[6]))
 				return Common::kReadingFailed;
 			_scenario.enter(action - kRoute);
+			_promptSave = true;
 			playEncounter = true;
 		}
 	}

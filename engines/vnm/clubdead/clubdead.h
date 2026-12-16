@@ -60,7 +60,7 @@ private:
 	Scenario _scenario;
 	Common::RandomSource _rng;
 	Audio::SoundHandle _ambience;
-	bool _atCheckpoint, _restored;
+	bool _atCheckpoint, _restored, _promptSave;
 	Graphics::Surface _diskThumbnail;
 	int _lastSlot;
 	Common::String _lastName;
@@ -90,6 +90,7 @@ private:
 	bool useTool(uint &action);
 	bool guide(Audio::SoundHandle &voice, uint &action);
 	bool diskAccess();
+	bool confirmLeave();
 	bool mainHelp(Audio::SoundHandle &voice);
 	bool openPanel(uint16 animation, uint16 still, Graphics::ManagedSurface *room = nullptr);
 	bool access(uint &action);

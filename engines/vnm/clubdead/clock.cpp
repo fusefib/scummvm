@@ -46,6 +46,7 @@ uint ClubDeadEngine::roomInput(const Common::Event &event) {
 void ClubDeadEngine::finishWait() {
 	const bool empty = _scenario.messages.empty();
 	_scenario.advanceTo(_waitTarget);
+	_promptSave = true;
 	_waitStep = -1;
 	if (empty && !_scenario.messages.empty())
 		_screen.enableButton(kMail, true);
