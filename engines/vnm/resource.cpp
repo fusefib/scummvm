@@ -97,7 +97,7 @@ bool ResourceFile::open(Common::SeekableReadStream *stream) {
 		return fail("Missing or truncated resource archive");
 
 	const uint32 map = _stream->readUint32BE();
-	if (map < 4 || uint64(map) + 6 > uint64(_stream->size()) || !_stream->seek(map))
+	if (map < 4 || map > _stream->size() - 6 || !_stream->seek(map))
 		return fail("Invalid resource map offset");
 
 	byte header[6];
@@ -109,8 +109,7 @@ bool ResourceFile::open(Common::SeekableReadStream *stream) {
 	const uint32 mapSize = 6 + uint32(logicalCount) * 2 +
 		(uint32(physicalCount) + 1) * 4 + uint32(physicalCount) * 2 +
 		(uint32(groupCount) + 1) * 2;
-	if (!logicalCount || !physicalCount || !groupCount ||
-		uint64(map) + mapSize > uint64(_stream->size()))
+	if (!logicalCount || !physicalCount || !groupCount || mapSize > _stream->size() - map)
 		return fail("Truncated resource map");
 	byte *buffer = (byte *)malloc(mapSize - sizeof(header));
 	if (!buffer)
