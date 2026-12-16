@@ -492,7 +492,7 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 			break;
 		}
 		case 15:
-			if (!_playlist.empty() && !startPlaylistSong(0))
+			if (_playlistSong < 0 && !_playlist.empty() && !startPlaylistSong(0))
 				return kEventError;
 			break;
 		case 20:
