@@ -40,7 +40,8 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE,
-		GUIO1(GUIO_NOMIDI)
+		// Quiz sessions have no savegame for the launcher to resume.
+		GUIO2(GUIO_NOMIDI, GUIO_NOLAUNCHLOAD)
 	},
 	AD_TABLE_END_MARKER
 };
