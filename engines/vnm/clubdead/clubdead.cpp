@@ -117,7 +117,7 @@ bool ClubDeadEngine::updateRoom() {
 }
 
 bool ClubDeadEngine::drawTools(uint tool, bool locked) {
-	const Action actions[] = {kNone, kJournal, kMail, kNone, kNone, kBag, kChips};
+	const Action actions[] = {kNone, kJournal, kMail, kNone, kMainHelp, kBag, kChips};
 	for (uint i = 0; i < ARRAYSIZE(actions); ++i) {
 		const bool dim = locked || (actions[i] == kJournal && !_scenario.hintsEnabled) || (tool && tool == actions[i]);
 		const uint16 button = _tools[10 + i];
@@ -430,12 +430,18 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 }
 
 bool ClubDeadEngine::useTool(uint &action) {
-	if (!playAmbience())
+	if (action != kMainHelp && !playAmbience())
 		return false;
 
 	Audio::SoundHandle voice;
 	bool ok;
 	switch (action) {
+	case kMainHelp:
+		_mixer->stopHandle(_ambience);
+		ok = playSound(_toolSounds[4], nullptr) && mainHelp(voice);
+		_mixer->stopHandle(_ambience);
+		action = kClose;
+		break;
 	case kBag:
 		ok = playSound(_toolSounds[5], nullptr) && inventory(voice, action);
 		break;
