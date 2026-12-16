@@ -59,6 +59,7 @@ struct Scenario {
 
 	bool read(Common::SeekableReadStream &file, bool mac);
 	void enter(uint16 destination);
+	void stowItem() { giveItem(0); }
 	void download();
 	void closeMail();
 	void wasteTime();

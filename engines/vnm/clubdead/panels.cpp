@@ -133,6 +133,7 @@ bool ClubDeadEngine::inventory() {
 			lamp[0].size() != 3 || lamp[1].size() != 3)
 		return false;
 	BagSlot *drag = nullptr;
+	int pressed = -1;
 	Common::Point pos;
 	bool redraw = true;
 	uint index = 0;
@@ -142,7 +143,23 @@ bool ClubDeadEngine::inventory() {
 		while (_eventMan->pollEvent(event)) {
 			if (_screen.input(event) == kClose)
 				return playSound(sounds[3], nullptr);
+			// Only occupied boxes have active arrows. Their idle button
+			// descriptors start disabled, so use the flashing pictures.
+			int arrow = -1;
+			if (!drag && (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_LBUTTONUP)) {
+				for (uint i = 0; i < 2; ++i) {
+					if (!(i ? _scenario.outItem : _scenario.inItem))
+						continue;
+					const Graphic &light = lights[i][index];
+					const int x = event.mouse.x - lamp[i][index].x;
+					const int y = event.mouse.y - lamp[i][index].y;
+					if (!light.pixels.empty() && x >= 0 && y >= 0 && x < light.width && y < light.height &&
+							light.coverage[y * light.width + x])
+						arrow = i;
+				}
+			}
 			if (event.type == Common::EVENT_LBUTTONDOWN) {
+				pressed = arrow;
 				for (uint i = 0; i < ARRAYSIZE(slots); ++i) {
 					if (*slots[i].item && slots[i].area.contains(event.mouse)) {
 						drag = &slots[i];
@@ -167,6 +184,27 @@ bool ClubDeadEngine::inventory() {
 				}
 				drag = nullptr;
 				redraw = true;
+			} else if (!drag) {
+				if (event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat) {
+					if (event.kbd.keycode == Common::KEYCODE_RETURN)
+						arrow = 0;
+					else if (event.kbd.keycode == Common::KEYCODE_DELETE)
+						arrow = 1;
+				} else if (event.type != Common::EVENT_LBUTTONUP || arrow != pressed) {
+					continue;
+				}
+				pressed = -1;
+				if (arrow == 0 && _scenario.inItem) {
+					if (!playSound(sounds[4], nullptr))
+						return false;
+					_scenario.stowItem();
+					redraw = true;
+				} else if (arrow == 1 && _scenario.outItem) {
+					if (!playSound(sounds[5], nullptr))
+						return false;
+					_scenario.outItem = 0;
+					redraw = true;
+				}
 			}
 		}
 
