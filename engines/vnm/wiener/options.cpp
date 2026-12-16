@@ -20,6 +20,7 @@
  */
 
 #include "vnm/wiener/options.h"
+#include "vnm/wiener/wiener.h"
 
 #include "backends/keymapper/action.h"
 #include "backends/keymapper/standard-actions.h"
@@ -62,7 +63,8 @@ Common::KeymapArray initKeymaps() {
 	Common::Keymap *menu = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "wiener-menu", _("Game menu"));
 	menu->setPartialMatchAllowed(false);
 	action = new Common::Action(Common::kStandardActionOpenMainMenu, _("Game menu"));
-	action->setEvent(Common::EVENT_MAINMENU);
+	action->setCustomEngineActionEvent(kActionGameMenu);
+	action->addDefaultInputMapping("SPACE");
 	action->addDefaultInputMapping("F5");
 	action->addDefaultInputMapping("JOY_LEFT_SHOULDER");
 	menu->addAction(action);

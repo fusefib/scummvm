@@ -30,6 +30,10 @@ namespace Wiener {
 
 class Clock;
 
+enum WienerAction {
+	kActionGameMenu = 1
+};
+
 class WienerEngine : public Engine {
 public:
 	explicit WienerEngine(OSystem *system);

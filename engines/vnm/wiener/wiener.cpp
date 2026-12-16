@@ -95,7 +95,9 @@ Common::Error WienerEngine::run() {
 	_clock = &gameClock;
 	gameClock.pause(isPaused());
 	Common::Keymap *gameKeys = _eventMan->getKeymapper()->getKeymap("wiener-game");
+	Common::Keymap *menuKeys = _eventMan->getKeymapper()->getKeymap("wiener-menu");
 	const bool gameKeysEnabled = gameKeys && gameKeys->isEnabled();
+	const bool menuKeysEnabled = menuKeys && menuKeys->isEnabled();
 	Common::Error result(Common::kNoError);
 	Script::State state = Script::kRunning;
 	uint32 lastScreenUpdate = _system->getMillis();
@@ -113,6 +115,8 @@ Common::Error WienerEngine::run() {
 			// Name entry consumes literal keys, not remapped buzzers or answers.
 			if (gameKeys)
 				gameKeys->setEnabled(gameKeysEnabled && !text.active());
+			if (menuKeys)
+				menuKeys->setEnabled(menuKeysEnabled && !text.active());
 			if (!_eventMan->pollEvent(event))
 				break;
 			if (event.type == Common::EVENT_QUIT || event.type == Common::EVENT_RETURN_TO_LAUNCHER) {
@@ -132,6 +136,8 @@ Common::Error WienerEngine::run() {
 	_clock = nullptr;
 	if (gameKeys)
 		gameKeys->setEnabled(gameKeysEnabled);
+	if (menuKeys)
+		menuKeys->setEnabled(menuKeysEnabled);
 	if (result.getCode() != Common::kNoError)
 		return result;
 	if (state == Script::kUnsupported)

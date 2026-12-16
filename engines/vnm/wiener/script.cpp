@@ -25,6 +25,7 @@
 #include "vnm/resource.h"
 #include "vnm/wiener/sound.h"
 #include "vnm/wiener/text.h"
+#include "vnm/wiener/wiener.h"
 #include "common/config-manager.h"
 
 namespace VNM {
@@ -1108,8 +1109,14 @@ void Script::handleEvent(const Common::Event &input) {
 	if (input.type == Common::EVENT_KEYDOWN && input.kbdRepeat)
 		return;
 	uint32 key = 0;
-	if (input.type == Common::EVENT_KEYDOWN || input.type == Common::EVENT_KEYUP)
+	if (input.type == Common::EVENT_KEYDOWN || input.type == Common::EVENT_KEYUP) {
 		key = encodeKey(input);
+		// In gameplay only the mapped menu action opens the GNC Space panel.
+		// In the name editor Space is an ordinary character.
+		if (key == ' ' && !_text.active())
+			return;
+	} else if (input.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && input.customType == kActionGameMenu && !_text.active())
+		key = ' ';
 	else if (input.type == Common::EVENT_LBUTTONDOWN && !_capturedHotspot)
 		key = quizKeyAt(input.mouse);
 	// The native recognizer and key latch also see the modal editor's keys.
