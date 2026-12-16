@@ -65,9 +65,9 @@ public:
 	void setDissolveTicks(uint32 ticks) { _dissolveTicks = ticks; }
 	void smoothNextSlide() { _smoothNextSlide = true; }
 	void preserveOrderedDissolves(bool preserve) { _preserveOrderedDissolves = preserve; }
-	bool dissolving() const { return _dissolve.passes != 0; }
-	void advanceDissolve();
-	void finishDissolve();
+	bool transitioning() const { return _dissolve.passes || _slide.kind; }
+	void advanceTransition();
+	void finishTransition();
 	void excludeDrawTime(uint32 started);
 
 	Graphic *loadGraphic(uint16 id);
@@ -123,11 +123,15 @@ private:
 		uint32 started;
 		uint32 delay;
 		uint32 tick;
-		uint32 eventStart;
 		uint passes;
 		uint pass;
 		byte fill;
-		bool excludeTime;
+	};
+	struct Slide {
+		Common::Rect bounds;
+		Common::Point extent, step, position;
+		uint32 started;
+		uint kind, delay, parts, frame, lastFrame;
 	};
 	ResourceFile &_resources;
 	OSystem &_system;
@@ -161,6 +165,9 @@ private:
 	Common::Array<Common::Rect> _damage;
 	Common::String _error;
 	Dissolve _dissolve;
+	Slide _slide;
+	uint32 _drawEventStart;
+	bool _excludeTransitionTime;
 
 	bool readPalette(Common::SeekableReadStream &stream, Graphic &graphic);
 	bool decode(Common::SeekableReadStream &stream, Graphic &graphic);
@@ -178,10 +185,14 @@ private:
 		const byte *map, int step, int phase, byte fill = 0);
 	bool startDissolve(const Common::Rect &bounds, uint32 ticks, bool gray, byte fill, bool ordered, bool quick);
 	void startDissolvePass(const byte *grayIndices, bool blend);
+	void advanceDissolve();
 	void crossfade(uint alpha);
 	void slideBlit(const Graphics::Surface &source, const Common::Rect &bounds,
 		const Common::Point &from, const Common::Point &to);
-	void slide(const Common::Rect &bounds, uint kind, bool smooth);
+	void startSlide(const Common::Rect &bounds, uint kind, bool smooth);
+	void advanceSlide();
+	void completeTransition();
+	void copyDamageToVisible();
 	void copyToScreen();
 	void copyRectToScreen(const Common::Rect &rect);
 	void copyRectToScreen(const Graphics::Surface &source, const Common::Rect &rect);

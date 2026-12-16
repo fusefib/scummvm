@@ -83,7 +83,7 @@ bool Script::loadOrpheoPacket(uint16 id) {
 	if (!_scene.present(1))
 		return fail(kInvalidData, _scene.getError().c_str());
 	// Finish blacking out the old view before restoring the saved clock and audio.
-	_scene.finishDissolve();
+	_scene.finishTransition();
 	if (!_orpheoCursor.set(_defaultCursor))
 		return fail(kInvalidData, _scene.getError().c_str());
 

@@ -33,8 +33,10 @@ namespace VNM {
 Scene::Scene(ResourceFile &resources, OSystem &system, Clock &clock, bool windowsPalette, bool alphaDissolves)
 	: _resources(resources), _system(system), _clock(clock), _windowsPalette(windowsPalette), _alphaDissolves(alphaDissolves),
 	_smoothNextSlide(false), _preserveOrderedDissolves(false), _offscreenDepth(0), _dissolveTicks(0),
-	_unsupported(false), _sceneCursorPalette(false), _hasPendingPalette(false) {
+	_unsupported(false), _sceneCursorPalette(false), _hasPendingPalette(false),
+	_drawEventStart(0), _excludeTransitionTime(false) {
 	_dissolve.passes = 0;
+	_slide.kind = 0;
 	memset(_palette, 0, sizeof(_palette));
 	// Windows reserves the first and last ten palette entries. In particular,
 	// the copyright bitmap's magenta at index zero must appear black.
@@ -576,7 +578,7 @@ bool Scene::restoreOrpheoScreen(uint32 effect) {
 	_orpheoScreen.surface.free();
 	// Restoring a saved screen also restores its raw gray ramp. Finish any
 	// pending palette install before replacing the palette source.
-	finishDissolve();
+	finishTransition();
 	memcpy(_paletteSource, _orpheoScreen.paletteSource, sizeof(_paletteSource));
 	return restored;
 }
@@ -873,7 +875,6 @@ bool Scene::startDissolve(const Common::Rect &bounds, uint32 ticks, bool gray, b
 	_dissolve.delay = delay;
 	_dissolve.passes = passes;
 	_dissolve.fill = fill;
-	_dissolve.excludeTime = false;
 	startDissolvePass(gray ? grayIndices : nullptr, blend);
 	if (passes == 1)
 		advanceDissolve();
@@ -918,7 +919,7 @@ void Scene::advanceDissolve() {
 		{0, 3, 11, 7, 2, 13, 10, 5, 1, 12, 8, 4, 9, 6},
 		{0, 3, 11, 7, 2, 14, 10, 5, 1, 12, 8, 4, 9, 13, 6}
 	};
-	while (dissolving()) {
+	while (_dissolve.passes) {
 		const uint passes = _dissolve.passes;
 		const uint32 tick = dissolveTicksSince(_dissolve.started, _clock.millis());
 		const bool blend = _dissolve.before.getPixels() != nullptr;
@@ -953,27 +954,40 @@ void Scene::advanceDissolve() {
 			_dissolve.fill = 0;
 			startDissolvePass(nullptr, blend);
 		} else {
-			if (_dissolve.excludeTime)
-				_clock.exclude(_dissolve.eventStart);
-			_dissolve.passes = 0;
-			_damage.clear();
+			completeTransition();
 		}
 	}
 }
 
-void Scene::finishDissolve() {
-	while (dissolving()) {
+void Scene::advanceTransition() {
+	if (_slide.kind)
+		advanceSlide();
+	else
 		advanceDissolve();
-		if (dissolving())
+}
+
+void Scene::finishTransition() {
+	while (transitioning()) {
+		advanceTransition();
+		if (transitioning())
 			_system.delayMillis(1);
 	}
 }
 
+void Scene::completeTransition() {
+	if (_excludeTransitionTime)
+		_clock.exclude(_drawEventStart);
+	_excludeTransitionTime = false;
+	_dissolve.passes = 0;
+	_slide.kind = 0;
+	_damage.clear();
+}
+
 void Scene::excludeDrawTime(uint32 started) {
 	_clock.exclude(started);
-	if (dissolving()) {
-		_dissolve.excludeTime = true;
-		_dissolve.eventStart = _clock.ticks();
+	if (transitioning()) {
+		_excludeTransitionTime = true;
+		_drawEventStart = _clock.ticks();
 	}
 }
 
@@ -1008,7 +1022,7 @@ void Scene::slideBlit(const Graphics::Surface &source, const Common::Rect &bound
 	}
 }
 
-void Scene::slide(const Common::Rect &bounds, uint kind, bool smooth) {
+void Scene::startSlide(const Common::Rect &bounds, uint kind, bool smooth) {
 	// Effects 6-9 slide the new picture over the old, 10-13 push both
 	// pictures, and 14-17 move the outgoing picture over the new one.
 	static const int8 kSlideDirections[4][2] = {{-1, 0}, {1, 0}, {0, 1}, {0, -1}};
@@ -1020,28 +1034,48 @@ void Scene::slide(const Common::Rect &bounds, uint kind, bool smooth) {
 	// The original moves by a whole step each time. Fill the gaps between
 	// positions, except when a push would carry pixels across disjoint damage.
 	const bool push = kind >= 10 && kind < 14;
-	const int parts = smooth && passes > 1 && delay > 2 && (!push || _damage.size() == 1) ? delay : 1;
-	Common::Point lastPosition;
-	const uint32 start = _clock.ticks();
-	for (int frame = 0; frame <= (passes - 1) * parts; ++frame) {
-		const uint32 due = 1 + frame * delay / parts;
-		if (_clock.ticks() - start > due)
-			continue;
-		const Common::Point position(step.x + step.x * frame / parts, step.y + step.y * frame / parts);
-		if (kind >= 14)
-			slideBlit(_surface, bounds, Common::Point(), Common::Point());
-		if (kind >= 10) {
-			// A smooth push reads from the last position actually drawn.
-			const int phase = (frame + parts - 1) / parts;
-			const Common::Point previous(step.x * phase, step.y * phase);
-			slideBlit(_visible, bounds, push && parts > 1 ? lastPosition : previous, position);
-		}
-		if (kind < 14)
-			slideBlit(_surface, bounds, Common::Point(), extent + position);
-		lastPosition = position;
-		while (_clock.ticks() - start < due)
-			_system.delayMillis(1);
-		copyToScreen();
+	_slide.bounds = bounds;
+	_slide.extent = extent;
+	_slide.step = step;
+	_slide.position = Common::Point();
+	_slide.started = _clock.ticks();
+	_slide.kind = kind;
+	_slide.delay = delay;
+	_slide.parts = smooth && passes > 1 && delay > 2 && (!push || _damage.size() == 1) ? delay : 1;
+	_slide.frame = 0;
+	_slide.lastFrame = (passes - 1) * _slide.parts;
+}
+
+void Scene::advanceSlide() {
+	const uint32 tick = _clock.ticks() - _slide.started;
+	if (tick < 1 + _slide.frame * _slide.delay / _slide.parts)
+		return;
+	// Install the palette with the first picture so a cursor refresh in
+	// the meantime cannot recolor the outgoing frame.
+	if (!_slide.frame)
+		installPalette();
+	while (_slide.frame < _slide.lastFrame && tick >= 1 + (_slide.frame + 1) * _slide.delay / _slide.parts)
+		++_slide.frame;
+
+	const int frame = _slide.frame++;
+	const int parts = _slide.parts;
+	const Common::Point &step = _slide.step;
+	const Common::Point position(step.x + step.x * frame / parts, step.y + step.y * frame / parts);
+	if (_slide.kind >= 14)
+		slideBlit(_surface, _slide.bounds, Common::Point(), Common::Point());
+	if (_slide.kind >= 10) {
+		// A push reads from the last position actually drawn.
+		const int phase = (frame + parts - 1) / parts;
+		const Common::Point previous(step.x * phase, step.y * phase);
+		slideBlit(_visible, _slide.bounds, _slide.kind < 14 ? _slide.position : previous, position);
+	}
+	if (_slide.kind < 14)
+		slideBlit(_surface, _slide.bounds, Common::Point(), _slide.extent + position);
+	_slide.position = position;
+	copyToScreen();
+	if (_slide.frame > _slide.lastFrame) {
+		copyDamageToVisible();
+		completeTransition();
 	}
 }
 
@@ -1051,7 +1085,7 @@ bool Scene::supportsEffect(uint32 effect) {
 }
 
 bool Scene::update(uint32 effect, bool ordered) {
-	assert(!dissolving());
+	assert(!transitioning());
 	const bool smoothSlide = _smoothNextSlide;
 	_smoothNextSlide = false;
 	if (!supportsEffect(effect))
@@ -1088,17 +1122,23 @@ bool Scene::update(uint32 effect, bool ordered) {
 		reveal(bounds, _visible, map, 1, 0);
 		copyToScreen();
 	}
+	if (kind >= 6) {
+		startSlide(bounds, kind, smoothSlide);
+		return true;
+	}
 	installPalette();
 	// Effects 2 through 5 also use an immediate copy on Windows.
-	if (kind >= 6)
-		slide(bounds, kind, smoothSlide);
+	copyDamageToVisible();
+	_damage.clear();
+	return true;
+}
+
+void Scene::copyDamageToVisible() {
 	for (uint i = 0; i < _damage.size(); ++i) {
 		const Common::Rect &rect = _damage[i];
 		_visible.copyRectToSurface(_surface, rect.left, rect.top, rect);
 	}
 	copyToScreen();
-	_damage.clear();
-	return true;
 }
 
 bool Scene::closeGraphic(uint64 id, uint32 effect) {

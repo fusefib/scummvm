@@ -1298,7 +1298,7 @@ static void queueInput(Common::Queue<Common::Event> &queue, const Common::Event 
 void Script::handleEvent(const Common::Event &input) {
 	if (_state != kRunning)
 		return;
-	if (_scene.dissolving() || _orpheoSpeech.resource || !_transitionEvents.empty()) {
+	if (_scene.transitioning() || _orpheoSpeech.resource || !_transitionEvents.empty()) {
 		// The backend moves the cursor now. Defer clicks and keys until the
 		// draw or speech handoff has completed.
 		queueInput(_transitionEvents, input);
@@ -1466,8 +1466,8 @@ bool Script::waitingForSound(bool interrupted) {
 Script::State Script::step() {
 	if (_state != kRunning)
 		return _state;
-	if (_scene.dissolving()) {
-		_scene.advanceDissolve();
+	if (_scene.transitioning()) {
+		_scene.advanceTransition();
 		return _state;
 	}
 	if (_orpheoSpeech.resource) {
@@ -1478,9 +1478,9 @@ Script::State Script::step() {
 		}
 		return _state;
 	}
-	while (!_transitionEvents.empty() && _state == kRunning && !_scene.dissolving())
+	while (!_transitionEvents.empty() && _state == kRunning && !_scene.transitioning())
 		deliverInput(_transitionEvents.pop());
-	if (_state != kRunning || _scene.dissolving())
+	if (_state != kRunning || _scene.transitioning())
 		return _state;
 	if (_orpheoMenu && trackingOrpheoMenu())
 		return _state;

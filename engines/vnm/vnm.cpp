@@ -130,16 +130,16 @@ Common::Error VNMEngine::run() {
 		if (!pause.isActive()) {
 			for (uint i = 0; i < script.serviceInterval() && state == Script::kRunning; ++i) {
 				state = script.step();
-				if (scene.dissolving())
+				if (scene.transitioning())
 					break;
 			}
 			if (soundEvents)
 				soundEvents->update();
-			if (wiener && !scene.dissolving()) {
+			if (wiener && !scene.transitioning()) {
 				animations.update();
 				script.updateGameplayUI();
 			}
-			if (!scene.dissolving() && !scene.present()) {
+			if (!scene.transitioning() && !scene.present()) {
 				result = Common::Error(Common::kReadingFailed, scene.getError());
 				break;
 			}
