@@ -105,7 +105,7 @@ private:
 	void finishWait();
 	bool updateClock();
 	bool drawClock();
-	bool liftFilm(uint16 still);
+	bool liftFilm(uint16 still, uint &action);
 	bool elevator();
 	bool cabinTools(const uint16 *lift, uint &action, Graphics::ManagedSurface &closed);
 	bool waitForLiftButton(uint16 id, uint &action);

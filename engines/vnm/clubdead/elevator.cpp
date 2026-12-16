@@ -113,13 +113,11 @@ bool ClubDeadEngine::waitForLiftButton(uint16 id, uint &action) {
 	return true;
 }
 
-bool ClubDeadEngine::liftFilm(uint16 still) {
+bool ClubDeadEngine::liftFilm(uint16 still, uint &action) {
 	_mixer->stopHandle(_ambience);
 	_screen.clear();
-	uint action = kNone;
 	if (!_screen.still(still) || !drawTools(kNone, _scenario.dead))
 		return false;
-	_screen.clearButtons();
 	if (!playFilm(_screen, readPath(_scenes, _scenario.clip), kConversation, action))
 		return false;
 	_scenario.finishLiftFilm();
@@ -161,8 +159,9 @@ bool ClubDeadEngine::elevator() {
 
 	// The night encounter precedes the floor selector. Its jump to
 	// morning can light new buttons.
+	uint action = kNone;
 	if (_scenario.clip >= 0) {
-		if (!liftFilm(lift[3]))
+		if (!liftFilm(lift[3], action))
 			return false;
 		if (_scenario.dead || shouldQuit())
 			return true;
@@ -182,12 +181,13 @@ bool ClubDeadEngine::elevator() {
 
 	bool open = false;
 	while (!shouldQuit()) {
-		uint action = kNone;
-		_atCheckpoint = true;
-		const bool ok = waitForLiftButton(lift[24], action);
-		_atCheckpoint = false;
-		if (!ok)
-			return false;
+		if (action < kBag) {
+			_atCheckpoint = true;
+			const bool ok = waitForLiftButton(lift[24], action);
+			_atCheckpoint = false;
+			if (!ok)
+				return false;
+		}
 		if (action == kRoute || _restored || shouldQuit())
 			return true;
 		cabin.blitFrom(_screen.canvas(), clockRect, Common::Point());
@@ -239,7 +239,7 @@ bool ClubDeadEngine::elevator() {
 		if (_mac && !animate(lift[23], true, sounds[5], closed.rawSurface()))
 			return false;
 		if (floorFilm) {
-			if (!liftFilm(lift[3]))
+			if (!liftFilm(lift[3], action))
 				return false;
 			if (_scenario.dead || shouldQuit())
 				return true;
