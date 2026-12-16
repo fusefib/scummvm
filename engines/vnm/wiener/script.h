@@ -230,6 +230,7 @@ private:
 	uint32 _keyboardArray;
 	uint32 _lastKey;
 	uint16 _keyModifiers;
+	int16 _bonusChoiceX;
 
 	bool fail(State state, const char *message);
 	bool readItem(Item &item);
@@ -254,6 +255,7 @@ private:
 	bool preloadResource(uint32 resource);
 	bool still(bool open);
 	int16 graphicX(int16 x) const;
+	bool positionBonusChoice(int16 &x, int16 &y);
 	bool registerKey();
 	bool removeKey();
 	uint32 encodeKey(const Common::Event &event);

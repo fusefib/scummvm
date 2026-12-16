@@ -5,6 +5,7 @@ MODULE_OBJS := \
 	program.o \
 	resource.o \
 	wiener/animation.o \
+	wiener/enhancements.o \
 	wiener/graphics.o \
 	wiener/options.o \
 	wiener/script.o \

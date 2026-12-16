@@ -134,6 +134,17 @@ bool Program::readItem(uint32 &pc, Item &item) const {
 	return readUint16(pc, item.type) && readUint32(pc, item.value);
 }
 
+bool Program::readString(uint32 pc, Common::String &value) const {
+	value.clear();
+	byte ch;
+	while (readByte(pc, ch)) {
+		if (!ch)
+			return true;
+		value += char(ch);
+	}
+	return false;
+}
+
 bool Program::getVariable(uint32 index, uint32 &value) const {
 	if (index >= _variables.size())
 		return false;

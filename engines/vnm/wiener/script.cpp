@@ -42,7 +42,7 @@ Script::Script(Program &program, ResourceFile &resources, Clock &clock, Scene &s
 	_inEvent(false), _closingView(false), _viewPC(0), _viewExit(0),
 	_closeStarted(0), _viewItems(0), _viewItemCount(0), _cachedParameter(0),
 	_transitionMode(1), _firstBackground(false), _keySequence(0), _keyboardArray(0),
-	_lastKey(0), _keyModifiers(0) {
+	_lastKey(0), _keyModifiers(0), _bonusChoiceX(0) {
 	for (uint i = 0; i < ARRAYSIZE(_inputFlags); ++i)
 		_inputFlags[i] = 0;
 }
@@ -1397,17 +1397,15 @@ Script::State Script::step() {
 			}
 		}
 		Common::String text;
-		byte character = 0;
-		do {
-			if (!_program.readByte(pc, character)) {
-				fail(kInvalidData, "Unterminated text descriptor");
-				return _state;
-			}
-			if (character)
-				text += char(character);
-		} while (character);
+		if (!_program.readString(pc, text)) {
+			fail(kInvalidData, "Unterminated text descriptor");
+			return _state;
+		}
+		int16 x = int16(fields[1]), y = int16(fields[2]);
+		if (_instruction == 0x3c5de && !positionBonusChoice(x, y))
+			break;
 		if (!text.empty() && !_text.open(target, text, font ? uint16(font) : fields[0],
-			int16(fields[1]), int16(fields[2]), byte(fields[3]), effect))
+			x, y, byte(fields[3]), effect))
 			fail(_text.unsupported() ? kUnsupported : kInvalidData, _text.getError().c_str());
 		break;
 	}
