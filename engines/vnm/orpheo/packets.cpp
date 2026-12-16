@@ -98,6 +98,10 @@ bool Script::finishOrpheoPacketLoad() {
 
 	for (uint i = 0; i < packet.variables.size(); ++i)
 		_program.setVariable(i, packet.variables[i]);
+	// The load blackout erases both illustrated-page arrows. DOS skips
+	// painting them if its "already drawn" flag survives. Mac always draws them.
+	if (_platform == Common::kPlatformDOS)
+		_program.setVariable(382, 0);
 	_hotspots = packet.hotspots;
 	_keys = packet.keys;
 	_events = packet.timers;

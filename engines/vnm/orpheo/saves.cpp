@@ -244,12 +244,28 @@ bool Script::readOrpheoSlot(uint16 slot, uint16 operation, Engine *autosaver) {
 	return false;
 }
 
+bool Script::atOrpheoChoice() const {
+	// These paired waits follow the last reveal in the theatre, orchestra
+	// and passage. The campfire installs two hotspots too, but times out
+	// into its next view before ever reaching its wait instruction.
+	static const uint32 kChoiceWaitAddresses[][2] = {
+		{0x1026a, 0x11054}, {0x107e0, 0x11604},
+		{0x355a2, 0x364da}, {0x3580c, 0x36744},
+		{0x5f716, 0x60714}, {0x5fc1c, 0x60c1a}
+	};
+	for (uint i = 0; i < ARRAYSIZE(kChoiceWaitAddresses); ++i) {
+		if (_pc == kChoiceWaitAddresses[i][_platform == Common::kPlatformMacintosh])
+			return true;
+	}
+	return false;
+}
+
 bool Script::canSaveOrpheo(bool autosave) const {
 	const bool mac = _platform == Common::kPlatformMacintosh;
 	uint32 disabled;
 	// The hover strip installs its disc button only when this flag is clear.
-	if (!_program.getVariable(mac ? 270 : 259, disabled) || disabled || findHotspot(mac ? 0xe0a : 0xa98) < 0 ||
-			!_orpheoSavedHotspots.empty())
+	if (!_orpheoSavedHotspots.empty() || (!atOrpheoChoice() &&
+			(!_program.getVariable(mac ? 270 : 259, disabled) || disabled || findHotspot(mac ? 0xe0a : 0xa98) < 0)))
 		return false;
 	for (uint i = 0; i < _events.size(); ++i) {
 		const Event &event = _events[i];
@@ -279,6 +295,10 @@ bool Script::saveOrpheoDecision(uint16 slot, const Common::String &name) {
 		current.tag = 0;
 	else
 		current.tag = 3;
+	// The native Next arrow redraws a completed page with its pictures lit.
+	// Set its skip flag only in the packet so loading bypasses narration.
+	if (atOrpheoChoice())
+		v[mac ? 392 : 381] = 1;
 	if (mac)
 		v[417] = 1; // The Mac panel sets this menu flag only in the saved copy.
 	return writeOrpheoSlot(slot, name, &current);
