@@ -27,6 +27,7 @@
 namespace VNM {
 
 static const PlainGameDescriptor vnmGames[] = {
+	{"dracula", "Dracula Unleashed"},
 	{"indian", "The Indian in the Cupboard"},
 	{"orpheo", "Are You Afraid of the Dark? The Tale of Orpheo's Curse"},
 	{"wiener", "Beavis and Butt-Head: Wiener Takes All"},
@@ -34,6 +35,16 @@ static const PlainGameDescriptor vnmGames[] = {
 };
 
 static const ADGameDescription gameDescriptions[] = {
+	{
+		"dracula",
+		"1.0",
+		AD_ENTRY2s("RESOURCE.DTA", "054a93e1b3cfb00d194b20cd5650e92f", 24082,
+			"SCENES.DTA", "ebc296321c5b65ab4eb4f9ff3bf48e07", 3001),
+		Common::EN_ANY,
+		Common::kPlatformDOS,
+		ADGF_UNSTABLE,
+		GUIO3(GUIO_NOMIDI, GUIO_NOLAUNCHLOAD, GUIO_RENDERVGA)
+	},
 	{
 		"indian",
 		nullptr,

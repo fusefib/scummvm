@@ -25,10 +25,12 @@
 #include "common/gui_options.h"
 #include "common/platform.h"
 #include "common/ptr.h"
+#include "common/rendermode.h"
 #include "common/system.h"
 #include "common/translation.h"
 #include "graphics/thumbnail.h"
 #include "vnm/detection.h"
+#include "vnm/dracula/dracula.h"
 #include "vnm/saves.h"
 #include "vnm/vnm.h"
 #include "vnm/wiener/options.h"
@@ -192,7 +194,10 @@ Common::KeymapArray VNMMetaEngine::initKeymaps(const char *target) const {
 Common::Error VNMMetaEngine::createInstance(OSystem *system, Engine **engine, const ADGameDescription *description) const {
 	const bool alphaDissolves = Common::String(description->guiOptions).contains(GAMEOPTION_ALPHA_DISSOLVES) &&
 			ConfMan.getBool(kAlphaDissolvesOption.configOption);
-	if (!strcmp(description->gameId, "wiener")) {
+	if (!strcmp(description->gameId, "dracula")) {
+		const bool vga = Common::parseRenderMode(ConfMan.get("render_mode")) == Common::kRenderVGA;
+		*engine = new VNM::Dracula::DraculaEngine(system, vga);
+	} else if (!strcmp(description->gameId, "wiener")) {
 		*engine = new VNM::VNMEngine(system, VNM::kGameWiener, alphaDissolves);
 	} else if (!strcmp(description->gameId, "indian")) {
 		*engine = new VNM::VNMEngine(system, VNM::kGameIndian, alphaDissolves);
