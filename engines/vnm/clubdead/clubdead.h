@@ -39,7 +39,7 @@ public:
 	bool hasFeature(EngineFeature feature) const override;
 
 private:
-	enum Action { kNone, kClose, kRestart, kPlay, kPause, kBag, kRoute };
+	enum Action { kNone, kClose, kRestart, kPlay, kPause, kBag, kChips, kRoute };
 
 	const bool _mac;
 	ResourceFile _catalog, _art, _scenes, _sounds;
@@ -52,12 +52,13 @@ private:
 
 	bool disclaimer();
 	bool readRoom();
-	bool playSound(uint16 id, Audio::SoundHandle *handle);
+	bool playSound(uint16 id, Audio::SoundHandle *handle, Audio::Mixer::SoundType type = Audio::Mixer::kSFXSoundType);
 	bool playAmbience(const uint16 *sounds);
 	bool drawRoom(uint tool = kNone);
 	bool drawTools(uint tool = kNone);
 	bool openPanel(uint16 animation, uint16 still);
 	bool inventory();
+	bool chipman(Audio::SoundHandle &voice);
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text);
 	bool drawClock(uint16 id);
 	bool elevator();

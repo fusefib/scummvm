@@ -121,6 +121,57 @@ bool ClubDeadEngine::inventory() {
 	return true;
 }
 
+bool ClubDeadEngine::chipman(Audio::SoundHandle &voice) {
+	uint16 panel[14];
+	if (!readWords(_catalog, _tools[9], panel, ARRAYSIZE(panel)) ||
+			!openPanel(panel[12], panel[3]) || !_screen.button(panel[4], kClose) ||
+			!_screen.button(panel[5], kNone) || !_screen.button(panel[6], kPlay))
+		return false;
+
+	const uint first = kPlay + 1;
+	for (uint i = 0; i < _scenario.chips.size(); ++i) {
+		const uint16 id = _scenario.chips[i];
+		if (!_screen.button(panel[8] + id, first + id))
+			return false;
+	}
+
+	bool selected[5] = {};
+	bool playing = false;
+	while (!shouldQuit()) {
+		Common::Event event;
+		while (_eventMan->pollEvent(event)) {
+			const uint action = _screen.input(event);
+			if (action == kClose)
+				return true;
+			if (action == kPlay)
+				playing = true;
+			if (action >= first) {
+				selected[action - first] = !selected[action - first];
+				_screen.toggleButton(action);
+			}
+		}
+
+		// Play checked sockets from left to right. Listening to a chip
+		// clears its selection but leaves it in the machine.
+		if (playing && !_mixer->isSoundHandleActive(voice)) {
+			playing = false;
+			for (uint i = 0; i < ARRAYSIZE(selected); ++i) {
+				if (!selected[i])
+					continue;
+				selected[i] = false;
+				_screen.toggleButton(first + i);
+				if (!playSound(panel[9] + i, &voice, Audio::Mixer::kSpeechSoundType))
+					return false;
+				playing = true;
+				break;
+			}
+		}
+		_screen.present();
+		_system->delayMillis(10);
+	}
+	return true;
+}
+
 } // End of namespace ClubDead
 
 } // End of namespace VNM

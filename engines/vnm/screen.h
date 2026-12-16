@@ -50,6 +50,7 @@ public:
 		return *_canvas.surfacePtr();
 	}
 	bool button(uint16 id, uint action, uint variant = 0, bool disabled = false);
+	void toggleButton(uint action);
 	uint buttonAt(const Common::Point &pos) const;
 	uint input(const Common::Event &event);
 	bool movieFrame(const Graphic &frame, int x, int y, bool doubled, bool border);

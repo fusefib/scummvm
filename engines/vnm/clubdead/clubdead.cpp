@@ -84,14 +84,14 @@ bool ClubDeadEngine::readRoom() {
 			_sounds.open(SearchMan.createReadStreamForMember(readPath(_catalog, _room[2])));
 }
 
-bool ClubDeadEngine::playSound(uint16 id, Audio::SoundHandle *handle) {
+bool ClubDeadEngine::playSound(uint16 id, Audio::SoundHandle *handle, Audio::Mixer::SoundType type) {
 	Common::SeekableReadStream *data = _sounds.readResource(id);
 	if (!data)
 		return false;
 	Audio::AudioStream *sound = Audio::makeAIFFStream(data, DisposeAfterUse::YES);
 	if (!sound)
 		return false;
-	_mixer->playStream(Audio::Mixer::kSFXSoundType, handle, sound);
+	_mixer->playStream(type, handle, sound);
 	return true;
 }
 
@@ -101,7 +101,7 @@ bool ClubDeadEngine::playAmbience(const uint16 *sounds) {
 }
 
 bool ClubDeadEngine::drawTools(uint tool) {
-	const Action actions[] = {kNone, kNone, kNone, kNone, kNone, kBag, kNone};
+	const Action actions[] = {kNone, kNone, kNone, kNone, kNone, kBag, kChips};
 	for (uint i = 0; i < ARRAYSIZE(actions); ++i) {
 		const bool dim = (i == 1 && !_scenario.hintsEnabled) || (tool && tool == actions[i]);
 		if (!_screen.button(_tools[10 + i], tool ? kNone : actions[i], 0, dim))
@@ -372,8 +372,13 @@ Common::Error ClubDeadEngine::run() {
 			}
 			_mixer->stopHandle(_ambience);
 		}
-		if (action == kBag) {
-			if (!drawRoom(action) || !inventory())
+		if (action >= kBag && action < kRoute) {
+			if (!drawRoom(action))
+				return Common::kReadingFailed;
+			Audio::SoundHandle voice;
+			const bool ok = action == kBag ? inventory() : chipman(voice);
+			_mixer->stopHandle(voice);
+			if (!ok)
 				return Common::kReadingFailed;
 		} else if (action >= kRoute) {
 			if (!playSound(_room[6], nullptr))
