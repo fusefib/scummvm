@@ -581,8 +581,8 @@ bool Scene::restoreOrpheoScreen(uint32 effect) {
 		_pendingWrites[i] = true;
 	_hasPendingPalette = true;
 	_restoreOrpheoPalette = true;
-	_redraw.clear();
-	_damage.clear();
+	_redraw.resize(0);
+	_damage.resize(0);
 	_damage.push_back(screen);
 	const bool restored = update(effect);
 	if (!restored)
@@ -705,7 +705,7 @@ void Scene::compose() {
 	}
 	for (uint r = 0; r < _redraw.size(); ++r)
 		includeRect(_damage, _redraw[r]);
-	_redraw.clear();
+	_redraw.resize(0);
 }
 
 void Scene::useSceneCursorPalette(bool enable) {
@@ -981,7 +981,7 @@ void Scene::completeTransition() {
 	_excludeTransitionTime = false;
 	_dissolve.passes = 0;
 	_slide.kind = 0;
-	_damage.clear();
+	_damage.resize(0);
 }
 
 void Scene::excludeDrawTime(uint32 started) {
@@ -1130,7 +1130,7 @@ bool Scene::update(uint32 effect, bool ordered) {
 	installPalette();
 	// Effects 2 through 5 also use an immediate copy on Windows.
 	copyDamageToVisible();
-	_damage.clear();
+	_damage.resize(0);
 	return true;
 }
 
