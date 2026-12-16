@@ -47,9 +47,11 @@ Common::Path readPath(ResourceFile &file, uint16 id, uint offset) {
 	const Common::String name = in->readString();
 	if (in->err() || in->eos() || name.contains('/') || name.contains(".."))
 		return Common::Path();
-	// Scene catalogues on DOS 2.0 use relative paths.
+	// Scene catalogues use DOS or classic Macintosh relative paths.
 	if (name.hasPrefix(".\\SCENES\\"))
 		return Common::Path(name.c_str() + 2, '\\');
+	if (name.hasPrefix(":SCENES:"))
+		return Common::Path(name.c_str() + 1, ':');
 	if (name.contains('\\') || name.contains(':'))
 		return Common::Path();
 	return Common::Path(name);
