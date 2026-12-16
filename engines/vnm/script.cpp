@@ -288,6 +288,11 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 		return !count || _program.getVariable(item.value + 3 + cursor, value);
 	}
 	case kItemSystem:
+		if (_game == kGameOrpheo && item.value == 0x20) {
+			// The lobby deadline uses the adjusted event clock in milliseconds.
+			value = int32(_clock.eventTime() * 1000U) / 60;
+			return true;
+		}
 		if (_game == kGameOrpheo && _platform == Common::kPlatformMacintosh && item.value == 0xcf) {
 			value = _orpheoDemoFlag;
 			return true;
