@@ -590,15 +590,19 @@ bool Scene::restoreOrpheoScreen(uint32 effect) {
 	return restored;
 }
 
-void Scene::putWindow(uint64 id, uint16 layer, const Common::Array<GraphicPart> &parts, bool usePalette, bool opaque) {
+void Scene::putWindow(uint64 id, uint16 layer, const GraphicPart &part, bool usePalette, bool opaque) {
+	putWindow(id, layer, Common::Array<GraphicPart>(1, part), usePalette, opaque);
+}
+
+void Scene::putWindow(uint64 id, uint16 layer, Common::Array<GraphicPart> parts, bool usePalette, bool opaque) {
 	Window window;
 	window.id = id;
 	window.layer = layer;
 	window.usePalette = usePalette;
 	window.opaque = opaque;
-	window.parts = parts;
-	for (uint i = 0; i < parts.size(); ++i)
-		++parts[i].graphic->references;
+	window.parts.swap(parts);
+	for (uint i = 0; i < window.parts.size(); ++i)
+		++window.parts[i].graphic->references;
 	invalidate(window);
 	for (uint i = 0; i < _windows.size(); ++i) {
 		if (_windows[i].id != id)
@@ -644,15 +648,10 @@ bool Scene::openGraphic(uint64 id, uint16 resource, int16 x, int16 y, uint16 lay
 	bool result = graphic != nullptr;
 	if (graphic) {
 		stagePalette(*graphic);
-		Common::Array<GraphicPart> parts;
-		GraphicPart part;
-		part.graphic = graphic;
-		part.x = x;
-		part.y = y;
-		parts.push_back(part);
+		const GraphicPart part = {graphic, x, y};
 		// Reopening a static graphic reinserts it in front of equal-layer windows.
 		closeWindow(id);
-		putWindow(id, layer, parts, true, opaque);
+		putWindow(id, layer, part, true, opaque);
 		releaseGraphic(graphic);
 		result = present(effect);
 	}

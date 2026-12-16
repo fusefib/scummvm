@@ -299,15 +299,13 @@ bool Text::drawWindow(uint64 id, BitmapFont &font, const Common::String &text,
 	graphic->coverage.resize(graphic->pixels.size());
 	for (uint i = 0; i < graphic->pixels.size(); ++i)
 		graphic->coverage[i] = graphic->pixels[i] != 0;
-	Common::Array<GraphicPart> parts;
 	GraphicPart part;
 	part.graphic = graphic;
 	// Center through the last non-space advance, not the padded raster width.
 	part.x = int16(x - (alignment == 1 ? textEnd >> 1 : alignment == 2 ? graphic->width : 0));
 	part.y = y;
-	parts.push_back(part);
 	_scene.closeWindow(id);
-	_scene.putWindow(id, layer, parts);
+	_scene.putWindow(id, layer, part);
 	_scene.releaseGraphic(graphic);
 	return true;
 }

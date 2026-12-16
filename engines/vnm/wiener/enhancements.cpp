@@ -273,10 +273,8 @@ bool Wiener::Text::drawNameControls() {
 				dice->coverage[i] = dice->pixels[i] != 0;
 			}
 		}
-		Common::Array<GraphicPart> parts;
-		GraphicPart part = {dice, int16(randomizeHit().center().x - dice->width / 2), 92};
-		parts.push_back(part);
-		_scene.putWindow(kDiceWindow, layer, parts);
+		const GraphicPart part = {dice, int16(randomizeHit().center().x - dice->width / 2), 92};
+		_scene.putWindow(kDiceWindow, layer, part);
 		_scene.releaseGraphic(dice);
 	}
 

@@ -101,7 +101,9 @@ public:
 	void useSceneCursorPalette(bool enable);
 	void printIndianArtwork() const;
 	bool unsupported() const { return _unsupported; }
-	void putWindow(uint64 id, uint16 layer, const Common::Array<GraphicPart> &parts,
+	void putWindow(uint64 id, uint16 layer, const GraphicPart &part,
+		bool usePalette = false, bool opaque = false);
+	void putWindow(uint64 id, uint16 layer, Common::Array<GraphicPart> parts,
 		bool usePalette = false, bool opaque = false);
 	void closeWindow(uint64 id);
 	bool hasWindow(uint64 id) const;

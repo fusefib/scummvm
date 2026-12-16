@@ -134,9 +134,7 @@ bool MoviePlayer::readFrame(Movie &movie, uint32 size) {
 	}
 	graphic->references = 0;
 	part.graphic = graphic.release();
-	Common::Array<GraphicPart> parts;
-	parts.push_back(part);
-	_scene.putWindow(movie.address, movie.settings.layer, parts);
+	_scene.putWindow(movie.address, movie.settings.layer, part);
 	movie.deadline = (cues ? _clock.ticks() : movie.deadline) + ticks;
 	++movie.frame;
 	for (uint i = 0; i < ARRAYSIZE(movie.settings.stops); ++i) {
