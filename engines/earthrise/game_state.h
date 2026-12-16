@@ -96,6 +96,7 @@ enum GameFlag {
 	kFlagAntennaScrewPresent = 43,
 	kFlagArchiveDoorOpen = 45,
 	kFlagAirlockPressurized = 46,
+	kFlagReturnToEarthActive = 62,
 	kFlagSlimeAlive = 63
 };
 
@@ -125,6 +126,12 @@ enum InventoryItem {
 	kInventorySock = 23,
 	kInventoryBadge = 24,
 	kInventoryJar = 25
+};
+
+// Original one-based SCORE indices; index 0 is unused.
+enum ScoreFlag {
+	kScoreFinishMissionInPod = 62,
+	kScoreFillOxygenBottle = 65
 };
 
 enum SoundCueCode {

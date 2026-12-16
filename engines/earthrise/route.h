@@ -29,6 +29,14 @@
 
 namespace Earthrise {
 
+// Door routines use these native approach codes. Other rooms can interpret
+// the same values as exits, ladder transitions or hazards.
+enum DoorApproachCode {
+	kFirstDoorCode = 1,
+	kSecondDoorCode = 2,
+	kDoorApproachCode = 7
+};
+
 class EarthriseEngine;
 class Opening;
 
@@ -41,21 +49,32 @@ public:
 	bool moveActor();
 	bool decompressing() const { return _state.decompressionCount >= 30; }
 	bool decompress();
+	bool busy() const { return _door || _bottle != kNoBottleAction; }
+	int sayTopRow() const { return _bottle != kNoBottleAction ? 2 : -1; }
 	bool command(ParsedCommand &parsed);
+	bool dismiss();
 	void restoreLiveFromWork(const Common::Rect &rect);
 	bool pauseGame();
 	bool showWatch();
+	Common::Rect eraseActor(Common::Array<byte> &frame) const;
 	SoundCueCode takeCue();
+	bool takeClearTunes();
 	const Common::Array<byte> &frame() const { return _live; }
 
 private:
 	friend class Opening;
 	void setDepthBands(uint firstRow, uint last8, uint last6 = kDepthRowCount - 1, uint last4 = kDepthRowCount - 1);
 	bool prepareRoom(uint16 from, bool restore);
-	bool drawRoomEntry();
+	bool drawRoomEntry(byte code);
 	struct HeldImage {
 		char name[9]; // Eight archive characters and the terminator.
 		IconData icon;
+	};
+	struct Door {
+		uint bank;
+		int x, y, width, height; // X and width are packed pairs.
+		byte code;
+		byte frameCount;
 	};
 	bool loadValidatedIcon(IconData &icon, const Common::String &name, const char *archive,
 			uint width, uint height, byte variant, bool opaque, ImageUsage usage = kImageScene);
@@ -66,13 +85,18 @@ private:
 	bool commonCommand(const ParsedCommand &parsed);
 	bool fallbackReply(const ParsedCommand &parsed);
 	bool selectVolume();
+	void advanceComputerSound(bool powered);
 	bool waitOverRoomWork(int row, bool accent, SoundCueCode cue = kSoundCueNone);
 	bool podCommand(const ParsedCommand &parsed);
 	bool usePod(bool enter);
 	bool restorePodExit();
 	void finishPodExit();
+	// The outer loop waits for the text to be dismissed before the final MOVE.
+	enum BottleAction { kNoBottleAction, kFillBottle };
 	GameTextId farText();
 	bool publishCue(SoundCueCode cue);
+	void scoreOnce(uint points, uint index);
+	bool scoreAndPublish(uint points, uint index);
 	bool loadHeldImages(const char *prefix, uint count, uint width, uint height, byte variant, bool opaque,
 			const char *archive = nullptr);
 	const IconData *held(const Common::String &name) const;
@@ -85,11 +109,18 @@ private:
 			int xPacked, int y, int widthPacked, int height);
 	byte attribute(int xPacked, int y) const;
 	int footOffset() const { return _state.inHub ? 9 : 32; }
+	byte actorSpecial() const;
+	bool atPosition(uint16 xPacked, uint16 y, int radius) const;
 	bool canWalk(int x, int foot, uint16 direction) const;
 	uint advancePanel(uint16 period, int limit, uint16 reset = 0);
 	bool drawPanel(Common::Rect &panel, uint frame, int xPacked, int y, int widthPacked, int height);
 	bool updateScenery(Common::Rect &panel);
 	bool updateLadder();
+	bool startDoor(byte code);
+	bool beginDoor(const Door &door, bool opening);
+	bool drawDoor(bool commit = false);
+	bool finishShipMove();
+	bool changeRoom(uint16 destination);
 	bool changeRoom();
 	bool daemon();
 	bool outOfOxygen();
@@ -111,8 +142,12 @@ private:
 	Common::Array<byte> _work;
 	Common::Array<byte> _live;
 	Common::Array<HeldImage> _images;
+	const Door *_door;
+	int _doorFrame, _doorStep;
 	byte _doorCode;
+	BottleAction _bottle;
 	bool _ready;
+	bool _clearTunes;
 	Common::Array<SoundCueCode> _cues;
 };
 

@@ -126,8 +126,10 @@ bool EarthriseEngine::handleKey(const Common::Event &event) {
 		if (!readModalKey(event, ascii, scanCode))
 			return true;
 		if (!_menuOpen) {
-			if (acceptsSayItInput(ascii, scanCode))
+			if (acceptsSayItInput(ascii, scanCode)) {
 				_lines.clear();
+				return _route.dismiss();
+			}
 			return true;
 		}
 		if (!_menu.feed(ascii, scanCode))

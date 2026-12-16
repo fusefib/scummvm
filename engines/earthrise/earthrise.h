@@ -55,6 +55,7 @@ public:
 
 private:
 	friend class Route;
+	friend class SecurityTerminal;
 	bool collectRoomKeys();
 	bool readMoveInput();
 	void advanceAudio(uint32 now);

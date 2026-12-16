@@ -114,7 +114,7 @@ Common::Rect EarthriseEngine::composeDisplay(int sayRow, bool accent) {
 			_display.clear();
 	} else if (!_lines.empty()) {
 		sayWindow = drawSayWindow(_display, _ui, _lines, accent ? _resources.colors().accentSay : _resources.colors().say,
-				sayRow ? sayRow : -1);
+				sayRow ? sayRow : _route.sayTopRow());
 		if (sayWindow.isEmpty())
 			_display.clear();
 	}
@@ -142,6 +142,8 @@ void EarthriseEngine::clearTunes(uint32 now) {
 
 bool EarthriseEngine::publishRoomEffects() {
 	uint32 now = gameTime();
+	if (_route.takeClearTunes())
+		clearTunes(now);
 	for (SoundCueCode cue = _route.takeCue(); cue != kSoundCueNone; cue = _route.takeCue()) {
 		// The laser calls CRT:SOUND directly, even with DOS music turned off.
 		const bool play = _state.soundOn || cue == kSoundCueLaser;
@@ -157,7 +159,30 @@ bool EarthriseEngine::publishRoomEffects() {
 			now = gameTime();
 		}
 	}
-	return true;
+	if (!_state.pendingScoreFeedback)
+		return true;
+	if (!formatScoreStatus())
+		return false;
+	_state.pendingScoreFeedback = false;
+	if (_state.roomNumber == 7) {
+		// The valve pose appears with SAYIT. SHOWSCORE first erases the actor.
+		if (_display.empty()) {
+			if (_route.frame().size() != kScreenWidth * kScreenHeight)
+				return false;
+			_display = _route.frame();
+		}
+		const Common::Rect repair = _route.eraseActor(_display);
+		if (!repair.isEmpty())
+			_system->copyRectToScreen(&_display[repair.top * kScreenWidth + repair.left],
+					kScreenWidth, repair.left, repair.top, repair.width(), repair.height());
+		drawStatus();
+		_system->copyRectToScreen(&_display[192 * kScreenWidth + 8], kScreenWidth, 8, 192, 312, 8);
+		_system->updateScreen();
+	} else {
+		present();
+	}
+	// The shuttle and personnel office wait for voice 1 after SHOWSCORE.
+	return (_state.character.room != 3 && _state.character.room != 42) || waitForScoreVoice();
 }
 
 bool EarthriseEngine::waitForScoreVoice() {
@@ -282,7 +307,7 @@ Common::Error EarthriseEngine::run() {
 		advanceAudio(now);
 		if (!_loaded)
 			return Common::kReadingFailed;
-		if (_state.gameOver) {
+		if (_state.gameOver && !_route.busy()) {
 			_roomReplaced = false;
 			_inRoomAction = true;
 			const bool finished = postGameMenu();
@@ -350,7 +375,7 @@ Common::Error EarthriseEngine::run() {
 		}
 		if (room != _state.roomNumber)
 			_status.clear();
-		if (room == _state.roomNumber && !_command.empty()) {
+		if (room == _state.roomNumber && !_route.busy() && !_command.empty()) {
 			Common::String submitted = Common::move(_command);
 			_inRoomAction = true;
 			const bool success = executeCommand(submitted);

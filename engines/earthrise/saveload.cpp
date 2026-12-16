@@ -69,7 +69,7 @@ static void applySavedData(GameState &state, const SavedGameData &saved) {
 
 bool EarthriseEngine::canSaveGameStateCurrently(Common::U32String *) {
 	return _ready && _loaded && _state.character.room == _state.roomNumber &&
-			!_inRoomAction && !_opening.active() &&
+			!_inRoomAction && !_opening.active() && !_route.busy() &&
 			_lines.empty() && !_menuOpen && _command.empty() &&
 			!_state.pendingScoreFeedback;
 }

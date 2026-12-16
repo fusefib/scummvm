@@ -42,8 +42,11 @@ enum {
 
 // Entry fills consecutive native image slots. MOVE reuses their decoded pixels.
 // ROOM5 loads R5D(7), R5PAN(6), R5OPEN(5), in that order.
+// ROOM6 loads R6DL(7), R6DR(7), R6CPB(6), R6CPA(4), in that order.
 enum {
-	kRoom5PanelBank = 7
+	kRoom5PanelBank = 7,
+	kRoom6ComputerBBank = 14,
+	kRoom6ComputerABank = 20
 };
 
 // The resident FAR routine compares signed word distances after a 16-bit NEG.
@@ -63,11 +66,12 @@ void nextFrame(uint16 &counter, uint16 &frame, uint16 period, int limit, uint16 
 } // End of anonymous namespace
 
 Route::Route(EarthriseEngine &host, ResourceManager &resources, PlayerFigureSet &figures, GameState &state)
-	: _host(host), _resources(resources), _figures(figures), _state(state), _ready(false) {
+	: _host(host), _resources(resources), _figures(figures), _state(state), _door(nullptr),
+	  _doorFrame(0), _doorStep(0), _bottle(kNoBottleAction), _ready(false), _clearTunes(false) {
 }
 
 bool Route::supportsRoom(uint16 room) {
-	return room == 5;
+	return (room >= 5 && room <= 7);
 }
 
 const IconData *Route::held(const Common::String &name) const {
@@ -159,6 +163,14 @@ byte Route::attribute(int xPacked, int y) const {
 	return offset < _room.attributes.size() ? _room.attributes[offset] : 0xFF;
 }
 
+byte Route::actorSpecial() const {
+	return (attribute(_state.character.x + 4, _state.character.y + footOffset()) >> 1) & 7;
+}
+
+bool Route::atPosition(uint16 xPacked, uint16 y, int radius) const {
+	return wordDistance(_state.character.x, xPacked) <= radius && wordDistance(_state.character.y, y) <= radius;
+}
+
 void Route::setDepthBands(uint firstRow, uint last8, uint last6, uint last4) {
 	for (uint row = firstRow; row < kDepthRowCount; ++row)
 		_state.depth[row] = row <= last8 ? 8 : row <= last6 ? 6 : row <= last4 ? 4 : 2;
@@ -172,27 +184,64 @@ bool Route::prepareRoom(uint16 from, bool restore) {
 		if (!loadHeldImages("R5D", 7, 16, 72, 1, false) || !loadHeldImages("R5PAN", 6, 18, 7, 1, false) ||
 				!loadHeldImages("R5OPEN", 5, 54, 20, 1, false))
 			return false;
-		_state.right = 110; // Leave the actor clear of the closed east door.
+		_state.right = 128;
 		_state.top = 19;
 		if (!restore && from == 6)
 			actor.setPosition(127, 103);
+	} else if (room == 6 || room == 7) {
+		if (room == 6) {
+			_state.room6ComputerACounter = _state.room6ComputerAFrame = 1;
+			_state.room6ComputerBCounter = _state.room6ComputerBFrame = 1;
+			if (!loadHeldImages("R6DL", 7, 16, 69, 0, true) || !loadHeldImages("R6DR", 7, 16, 69, 0, true) ||
+					!loadHeldImages("R6CPB", 6, 92, 14, 0, true) || !loadHeldImages("R6CPA", 4, 16, 7, 0, true))
+				return false;
+			_state.left = 20;
+			_state.right = 127;
+			if (!restore && from == 5)
+				actor.setPosition(21, 102);
+			if (!restore && from == 7)
+				actor.setPosition(126, 102);
+		} else {
+			if (!loadHeldImages("R7D", 7, 18, 72, 0, true) || !loadHeldImages("R7FILL", 1, 22, 37, 1, true))
+				return false;
+			_state.left = 18;
+			_state.top = 15;
+			if (!restore && from == 6)
+				actor.setPosition(19, 102);
+		}
+		setDepthBands(1, 136);
 	}
 	return true;
 }
 
-bool Route::drawRoomEntry() {
-	return drawHeld(_room.pixels, "R5D7", 120, 68) &&
-			(!_state.flags[kFlagMultiuse41] || drawHeld(_room.pixels, "R5OPEN5", 32, 118));
+bool Route::drawRoomEntry(byte code) {
+	const uint16 room = _state.roomNumber;
+	if (room == 5) {
+		if ((code != kDoorApproachCode && !drawHeld(_room.pixels, "R5D7", 120, 68)) ||
+				(_state.flags[kFlagMultiuse41] && !drawHeld(_room.pixels, "R5OPEN5", 32, 118)))
+			return false;
+	} else if (room == 6) {
+		if ((code != kFirstDoorCode && !drawHeld(_room.pixels, "R6DL7", 24, 70)) ||
+				(code != kSecondDoorCode && !drawHeld(_room.pixels, "R6DR7", 120, 69)))
+			return false;
+	} else if (room == 7 && code != kDoorApproachCode && !drawHeld(_room.pixels, "R7D7", 24, 66)) {
+		return false;
+	}
+	return true;
 }
 
 bool Route::enter(uint16 room, uint16 from, bool restore) {
 	_ready = false;
+	_door = nullptr;
+	_bottle = kNoBottleAction;
 	_images.resize(0);
 	_cues.clear();
+	_clearTunes = false;
 	if (!supportsRoom(room))
 		return false;
 	_state.inHub = room == 45 || room == 108;
-	_images.reserve(18);
+	if (room >= 5 && room <= 7)
+		_images.reserve(room == 6 ? 24 : room == 5 ? 18 : 8);
 	resetRoomBoundaries(_state);
 	_state.roomNumber = _state.character.room = room;
 	uint16 &x = _state.character.x;
@@ -207,7 +256,8 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 	if (!_resources.loadRoom(archive, resourceNameForRoom(room, hallway), _room) ||
 			_room.pixels.size() != kScreenWidth * kScreenHeight || _room.attributes.size() != kRoomPlaneSize)
 		return false;
-	if (!drawRoomEntry())
+	const byte code = actorSpecial();
+	if (!drawRoomEntry(code))
 		return false;
 
 	// Shared room artwork does not change the WDS script number.
@@ -217,13 +267,16 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 	copyPlane(_work, _live);
 	_state.previousX = x;
 	_state.previousY = y;
+	if (room == 6)
+		_state.computerSoundCountdown = 40;
 	_ready = true;
+	if (!_state.inHub) {
+		_doorCode = code;
+	}
 	return _ready;
 }
 
 bool Route::canWalk(int x, int foot, uint16 direction) const {
-	if (x > _state.right)
-		return false;
 	const bool right = direction >= kDirectionRight && direction <= kDirectionDownRight;
 	const int left = direction < kDirectionLeft ? 2 : right ? 4 : 0;
 	const int last = direction < kDirectionLeft || right ? 7 : 3;
@@ -249,7 +302,29 @@ bool Route::drawPanel(Common::Rect &panel, uint frame, int xPacked, int y, int w
 }
 
 bool Route::updateScenery(Common::Rect &panel) {
-	return drawPanel(panel, kRoom5PanelBank + advancePanel(5, 6), 67, 94, 9, 7);
+	if (_state.roomNumber == 5)
+		return drawPanel(panel, kRoom5PanelBank + advancePanel(5, 6), 67, 94, 9, 7);
+	if (_state.roomNumber != 6)
+		return true;
+	nextFrame(_state.room6ComputerACounter, _state.room6ComputerAFrame, 11, 4);
+	if (!_state.room6ComputerACounter && _state.room6ComputerAFrame == 4) {
+		_clearTunes = true;
+		_cues.push_back(kSoundCueRoom6Computer);
+	}
+	if (!draw(_work, _images[kRoom6ComputerABank + _state.room6ComputerAFrame - 1].icon, 89, 110))
+		return false;
+	nextFrame(_state.room6ComputerBCounter, _state.room6ComputerBFrame, 6, 6);
+	if (!draw(_work, _images[kRoom6ComputerBBank + _state.room6ComputerBFrame - 1].icon, 72, 86))
+		return false;
+	const GraphicsColors &colors = _resources.colors();
+	for (uint i = 0; i < 6; ++i) {
+		const int x = 155 + 2 * turboRandom(_state.randomSeed, 6);
+		const int y = 102 + 2 * turboRandom(_state.randomSeed, 8);
+		_room.pixels[y * kScreenWidth + x] = turboRandom(_state.randomSeed, 2) ?
+				colors.canonicalIndicatorOff : colors.canonicalIndicatorOn;
+	}
+	copy(_room.pixels, _work, 77, 102, 7, 16);
+	return true;
 }
 
 bool Route::moveActor() {
@@ -291,7 +366,13 @@ bool Route::moveActor() {
 	if (!renderPlayerFigure(_figures, _state, _room, _work))
 		return false;
 	copy(_work, _live, (int16)character.x - 1, (int16)character.y - 2, 12, 37);
-	restoreLiveFromWork(panel);
+	if (!panel.isEmpty()) {
+		restoreLiveFromWork(panel);
+	} else if (_state.roomNumber == 6) {
+		copy(_work, _live, 89, 110, 8, 7);
+		copy(_work, _live, 72, 86, 46, 14);
+		copy(_work, _live, 77, 102, 7, 16);
+	}
 	return true;
 }
 
@@ -313,6 +394,60 @@ bool Route::updateLadder() {
 		return true;
 	}
 	return moveActor();
+}
+
+bool Route::drawDoor(bool commit) {
+	const IconData &frame = _images[_door->bank + _doorFrame - 1].icon;
+	if (!commit && !_door->width)
+		return draw(_live, frame, _door->x, _door->y);
+	return draw(_room.pixels, frame, _door->x, _door->y) && draw(_work, frame, _door->x, _door->y);
+}
+
+bool Route::startDoor(byte code) {
+	static const Door kShipDoors[] = {
+		{0, 120, 68, 8, 72, kDoorApproachCode, 7},
+		{0, 24, 70, 8, 69, kFirstDoorCode, 7},
+		{7, 120, 69, 8, 69, kSecondDoorCode, 7},
+		{0, 24, 66, 9, 72, kDoorApproachCode, 7},
+	};
+	const bool opening = _doorCode == kSpecialNone;
+	const byte edge = opening ? code : _doorCode;
+	if (_state.roomNumber == 6 && (edge == kFirstDoorCode || edge == kSecondDoorCode))
+		return beginDoor(kShipDoors[edge], opening);
+	if ((_state.roomNumber == 5 || _state.roomNumber == 7) && edge == kDoorApproachCode)
+		return beginDoor(kShipDoors[_state.roomNumber == 5 ? 0 : 3], opening);
+	return true;
+}
+
+bool Route::beginDoor(const Door &door, bool opening) {
+	_door = &door;
+	_doorStep = opening ? -1 : 1;
+	_doorFrame = opening ? door.frameCount - 1 : 2;
+	_cues.push_back(opening ? kSoundCueOpenNormal : kSoundCueCloseNormal);
+	return drawDoor();
+}
+
+bool Route::finishShipMove() {
+	const uint16 room = _state.roomNumber;
+	CharacterState &character = _state.character;
+	if (room == 5 && !_state.flags[kFlagMultiuse41]) {
+		if ((int16)character.x > (int16)_state.right)
+			character.room = 6;
+	} else if (room == 6) {
+		if ((int16)character.x < (int16)_state.left)
+			character.room = 5;
+		if ((int16)character.x > (int16)_state.right)
+			character.room = 7;
+	} else if (room == 7) {
+		if ((int16)character.x < (int16)_state.left)
+			character.room = 6;
+	}
+	return (character.room == room && !_state.restored) || changeRoom();
+}
+
+bool Route::changeRoom(uint16 destination) {
+	_state.character.room = destination;
+	return changeRoom();
 }
 
 bool Route::changeRoom() {
@@ -375,9 +510,52 @@ bool Route::daemon() {
 bool Route::move() {
 	if (!_ready)
 		return false;
-	if (_state.restored)
+	if (_bottle == kFillBottle) {
+		_bottle = kNoBottleAction;
+		return _state.restored || moveActor();
+	}
+	if (!_state.restored && !moveActor())
+		return false;
+	if (_door) {
+		if (_state.restored)
+			return changeRoom();
+		if (!_state.moved)
+			return true;
+		copy(_work, _live, _door->x, _door->y, _door->width, _door->height);
+		if (_doorFrame == (_doorStep < 0 ? 1 : _door->frameCount)) {
+			if (!drawDoor(true))
+				return false;
+			_doorCode = _doorStep < 0 ? _door->code : 0;
+			_door = nullptr;
+			return finishShipMove();
+		}
+		_doorFrame += _doorStep;
+		return drawDoor();
+	}
+	if (_state.restored || _state.character.room != _state.roomNumber) {
 		return changeRoom();
-	return moveActor() && updateLadder() && daemon();
+	}
+	if (_state.roomNumber == 6)
+		advanceComputerSound(true);
+
+	// These rooms service the daemon before checking exits and doors.
+	const uint16 room = _state.roomNumber;
+	if ((room == 5 || room == 7) && !updateLadder())
+		return false;
+	if (!daemon())
+		return false;
+	if (decompressing())
+		return true;
+
+	const byte code = actorSpecial();
+	if (!_doorCode || !code) {
+		if (!startDoor(code))
+			return false;
+		if (_door)
+			return true;
+	}
+	_doorCode = code;
+	return finishShipMove();
 }
 
 SoundCueCode Route::takeCue() {
@@ -388,9 +566,26 @@ SoundCueCode Route::takeCue() {
 	return cue;
 }
 
+bool Route::takeClearTunes() {
+	const bool result = _clearTunes;
+	_clearTunes = false;
+	return result;
+}
+
 GameTextId Route::farText() {
 	static const GameTextId kTooFarReplies[] = { kTextFarSayFirst, kTextFarSaySecond, kTextFarSayThird };
 	return kTooFarReplies[turboRandom(_state.randomSeed, ARRAYSIZE(kTooFarReplies))];
+}
+
+void Route::advanceComputerSound(bool powered) {
+	if (--_state.computerSoundCountdown)
+		return;
+	_state.computerSoundCountdown = 50 + turboRandom(_state.randomSeed, 50);
+	if (powered) {
+		_state.pendingComputerSeed = _host.sampleSeed();
+		_state.randomSeed = SoundCueLibrary::generateComputerNotes(_state.pendingComputerSeed, nullptr);
+		_cues.push_back(kSoundCueComputer);
+	}
 }
 
 bool Route::publishCue(SoundCueCode cue) {
@@ -399,9 +594,23 @@ bool Route::publishCue(SoundCueCode cue) {
 	return _host.publishRoomEffects();
 }
 
+bool Route::scoreAndPublish(uint points, uint index) {
+	scoreOnce(points, index);
+	return _host.publishRoomEffects();
+}
+
+void Route::scoreOnce(uint points, uint index) {
+	if (!_state.character.scored[index]) {
+		_state.character.scored[index] = true;
+		_state.character.score += points;
+		_state.pendingScoreFeedback = true;
+		_cues.push_back(kSoundCueScore);
+	}
+}
+
 bool Route::fallbackReply(const ParsedCommand &parsed) {
 	// A room may display a reply and still fall through to the script.
-	if (!_host._lines.empty())
+	if (!_host._lines.empty() || busy())
 		return true;
 	GameTextId reply;
 	if (parsed.matches("EAT")) {
@@ -421,7 +630,31 @@ bool Route::fallbackReply(const ParsedCommand &parsed) {
 
 bool Route::command(ParsedCommand &parsed) {
 	_host._lines.clear();
-	return _ready && podCommand(parsed);
+	if (!_ready || busy())
+		return false;
+	const CharacterState &character = _state.character;
+	if (_state.roomNumber == 5) {
+		return podCommand(parsed);
+	} else if (_state.roomNumber == 7 && (parsed.matches("TAKE OXYGEN") ||
+			parsed.matches("FILL BOTTLE") || parsed.matches("CONNECT BOTTLE VALVE"))) {
+		if (!_state.inventory[kInventoryOxygenBottle])
+			return _host.readRoomPassage(kTextRoom7MissingBottle, 1);
+		if (!atPosition(42, 117, 5))
+			return _host.readRoomPassage(farText(), 1);
+		if (_state.flags[kFlagHelmetWorn])
+			return _host.readRoomPassage(kTextRoom7HelmetRefusalFirst, 4);
+		eraseActor(_live);
+		const GameTextId fill[] = {
+			kTextRoom7FillPrefix,
+			(int16)character.oxygen < 1000 ? kTextRoom7FilledBottle : kTextRoom7FullBottle
+		};
+		if (!drawHeld(_live, "R7FILL", 40, 113) || !_host.readRoomLines(fill, ARRAYSIZE(fill)))
+			return false;
+		scoreOnce(8, kScoreFillOxygenBottle);
+		_bottle = kFillBottle;
+		return true;
+	}
+	return commonCommand(parsed);
 }
 
 bool Route::commonCommand(const ParsedCommand &parsed) {
@@ -479,6 +712,20 @@ bool Route::commonCommand(const ParsedCommand &parsed) {
 		return fallbackReply(parsed);
 	}
 	return _host.readRoomPassage(farText(), 1);
+}
+
+Common::Rect Route::eraseActor(Common::Array<byte> &frame) const {
+	if (!_ready || frame.size() != _room.pixels.size())
+		return Common::Rect();
+	return copy(_room.pixels, frame, (int16)_state.character.x, (int16)_state.character.y, 10, 33);
+}
+
+bool Route::dismiss() {
+	if (_bottle == kFillBottle) {
+		_state.character.oxygen = 1000;
+		copy(_room.pixels, _live, 40, 113, 11, 37);
+	}
+	return true;
 }
 
 } // End of namespace Earthrise
