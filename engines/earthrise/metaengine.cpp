@@ -27,6 +27,7 @@
 #include "common/translation.h"
 #include "engines/advancedDetector.h"
 
+#include "earthrise/earthrise.h"
 #include "earthrise/input.h"
 
 class EarthriseMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
@@ -41,8 +42,8 @@ public:
 
 	Common::Error createInstance(OSystem *system, Engine **engine,
 								 const ADGameDescription *description) const override {
-		*engine = nullptr;
-		return Common::kUnsupportedGameidError;
+		*engine = new Earthrise::EarthriseEngine(system, description);
+		return Common::kNoError;
 	}
 
 	Common::KeymapArray initKeymaps(const char *target) const override;

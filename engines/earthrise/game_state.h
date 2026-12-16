@@ -81,10 +81,12 @@ static const byte kSpecialNone = 0;
 // Original F/INV positions are part of the save format; keep their values.
 enum GameFlag {
 	kFlagOnLadder = 0,
+	kFlagForcefieldsActive = 11,
 	kFlagUnknown17 = 17, // Initialized by DOS; purpose unknown.
 	kFlagStationGateClosed = 24,
 	kFlagHelmetWorn = 31,
 	kFlagMultiuse41 = 41, // Seating, pod occupancy, shuttle travel and hub elevation.
+	kFlagMultiuse42 = 42, // Antenna panel state and bridge helmet examination.
 	kFlagAntennaScrewPresent = 43,
 	kFlagArchiveDoorOpen = 45,
 	kFlagAirlockPressurized = 46,

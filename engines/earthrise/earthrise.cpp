@@ -21,10 +21,36 @@
 
 #include "earthrise/earthrise.h"
 
+#include "audio/mididrv.h"
+#include "common/config-manager.h"
+#include "common/rendermode.h"
 #include "common/system.h"
 #include "earthrise/audio_stream.h"
+#include "engines/util.h"
+#include "graphics/paletteman.h"
 
 namespace Earthrise {
+
+EarthriseEngine::EarthriseEngine(OSystem *system, const ADGameDescription *)
+	: Engine(system), _route(*this, _resources, _figures, _state),
+	  _editor(_state),
+	  _keys(_targetName, ConfMan.hasKey("earthrise_persist_user_keys", _targetName) &&
+			ConfMan.getBool("earthrise_persist_user_keys", _targetName)),
+	  _soundMode(kSoundPCSpeaker), _stream(nullptr), _pauseStart(0), _totalPaused(0),
+	  _deadline(0), _lastAudio(0), _screenDeadline(0), _screenRemainder(0), _clockRoom(0), _clockSpeed(0), _catchup(0),
+	  _loaded(false),
+	  _menuOpen(false), _clockValid(false), _roomReplaced(false), _inRoomAction(false) {
+}
+
+EarthriseEngine::~EarthriseEngine() {
+	if (_mixer)
+		_mixer->stopHandle(_handle);
+	delete _stream;
+}
+
+bool EarthriseEngine::hasFeature(EngineFeature feature) const {
+	return feature == kSupportsReturnToLauncher;
+}
 
 uint32 EarthriseEngine::sampleSeed() {
 	TimeDate date;
@@ -34,6 +60,15 @@ uint32 EarthriseEngine::sampleSeed() {
 
 uint32 EarthriseEngine::gameTime() const {
 	return _system->getMillis() - _totalPaused;
+}
+
+void EarthriseEngine::pauseEngineIntern(bool pause) {
+	if (pause)
+		_pauseStart = _system->getMillis();
+	else
+		_totalPaused += _system->getMillis() - _pauseStart;
+	_clockValid = false;
+	Engine::pauseEngineIntern(pause);
 }
 
 void EarthriseEngine::scheduleRoomStep(uint32 now) {
@@ -133,6 +168,189 @@ bool EarthriseEngine::waitForScoreVoice() {
 			_system->delayMillis(10);
 	}
 	return true;
+}
+
+bool EarthriseEngine::playRoomStep() {
+	if (!readMoveInput())
+		return false;
+	if (_roomReplaced)
+		return true;
+	if (_opening.active())
+		return _route.moveActor() && _opening.finishAfterMove(_route);
+	return _route.move();
+}
+
+Common::Error EarthriseEngine::roomError() const {
+	if (!Route::supportsRoom(_state.character.room))
+		return Common::Error(Common::kUnknownError, Common::String::format(
+				"Room %u is not supported by the Earthrise engine.", _state.character.room));
+	return Common::kReadingFailed;
+}
+
+Common::Error EarthriseEngine::run() {
+	Common::Array<byte> solCode;
+	if (!_cues.load(solCode))
+		return Common::kReadingFailed;
+	const bool ask = !ConfMan.hasKey("copy_protection") || ConfMan.getBool("copy_protection");
+	const uint32 seed = ask ? sampleSeed() : 0;
+	const bool cga = Common::parseRenderMode(ConfMan.get("render_mode").c_str()) == Common::kRenderCGA;
+	_resources.setGraphicsProfile(cga ? kGraphicsCgaColor : kGraphicsEga);
+	initGraphics(kScreenWidth, kScreenHeight);
+	_system->getPaletteManager()->setPalette(graphicsPalette(_resources.graphicsProfile()), 0, 16);
+	if (ask) {
+		if (!_ui.load(_resources))
+			return Common::kReadingFailed;
+		char answer[11];
+		const OpeningResult result = runManualChallenge(*_system, _ui, solCode, seed, answer);
+		if (result == kOpeningQuit)
+			return Common::kNoError;
+		if (result != kOpeningCompleted)
+			return Common::kReadingFailed;
+		// DOS asks at every launch. Remember a pass for this target only.
+		ConfMan.setBool("copy_protection", false, _targetName);
+		ConfMan.flushToDisk();
+	}
+	solCode.clear();
+
+	const MidiDriver::DeviceHandle device = MidiDriver::getDeviceHandle(ConfMan.get("music_driver"));
+	const bool pcjr = MidiDriver::getDeviceString(device, MidiDriver::kDriverId) == "pcjr";
+	const MusicType music = MidiDriver::getMusicType(MidiDriver::detectDevice(MDT_PCSPK | (pcjr ? MDT_PCJR : 0)));
+	_soundMode = music == MT_PCJR ? kSoundTandy : kSoundPCSpeaker;
+	Audio::Mixer *mixer = music == MT_NULL ? nullptr : _mixer;
+	Common::Array<byte> frame;
+	{
+		const OpeningResult result = runSolIntro(*_system, _resources, mixer, _handle,
+				_cues, _soundMode, sampleSeed(), frame);
+		if (result == kOpeningQuit)
+			return Common::kNoError;
+		if (result != kOpeningCompleted)
+			return Common::kReadingFailed;
+	}
+
+	frame.resize(0);
+	frame.resize(kScreenWidth * kScreenHeight, canonicalBlack(_resources.graphicsProfile()));
+	if ((!_ui.loaded() && !_ui.load(_resources)) || !_text.load(kGameDataDosEnglish) ||
+			!drawBootstrapNotice(frame, _ui, _resources.colors(), _text))
+		return Common::kReadingFailed;
+	_system->copyRectToScreen(frame.begin(), kScreenWidth, 0, 0, kScreenWidth, kScreenHeight);
+	_system->updateScreen();
+	// DOS leaves "Time Passes..." up during loading, then asks about a restore.
+	// Give fast hosts a skippable reading interval that includes loading time.
+	const uint32 noticeDeadline = _system->getMillis() + 1600;
+	frame.clear();
+	if (!_figures.load(_resources) || !_vocabulary.load(_resources))
+		return Common::kReadingFailed;
+	resetGameState(_state, true);
+	_state.randomSeed = sampleSeed();
+	Common::Array<byte> recall;
+	if (!text(kTextInitialRecallCommand, recall))
+		return Common::kReadingFailed;
+	_editor.initializeRecall(Common::move(recall));
+	{
+		_loaded = _route.enter(5, 0, false);
+		if (!_loaded)
+			return Common::kReadingFailed;
+		const OpeningResult result = _opening.runRoom5(_route, *_system, mixer, _handle,
+				_cues, _music, _soundMode, _movementKeys, _ui, _text, noticeDeadline);
+		if (result == kOpeningQuit)
+			return Common::kNoError;
+		if (result == kOpeningFailed)
+			return Common::kReadingFailed;
+	}
+	if (mixer) {
+		SoundTimeline initial;
+		initial.mode = _soundMode;
+		_stream = new SoundStream(initial, 22050, true);
+		mixer->stopHandle(_handle);
+		mixer->playStream(Audio::Mixer::kSFXSoundType, &_handle, _stream, -1,
+				Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
+	}
+	_screenDeadline = _lastAudio = gameTime();
+	bool redraw = false;
+	while (!shouldQuit()) {
+		const uint32 now = gameTime();
+		advanceAudio(now);
+		if (!_loaded)
+			return Common::kReadingFailed;
+		if (!_clockValid && !_menuOpen && _lines.empty()) {
+			scheduleRoomStep(now);
+			_screenDeadline = now;
+			_screenRemainder = 0;
+			redraw = false;
+		}
+		if (redraw && (_menuOpen || !_lines.empty() || (int32)(now - _screenDeadline) >= 0)) {
+			// Walking and movement-driven doors share the display budget.
+			// The next MOVE deadline is already set before the backend refresh.
+			advanceScreenDeadline(now);
+			present();
+			redraw = false;
+		}
+		Common::Event event;
+		while (_system->getEventManager()->pollEvent(event)) {
+			if (event.type == Common::EVENT_QUIT || event.type == Common::EVENT_RETURN_TO_LAUNCHER)
+				return Common::kNoError;
+			if (isMovementInput(event))
+				_movementKeys.push(event);
+		}
+		if (_menuOpen || !_lines.empty()) {
+			if (_movementKeys.empty()) {
+				_system->updateScreen();
+				_system->delayMillis(10);
+				continue;
+			}
+			if (!handleKey(_movementKeys.pop()) || !publishRoomEffects())
+				return Common::kReadingFailed;
+			redraw = true;
+			continue;
+		}
+		if (!_clockValid)
+			continue;
+		const uint32 beforeWait = gameTime();
+		const int32 wait = (int32)(_deadline - beforeWait);
+		if (wait > 0) {
+			int32 sleep = MIN<int32>(10, wait);
+			if (redraw)
+				sleep = MIN<int32>(sleep, (int32)(_screenDeadline - beforeWait));
+			if (sleep > 0)
+				_system->delayMillis(sleep);
+			continue;
+		}
+		const uint16 room = _state.roomNumber;
+		_roomReplaced = false;
+		_inRoomAction = true;
+		const bool stepped = playRoomStep();
+		_inRoomAction = false;
+		if (!stepped) {
+			if (shouldQuit())
+				return Common::kNoError;
+			if (_roomReplaced)
+				continue;
+			return roomError();
+		}
+		if (room != _state.roomNumber)
+			_status.clear();
+		if (room == _state.roomNumber && !_command.empty()) {
+			Common::String submitted = Common::move(_command);
+			_inRoomAction = true;
+			const bool success = executeCommand(submitted);
+			_inRoomAction = false;
+			if (shouldQuit())
+				return Common::kNoError;
+			if (_roomReplaced)
+				continue;
+			if (!success)
+				return Common::kReadingFailed;
+		}
+		if (!publishRoomEffects())
+			return Common::kReadingFailed;
+		redraw = true;
+		if (_menuOpen || !_lines.empty()) {
+			_clockValid = false;
+		} else {
+			scheduleRoomStep(gameTime());
+		}
+	}
+	return Common::kNoError;
 }
 
 } // End of namespace Earthrise

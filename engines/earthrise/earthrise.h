@@ -45,13 +45,18 @@ class SoundStream;
 class EarthriseEngine : public Engine {
 public:
 	EarthriseEngine(OSystem *system, const ADGameDescription *description);
+	~EarthriseEngine() override;
+	Common::Error run() override;
+	bool hasFeature(EngineFeature feature) const override;
 
 private:
 	friend class Route;
 	bool collectRoomKeys();
+	bool readMoveInput();
 	void advanceAudio(uint32 now);
 	void advanceScreenDeadline(uint32 now);
 	bool waitRoomDeadline(uint32 deadline);
+	bool roomMove();
 	bool roomHold(uint milliseconds);
 	bool readRoomLines(const GameTextId ids[], uint count);
 	bool readRoomPassage(GameTextId first, uint count);
@@ -67,9 +72,13 @@ private:
 	bool openRoomMenu(const Common::String &title, GameTextId firstChoice, uint count, int x, int y);
 	bool runRoomMenu(const Common::String &title, GameTextId firstChoice, uint count,
 			int x, int y, byte &selection);
+	void pauseEngineIntern(bool pause) override;
 	uint32 sampleSeed();
+	bool handleKey(const Common::Event &event);
+	bool executeCommand(const Common::String &command);
 	bool text(GameTextId id, Common::Array<byte> &out) const;
 	bool text(GameTextId id, Common::String &out) const;
+	bool openSpeedMenu();
 	void clearTunes(uint32 now);
 	bool publishRoomEffects();
 	void drawStatus();
@@ -77,6 +86,8 @@ private:
 	void publishDisplay();
 	Common::Rect present(int sayRow = 0, bool accent = false);
 	void scheduleRoomStep(uint32 now);
+	bool playRoomStep();
+	Common::Error roomError() const;
 	uint32 gameTime() const;
 
 	ResourceManager _resources;

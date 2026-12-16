@@ -70,6 +70,19 @@ bool EarthriseEngine::roomHold(uint milliseconds) {
 	return waitRoomDeadline(gameTime() + milliseconds);
 }
 
+bool EarthriseEngine::roomMove() {
+	const uint32 now = gameTime();
+	scheduleRoomStep(now);
+	if ((int32)(now - _screenDeadline) >= 0) {
+		advanceScreenDeadline(now);
+		present();
+	}
+	if (!waitRoomDeadline(_deadline) || !readMoveInput())
+		return false;
+	// KEYPROCS LOAD returns to this MOVE's room caller. Host load retires it.
+	return !_roomReplaced && (_state.restored || _route.moveActor()) && publishRoomEffects();
+}
+
 bool EarthriseEngine::readRoomLines(const GameTextId ids[], uint count) {
 	_lines.clear();
 	for (uint i = 0; i < count; ++i) {

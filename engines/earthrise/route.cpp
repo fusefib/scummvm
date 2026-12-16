@@ -22,6 +22,7 @@
 #include "earthrise/route.h"
 #include "earthrise/earthrise.h"
 #include "earthrise/audio.h"
+#include "earthrise/random.h"
 #include "common/util.h"
 
 namespace Earthrise {
@@ -314,6 +315,12 @@ bool Route::updateLadder() {
 	return moveActor();
 }
 
+bool Route::move() {
+	if (!_ready)
+		return false;
+	return moveActor() && updateLadder();
+}
+
 SoundCueCode Route::takeCue() {
 	if (_cues.empty())
 		return kSoundCueNone;
@@ -322,10 +329,75 @@ SoundCueCode Route::takeCue() {
 	return cue;
 }
 
+GameTextId Route::farText() {
+	static const GameTextId kTooFarReplies[] = { kTextFarSayFirst, kTextFarSaySecond, kTextFarSayThird };
+	return kTooFarReplies[turboRandom(_state.randomSeed, ARRAYSIZE(kTooFarReplies))];
+}
+
 bool Route::publishCue(SoundCueCode cue) {
 	if (cue != kSoundCueNone)
 		_cues.push_back(cue);
 	return _host.publishRoomEffects();
+}
+
+bool Route::fallbackReply(const ParsedCommand &parsed) {
+	// A room may display a reply and still fall through to the script.
+	if (!_host._lines.empty())
+		return true;
+	GameTextId reply;
+	if (parsed.matches("EAT")) {
+		reply = (GameTextId)(kTextFallbackEatFirst + turboRandom(_state.randomSeed, 3));
+	} else if (parsed.matches("EXAM")) {
+		reply = (GameTextId)(kTextFallbackExamineFirst + turboRandom(_state.randomSeed, 3));
+	} else if (parsed.matches("TAKE")) {
+		reply = (GameTextId)(kTextFallbackTakeFirst + turboRandom(_state.randomSeed, 3));
+	} else if (parsed.matches("GO") ||
+			parsed.matches("CLIMB") || parsed.matches("SWIM")) {
+		reply = kTextFallbackDoItYourself;
+	} else {
+		reply = (GameTextId)(kTextFallbackGeneralFirst + turboRandomRealScaled(_state.randomSeed, 5));
+	}
+	return _host.readRoomPassage(reply, 1);
+}
+
+bool Route::command(ParsedCommand &parsed) {
+	_host._lines.clear();
+	return _ready && podCommand(parsed);
+}
+
+bool Route::commonCommand(const ParsedCommand &parsed) {
+	const CharacterState &character = _state.character;
+	if (parsed.matches("SOUND")) {
+		const bool on = parsed.matchesExactly("SOUND ON");
+		const bool off = parsed.matchesExactly("SOUND OFF");
+		_state.soundOn = on || (!off && !_state.soundOn);
+		if (off)
+			_host.clearTunes(_host.gameTime());
+		const GameTextId status = on ? kTextGlobalSoundOn : off ? kTextGlobalSoundOff :
+				_state.soundOn ? kTextGlobalSoundToggleOn : kTextGlobalSoundToggleOff;
+		if (!_host.text(status, _host._status))
+			return false;
+		if (!on && !off && !_state.soundOn)
+			_host.clearTunes(_host.gameTime());
+		return true;
+	}
+	bool matched;
+	const RoomResponseData *response = parsed.executeRoom(_script, (int16)character.x, (int16)character.y, matched);
+	if (!response)
+		return fallbackReply(parsed);
+	if (matched) {
+		const Common::Array<byte> &text = response->text;
+		uint start = 0;
+		for (uint i = 0; i <= text.size(); ++i) {
+			if (i < text.size() && text[i] != '\n')
+				continue;
+			if (i > start)
+				_host._lines.push_back(Common::Array<byte>(text.data() + start, i - start));
+			start = i + 1;
+		}
+		return fallbackReply(parsed);
+	}
+	return _host.readRoomPassage(farText(), 1);
 }
 
 } // End of namespace Earthrise

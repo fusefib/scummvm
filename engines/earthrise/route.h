@@ -37,7 +37,9 @@ public:
 	Route(EarthriseEngine &host, ResourceManager &resources, PlayerFigureSet &figures, GameState &state);
 	static bool supportsRoom(uint16 room);
 	bool enter(uint16 room, uint16 from, bool restore);
+	bool move();
 	bool moveActor();
+	bool command(ParsedCommand &parsed);
 	void restoreLiveFromWork(const Common::Rect &rect);
 	SoundCueCode takeCue();
 	const Common::Array<byte> &frame() const { return _live; }
@@ -57,9 +59,14 @@ private:
 			uint width, uint height, byte variant, bool opaque);
 	// Restore the dialog rectangle from room work before acknowledging it.
 	bool sayOverRoomWork(GameTextId first, uint count = 1, int row = 0, bool accent = false);
+	bool commonCommand(const ParsedCommand &parsed);
+	bool fallbackReply(const ParsedCommand &parsed);
 	bool waitOverRoomWork(int row, bool accent, SoundCueCode cue = kSoundCueNone);
+	bool podCommand(const ParsedCommand &parsed);
+	bool usePod(bool enter);
 	bool restorePodExit();
 	void finishPodExit();
+	GameTextId farText();
 	bool publishCue(SoundCueCode cue);
 	bool loadHeldImages(const char *prefix, uint count, uint width, uint height, byte variant, bool opaque,
 			const char *archive = nullptr);

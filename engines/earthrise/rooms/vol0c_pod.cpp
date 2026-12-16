@@ -21,6 +21,7 @@
 
 #include "earthrise/opening.h"
 
+#include "earthrise/earthrise.h"
 #include "earthrise/game_data.h"
 #include "earthrise/game_state.h"
 #include "earthrise/input.h"
@@ -307,6 +308,55 @@ bool Route::restorePodExit() {
 void Route::finishPodExit() {
 	copy(_work, _live, 33, 122, 25, 16);
 	_state.flags[kFlagMultiuse41] = false;
+}
+
+bool Route::usePod(bool enter) {
+	CharacterState &actor = _state.character;
+	if (enter) {
+		if (_state.flags[kFlagMultiuse41])
+			return sayOverRoomWork(kTextRoom5AlreadyInside);
+		if (ABS((int)actor.x - 40) > 8 || ABS((int)actor.y - 109) > 8)
+			return sayOverRoomWork(farText());
+		if (_state.flags[kFlagHelmetWorn])
+			return sayOverRoomWork(kTextRoom5HelmetRefusalFirst, 2);
+		actor.lastLocationX = actor.x;
+		actor.lastLocationY = actor.y;
+		actor.setPosition(137, 29);
+		_state.flags[kFlagMultiuse41] = true;
+	}
+	IconData in;
+	if (!loadValidatedIcon(in, "R5IN", "VOLUME0", 50, 16, 1, false))
+		return false;
+	if (enter) {
+		resetWorkFromRoom();
+		if (!_host.roomMove() || !draw(_live, in, 33, 122))
+			return false;
+	}
+	for (uint i = 0; i < 5; ++i) {
+		const uint frame = enter ? i + 1 : 5 - i;
+		if (!drawHeld(_live, numberedResourceName("R5OPEN", frame), 32, 118) || !_host.roomHold(100))
+			return false;
+	}
+	if (!enter) {
+		if (!restorePodExit() || !_host.roomMove())
+			return false;
+		finishPodExit();
+		return true;
+	}
+	if (!drawHeld(_work, "R5OPEN5", 32, 118) || !drawHeld(_room.pixels, "R5OPEN5", 32, 118))
+		return false;
+	return sayOverRoomWork(kTextRoom5ComfortFirst, 3, 2);
+}
+
+bool Route::podCommand(const ParsedCommand &parsed) {
+	if (parsed.matches("LAY DOWN") || parsed.matches("ENTER UNIT") ||
+			parsed.matches("GET IN UNIT") || parsed.matches("USE UNIT"))
+		return usePod(true);
+	if (_state.flags[kFlagMultiuse41] && (parsed.matches("STAND") || parsed.matches("GET UP")))
+		return usePod(false);
+	if (parsed.matches("LOOK UNIT"))
+		return _state.flags[kFlagMultiuse41] ? sayOverRoomWork(kTextRoom5LookUnitInside) : sayOverRoomWork(kTextRoom5LookUnitOutsideFirst, 5);
+	return commonCommand(parsed);
 }
 
 } // End of namespace Earthrise

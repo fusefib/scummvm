@@ -21,7 +21,15 @@
 
 #include "earthrise/earthrise.h"
 
+#include "common/util.h"
+
 namespace Earthrise {
+
+namespace {
+
+static const uint kSpeedOptionCount = kTextSpeedSlowOption - kTextSpeedFastOption + 1;
+
+} // End of anonymous namespace
 
 bool EarthriseEngine::text(GameTextId id, Common::Array<byte> &out) const {
 	return _text.read(id, out);
@@ -29,6 +37,141 @@ bool EarthriseEngine::text(GameTextId id, Common::Array<byte> &out) const {
 
 bool EarthriseEngine::text(GameTextId id, Common::String &out) const {
 	return _text.read(id, out);
+}
+
+bool EarthriseEngine::openSpeedMenu() {
+	Common::String title;
+	return text(kTextSpeedTitle, title) &&
+			openRoomMenu(title, kTextSpeedFastOption, kSpeedOptionCount, 10, 10);
+}
+
+bool EarthriseEngine::executeCommand(const Common::String &command) {
+	const uint16 room = _state.character.room;
+	const bool regular = _state.inventory[kInventoryRegularScrewdriver] || (room == 19 && !_state.flags[kFlagForcefieldsActive]);
+	const bool phillips = _state.inventory[kInventoryPhillipsScrewdriver] || (room == 39 && _state.flags[kFlagMultiuse42]);
+	ParsedCommand parsed(_vocabulary);
+	const ParsedCommand::Result result = parsed.parse(command, room, regular, phillips);
+	if (result == ParsedCommand::kPostprocessError)
+		return false;
+	if (result == ParsedCommand::kUnknownWord) {
+		Common::Array<byte> prefix, suffix;
+		if (!text(kTextUnknownWordPrefix, prefix) || !text(kTextUnknownWordSuffix, suffix))
+			return false;
+		prefix.push_back(parsed.unknownWord);
+		prefix.push_back(suffix);
+		_status.swap(prefix);
+		return true;
+	}
+	if (result == ParsedCommand::kScrewdriverUnavailable) {
+		if (!sayRoomText(kTextScrewdriverUnavailable))
+			return false;
+	} else if (result == ParsedCommand::kChooseScrewdriver) {
+		byte selection;
+		if (!roomMenu(kTextScrewdriverChoiceTitle, kTextScrewdriverRegularOption, 2, 2, 2, selection) ||
+				!parsed.selectScrewdriver(room, selection))
+			return false;
+	}
+
+	if (parsed.matchesExactly("SPEED"))
+		return openSpeedMenu();
+	static const char *const kSpeedCommands[] = {"FAST", "NORMAL", "SLOW"};
+	static const GameTextId kSpeedStatus[] = {kTextGlobalSpeedFast, kTextGlobalSpeedNormal, kTextGlobalSpeedSlow};
+	for (uint i = 0; i < ARRAYSIZE(kSpeedCommands); ++i) {
+		if (parsed.matchesExactly(kSpeedCommands[i])) {
+			_state.character.speed = kSpeedFast - i;
+			return text(kSpeedStatus[i], _status);
+		}
+	}
+	return _route.command(parsed);
+}
+
+bool EarthriseEngine::readMoveInput() {
+	if (_command.empty())
+		_editor.submitPendingCaret(_command);
+	return _movementKeys.empty() || handleKey(_movementKeys.pop());
+}
+
+bool EarthriseEngine::handleKey(const Common::Event &event) {
+	const bool mapped = event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START;
+	if (!mapped && event.type != Common::EVENT_KEYDOWN)
+		return true;
+	byte ascii = mapped ? 0 : event.kbd.ascii & 0xFF;
+	if (_menuOpen || !_lines.empty()) {
+		uint16 scanCode;
+		if (!readModalKey(event, ascii, scanCode))
+			return true;
+		if (!_menuOpen) {
+			if (acceptsSayItInput(ascii, scanCode))
+				_lines.clear();
+			return true;
+		}
+		if (!_menu.feed(ascii, scanCode))
+			return true;
+		const byte slot = _menu.acceptedSlot();
+		_menuOpen = false;
+		if (!slot)
+			return text(kTextSpeedUnchanged, _status);
+		Common::Array<byte> status;
+		Common::Array<byte> choice, suffix;
+		if (slot > kSpeedOptionCount || !text(kTextSpeedResultPrefix, status) ||
+				!text((GameTextId)(kTextSpeedFastOption + slot - 1), choice) ||
+				!text(kTextSpeedResultSuffix, suffix))
+			return false;
+		status.push_back(choice);
+		status.push_back(suffix);
+		_status.swap(status);
+		_state.character.speed = kSpeedFast - (slot - 1);
+		return true;
+	}
+
+	if (mapped) {
+		const Common::CustomEventType action = event.customType;
+		if (action >= kInputActionMoveUp && action <= kInputActionMoveUpLeft) {
+			const uint16 direction = action - kInputActionMoveUp + kDirectionUp;
+			_state.character.lastDirection = direction;
+			_state.character.direction = _state.character.direction == direction ? (uint16)kDirectionNone : direction;
+			return true;
+		}
+		if (action >= kInputActionMacroAltA && action <= kInputActionMacroAltJ) {
+			const byte slot = action - kInputActionMacroAltA + 1;
+			const Common::Array<byte> *value = _keys.read(slot);
+			if (!value)
+				return true;
+			if (!value->empty()) {
+				_editor.replace(*value, true);
+			} else {
+				Common::Array<byte> prefix, suffix;
+				if (!text(kTextUndefinedUserKeyPrefix, prefix) || !text(kTextUndefinedUserKeySuffix, suffix))
+					return false;
+				prefix.push_back('A' + slot - 1);
+				prefix.push_back(suffix);
+				_status.swap(prefix);
+			}
+			return true;
+		}
+
+		switch (action) {
+		case kInputActionClearCommand:
+			_editor.clear();
+			return true;
+		case kInputActionRecallCommand:
+			_editor.recall();
+			return true;
+		case kInputActionSubmitCommand:
+			ascii = 13;
+			break;
+		case kInputActionEraseCharacter:
+			ascii = 8;
+			break;
+		default:
+			return true;
+		}
+	} else if (ascii < ' ') {
+		// In the command editor only mapped actions submit or erase.
+		return true;
+	}
+	_editor.feed(ascii, _command);
+	return true;
 }
 
 } // End of namespace Earthrise
