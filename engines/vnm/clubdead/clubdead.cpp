@@ -27,7 +27,6 @@
 #include "common/archive.h"
 #include "common/events.h"
 #include "common/file.h"
-#include "common/random.h"
 #include "common/system.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
@@ -37,7 +36,7 @@ namespace VNM {
 namespace ClubDead {
 
 ClubDeadEngine::ClubDeadEngine(OSystem *system, bool mac)
-	: Engine(system), _mac(mac), _screen(*system, _catalog, _art, mac ? kMac : kSVGA) {
+	: Engine(system), _mac(mac), _screen(*system, _catalog, _art, mac ? kMac : kSVGA), _rng("clubdead") {
 }
 
 bool ClubDeadEngine::hasFeature(EngineFeature feature) const {
@@ -92,6 +91,11 @@ bool ClubDeadEngine::playSound(uint16 id, Audio::SoundHandle *handle) {
 		return false;
 	_mixer->playStream(Audio::Mixer::kSFXSoundType, handle, sound);
 	return true;
+}
+
+bool ClubDeadEngine::playAmbience(const uint16 *sounds) {
+	return _mixer->isSoundHandleActive(_ambience) ||
+			playSound(sounds[_rng.getRandomNumberRng(1, sounds[0])], &_ambience);
 }
 
 bool ClubDeadEngine::drawTools() {
@@ -302,7 +306,6 @@ Common::Error ClubDeadEngine::run() {
 			ambient[0] != ARRAYSIZE(ambient) - 1)
 		return Common::kReadingFailed;
 
-	Common::RandomSource rng("clubdead");
 	while (!shouldQuit()) {
 		if (!drawRoom())
 			return Common::kReadingFailed;
@@ -314,10 +317,8 @@ Common::Error ClubDeadEngine::run() {
 				return Common::Error(Common::kReadingFailed, scene.toString());
 		} else {
 			// A conversation owns the sound until its player is closed.
-			Audio::SoundHandle ambience;
 			while (!shouldQuit() && !action) {
-				if (!_mixer->isSoundHandleActive(ambience) &&
-						!playSound(ambient[rng.getRandomNumberRng(1, ambient[0])], &ambience))
+				if (!playAmbience(ambient))
 					return Common::kReadingFailed;
 				Common::Event event;
 				while (_eventMan->pollEvent(event)) {
@@ -328,7 +329,7 @@ Common::Error ClubDeadEngine::run() {
 				_screen.present();
 				_system->delayMillis(10);
 			}
-			_mixer->stopHandle(ambience);
+			_mixer->stopHandle(_ambience);
 		}
 		if (action >= kRoute) {
 			if (!playSound(_room[6], nullptr))
@@ -336,7 +337,9 @@ Common::Error ClubDeadEngine::run() {
 			const uint16 destination = action - kRoute;
 			_scenario.enter(destination);
 			if (destination == Scenario::kElevator) {
-				if (!elevator())
+				const bool ok = elevator();
+				_mixer->stopHandle(_ambience);
+				if (!ok)
 					return Common::kReadingFailed;
 				if (!shouldQuit())
 					_scenario.enter(_scenario.location);

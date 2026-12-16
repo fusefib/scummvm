@@ -23,6 +23,7 @@
 #define VNM_CLUBDEAD_H
 
 #include "audio/mixer.h"
+#include "common/random.h"
 #include "engines/engine.h"
 #include "vnm/clubdead/scenario.h"
 #include "vnm/screen.h"
@@ -44,11 +45,15 @@ private:
 	ResourceFile _catalog, _art, _scenes, _sounds;
 	Screen _screen;
 	Scenario _scenario;
+	Common::RandomSource _rng;
+	Audio::SoundHandle _ambience;
+	uint16 _liftSounds[5];
 	uint16 _root[6], _nav[4], _room[7], _player[17];
 
 	bool disclaimer();
 	bool readRoom();
 	bool playSound(uint16 id, Audio::SoundHandle *handle);
+	bool playAmbience(const uint16 *sounds);
 	bool drawRoom();
 	bool drawTools();
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text);

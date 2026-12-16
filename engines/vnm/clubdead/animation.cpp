@@ -107,6 +107,8 @@ bool ClubDeadEngine::animate(uint16 id, bool reverse, uint16 cues, const Graphic
 		}
 		ticks += frame.ticks;
 		do {
+			if (cues && !playAmbience(_liftSounds))
+				return false;
 			_screen.present();
 			Common::Event event;
 			while (_eventMan->pollEvent(event)) {
