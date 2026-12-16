@@ -838,7 +838,7 @@ void Scene::crossfade(uint alpha) {
 	// colors on successive pages. Weights totaling 256 keep static text exact.
 	const Common::Rect &rect = _dissolve.blendRect;
 	for (int y = rect.top; y < rect.bottom; ++y) {
-		const byte *from = (const byte *)_dissolve.before.getBasePtr(rect.left, y);
+		const byte *from = (const byte *)_dissolve.before.getBasePtr(0, y - rect.top);
 		const byte *to = (const byte *)_visible.getBasePtr(rect.left, y);
 		for (int x = rect.left; x < rect.right; ++x) {
 			const byte *a = _dissolve.oldPalette + *from++ * 3;
@@ -885,8 +885,13 @@ bool Scene::startDissolve(const Common::Rect &bounds, uint32 ticks, bool gray, b
 
 void Scene::startDissolvePass(const byte *grayIndices, bool blend) {
 	if (blend) {
-		_dissolve.before.copyFrom(_visible);
 		memcpy(_dissolve.oldPalette, _palette, sizeof(_palette));
+		if (!_dissolve.fill)
+			installPalette(false);
+		// A palette change can recolor pixels outside the dirty rectangle.
+		_dissolve.blendRect = memcmp(_dissolve.oldPalette, _palette, sizeof(_palette)) ?
+				_visible.getRect() : _dissolve.bounds;
+		_dissolve.before.copyFrom(_visible.getSubArea(_dissolve.blendRect));
 	}
 	if (grayIndices) {
 		// The gray underlay survives wherever the incoming picture skips zero.
@@ -895,16 +900,11 @@ void Scene::startDissolvePass(const byte *grayIndices, bool blend) {
 		if (!blend)
 			copyToScreen();
 	}
-	if (blend && !_dissolve.fill)
-		installPalette(false);
 	_dissolve.started = _clock.millis();
 	_dissolve.pass = 0;
 	_dissolve.tick = 0;
-	if (blend) {
+	if (blend)
 		reveal(_dissolve.bounds, _surface, nullptr, 1, 0, _dissolve.fill);
-		_dissolve.blendRect = memcmp(_dissolve.oldPalette, _palette, sizeof(_palette)) ?
-				Common::Rect(_visible.w, _visible.h) : _dissolve.bounds;
-	}
 }
 
 void Scene::advanceDissolve() {
