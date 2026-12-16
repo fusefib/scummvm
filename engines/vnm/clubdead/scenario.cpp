@@ -70,6 +70,27 @@ static bool readIndices(Common::SeekableReadStreamEndian &in, Common::Array<uint
 	return !in.err() && !in.eos();
 }
 
+// Empty inventory slots are -1. Zero is a valid chip or journal ID.
+static bool readSlots(Common::SeekableReadStreamEndian &in, Common::Array<uint16> &slots, uint count) {
+	if (in.readUint32() != count)
+		return false;
+	slots.clear();
+	for (uint i = 0; i < count; ++i) {
+		const uint16 id = in.readUint16();
+		if (id == 0xffff)
+			continue;
+		if (id >= count)
+			return false;
+		slots.push_back(id);
+	}
+	return !in.err() && !in.eos();
+}
+
+static void addUnique(Common::Array<uint16> &slots, uint16 id) {
+	if (Common::find(slots.begin(), slots.end(), id) == slots.end())
+		slots.push_back(id);
+}
+
 bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 	Common::SeekableReadStreamEndianWrapper in(&file, mac);
 	char signature[9];
@@ -121,7 +142,9 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 			return false;
 		available[id] = true;
 	}
-	for (int i = 2; i < 6; ++i) {
+	if (!readSlots(in, chips, 5))
+		return false;
+	for (int i = 3; i < 6; ++i) {
 		if (!skipList(in, 2))
 			return false;
 	}
@@ -173,10 +196,13 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 				!readIndices(in, rule.removed, ARRAYSIZE(available)) ||
 				!readIndex(in, rule.clip, 139))
 			return false;
-		for (int list = 8; list < 14; ++list) {
+		for (int list = 8; list < 11; ++list) {
 			if (!skipList(in, 2))
 				return false;
 		}
+		// Neither edition takes chips away.
+		if (!readIndex(in, rule.chip, 5) || in.readUint32() != 0 || !skipList(in, 2))
+			return false;
 	}
 	if (in.err() || in.eos())
 		return false;
@@ -242,6 +268,9 @@ void Scenario::enter(uint16 destination) {
 			available[rule.removed[j]] = false;
 		for (uint j = 0; j < rule.added.size(); ++j)
 			available[rule.added[j]] = true;
+
+		if (rule.chip >= 0)
+			addUnique(chips, rule.chip);
 
 		// The visit costs time even if the player cuts the film short.
 		if (rule.cost > 0)

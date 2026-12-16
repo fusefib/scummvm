@@ -42,6 +42,7 @@ struct Scenario {
 	bool hintsEnabled;
 	uint16 items[30];
 	uint16 inItem, outItem, readyItem;
+	Common::Array<uint16> chips;
 	uint32 minutes; // Game calendar, in minutes since 1970.
 
 	bool read(Common::SeekableReadStream &file, bool mac);
@@ -53,6 +54,7 @@ private:
 		int location, cost;
 		int16 clip;
 		int16 giveItem, needItem, takeItem, atHand;
+		int16 chip;
 		uint32 start, end;
 		Common::Array<uint16> required, excluded;
 		Common::Array<uint16> added, removed;
