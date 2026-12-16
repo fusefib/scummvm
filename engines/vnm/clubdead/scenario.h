@@ -27,6 +27,7 @@
 namespace Common {
 class SeekableReadStream;
 class SeekableReadStreamEndian;
+class WriteStream;
 }
 
 namespace VNM {
@@ -60,6 +61,7 @@ struct Scenario {
 	uint32 elapsedAtEntry;
 
 	bool read(Common::SeekableReadStream &file, bool mac);
+	bool sync(Common::SeekableReadStream *in, Common::WriteStream *out);
 	void enter(uint16 destination);
 	bool needsCode(uint16 destination) const;
 	void stowItem() { giveItem(0); }

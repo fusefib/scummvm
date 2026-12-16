@@ -11,6 +11,7 @@ MODULE_OBJS := \
 	clubdead/guide.o \
 	clubdead/options.o \
 	clubdead/panels.o \
+	clubdead/saves.o \
 	clubdead/scenario.o \
 	clubdead/scn.o \
 	dracula/dracula.o \
