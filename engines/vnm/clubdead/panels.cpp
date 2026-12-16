@@ -246,7 +246,7 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 				redraw = true;
 				break;
 			} else if (!holding) {
-				if (event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat) {
+				if (event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat && event.kbd.hasFlags(0)) {
 					if (event.kbd.keycode == Common::KEYCODE_RETURN)
 						arrow = 0;
 					else if (event.kbd.keycode == Common::KEYCODE_DELETE)
