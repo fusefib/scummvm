@@ -58,7 +58,7 @@ bool ClubDeadEngine::guide(Audio::SoundHandle &voice, uint &action) {
 			!readWords(_catalog, panel[11], list, ARRAYSIZE(list)) ||
 			!readWords(_catalog, panel[12], portraits, ARRAYSIZE(portraits)) || portraits[0] != 30 ||
 			!readWords(_catalog, panel[17], sounds, ARRAYSIZE(sounds)) || sounds[0] != 4 ||
-			!readLabels(_catalog, labels, ARRAYSIZE(labels)) || !font.open(_catalog, _mac, list[1] + 1, 2335) ||
+			!readLabels(_catalog, labels, ARRAYSIZE(labels)) || !font.open(_catalog, _mac, list[1] + 1, 1769) ||
 			!openPanel(panel[16], panel[4], &room))
 		return false;
 
@@ -175,7 +175,7 @@ bool ClubDeadEngine::guide(Audio::SoundHandle &voice, uint &action) {
 			dst.copyRectToSurface(blank.rawSurface(), 0, 0, Common::Rect(dst.w, dst.h));
 			for (int i = 0; i < page.count; ++i) {
 				const Common::String &text = labels[i == selected ? label : page.first * 2 + i];
-				if (!font.draw(dst, text.c_str(), text.size(), 0, i * rowHeight, list[i == highlight ? 4 : 3]))
+				if (!font.drawGuideLine(dst, text, i * rowHeight, list[i == highlight ? 4 : 3]))
 					return false;
 			}
 			caption = label;

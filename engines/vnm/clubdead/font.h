@@ -37,6 +37,7 @@ public:
 	bool open(ResourceFile &catalog, bool mac, uint16 dosId, uint16 macId);
 	bool draw(Graphics::Surface &dst, const char *text, uint length, int left, int top,
 			byte ink, int centerWidth = 0, int *stops = nullptr) const;
+	bool drawGuideLine(Graphics::Surface &dst, const Common::String &text, int top, byte ink) const;
 
 private:
 	Graphics::MacFONTFont _face;

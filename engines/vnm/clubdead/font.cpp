@@ -119,6 +119,35 @@ bool PanelFont::draw(Graphics::Surface &dst, const char *text, uint length, int 
 	return !font.err() && !font.eos();
 }
 
+bool PanelFont::drawGuideLine(Graphics::Surface &dst, const Common::String &text, int top, byte ink) const {
+	if (_macFont != &_face)
+		return draw(dst, text.c_str(), text.size(), 0, top, ink);
+
+	// TemplateGothic's FOND lists only the 12-point face. QuickDraw
+	// shrinks the whole line to 10 points, combining ink where pixels
+	// coincide. Scaling each glyph separately changes the spacing.
+	byte mask[12][114] = {}; // 95 pixels at 10 points
+	const int width = _face.getStringWidth(text);
+	if (width <= 0 || width > (int)sizeof(mask[0]))
+		return false;
+	Graphics::Surface line;
+	line.init(width, 12, sizeof(mask[0]), mask, dst.format);
+	if (!draw(line, text.c_str(), text.size(), 0, 0, 1))
+		return false;
+
+	const int scaled = (5 * width + 2) / 6;
+	if (scaled > dst.w || top + 10 > dst.h)
+		return false;
+	for (int y = 0; y < 12; ++y) {
+		byte *out = (byte *)dst.getBasePtr(0, top + ((2 * y + 1) * 10 - 1) / 24);
+		for (int x = 0; x < width; ++x) {
+			if (mask[y][x])
+				out[((2 * x + 1) * scaled - 1) / (2 * width)] = ink;
+		}
+	}
+	return true;
+}
+
 // The clock centers one digit per field. The journal stamp uses the
 // same face, with advances and bearings for the whole line.
 bool ClubDeadEngine::drawFields(const uint16 *fields, uint count, const Common::String &text, int *stops) {
