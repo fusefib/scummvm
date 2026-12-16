@@ -541,12 +541,15 @@ bool SoundEvents::play(uint16 event) {
 }
 
 bool SoundEvents::restoreCheckpoint(const Common::SharedPtr<const SoundState> &saved) {
-	// The first checkpoint can predate the first cue. Replay the current
-	// score if that checkpoint has no sound state of its own.
-	if (saved)
-		_checkpoint = saved;
-	if (!_checkpoint)
+	_checkpoint = saved;
+	if (!_checkpoint) {
+		// DOS records its Restart point before the first sound cue.
+		// Restore the fresh bank so the street doesn't play over the campfire.
+		reset();
+		_enabled.clear();
+		pause(false);
 		return true;
+	}
 	const SoundState &state = *_checkpoint;
 	_enabled = state.enabled;
 	const bool panel = _paused;
