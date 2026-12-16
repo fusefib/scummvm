@@ -29,11 +29,16 @@ namespace VNM {
 class Clock {
 public:
 	explicit Clock(OSystem &system)
-		: _system(system), _pausedMillis(0), _pauseStarted(0), _paused(false), _eventOffset(0),
+		: _system(system), _pausedMillis(0), _pauseStarted(0), _paused(false), _tickMillis(0), _eventOffset(0),
 		_eventPausedAt(0), _start(ticks()) {}
 
 	uint32 millis() const { return (_paused ? _pauseStarted : _system.getMillis()) - _pausedMillis; }
-	uint32 ticks() const { return (uint64(millis()) << 8) / 4266; }
+	uint32 ticks() const {
+		// Accumulate unsigned millisecond deltas so backend rollover preserves
+		// both the current GNC tick and the fraction leading into the next one.
+		_tickMillis += millis() - uint32(_tickMillis);
+		return (_tickMillis << 8) / 4266;
+	}
 	void pause(bool paused) {
 		if (paused == _paused)
 			return;
@@ -78,6 +83,7 @@ private:
 	uint32 _pausedMillis;
 	uint32 _pauseStarted;
 	bool _paused;
+	mutable uint64 _tickMillis;
 	uint32 _eventOffset;
 	uint32 _eventPausedAt;
 	uint32 _start;
