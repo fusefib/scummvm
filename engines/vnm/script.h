@@ -274,6 +274,8 @@ private:
 		Common::Array<HotRect> rects;
 	};
 	Common::Array<Hotspot> _hotspots;
+	Common::Array<Hotspot> _orpheoSavedHotspots;
+	Common::Array<KeyHandler> _orpheoSavedKeys;
 	struct OrpheoPacket {
 		uint32 view, clock, tag;
 		Common::Array<uint32> variables;

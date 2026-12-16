@@ -136,6 +136,30 @@ bool Script::handleOrpheoOpcode() {
 		if (readValue(value) && !_scene.restoreOrpheoScreen(value))
 			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
 		break;
+	case 0xa1:
+	case 0xa2:
+		// The panel installs its own controls. Returning to the game
+		// tests the mouse position again against the restored hotspots.
+		if (_opcode == 0xa1)
+			_orpheoSavedHotspots.clear();
+		else
+			_hotspots.clear();
+		_hotspots.swap(_orpheoSavedHotspots);
+		_selectedHotspot = _capturedHotspot = 0;
+		if (_opcode == 0xa2) {
+			for (uint i = 0; i < _hotspots.size(); ++i)
+				_hotspots[i].inside = false;
+			_refreshHotspots = true;
+		}
+		break;
+	case 0xc6:
+	case 0xc7:
+		if (_opcode == 0xc6)
+			_orpheoSavedKeys.clear();
+		else
+			_keys.clear();
+		_keys.swap(_orpheoSavedKeys);
+		break;
 	case 0x9f:
 	case 0xa0:
 		// The illustrated sequence resumes this clock even on a fresh
