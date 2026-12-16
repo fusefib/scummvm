@@ -90,6 +90,7 @@ private:
 	bool useTool(uint &action);
 	bool guide(Audio::SoundHandle &voice, uint &action);
 	bool diskAccess();
+	bool toolInput(const Common::Event &event, uint &action, bool busy = false);
 	bool handleShortcut(const Common::Event &event, bool *redrawDisk = nullptr);
 	bool fileCommand(uint action);
 	bool confirmLeave();

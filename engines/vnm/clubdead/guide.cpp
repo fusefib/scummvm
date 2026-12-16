@@ -97,7 +97,8 @@ bool ClubDeadEngine::guide(Audio::SoundHandle &voice, uint &action) {
 	while (!shouldQuit()) {
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
-			action = roomInput(event);
+			if (!toolInput(event, action, pressed >= 0))
+				return false;
 			if (action >= kBag)
 				return true;
 			if (action == kClose) {
@@ -206,7 +207,9 @@ bool ClubDeadEngine::mainHelp(Audio::SoundHandle &voice) {
 			return false;
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
-			const uint button = _screen.input(event);
+			uint button;
+			if (!toolInput(event, button))
+				return false;
 			if (!button)
 				continue;
 			_mixer->stopHandle(voice);

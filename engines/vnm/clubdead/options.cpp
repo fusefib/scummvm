@@ -58,6 +58,22 @@ bool ClubDeadEngine::confirmLeave() {
 
 enum { kQuitGame = 1, kResume, kSave, kSaveAs, kNew, kOpen, kSwitch };
 
+bool ClubDeadEngine::toolInput(const Common::Event &event, uint &action, bool busy) {
+	// Mac File commands run over the current tool. Only Open and
+	// New replace the game. A cancelled request keeps the selection.
+	if (_mac && !busy && event.type == Common::EVENT_KEYDOWN) {
+		_atCheckpoint = true;
+		const bool ok = handleShortcut(event);
+		_atCheckpoint = false;
+		if (!ok || _restored) {
+			action = kClose;
+			return ok;
+		}
+	}
+	action = roomInput(event);
+	return true;
+}
+
 bool ClubDeadEngine::handleShortcut(const Common::Event &event, bool *redrawDisk) {
 	if (!_mac || event.type != Common::EVENT_KEYDOWN || event.kbdRepeat ||
 			!event.kbd.hasFlags(Common::KBD_META) || _screen.tracking() || _waitStep >= 0)

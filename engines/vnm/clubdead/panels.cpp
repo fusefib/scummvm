@@ -170,19 +170,9 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 		const int step = _waitStep;
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
-			if (_mac && event.type == Common::EVENT_KEYDOWN && !holding && pressed < 0 && !target) {
-				// The File menu can save the settled inventory while
-				// the Bag stays open. Never capture a drag.
-				_atCheckpoint = true;
-				const bool ok = handleShortcut(event);
-				_atCheckpoint = false;
-				if (!ok || _restored) {
-					action = kClose;
-					return ok;
-				}
-			}
 			_screen.enableButton(kPlay, selected && !holding);
-			action = roomInput(event);
+			if (!toolInput(event, action, holding || pressed >= 0 || target))
+				return false;
 			if (action == kClose || action >= kBag)
 				return action != kClose || playEffect(sounds[3]);
 			if (action == kHelp || (action == kPlay && selected)) {
@@ -365,7 +355,8 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice, uint &action) {
 
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
-			action = roomInput(event);
+			if (!toolInput(event, action))
+				return false;
 			if (action == kClose || action >= kBag)
 				return action != kClose || playEffect(sounds[2]);
 			if (action == kHelp) {
@@ -475,7 +466,8 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice, uint &action) {
 					redraw = true;
 					break;
 				}
-				action = roomInput(event);
+				if (!toolInput(event, action))
+					return false;
 				if (!action || (action == kPlay && pending) || (action == kPrevious && !page) ||
 						(action == kNext && page + 1 >= count))
 					continue;
