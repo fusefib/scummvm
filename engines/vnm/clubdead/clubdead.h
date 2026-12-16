@@ -39,7 +39,7 @@ public:
 	bool hasFeature(EngineFeature feature) const override;
 
 private:
-	enum Action { kNone, kClose, kRestart, kPlay, kPause, kNextMessage, kBag, kChips, kJournal, kRoute };
+	enum Action { kNone, kClose, kRestart, kPlay, kPause, kNextMessage, kBag, kChips, kJournal, kMail, kRoute };
 
 	const bool _mac;
 	ResourceFile _catalog, _art, _scenes, _sounds;
@@ -59,6 +59,7 @@ private:
 	bool drawTools(uint tool = kNone);
 	bool openPanel(uint16 animation, uint16 still);
 	bool inventory();
+	bool mail(Audio::SoundHandle &voice);
 	bool journal(Audio::SoundHandle &voice);
 	bool chipman(Audio::SoundHandle &voice);
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text);

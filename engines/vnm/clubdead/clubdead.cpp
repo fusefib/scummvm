@@ -101,9 +101,10 @@ bool ClubDeadEngine::playAmbience(const uint16 *sounds) {
 }
 
 bool ClubDeadEngine::drawTools(uint tool) {
-	const Action actions[] = {kNone, kJournal, kNone, kNone, kNone, kBag, kChips};
+	const Action actions[] = {kNone, kJournal, kMail, kNone, kNone, kBag, kChips};
 	for (uint i = 0; i < ARRAYSIZE(actions); ++i) {
-		const bool dim = (i == 1 && !_scenario.hintsEnabled) || (tool && tool == actions[i]);
+		const bool dim = (actions[i] == kJournal && !_scenario.hintsEnabled) ||
+				(actions[i] == kMail && _scenario.messages.empty()) || (tool && tool == actions[i]);
 		if (!_screen.button(_tools[10 + i], tool ? kNone : actions[i], 0, dim))
 			return false;
 	}
@@ -387,6 +388,9 @@ Common::Error ClubDeadEngine::run() {
 				break;
 			case kJournal:
 				ok = journal(voice);
+				break;
+			case kMail:
+				ok = mail(voice);
 				break;
 			default:
 				return Common::kUnknownError;

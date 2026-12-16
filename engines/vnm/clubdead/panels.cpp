@@ -278,6 +278,76 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 	return true;
 }
 
+bool ClubDeadEngine::mail(Audio::SoundHandle &voice) {
+	uint16 panel[18], origin[4], counters[21], sounds[4];
+	if (!readWords(_catalog, _tools[5], panel, ARRAYSIZE(panel)) ||
+			!readWords(_catalog, panel[14], origin, ARRAYSIZE(origin)) ||
+			!readWords(_catalog, panel[15], counters, ARRAYSIZE(counters)) || counters[0] != 20 ||
+			!readWords(_catalog, panel[17], sounds, ARRAYSIZE(sounds)) || sounds[0] != 3 ||
+			!openPanel(panel[8], panel[3]) || !_screen.button(panel[4], kClose) ||
+			!_screen.button(panel[5], kNone) || !_screen.button(panel[6], kNextMessage) ||
+			!_screen.button(panel[7], kPlay))
+		return false;
+
+	// The flashing count starts one pixel to the left of the films.
+	const uint count = _scenario.messages.size();
+	Common::Array<Frame> counter;
+	Graphic image;
+	if (!count || !readFrames(counters[MIN(count, 20U)], counter) ||
+			!playSound(panel[10], &voice, Audio::Mixer::kSpeechSoundType))
+		return false;
+
+	bool announce = true;
+	uint index = 0;
+	uint frame = 0;
+	uint action = kNone;
+	uint32 next = getTotalPlayTime();
+	while (!shouldQuit()) {
+		if (action == kClose) {
+			_scenario.closeMail();
+			return playSound(sounds[3], nullptr);
+		}
+		if (action == kPlay || action == kNextMessage) {
+			_mixer->stopHandle(voice);
+			announce = false;
+			if (action == kNextMessage)
+				index = (index + 1) % count;
+			const uint id = _scenario.messages[index];
+			_scenario.readMessages[id] = true;
+			const Common::Path path = readPath(_scenes, panel[13] + id);
+			if (!playSound(sounds[action == kNextMessage ? 1 : 2], nullptr) ||
+					!playFilm(_screen, path, kMessage, action, Common::Point(origin[2], origin[3])))
+				return false;
+			next = getTotalPlayTime();
+			continue;
+		}
+
+		if (announce && !_mixer->isSoundHandleActive(voice)) {
+			announce = false;
+			if (!playSound(panel[12] + MIN(count, 20U) - 1, &voice, Audio::Mixer::kSpeechSoundType))
+				return false;
+		}
+		if ((int32)(getTotalPlayTime() - next) >= 0) {
+			const Frame &number = counter[frame];
+			if (!number.readImage(_art, image) || !number.draw(_screen.canvas(), image))
+				return false;
+			next += number.ticks * 1000 / 60;
+			frame = (frame + 1) % counter.size();
+		}
+		Common::Event event;
+		while (_eventMan->pollEvent(event)) {
+			action = _screen.input(event);
+			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_RIGHT && !event.kbdRepeat)
+				action = kNextMessage;
+			if (action)
+				break;
+		}
+		_screen.present();
+		_system->delayMillis(10);
+	}
+	return true;
+}
+
 } // End of namespace ClubDead
 
 } // End of namespace VNM
