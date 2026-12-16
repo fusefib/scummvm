@@ -19,9 +19,11 @@
  *
  */
 
+#include "vnm/saves.h"
 #include "vnm/script.h"
 #include "common/config-manager.h"
 #include "common/file.h"
+#include "common/memstream.h"
 #include "common/ptr.h"
 #include "common/savefile.h"
 #include "common/system.h"
@@ -40,20 +42,12 @@ static bool readDimensions(Common::SeekableReadStream &in, uint32 &width, uint32
 // The beadwork activity saves its designs as BYD files. The six CAP
 // patterns on the disc use the same two dimensions and big-endian cells.
 static bool saveDesign(const Common::String &filename, uint32 width, uint32 height, const Common::Array<uint32> &cells) {
-	Common::SaveFileManager &saves = *g_system->getSavefileManager();
-	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename, false));
-	if (!out)
-		return false;
-	out->writeUint32BE(width);
-	out->writeUint32BE(height);
+	Common::MemoryWriteStreamDynamic data(DisposeAfterUse::YES);
+	data.writeUint32BE(width);
+	data.writeUint32BE(height);
 	for (uint i = 0; i < cells.size(); ++i)
-		out->writeUint32BE(cells[i]);
-	out->finalize();
-	const bool saved = !out->err();
-	out.reset();
-	if (!saved)
-		saves.removeSavefile(filename);
-	return saved;
+		data.writeUint32BE(cells[i]);
+	return !data.err() && writeSlotFile(filename, data.getData(), data.size(), false);
 }
 
 void Script::indianTableFile(bool save) {
