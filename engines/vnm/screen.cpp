@@ -170,18 +170,13 @@ void Screen::Image::clipBehind(const Image &front) {
 	}
 }
 
-bool Screen::panel(uint16 id) {
-	Image image;
-	if (!still(id, true, &image))
-		return false;
-
+void Screen::clipButtons(const Image &image) {
 	// An exposed part of a door still works. Clip both states so a
 	// press cannot repaint the door over the open tool.
 	for (uint i = 0; i < _buttons.size(); ++i) {
 		_buttons[i].up.clipBehind(image);
 		_buttons[i].down.clipBehind(image);
 	}
-	return true;
 }
 
 void Screen::drawButton(const Image &image) {

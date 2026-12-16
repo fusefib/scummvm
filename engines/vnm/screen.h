@@ -58,7 +58,7 @@ public:
 		_dirty = true;
 		return *_canvas.surfacePtr();
 	}
-	bool panel(uint16 id);
+	void clipButtons(const Image &image);
 	bool button(uint16 id, uint action, uint variant = 0, bool disabled = false);
 	void enableButton(uint action, bool enabled);
 	uint buttonAt(const Common::Point &pos) const;

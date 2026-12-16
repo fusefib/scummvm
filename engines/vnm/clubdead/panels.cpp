@@ -37,7 +37,27 @@ bool ClubDeadEngine::openPanel(uint16 animation, uint16 still) {
 			!animate(animation, false, 0, background.rawSurface()))
 		return false;
 	_screen.canvas().copyRectToSurface(background.rawSurface(), 0, 0, Common::Rect(background.w, background.h));
-	return _screen.panel(still);
+	Screen::Image panel;
+	if (!_screen.still(still, true, &panel))
+		return false;
+
+	// The panel hit test includes the right edge of each packet. A
+	// literal then reads the next tag as a pixel. Only tag 1 is clear.
+	// Both discs split solid spans into runs of at most 127 pixels.
+	Graphic &g = panel.bitmap;
+	for (uint y = 0; y < g.height && !g.coverage.empty(); ++y) {
+		byte *row = g.coverage.data() + y * g.width;
+		uint run = 0;
+		for (uint x = 0; x < g.width; ++x) {
+			const bool ink = row[x] != 0;
+			const bool single = run == 127 && ink && (x + 1 == g.width || !row[x + 1]);
+			if (x)
+				row[x] = run && !single;
+			run = ink ? run % 127 + 1 : 0;
+		}
+	}
+	_screen.clipButtons(panel);
+	return true;
 }
 
 struct BagSlot {
