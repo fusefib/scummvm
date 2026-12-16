@@ -63,6 +63,7 @@ private:
 	bool waitRoomDeadline(uint32 deadline);
 	bool roomMove();
 	bool roomHold(uint milliseconds);
+	bool holdStaticPanel(uint period);
 	bool readRoomLines(const GameTextId ids[], uint count);
 	bool readRoomPassage(GameTextId first, uint count);
 	bool appendRoomPassage(GameTextId first, uint count);

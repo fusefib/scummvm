@@ -49,7 +49,9 @@ public:
 	bool moveActor();
 	bool decompressing() const { return _state.decompressionCount >= 30; }
 	bool decompress();
-	bool busy() const { return _door || _bottle != kNoBottleAction; }
+	bool hasEntrySequence() const { return inTransit() || _state.falling || _state.roomNumber == 146; }
+	bool playEntrySequence();
+	bool busy() const { return hasEntrySequence() || _door || _bottle != kNoBottleAction; }
 	int sayTopRow() const { return _bottle != kNoBottleAction ? 2 : -1; }
 	bool command(ParsedCommand &parsed);
 	bool dismiss();
@@ -66,6 +68,17 @@ private:
 	void setDepthBands(uint firstRow, uint last8, uint last6 = kDepthRowCount - 1, uint last4 = kDepthRowCount - 1);
 	bool prepareRoom(uint16 from, bool restore);
 	bool drawRoomEntry(byte code);
+	void advanceAirlockStars();
+	bool prepareAirlock(uint16 from);
+	bool drawAirlockEntry(byte code);
+	bool updateAirlockStars();
+	void publishAirlockStars();
+	bool finishAirlockMove();
+	bool airlockCommand(const ParsedCommand &parsed);
+	bool runOuterAirlock(bool opening);
+	bool setAirlockPressure(bool flood);
+	bool runCabinetDoor(bool opening);
+	bool transferHelmet(bool take);
 	struct HeldImage {
 		char name[9]; // Eight archive characters and the terminator.
 		IconData icon;
@@ -87,16 +100,58 @@ private:
 	bool selectVolume();
 	void advanceComputerSound(bool powered);
 	bool waitOverRoomWork(int row, bool accent, SoundCueCode cue = kSoundCueNone);
+	struct Star { byte x, y; };
+	bool drawStars(uint count, const IconData &icon, bool repair);
+	void publishStars(uint count);
+	enum { kBridgePanelFrames = 6, kBridgeDoorFrames = 7 };
+	bool prepareBridge(uint16 from);
+	bool drawBridgeEntry(byte code);
+	bool updateBridge();
+	void publishBridge();
+	enum {
+		kFlightDeckDoorFrames = 7, kFlightDeckPanelFrames = 11,
+		kFlightDeckStarBank = kFlightDeckDoorFrames + kFlightDeckPanelFrames, kFlightDeckStars = 30
+	};
+	bool prepareFlightDeck(uint16 from);
+	bool prepareTransit();
+	bool driftOutOfAirlock();
 	bool podCommand(const ParsedCommand &parsed);
 	bool usePod(bool enter);
 	bool restorePodExit();
 	void finishPodExit();
+	bool inTransit() const { return _state.roomNumber == 64 || _state.roomNumber == 65; }
+	bool flyShuttle(bool departing);
+	bool prepareEnginePit(uint16 from);
+	bool moveEnginePit();
+	bool landInEngineBay();
+	bool fall(int xPacked, int y, int endY, byte depth, uint figure);
+	bool drawOrbitFrame(int frame, int x, int y);
+	bool flyOrbitVertical(bool departing);
+	bool flyOrbitAcross(bool departing);
+	bool flyPodArc(bool down);
+	bool drawFlightDeckEntry(byte code);
+	bool loadFlightDeckBank();
+	bool shuttleCommand(ParsedCommand &parsed);
+	bool useShuttleChair(bool sit);
+	bool playShuttleFrames(uint first, uint count, bool reverse,
+			int xPacked, int y, SoundCueCode cue);
+	bool updateFlightDeck();
+	void publishFlightDeck();
+	bool drawRoomIcon(const char *name, int xPacked, int y);
 	// The outer loop waits for the text to be dismissed before the final MOVE.
-	enum BottleAction { kNoBottleAction, kFillBottle };
+	enum BottleAction { kNoBottleAction, kFillBottle, kTakeBottle, kReturnBottle };
+	bool bridgeCommand(ParsedCommand &parsed);
+	bool bridgeConsoleCommand(ParsedCommand &parsed);
+	bool useBridgeCouch(bool down);
+	bool showBridgePanel();
+	bool pressBridgeButton(uint button);
+	bool dismissRackBottle();
+	bool finishRackBottle();
 	GameTextId farText();
 	bool publishCue(SoundCueCode cue);
 	void scoreOnce(uint points, uint index);
 	bool scoreAndPublish(uint points, uint index);
+	bool loadFrames(const char *archive, const char *prefix, IconData *frames, uint count, uint first = 1);
 	bool loadHeldImages(const char *prefix, uint count, uint width, uint height, byte variant, bool opaque,
 			const char *archive = nullptr);
 	const IconData *held(const Common::String &name) const;
@@ -118,10 +173,15 @@ private:
 	bool updateLadder();
 	bool startDoor(byte code);
 	bool beginDoor(const Door &door, bool opening);
+	bool playDoorToCompletion(uint bank, uint count, int x, int y, bool opening, SoundCueCode sound,
+			int width = -1, int height = -1, uint holdMs = 0);
+	bool loadRoomAttributes(const char *name, bool resetWork = false);
+	bool drawAttributes(const IconData &icon, int xPacked, int y);
 	bool drawDoor(bool commit = false);
 	bool finishShipMove();
 	bool changeRoom(uint16 destination);
 	bool changeRoom();
+	bool waitForStep();
 	bool daemon();
 	bool outOfOxygen();
 	bool batteryWarning(bool lamp);
@@ -144,6 +204,9 @@ private:
 	Common::Array<HeldImage> _images;
 	const Door *_door;
 	int _doorFrame, _doorStep;
+	Star _stars[30];
+	uint16 _starCounter;
+	bool _starFlip;
 	byte _doorCode;
 	BottleAction _bottle;
 	bool _ready;

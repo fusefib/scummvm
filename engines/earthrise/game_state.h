@@ -87,6 +87,7 @@ enum GameFlag {
 	kFlagLampOn = 19,
 	kFlagMagnetOn = 20,
 	kFlagStationGateClosed = 24,
+	kFlagHelmetCabinetOpen = 30,
 	kFlagHelmetWorn = 31,
 	kFlagShuttleBayOpen = 32,
 	kFlagBeeUnavailable = 35, // Blocks bee transfers and examination; no known setter.
@@ -94,8 +95,10 @@ enum GameFlag {
 	kFlagMultiuse41 = 41, // Seating, pod occupancy, shuttle travel and hub elevation.
 	kFlagMultiuse42 = 42, // Antenna panel state and bridge helmet examination.
 	kFlagAntennaScrewPresent = 43,
+	kFlagOuterAirlockOpen = 44,
 	kFlagArchiveDoorOpen = 45,
 	kFlagAirlockPressurized = 46,
+	kFlagMainEngineStarted = 59,
 	kFlagReturnToEarthActive = 62,
 	kFlagSlimeAlive = 63
 };
@@ -130,7 +133,15 @@ enum InventoryItem {
 
 // Original one-based SCORE indices; index 0 is unused.
 enum ScoreFlag {
+	kScoreLaunchShuttle = 25,
+	kScoreTakeOxygenBottle = 26,
+	kScoreBridgeCommunications = 27,
+	kScoreTakeHelmet = 28,
+	kScoreInitiateReturnToEarth = 58,
+	kScoreReturnOxygenBottle = 59,
+	kScoreReturnHelmet = 60,
 	kScoreFinishMissionInPod = 62,
+	kScoreOpenShuttleBay = 64,
 	kScoreFillOxygenBottle = 65
 };
 

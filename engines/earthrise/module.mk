@@ -27,7 +27,14 @@ MODULE_OBJS := \
 	sol_intro.o \
 	user_keys.o \
 	winter_score.o \
-	rooms/vol0c_pod.o
+	rooms/engine_pit.o \
+	rooms/vol0a_shuttle_cockpit.o \
+	rooms/vol0b_airlock_drift.o \
+	rooms/vol0b_shuttle_transit.o \
+	rooms/vol0c_pod.o \
+	rooms/vol0d_airlock.o \
+	rooms/vol0d_bridge.o \
+	rooms/vol0d_bridge_controls.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_EARTHRISE), DYNAMIC_PLUGIN)

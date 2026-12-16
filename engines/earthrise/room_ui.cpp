@@ -70,6 +70,17 @@ bool EarthriseEngine::roomHold(uint milliseconds) {
 	return waitRoomDeadline(gameTime() + milliseconds);
 }
 
+bool EarthriseEngine::holdStaticPanel(uint period) {
+	if (!roomHold(period))
+		return false;
+	while (_movementKeys.empty()) {
+		_system->updateScreen();
+		if (!waitRoomDeadline(gameTime() + period))
+			return false;
+	}
+	return true;
+}
+
 bool EarthriseEngine::roomMove() {
 	const uint32 now = gameTime();
 	scheduleRoomStep(now);

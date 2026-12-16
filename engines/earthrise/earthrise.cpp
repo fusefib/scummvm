@@ -317,6 +317,21 @@ Common::Error EarthriseEngine::run() {
 			_clockValid = false;
 			continue;
 		}
+		if (_route.hasEntrySequence()) {
+			_roomReplaced = false;
+			if (!_route.playEntrySequence()) {
+				if (shouldQuit())
+					return Common::kNoError;
+				if (_roomReplaced)
+					continue;
+				return roomError();
+			}
+			_clockValid = false;
+			_status.clear();
+			if (!publishRoomEffects())
+				return Common::kReadingFailed;
+			continue;
+		}
 		if (!_clockValid && !_menuOpen && _lines.empty()) {
 			scheduleRoomStep(now);
 			_screenDeadline = now;
