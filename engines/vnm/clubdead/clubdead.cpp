@@ -34,8 +34,8 @@ namespace VNM {
 
 namespace ClubDead {
 
-ClubDeadEngine::ClubDeadEngine(OSystem *system)
-	: Engine(system), _screen(*system, _catalog, _art, kSVGA) {
+ClubDeadEngine::ClubDeadEngine(OSystem *system, bool mac)
+	: Engine(system), _mac(mac), _screen(*system, _catalog, _art, kSVGA) {
 }
 
 bool ClubDeadEngine::hasFeature(EngineFeature feature) const {
@@ -71,7 +71,7 @@ bool ClubDeadEngine::disclaimer() {
 
 bool ClubDeadEngine::readRoom() {
 	Common::File scenario;
-	return scenario.open("_DEFAULT.SAV") && _scenario.read(scenario) &&
+	return scenario.open("_DEFAULT.SAV") && _scenario.read(scenario, _mac) &&
 			_catalog.open(SearchMan.createReadStreamForMember("RESOURCE.DTA")) &&
 			_art.open(SearchMan.createReadStreamForMember(readPath(_catalog, 0))) &&
 			_scenes.open(SearchMan.createReadStreamForMember(readPath(_catalog, 4)));

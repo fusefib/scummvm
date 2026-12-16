@@ -196,7 +196,7 @@ Common::Error VNMMetaEngine::createInstance(OSystem *system, Engine **engine, co
 	const bool alphaDissolves = Common::String(description->guiOptions).contains(GAMEOPTION_ALPHA_DISSOLVES) &&
 			ConfMan.getBool(kAlphaDissolvesOption.configOption);
 	if (!strcmp(description->gameId, "clubdead")) {
-		*engine = new VNM::ClubDead::ClubDeadEngine(system);
+		*engine = new VNM::ClubDead::ClubDeadEngine(system, description->platform == Common::kPlatformMacintosh);
 	} else if (!strcmp(description->gameId, "dracula")) {
 		VNM::DisplayMode mode = VNM::kSVGA;
 		if (description->platform == Common::kPlatformMacintosh)

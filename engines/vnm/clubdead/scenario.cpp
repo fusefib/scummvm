@@ -33,13 +33,15 @@ static bool skipList(Common::SeekableReadStreamEndian &in, uint stride) {
 	return !in.err() && !in.eos() && count <= (in.size() - in.pos()) / stride && in.skip(count * stride);
 }
 
-static uint32 readDate(Common::SeekableReadStreamEndian &in) {
+static uint32 readDate(Common::SeekableReadStreamEndian &in, bool mac) {
 	TimeDate date = {};
 	date.tm_year = in.readUint16() - 1900;
 	date.tm_mon = in.readByte() - 1;
 	date.tm_mday = in.readByte();
 	date.tm_hour = in.readByte();
 	date.tm_min = in.readByte();
+	if (mac)
+		in.skip(2);
 
 	if (date.tm_year < 70 || date.tm_year > 205 || date.tm_mon < 0 || date.tm_mon >= 12 ||
 			!date.tm_mday || date.tm_mday > 31 || date.tm_hour >= 24 || date.tm_min >= 60)
@@ -60,20 +62,20 @@ static bool readScenes(Common::SeekableReadStreamEndian &in, Common::Array<uint1
 	return !in.err() && !in.eos();
 }
 
-bool Scenario::read(Common::SeekableReadStream &file) {
-	Common::SeekableReadStreamEndianWrapper in(&file, false);
+bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
+	Common::SeekableReadStreamEndianWrapper in(&file, mac);
 	char signature[9];
 	if (in.readUint32() != sizeof(signature) || in.read(signature, sizeof(signature)) != sizeof(signature) ||
 			memcmp(signature, "CLUBDEAD", sizeof(signature)))
 		return false;
 
 	// The last fields are the starting location and its calendar snapshot.
-	const int dateSize = 6;
+	const int dateSize = mac ? 8 : 6;
 	const int64 names = in.pos();
 	if (in.size() < dateSize + 2 || !in.seek(-dateSize - 2, SEEK_END))
 		return false;
 	location = in.readUint16();
-	minutes = readDate(in);
+	minutes = readDate(in, mac);
 	if (in.err() || in.eos() || location != 30 || !minutes || !in.seek(names))
 		return false;
 
@@ -107,12 +109,12 @@ bool Scenario::read(Common::SeekableReadStream &file) {
 		if (!in.skip(10))
 			return false;
 
-		// The disc has at most one time window and no blackout periods.
+		// Both discs have at most one time window and no blackout periods.
 		const uint32 windows = in.readUint32();
 		if (windows > 1)
 			return false;
-		rule.start = windows ? readDate(in) : 0;
-		rule.end = windows ? readDate(in) : 0;
+		rule.start = windows ? readDate(in, mac) : 0;
+		rule.end = windows ? readDate(in, mac) : 0;
 		if ((windows && (!rule.start || rule.end <= rule.start)) || in.readUint32())
 			return false;
 

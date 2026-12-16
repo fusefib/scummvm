@@ -32,13 +32,14 @@ namespace ClubDead {
 
 class ClubDeadEngine : public Engine {
 public:
-	ClubDeadEngine(OSystem *system);
+	ClubDeadEngine(OSystem *system, bool mac);
 	Common::Error run() override;
 	bool hasFeature(EngineFeature feature) const override;
 
 private:
 	enum Action { kNone, kClose, kRestart, kPlay, kPause };
 
+	const bool _mac;
 	ResourceFile _catalog, _art, _scenes;
 	Screen _screen;
 	Scenario _scenario;

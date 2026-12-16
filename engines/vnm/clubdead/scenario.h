@@ -38,7 +38,7 @@ struct Scenario {
 	int clip;
 	uint32 minutes; // Game calendar, in minutes since 1970.
 
-	bool read(Common::SeekableReadStream &file);
+	bool read(Common::SeekableReadStream &file, bool mac);
 	void enter(uint16 destination);
 
 private:
