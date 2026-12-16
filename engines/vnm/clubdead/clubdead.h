@@ -43,13 +43,14 @@ private:
 		kNone, kClose, kRestart, kHelp, kPlay, kPause, kStop, kRewind, kForward, kSeek, kHold,
 		kNextMessage,
 		// Leave room for the tool's own controls, including PDA links.
-		kWait = 256, kBag, kChips, kJournal, kMail, kGuide, kMainHelp, kRoute
+		kWait = 256, kBag, kChips, kJournal, kMail, kGuide, kMainHelp, kDisk, kRoute
 	};
 
 	enum Option { kLiftEffects, kLiftMusic, kGameEffects, kGameMusic, kAnimations, kOptionCount };
 	bool _options[kOptionCount];
 
 	const bool _mac;
+	uint _volume;
 	ResourceFile _catalog, _art, _scenes, _sounds;
 	Screen _screen;
 	Scenario _scenario;
@@ -68,6 +69,7 @@ private:
 	bool readRoom();
 	bool death(uint &action);
 	bool victory();
+	byte channelVolume() const;
 	bool playSound(uint16 id, Audio::SoundHandle *handle, Audio::Mixer::SoundType type = Audio::Mixer::kSFXSoundType);
 	bool playEffect(uint16 id);
 	bool readRoomSounds();
@@ -77,6 +79,7 @@ private:
 	bool drawTools(uint tool = kNone, bool locked = false);
 	bool useTool(uint &action);
 	bool guide(Audio::SoundHandle &voice, uint &action);
+	bool diskAccess();
 	bool mainHelp(Audio::SoundHandle &voice);
 	bool openPanel(uint16 animation, uint16 still, Graphics::ManagedSurface *room = nullptr);
 	bool access(uint &action);

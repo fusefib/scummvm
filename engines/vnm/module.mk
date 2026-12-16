@@ -9,6 +9,7 @@ MODULE_OBJS := \
 	clubdead/ending.o \
 	clubdead/font.o \
 	clubdead/guide.o \
+	clubdead/options.o \
 	clubdead/panels.o \
 	clubdead/scenario.o \
 	clubdead/scn.o \

@@ -37,7 +37,8 @@ namespace VNM {
 namespace ClubDead {
 
 ClubDeadEngine::ClubDeadEngine(OSystem *system, bool mac)
-	: Engine(system), _mac(mac), _screen(*system, _catalog, _art, mac ? kMac : kSVGA), _rng("clubdead"), _journalPage(0),
+	: Engine(system), _mac(mac), _volume(mac ? 75 : 50),
+	_screen(*system, _catalog, _art, mac ? kMac : kSVGA), _rng("clubdead"), _journalPage(0),
 	_waitStart(0), _waitStep(-1) {
 	for (uint i = 0; i < kOptionCount; ++i)
 		_options[i] = true;
@@ -93,6 +94,11 @@ bool ClubDeadEngine::readRoom() {
 			_sounds.open(SearchMan.createReadStreamForMember(readPath(_catalog, _room[2])));
 }
 
+byte ClubDeadEngine::channelVolume() const {
+	// Scale our own channels instead of changing the system volume.
+	return _volume * Audio::Mixer::kMaxChannelVolume / 100;
+}
+
 bool ClubDeadEngine::playSound(uint16 id, Audio::SoundHandle *handle, Audio::Mixer::SoundType type) {
 	Common::SeekableReadStream *data = _sounds.readResource(id);
 	if (!data)
@@ -100,7 +106,7 @@ bool ClubDeadEngine::playSound(uint16 id, Audio::SoundHandle *handle, Audio::Mix
 	Audio::AudioStream *sound = Audio::makeAIFFStream(data, DisposeAfterUse::YES);
 	if (!sound)
 		return false;
-	_mixer->playStream(type, handle, sound);
+	_mixer->playStream(type, handle, sound, -1, channelVolume());
 	return true;
 }
 
@@ -123,7 +129,7 @@ bool ClubDeadEngine::updateRoom() {
 }
 
 bool ClubDeadEngine::drawTools(uint tool, bool locked) {
-	const Action actions[] = {kNone, kJournal, kMail, kGuide, kMainHelp, kBag, kChips};
+	const Action actions[] = {kDisk, kJournal, kMail, kGuide, kMainHelp, kBag, kChips};
 	for (uint i = 0; i < ARRAYSIZE(actions); ++i) {
 		const bool dim = locked || (actions[i] == kJournal && !_scenario.hintsEnabled) || (tool && tool == actions[i]);
 		const uint16 button = _tools[10 + i];
@@ -365,7 +371,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 			if (next != SCNReader::kFrame)
 				return false;
 			_mixer->playStream(Audio::Mixer::kSpeechSoundType, &handle, sound.get(), -1,
-					Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
+					channelVolume(), 0, DisposeAfterUse::NO);
 			start = now;
 			count = 0;
 		}
@@ -436,7 +442,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 }
 
 bool ClubDeadEngine::useTool(uint &action) {
-	if (action != kMainHelp && !playAmbience())
+	if (action != kMainHelp && action != kDisk && !playAmbience())
 		return false;
 
 	Audio::SoundHandle voice;
@@ -445,9 +451,13 @@ bool ClubDeadEngine::useTool(uint &action) {
 	case kGuide:
 		ok = playEffect(_toolSounds[1]) && guide(voice, action);
 		break;
+	case kDisk:
 	case kMainHelp:
 		_mixer->stopHandle(_ambience);
-		ok = playEffect(_toolSounds[4]) && mainHelp(voice);
+		if (action == kDisk)
+			ok = playEffect(_toolSounds[3]) && diskAccess();
+		else
+			ok = playEffect(_toolSounds[4]) && mainHelp(voice);
 		_mixer->stopHandle(_ambience);
 		action = kClose;
 		break;
