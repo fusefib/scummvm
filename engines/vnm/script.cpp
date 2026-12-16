@@ -792,6 +792,12 @@ bool Script::still(bool open) {
 	return !callback || (pushReturn(_pc) && jump(callback));
 }
 
+bool Script::readRegisteredKey(const KeyHandler &entry, uint32 &key) {
+	uint32 pc = entry.descriptor + 8;
+	Item item;
+	return (_program.readItem(pc, item) && evaluateItem(item, key)) || fail(kInvalidData, "Invalid registered key");
+}
+
 bool Script::registerKey() {
 	const uint32 descriptor = _pc;
 	uint32 handler = 0;
@@ -804,10 +810,9 @@ bool Script::registerKey() {
 		return false;
 	uint i = 0;
 	for (; i < _keys.size(); ++i) {
-		uint32 pc = _keys[i].descriptor + 8;
 		uint32 existing = 0;
-		if (!_program.readItem(pc, item) || !evaluateItem(item, existing))
-			return fail(kInvalidData, "Invalid registered key");
+		if (!readRegisteredKey(_keys[i], existing))
+			return false;
 		if (key == existing) {
 			_keys[i].descriptor = descriptor;
 			_keys[i].owner = _opcode == kOpLocalKey ? _viewPC : 0;
@@ -828,11 +833,9 @@ bool Script::removeKey() {
 	if (!readValue(target))
 		return false;
 	for (uint i = 0; i < _keys.size(); ++i) {
-		uint32 pc = _keys[i].descriptor + 8;
 		uint32 key = 0;
-		Item item;
-		if (!_program.readItem(pc, item) || !evaluateItem(item, key))
-			return fail(kInvalidData, "Invalid registered key");
+		if (!readRegisteredKey(_keys[i], key))
+			return false;
 		if (key == target) {
 			_keys.remove_at(i);
 			break;
@@ -1409,17 +1412,13 @@ void Script::deliverInput(const Common::Event &input) {
 	if (!bufferKey(key))
 		return;
 	for (uint i = 0; i < _keys.size(); ++i) {
-		uint32 pc = _keys[i].descriptor + 8;
 		uint32 registered = 0;
-		Item item;
-		if (!_program.readItem(pc, item) || !evaluateItem(item, registered)) {
-			fail(kInvalidData, "Invalid registered key");
+		if (!readRegisteredKey(_keys[i], registered))
 			return;
-		}
 		if (registered != key)
 			continue;
 		Event event;
-		pc = _keys[i].descriptor;
+		uint32 pc = _keys[i].descriptor;
 		if (!_program.readUint32(pc, event.handler)) {
 			fail(kInvalidData, "Truncated key handler");
 			return;

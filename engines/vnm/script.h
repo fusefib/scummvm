@@ -441,6 +441,7 @@ private:
 	byte quizKeyAt(QuizInput input, Common::Point point) const;
 	bool eligiblePlayer(uint player, uint flag) const;
 	byte bonusBuzzers(uint32 players) const;
+	bool readRegisteredKey(const KeyHandler &entry, uint32 &key);
 	bool registerKey();
 	bool removeKey();
 	uint32 encodeKey(const Common::Event &event);
