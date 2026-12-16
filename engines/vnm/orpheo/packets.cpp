@@ -116,6 +116,7 @@ bool Script::finishOrpheoPacketLoad() {
 	_leftDown = false;
 	_saveTag = packet.tag;
 	_sound.stop(2);
+	_soundWaitOpcode = 0;
 	_clock.setEventTime(packet.clock);
 	return enterView(packet.view, 0x01000001, view);
 }
