@@ -26,6 +26,7 @@
 #include "audio/mididrv.h"
 #include "audio/midiparser.h"
 #include "common/archive.h"
+#include "common/endian.h"
 #include "common/macresman.h"
 #include "common/memstream.h"
 #include "common/substream.h"
@@ -36,62 +37,77 @@ namespace Orpheo {
 
 // A SampleCell instrument maps key ranges to the loose AIFFs named in
 // FILP. DOS loads the upper key, file index and root key from each split.
-static bool loadSampleCell(const Common::Path &path, Common::Array<SampleZone> &zones) {
-	Common::ScopedPtr<Common::SeekableReadStream> file(SearchMan.createReadStreamForMember(path));
-	if (!file || file->size() < 12 || file->readUint32BE() != MKTAG('F', 'O', 'R', 'M'))
+bool Instrument::readSampleCell(Common::SeekableReadStream &file) {
+	byte header[12];
+	if (file.read(header, 12) != 12 || READ_BE_UINT32(header) != MKTAG('F', 'O', 'R', 'M') ||
+			READ_BE_UINT32(header + 8) != MKTAG('S', 'C', 'i', 'n'))
 		return false;
-	const int64 end = 8 + int64(file->readUint32BE());
-	if (end > file->size() || file->readUint32BE() != MKTAG('S', 'C', 'i', 'n'))
+	const int64 end = 8 + int64(READ_BE_UINT32(header + 4));
+	if (end > file.size())
 		return false;
 	Common::Array<Common::Path> files;
 	int64 splits = 0;
 	uint32 splitSize = 0;
-	while (file->pos() + 8 <= end) {
-		const uint32 tag = file->readUint32BE();
-		const uint32 size = file->readUint32BE();
-		const int64 start = file->pos();
-		if (size > end - start)
+	while (file.pos() < end) {
+		if (end - file.pos() < 8 || file.read(header, 8) != 8)
+			return false;
+		const uint32 tag = READ_BE_UINT32(header);
+		const uint32 size = READ_BE_UINT32(header + 4);
+		const int64 start = file.pos();
+		const int64 next = start + size;
+		if (next > end)
 			return false;
 		if (tag == MKTAG('F', 'I', 'L', 'P')) {
-			const uint32 count = file->readUint32BE();
-			const uint32 stride = file->readUint32BE();
-			if (size < 8 || stride < 33 || count > (size - 8) / stride)
+			if (size < 8 || file.read(header, 8) != 8)
+				return false;
+			const uint32 count = READ_BE_UINT32(header);
+			const uint32 stride = READ_BE_UINT32(header + 4);
+			if (stride < 33 || count > (size - 8) / stride)
 				return false;
 			for (uint32 i = 0; i < count; ++i) {
-				file->seek(start + 8 + i * stride + 32);
-				const byte length = file->readByte();
-				if (!length || length > stride - 33)
+				if (!file.seek(start + 8 + i * stride + 32))
 					return false;
-				files.push_back(path.getParent().join(file->readString(0, length)));
+				byte length;
+				char name[256];
+				if (file.read(&length, 1) != 1 || !length || length > stride - 33 || file.read(name, length) != length)
+					return false;
+				name[length] = 0;
+				files.push_back(source.getParent().join(name));
 			}
 		} else if (tag == MKTAG('K', 'e', 'y', 'P')) {
 			splits = start;
 			splitSize = size;
 		}
-		file->seek(start + size + (size & 1));
+		if (next == end)
+			break;
+		if (!file.seek(next + (size & 1)))
+			return false;
 	}
-	if (splitSize < 6 || !file->seek(splits))
+	if (splitSize < 6 || !file.seek(splits) || file.read(header, 6) != 6)
 		return false;
-	const uint16 count = file->readUint16BE();
+	const uint16 count = READ_BE_UINT16(header);
 	if (!count || count > (splitSize - 6) / 24)
 		return false;
-	zones.clear();
+	Common::Array<SampleZone> parsed;
 	for (uint i = 0; i < count; ++i) {
-		file->seek(splits + 6 + i * 24);
-		const uint high = file->readUint16BE();
-		file->skip(6);
-		const uint index = file->readUint16BE();
-		file->skip(12);
-		const uint root = file->readUint16BE();
-		if (index >= files.size() || high > 127 || root > 127 || (i && high <= zones.back().lastNote))
+		byte split[24];
+		if (file.read(split, sizeof(split)) != sizeof(split))
+			return false;
+		const uint high = READ_BE_UINT16(split);
+		const uint index = READ_BE_UINT16(split + 8);
+		const uint root = READ_BE_UINT16(split + 22);
+		if (index >= files.size() || high > 127 || root > 127 || (i && high <= parsed.back().lastNote))
 			return false;
 		SampleZone zone;
 		zone.lastNote = high;
 		zone.baseNote = root;
 		zone.path = files[index];
-		zones.push_back(zone);
+		parsed.push_back(zone);
 	}
-	return !file->err();
+	if (file.err())
+		return false;
+	zones.swap(parsed);
+	return true;
 }
 
 class Song : public MidiDriver_BASE {
@@ -715,9 +731,10 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 				zone.baseNote = 60;
 				zone.path = instrument.source;
 				zones.push_back(zone);
-			} else if (op == 4 && !loadSampleCell(instrument.source, zones)) {
-				warning("Could not load instrument '%s'", instrument.source.toString('/').c_str());
-				zones.clear();
+			} else if (op == 4) {
+				Common::ScopedPtr<Common::SeekableReadStream> file(SearchMan.createReadStreamForMember(instrument.source));
+				if (!file || !instrument.readSampleCell(*file))
+					warning("Could not load instrument '%s'", instrument.source.toString('/').c_str());
 			}
 			break;
 		}

@@ -65,6 +65,7 @@ struct Instrument {
 	Common::Path source;
 	Common::Array<SampleZone> zones;
 	Instrument() : device(0), oneShot(false), sampleCell(false) {}
+	bool readSampleCell(Common::SeekableReadStream &file);
 };
 
 // MUSIC.BIN plays AIFFs on Macintosh. DOS sequences the music device
