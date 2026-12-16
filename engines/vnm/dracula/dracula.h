@@ -43,7 +43,7 @@ struct GameState {
 
 class DraculaEngine : public Engine {
 public:
-	DraculaEngine(OSystem *system, bool vga);
+	DraculaEngine(OSystem *system, DisplayMode mode);
 	Common::Error run() override;
 	bool hasFeature(EngineFeature feature) const override;
 
@@ -51,7 +51,7 @@ private:
 	enum View { kOpening, kHome, kEncounter, kStopped, kOutside };
 	enum Action { kNone, kLeave, kEnter, kClose, kRestart, kPlay, kPause, kStop };
 
-	const bool _vga;
+	const DisplayMode _mode;
 	ResourceFile _catalog, _art, _sounds, _scenes;
 	Screen _screen;
 	Movie _movie;

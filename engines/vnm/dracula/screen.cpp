@@ -57,9 +57,9 @@ Common::Path readPath(ResourceFile &file, uint16 id, uint offset) {
 	return Common::Path(name);
 }
 
-Screen::Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, bool vga)
-	: _system(system), _catalog(catalog), _art(art) {
-	_canvas.create(vga ? 320 : 640, vga ? 200 : 480, Graphics::PixelFormat::createFormatCLUT8());
+Screen::Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, DisplayMode mode)
+	: _system(system), _catalog(catalog), _art(art), _mac(mode == kMac) {
+	_canvas.create(mode == kVGA ? 320 : 640, mode == kVGA ? 200 : 480, Graphics::PixelFormat::createFormatCLUT8());
 	clear();
 }
 
@@ -67,7 +67,7 @@ void Screen::clear() {
 	_buttons.resize(0);
 	_capture = -1;
 	_pressed = false;
-	_canvas.clear(0);
+	_canvas.clear(_mac ? 255 : 0);
 	_dirty = true;
 }
 
@@ -99,11 +99,20 @@ void Screen::setPalette(const Graphic &graphic) {
 		const uint first = i;
 		while (i < 256 && graphic.paletteWrites[i])
 			++i;
-		// DOS applies gamma before writing the six-bit VGA DAC. Keep
-		// the original samples in the bitmap and the movie decoder.
-		for (uint j = first * 3; j < i * 3; ++j) {
-			const uint dac = MIN(63U, uint(64 * pow(graphic.palette[j] / 256.0, 1.0 / 1.36) + 0.5));
-			colors[j] = (dac * 255 + 31) / 63;
+		if (_mac) {
+			// QuickDraw uses the original RGB bytes, reserving white and black.
+			memcpy(colors + first * 3, graphic.palette + first * 3, (i - first) * 3);
+			if (first == 0)
+				memset(colors, 255, 3);
+			if (i == 256)
+				memset(colors + 255 * 3, 0, 3);
+		} else {
+			// DOS applies gamma before writing the six-bit VGA DAC. Keep
+			// the original samples in the bitmap and the movie decoder.
+			for (uint j = first * 3; j < i * 3; ++j) {
+				const uint dac = MIN(63U, uint(64 * pow(graphic.palette[j] / 256.0, 1.0 / 1.36) + 0.5));
+				colors[j] = (dac * 255 + 31) / 63;
+			}
 		}
 		_system.getPaletteManager()->setPalette(colors + first * 3, first, i - first);
 	}

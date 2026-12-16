@@ -47,8 +47,8 @@ void GameState::enterHome() {
 	}
 }
 
-DraculaEngine::DraculaEngine(OSystem *system, bool vga)
-	: Engine(system), _vga(vga), _screen(*system, _catalog, _art, vga), _movie(*_mixer),
+DraculaEngine::DraculaEngine(OSystem *system, DisplayMode mode)
+	: Engine(system), _mode(mode), _screen(*system, _catalog, _art, mode), _movie(*_mixer),
 	_view(kOpening), _seed(system->getMillis()) {
 }
 
@@ -186,7 +186,7 @@ bool DraculaEngine::update() {
 }
 
 Common::Error DraculaEngine::run() {
-	const char *catalog = _vga ? "RESOURCE.VGA" : "RESOURCE.DTA";
+	const char *catalog = _mode == kVGA ? "RESOURCE.VGA" : "RESOURCE.DTA";
 	if (!_catalog.open(SearchMan.createReadStreamForMember(catalog)))
 		return Common::Error(Common::kReadingFailed, catalog);
 	ResourceFile *archives[] = {&_art, nullptr, &_sounds, &_scenes};
@@ -206,7 +206,7 @@ Common::Error DraculaEngine::run() {
 			!readWords(_catalog, 525, intro, ARRAYSIZE(intro)))
 		return Common::kReadingFailed;
 
-	initGraphics(_vga ? 320 : 640, _vga ? 200 : 480);
+	initGraphics(_mode == kVGA ? 320 : 640, _mode == kVGA ? 200 : 480);
 	CursorMan.setDefaultArrowCursor();
 	CursorMan.showMouse(false);
 	// The original continues to the new game if the opening is missing.

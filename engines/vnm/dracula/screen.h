@@ -35,12 +35,14 @@ namespace VNM {
 
 namespace Dracula {
 
+enum DisplayMode { kSVGA, kVGA, kMac };
+
 bool readWords(ResourceFile &file, uint16 id, uint16 *words, uint count);
 Common::Path readPath(ResourceFile &file, uint16 id, uint offset = 0);
 
 class Screen {
 public:
-	Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, bool vga);
+	Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, DisplayMode mode);
 
 	void clear();
 	bool still(uint16 id);
@@ -66,6 +68,7 @@ private:
 	OSystem &_system;
 	ResourceFile &_catalog;
 	ResourceFile &_art;
+	const bool _mac;
 	Graphics::ManagedSurface _canvas;
 	Common::Array<Button> _buttons;
 	Image _track, _thumb;
