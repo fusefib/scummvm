@@ -97,6 +97,7 @@ private:
 	Common::HashMap<uint16, bool> _enabled;
 	Common::Array<byte> _playlist;
 	uint _nextSong;
+	int _segueIndex;
 	int _playlistSong;
 	bool _loopPlaylist;
 	Level _playlistLevel;
@@ -106,6 +107,7 @@ private:
 
 	void reset();
 	void clearPlaylist();
+	bool startPlaylistSong(uint index);
 	void pause(bool paused);
 	uint32 soundTime() const;
 	bool startSong(uint slot);

@@ -254,7 +254,7 @@ void SoundEvents::Level::set(uint volume, uint seconds, uint32 now) {
 }
 
 SoundEvents::SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool mac)
-	: _sound(sound), _mixer(mixer), _clock(clock), _mac(mac), _nextSong(0), _playlistSong(-1),
+	: _sound(sound), _mixer(mixer), _clock(clock), _mac(mac), _nextSong(0), _segueIndex(-1), _playlistSong(-1),
 	_loopPlaylist(false), _lastTick(clock.animationTime()), _paused(false), _pauseStart(0), _pauseTime(0) {
 	_playlistLevel.set(127, 0, _lastTick);
 }
@@ -283,9 +283,23 @@ void SoundEvents::reset() {
 void SoundEvents::clearPlaylist() {
 	_playlist.clear();
 	_nextSong = 0;
+	_segueIndex = -1;
 	_playlistSong = -1;
 	_loopPlaylist = false;
 	_playlistLevel.set(127, 0, soundTime());
+}
+
+bool SoundEvents::startPlaylistSong(uint index) {
+	if (_playlistSong >= 0) {
+		delete _sequences[_playlistSong].song;
+		_sequences[_playlistSong].song = nullptr;
+	}
+	_playlistSong = -1;
+	if (!startSong(_playlist[index]))
+		return false;
+	_playlistSong = _playlist[index];
+	_nextSong = index + 1;
+	return true;
 }
 
 bool SoundEvents::startSong(uint slot) {
@@ -342,10 +356,14 @@ void SoundEvents::update() {
 		}
 		if (_playlistSong >= 0 && !_sequences[_playlistSong].song) {
 			_playlistSong = -1;
+			if (_segueIndex >= 0) {
+				_nextSong = _segueIndex;
+				_segueIndex = -1;
+			}
 			if (_nextSong == _playlist.size() && _loopPlaylist)
 				_nextSong = 0;
-			if (_nextSong < _playlist.size() && startSong(_playlist[_nextSong]))
-				_playlistSong = _playlist[_nextSong++];
+			if (_nextSong < _playlist.size())
+				startPlaylistSong(_nextSong);
 		}
 	}
 	for (uint i = 0; i < ARRAYSIZE(_effects); ++i) {
@@ -474,18 +492,15 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 			break;
 		}
 		case 15:
-			_nextSong = 0;
-			if (!_playlist.empty()) {
-				_playlistSong = _playlist[_nextSong++];
-				if (!startSong(_playlistSong))
-					return kEventError;
-			}
+			if (!_playlist.empty() && !startPlaylistSong(0))
+				return kEventError;
 			break;
 		case 20:
 			_loopPlaylist = true;
 			break;
 		case 16:
 		case 24:
+			_segueIndex = -1;
 			if (_playlistSong >= 0) {
 				delete _sequences[_playlistSong].song;
 				_sequences[_playlistSong].song = nullptr;
@@ -494,16 +509,21 @@ SoundEvents::EventResult SoundEvents::readEvent(Common::SeekableReadStream &code
 			if (op == 24)
 				clearPlaylist();
 			break;
-		case 17: {
+		case 17:
+		case 19: {
 			const byte slot = code.readByte();
-			if (_mac || _playlistSong < 0 || slot >= ARRAYSIZE(_sequences) || _sequences[slot].path.empty())
+			if (_mac || slot >= ARRAYSIZE(_sequences) || _sequences[slot].path.empty())
 				break;
-			// The lobby cue lets the current song finish, then continues
-			// at the first matching entry. DOS ignores a match at index 0.
+			// The lobby queues a segue (17). Leaving the orchestra pit
+			// immediately restarts the score at the first matching entry (19).
 			for (uint i = 0; i < _playlist.size(); ++i) {
 				if (_playlist[i] == slot) {
-					if (i)
-						_nextSong = i;
+					if (op == 19) {
+						if (!startPlaylistSong(i))
+							return kEventError;
+					} else if (_playlistSong >= 0 && i) {
+						_segueIndex = i;
+					}
 					break;
 				}
 			}
