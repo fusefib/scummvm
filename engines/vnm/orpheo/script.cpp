@@ -25,6 +25,9 @@
 #include "vnm/orpheo/sound.h"
 #include "vnm/resource.h"
 #include "vnm/sound.h"
+#include "common/translation.h"
+#include "engines/engine.h"
+#include "gui/error.h"
 
 namespace VNM {
 
@@ -247,6 +250,22 @@ bool Script::handleOrpheoOpcode() {
 		if (_platform != Common::kPlatformMacintosh)
 			return false;
 		readValue(_orpheoDemoFlag);
+		break;
+	case kOpQuerySaveSlot:
+	case kOpWriteSaveSlot:
+	case kOpReadSaveSlot:
+	case 0xb1: // Delete a named save.
+		if (readValue(value)) {
+			const uint32 started = _clock.ticks();
+			const bool success = value <= 0xffff && accessOrpheoSlot(uint16(value));
+			if (_opcode == kOpQuerySaveSlot || (_opcode == kOpWriteSaveSlot && _platform == Common::kPlatformMacintosh))
+				_lastResult = success;
+			if (_opcode == kOpWriteSaveSlot && !success) {
+				PauseToken pause = g_engine->pauseEngine();
+				GUI::displayErrorDialog(_("Failed to save game to file."));
+			}
+			_clock.exclude(started);
+		}
 		break;
 	case 0x99:
 		if (readValue(value))

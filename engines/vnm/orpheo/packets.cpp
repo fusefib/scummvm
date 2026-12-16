@@ -42,14 +42,16 @@ void Script::recordOrpheoPacket(uint16 id) {
 	// View entry reinstalls local handlers. Only global bindings and
 	// timer deadlines survive a checkpoint, in their original order.
 	packet.hotspots.clear();
-	for (uint i = 0; i < _hotspots.size(); ++i) {
-		if (!_hotspots[i].owner)
-			packet.hotspots.push_back(_hotspots[i]);
+	const Common::Array<Hotspot> &hotspots = _orpheoSavedHotspots.empty() ? _hotspots : _orpheoSavedHotspots;
+	for (uint i = 0; i < hotspots.size(); ++i) {
+		if (!hotspots[i].owner)
+			packet.hotspots.push_back(hotspots[i]);
 	}
 	packet.keys.clear();
-	for (uint i = 0; i < _keys.size(); ++i) {
-		if (!_keys[i].owner)
-			packet.keys.push_back(_keys[i]);
+	const Common::Array<KeyHandler> &keys = _orpheoSavedKeys.empty() ? _keys : _orpheoSavedKeys;
+	for (uint i = 0; i < keys.size(); ++i) {
+		if (!keys[i].owner)
+			packet.keys.push_back(keys[i]);
 	}
 	packet.timers.clear();
 	for (uint i = 0; i < _events.size(); ++i) {
@@ -94,8 +96,8 @@ bool Script::loadOrpheoPacket(uint16 id) {
 	_leftDown = false;
 	_saveTag = packet.tag;
 	_sound.stop(2);
-	if (_soundEvents)
-		_soundEvents->restoreCheckpoint(packet.sound);
+	if (_soundEvents && !_soundEvents->restoreCheckpoint(packet.sound))
+		return fail(kInvalidData, "Invalid checkpoint sound bank");
 	_clock.setEventTime(packet.clock);
 	return enterView(packet.view, 0x01000001, view);
 }

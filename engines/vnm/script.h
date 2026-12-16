@@ -350,6 +350,9 @@ private:
 	void closeOrpheoMenu();
 	void recordOrpheoPacket(uint16 id);
 	bool loadOrpheoPacket(uint16 id);
+	bool syncOrpheoPacket(Common::SeekableReadStream *in, Common::WriteStream *out, OrpheoPacket &packet);
+	bool accessOrpheoSlot(uint16 slot);
+	bool writeOrpheoGame(Common::WriteStream &out, uint16 slot);
 	bool playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup);
 	bool readOrpheoMediaHeader(uint32 &pc, uint16 &flags, uint32 (&callbacks)[3]);
 	bool openIndianMovie(uint32 address, bool afterSetup);
