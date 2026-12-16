@@ -166,7 +166,9 @@ uint32 ResourceFile::resourceSize(uint16 id) const {
 }
 
 bool ResourceFile::trimCache(uint32 incoming, bool all) {
-	uint64 bytes = incoming;
+	// On a miss, the incoming and cached groups are disjoint extents
+	// below the same 32-bit map offset.
+	uint32 bytes = incoming;
 	for (uint i = 0; i < _cache.size(); ++i) {
 		const uint group = _cache[i].group;
 		bytes += _offsets[_boundaries[group + 1]] - _offsets[_boundaries[group]];
