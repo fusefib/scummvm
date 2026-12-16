@@ -45,6 +45,9 @@ public:
 	bool still(uint16 id);
 	bool button(uint16 id, uint action, uint variant = 0, bool disabled = false);
 	uint input(const Common::Event &event);
+	bool movieFrame(const Graphic &frame, int x, int y, bool doubled, bool border);
+	bool slider(uint16 track, uint16 thumb);
+	void progress(uint frame, uint last);
 	void present();
 
 private:
@@ -64,6 +67,8 @@ private:
 	ResourceFile &_art;
 	Graphics::ManagedSurface _canvas;
 	Common::Array<Button> _buttons;
+	Image _track, _thumb;
+	int _origin, _travel;
 	int _capture;
 	bool _pressed;
 	bool _dirty;

@@ -24,6 +24,7 @@
 #include "common/ptr.h"
 #include "common/stream.h"
 #include "common/system.h"
+#include "graphics/blit.h"
 #include "graphics/paletteman.h"
 
 namespace VNM {
@@ -186,6 +187,47 @@ uint Screen::input(const Common::Event &event) {
 		}
 	}
 	return 0;
+}
+
+bool Screen::slider(uint16 track, uint16 thumb) {
+	uint16 bar[7];
+	uint16 knob[11];
+	if (!readWords(_catalog, track, bar, ARRAYSIZE(bar)) || !readWords(_catalog, thumb, knob, ARRAYSIZE(knob)) ||
+			!load(_track, bar[3], bar[4], bar[5]) || !load(_thumb, knob[3], knob[6], knob[7]))
+		return false;
+	_origin = _thumb.x;
+	_travel = knob[10] - _thumb.bitmap.width;
+	if (_travel < 0 || _origin + knob[10] > _canvas.w)
+		return false;
+	draw(_track, false);
+	draw(_thumb, false);
+	return true;
+}
+
+void Screen::progress(uint frame, uint last) {
+	if (!last)
+		return;
+	// The DOS slider truncates the step before rounding the position.
+	const int x = _origin + ((((_travel << 15) / last) * MIN(frame, last) + 0x3fff) >> 15);
+	if (x != _thumb.x) {
+		_thumb.x = x;
+		draw(_track, false);
+		draw(_thumb, false);
+	}
+}
+
+bool Screen::movieFrame(const Graphic &frame, int x, int y, bool doubled, bool border) {
+	const int w = doubled ? frame.width * 2 : frame.width;
+	const int h = doubled ? frame.height * 2 : frame.height;
+	if (x < 0 || y < 0 || x + w > _canvas.w || y + h > _canvas.h)
+		return false;
+	if (border)
+		_canvas.fillRect(Common::Rect(x - 4, y - 4, x + w + 3, y + h + 3), 255);
+	if (frame.hasPalette)
+		setPalette(frame);
+	_dirty = true;
+	return Graphics::scaleBlit((byte *)_canvas.getBasePtr(x, y), frame.pixels.data(),
+			_canvas.pitch, frame.width, w, h, frame.width, frame.height, _canvas.format);
 }
 
 void Screen::present() {
