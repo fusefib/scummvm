@@ -20,6 +20,8 @@
  */
 
 #include "earthrise/route.h"
+#include "earthrise/earthrise.h"
+#include "earthrise/audio.h"
 #include "common/util.h"
 
 namespace Earthrise {
@@ -185,6 +187,7 @@ bool Route::drawRoomEntry() {
 bool Route::enter(uint16 room, uint16 from, bool restore) {
 	_ready = false;
 	_images.resize(0);
+	_cues.clear();
 	if (!supportsRoom(room))
 		return false;
 	_state.inHub = room == 45 || room == 108;
@@ -309,6 +312,20 @@ bool Route::updateLadder() {
 		return true;
 	}
 	return moveActor();
+}
+
+SoundCueCode Route::takeCue() {
+	if (_cues.empty())
+		return kSoundCueNone;
+	SoundCueCode cue = _cues.front();
+	_cues.remove_at(0);
+	return cue;
+}
+
+bool Route::publishCue(SoundCueCode cue) {
+	if (cue != kSoundCueNone)
+		_cues.push_back(cue);
+	return _host.publishRoomEffects();
 }
 
 } // End of namespace Earthrise

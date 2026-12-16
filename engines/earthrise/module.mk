@@ -5,6 +5,7 @@ MODULE_OBJS := \
 	audio_queue.o \
 	audio_stream.o \
 	copy_protection.o \
+	earthrise.o \
 	figures.o \
 	game_data.o \
 	game_state.o \
@@ -16,7 +17,9 @@ MODULE_OBJS := \
 	random.o \
 	resident_ui.o \
 	resources.o \
+	room_ui.o \
 	route.o \
+	route_input.o \
 	savegame.o \
 	sol_intro.o \
 	user_keys.o \

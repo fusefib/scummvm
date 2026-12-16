@@ -39,6 +39,7 @@ public:
 	bool enter(uint16 room, uint16 from, bool restore);
 	bool moveActor();
 	void restoreLiveFromWork(const Common::Rect &rect);
+	SoundCueCode takeCue();
 	const Common::Array<byte> &frame() const { return _live; }
 
 private:
@@ -54,8 +55,12 @@ private:
 			uint width, uint height, byte variant, bool opaque, ImageUsage usage = kImageScene);
 	bool loadHeldImage(HeldImage &image, const Common::String &name, const char *archive,
 			uint width, uint height, byte variant, bool opaque);
+	// Restore the dialog rectangle from room work before acknowledging it.
+	bool sayOverRoomWork(GameTextId first, uint count = 1, int row = 0, bool accent = false);
+	bool waitOverRoomWork(int row, bool accent, SoundCueCode cue = kSoundCueNone);
 	bool restorePodExit();
 	void finishPodExit();
+	bool publishCue(SoundCueCode cue);
 	bool loadHeldImages(const char *prefix, uint count, uint width, uint height, byte variant, bool opaque,
 			const char *archive = nullptr);
 	const IconData *held(const Common::String &name) const;
@@ -84,6 +89,7 @@ private:
 	Common::Array<HeldImage> _images;
 	byte _doorCode;
 	bool _ready;
+	Common::Array<SoundCueCode> _cues;
 };
 
 } // End of namespace Earthrise
