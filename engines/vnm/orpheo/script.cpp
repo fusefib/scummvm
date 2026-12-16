@@ -224,6 +224,9 @@ bool Script::handleOrpheoOpcode() {
 		if (readValue(value) && value)
 			_delayUntil = _clock.ticks() + value / 17;
 		break;
+	case kOpSetCursor:
+		setOutsideCursor();
+		break;
 	case kOpShowCursor:
 	case kOpHideCursor:
 		_orpheoCursor.show(_opcode == kOpShowCursor);

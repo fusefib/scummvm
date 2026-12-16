@@ -660,11 +660,11 @@ bool Script::enterView(uint32 address, uint32 parameter, const View &view) {
 	debug("VNM room 0x%06X (GNC entry 0x%06X)", address, view.entry);
 	_viewPC = address;
 	_view = view;
+	_outsideCursor = 0;
 	if (_game == kGameIndian) {
 		// The Windows view-entry routine drains input before opening the room.
 		_mouse = _indianPointer;
 		_mouseEvents.clear();
-		_outsideCursor = 0;
 		_scene.setDissolveTicks(0);
 	}
 	if (_mouseSuspendDepth) {
@@ -905,6 +905,16 @@ void Script::queueMouseCallback(uint32 handler, uint32 owner) {
 	event.kind = 0;
 	event.priority = 127;
 	addEvent(event);
+}
+
+void Script::setOutsideCursor() {
+	uint32 resource;
+	if (readValue(resource)) {
+		_outsideCursor = uint16(resource);
+		const uint16 cursor = _outsideCursor ? _outsideCursor : _defaultCursor;
+		if (!(_game == kGameIndian ? _indianCursor.set(cursor) : _orpheoCursor.set(cursor)))
+			fail(kInvalidData, _scene.getError().c_str());
+	}
 }
 
 void Script::suspendMouse(bool suspend) {

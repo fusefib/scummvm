@@ -230,11 +230,7 @@ bool Script::handleIndianOpcode() {
 		break;
 	}
 	case kOpSetCursor:
-		if (readValue(address)) {
-			_outsideCursor = uint16(address);
-			if (!_indianCursor.set(_outsideCursor ? _outsideCursor : _defaultCursor))
-				fail(kInvalidData, _scene.getError().c_str());
-		}
+		setOutsideCursor();
 		break;
 	case kOpCursorHotspot: {
 		uint32 x, y;
