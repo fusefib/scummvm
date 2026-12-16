@@ -878,7 +878,7 @@ bool Script::registerHotspot() {
 }
 
 void Script::queueMouseCallback(uint32 handler, uint32 owner) {
-	if (!handler)
+	if (!handler || (_game == kGameIndian && !allowIndianMouseCallback(handler)))
 		return;
 	Event event;
 	event.handler = handler;

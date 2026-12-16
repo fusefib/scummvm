@@ -27,6 +27,16 @@
 
 namespace VNM {
 
+bool Script::allowIndianMouseCallback(uint32 handler) const {
+	const bool inventory = handler >= 0x88aac && handler <= 0x88ca4 &&
+		(handler - 0x88aac) % 0x48 == 0;
+	// Inventory descriptions are safe at a room wait and while the common
+	// Yes/No prompt waits. During a transaction, the same callback advances
+	// the merchant's payment array and can trap its count in a loop.
+	return !inventory || _pc == 0x88476 ||
+		(_pc == _instruction && _opcode == kOpWait);
+}
+
 bool Script::openIndianMovie(uint32 address, bool afterSetup) {
 	uint32 pc = address;
 	uint16 flags;

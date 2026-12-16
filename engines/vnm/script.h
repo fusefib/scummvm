@@ -352,6 +352,7 @@ private:
 	uint32 encodeKey(const Common::Event &event);
 	void processKey(byte key);
 	bool bufferKey(uint32 key);
+	bool allowIndianMouseCallback(uint32 handler) const;
 	bool registerHotspot();
 	void removeHotspot(uint index);
 	int findHotspot(uint32 address) const;
