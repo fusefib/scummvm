@@ -101,7 +101,8 @@ Common::Error VNMEngine::run() {
 			}
 		}
 	}
-	modes.push_back(Graphics::ModeWithFormat(640, 480, Graphics::PixelFormat::createFormatCLUT8()));
+	const Graphics::ModeWithFormat indexed(640, 480, Graphics::PixelFormat::createFormatCLUT8());
+	modes.insert_at(_alphaDissolves ? modes.size() : 0, indexed);
 	initGraphicsAny(modes);
 	CursorMan.setDefaultArrowCursor();
 	CursorMan.showMouse(!wiener);
