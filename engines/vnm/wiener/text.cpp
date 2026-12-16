@@ -211,7 +211,7 @@ bool BitmapFont::render(const Common::String &text, Graphic &graphic, uint32 *te
 		return fail("Invalid bitmap text dimensions");
 	graphic.width = width;
 	graphic.height = height;
-	graphic.hasPalette = graphic.packet = false;
+	graphic.hasPalette = false;
 	graphic.pixels.resize(area);
 	memset(graphic.pixels.data(), 0, graphic.pixels.size());
 	Graphics::Surface surface;

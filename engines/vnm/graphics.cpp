@@ -153,7 +153,6 @@ bool Scene::decode(Common::SeekableReadStream &stream, Graphic &graphic) {
 }
 
 bool Scene::readRaster(Common::SeekableReadStream &stream, Graphic &graphic, bool packet) {
-	graphic.packet = packet;
 	if (stream.size() - stream.pos() < 8)
 		return fail("Truncated raster header");
 	const uint16 stride = stream.readUint16BE();
@@ -377,32 +376,17 @@ Graphics::Surface *Scene::paintArea(int x, int y, uint16 width, uint16 height, b
 }
 
 void Scene::blitGraphic(const Graphic &graphic, int16 x, int16 y, const Common::Rect &rect, bool opaque) {
-	// Orpheo's raw overlays use index 1 for transparency.
-	// Wiener and Indian use index 0. Packet sprites carry their own mask.
-	const byte transparent = _windowsPalette ? 0 : 1;
-	const bool useKey = !opaque && !graphic.packet;
 	const uint offset = (rect.top - y) * graphic.width + (rect.left - x);
 	const byte *src = graphic.pixels.data() + offset;
 	const int w = rect.width(), h = rect.height();
-	if (graphic.coverage.empty()) {
-		if (useKey)
-			_surface.copyRectToSurfaceWithKey(src, graphic.width, rect.left, rect.top, w, h, transparent);
-		else
-			_surface.copyRectToSurface(src, graphic.width, rect.left, rect.top, w, h);
-		return;
-	}
-	const byte *mask = graphic.coverage.data() + offset;
-	byte *dst = (byte *)_surface.getBasePtr(rect.left, rect.top);
-	if (!useKey) {
-		Graphics::maskBlit(dst, src, mask, _surface.pitch, graphic.width, graphic.width, w, h, 1);
-		return;
-	}
-	for (int row = 0; row < h; ++row) {
-		const uint start = row * graphic.width;
-		for (int col = 0; col < w; ++col) {
-			if (mask[start + col] && src[start + col] != transparent)
-				dst[row * _surface.pitch + col] = src[start + col];
-		}
+	if (!graphic.coverage.empty()) {
+		byte *dst = (byte *)_surface.getBasePtr(rect.left, rect.top);
+		Graphics::maskBlit(dst, src, graphic.coverage.data() + offset, _surface.pitch, graphic.width, graphic.width, w, h, 1);
+	} else if (opaque) {
+		_surface.copyRectToSurface(src, graphic.width, rect.left, rect.top, w, h);
+	} else {
+		// Orpheo's raw overlays use index 1. Wiener and Indian use index 0.
+		_surface.copyRectToSurfaceWithKey(src, graphic.width, rect.left, rect.top, w, h, _windowsPalette ? 0 : 1);
 	}
 }
 

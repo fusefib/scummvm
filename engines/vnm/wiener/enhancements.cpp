@@ -259,7 +259,7 @@ bool Wiener::Text::drawNameControls() {
 		dice->references = 1;
 		dice->width = sizeof(kDice[0]) - 1;
 		dice->height = ARRAYSIZE(kDice);
-		dice->hasPalette = dice->packet = false;
+		dice->hasPalette = false;
 		dice->pixels.resize(dice->width * dice->height);
 		dice->coverage.resize(dice->pixels.size());
 		static const char kDiceSymbols[] = "#LWSGDH";

@@ -44,11 +44,10 @@ struct Graphic {
 	uint16 height;
 	uint references;
 	Common::Array<byte> pixels;
-	Common::Array<byte> coverage; // Raw rasters cover every pixel and leave this empty.
+	Common::Array<byte> coverage; // Empty means full coverage. A mask can paint the color key.
 	byte palette[768];
 	bool paletteWrites[256];
 	bool hasPalette;
-	bool packet;
 
 	bool covers(uint32 index) const { return coverage.empty() || coverage[index]; }
 };
