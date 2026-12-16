@@ -34,7 +34,6 @@ struct MoviePlayer::Movie {
 	uint32 address;
 	MovieSettings settings;
 	Common::ScopedPtr<Common::SeekableReadStream> stream;
-	Graphic palette;
 	uint32 firstFrame;
 	uint32 deadline;
 	uint frame;
@@ -68,7 +67,7 @@ bool MoviePlayer::playing(uint32 address) const {
 	return movie && !movie->paused;
 }
 
-bool MoviePlayer::open(uint32 address, uint16 resource, const MovieSettings &settings) {
+bool MoviePlayer::open(uint32 address, uint16 resource, const MovieSettings &settings, bool streamed) {
 	if (!resource)
 		return true;
 	remove(address);
@@ -77,8 +76,9 @@ bool MoviePlayer::open(uint32 address, uint16 resource, const MovieSettings &set
 	if (!movie->stream)
 		return fail(_resources.getError().c_str());
 	Common::SeekableReadStream &stream = *movie->stream;
+	Graphic header;
 	uint16 flags;
-	if (!_scene.readGraphicHeader(stream, movie->palette, flags))
+	if (!_scene.readGraphicHeader(stream, header, flags))
 		return fail(_scene.getError().c_str());
 	if (!(flags & 4) || stream.size() - stream.pos() < 18)
 		return fail("Invalid movie header");
@@ -92,6 +92,9 @@ bool MoviePlayer::open(uint32 address, uint16 resource, const MovieSettings &set
 	const uint32 size = stream.readUint32BE();
 	if (!size)
 		return fail("Empty movie");
+	// Windows reads the palette once at open. Streamed movies leave it
+	// pending so the background can supply its colors when the frame is drawn.
+	_scene.stagePalette(header, !streamed);
 	if (!readFrame(*movie, size))
 		return false;
 	_movies.push_back(movie.release());
@@ -115,7 +118,7 @@ bool MoviePlayer::readFrame(Movie &movie, uint32 size) {
 	const uint16 width = stream.readUint16BE();
 	const uint16 height = stream.readUint16BE();
 	Common::SeekableSubReadStream pixels(&stream, stream.pos(), stream.pos() + size);
-	Common::ScopedPtr<Graphic> graphic(new Graphic(movie.palette));
+	Common::ScopedPtr<Graphic> graphic(new Graphic());
 	if (!_scene.readRaster(pixels, *graphic, true))
 		return fail(_scene.getError().c_str());
 	if (graphic->width != width || graphic->height != height)
@@ -133,7 +136,7 @@ bool MoviePlayer::readFrame(Movie &movie, uint32 size) {
 	part.graphic = graphic.release();
 	Common::Array<GraphicPart> parts;
 	parts.push_back(part);
-	_scene.putWindow(movie.address, movie.settings.layer, parts, true);
+	_scene.putWindow(movie.address, movie.settings.layer, parts);
 	movie.deadline = (cues ? _clock.ticks() : movie.deadline) + ticks;
 	++movie.frame;
 	for (uint i = 0; i < ARRAYSIZE(movie.settings.stops); ++i) {

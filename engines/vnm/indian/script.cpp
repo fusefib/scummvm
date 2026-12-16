@@ -77,7 +77,7 @@ bool Script::openIndianMovie(uint32 address, bool afterSetup) {
 	}
 	// Both disk-streamed and preloaded movies carry the same frame records.
 	const uint32 started = _clock.ticks();
-	if (!_movies.open(address, uint16(fields[0]), settings))
+	if (!_movies.open(address, uint16(fields[0]), settings, flags & 0x400))
 		return fail(kInvalidData, _movies.getError().c_str());
 	_clock.exclude(started);
 	if (callbacks[2])

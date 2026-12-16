@@ -418,12 +418,14 @@ void Scene::putWindow(uint64 id, uint16 layer, const Common::Array<GraphicPart> 
 	_windows.insert_at(position, window);
 }
 
-void Scene::stagePalette(const Graphic &graphic) {
+void Scene::stagePalette(const Graphic &graphic, bool immediate) {
 	if (graphic.hasPalette) {
 		memcpy(_pendingPalette, graphic.palette, sizeof(_pendingPalette));
 		memcpy(_pendingWrites, graphic.paletteWrites, sizeof(_pendingWrites));
 		_hasPendingPalette = true;
 	}
+	if (immediate && !_offscreenDepth)
+		installPalette();
 }
 
 bool Scene::openGraphic(uint64 id, uint16 resource, int16 x, int16 y, uint16 layer,

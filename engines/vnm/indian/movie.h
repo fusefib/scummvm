@@ -47,7 +47,7 @@ public:
 	MoviePlayer(ResourceFile &resources, Scene &scene, Sound &sound, Clock &clock);
 	~MoviePlayer();
 
-	bool open(uint32 address, uint16 resource, const MovieSettings &settings);
+	bool open(uint32 address, uint16 resource, const MovieSettings &settings, bool streamed);
 	bool update();
 	bool playing(uint32 address) const;
 	void pause(uint32 address, bool paused);
