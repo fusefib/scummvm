@@ -28,6 +28,7 @@ namespace VNM {
 
 static const PlainGameDescriptor vnmGames[] = {
 	{"indian", "The Indian in the Cupboard"},
+	{"orpheo", "Are You Afraid of the Dark? The Tale of Orpheo's Curse"},
 	{"wiener", "Beavis and Butt-Head: Wiener Takes All"},
 	{nullptr, nullptr}
 };
@@ -40,6 +41,24 @@ static const ADGameDescription gameDescriptions[] = {
 			"INDIAN.GNC", "f8ca58aa1d3efe4069e021ad1fa4f0f5", 588638),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
+		ADGF_UNSTABLE,
+		GUIO1(GUIO_NOLAUNCHLOAD)
+	},
+	{
+		"orpheo",
+		nullptr,
+		AD_ENTRY1s("AFRAID.DTA", "ff54d4a4f31cc6814b216d9405d97f77", 328362419),
+		Common::EN_ANY,
+		Common::kPlatformDOS,
+		ADGF_UNSTABLE,
+		GUIO1(GUIO_NOLAUNCHLOAD)
+	},
+	{
+		"orpheo",
+		nullptr,
+		AD_ENTRY1s("AFRAID.DTA", "d:4fce2a74623eda27ba8f6d1909a6d9bb", 329074457),
+		Common::EN_ANY,
+		Common::kPlatformMacintosh,
 		ADGF_UNSTABLE,
 		GUIO1(GUIO_NOLAUNCHLOAD)
 	},

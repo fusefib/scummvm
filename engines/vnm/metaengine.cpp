@@ -62,6 +62,8 @@ Common::Error VNMMetaEngine::createInstance(OSystem *system, Engine **engine, co
 		*engine = new VNM::VNMEngine(system, VNM::kGameWiener);
 	else if (!strcmp(description->gameId, "indian"))
 		*engine = new VNM::VNMEngine(system, VNM::kGameIndian);
+	else if (!strcmp(description->gameId, "orpheo"))
+		*engine = new VNM::VNMEngine(system, VNM::kGameOrpheo, description->platform);
 	else
 		return Common::kUnsupportedGameidError;
 	return Common::kNoError;
