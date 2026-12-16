@@ -39,7 +39,8 @@ enum {
 	kLadderDropCode = 3,
 	kLadderBlockedCode = 4,
 	kForcefieldBarrierCode = 4,
-	kDisintegratorGooCode = 1
+	kDisintegratorGooCode = 1,
+	kSecurityBarrierCode = 2
 };
 
 // Entry fills consecutive native image slots. MOVE reuses their decoded pixels.
@@ -69,14 +70,19 @@ void nextFrame(uint16 &counter, uint16 &frame, uint16 period, int limit, uint16 
 
 Route::Route(EarthriseEngine &host, ResourceManager &resources, PlayerFigureSet &figures, GameState &state)
 	: _host(host), _resources(resources), _figures(figures), _state(state), _door(nullptr),
-	  _surface(nullptr),
+	  _tunnel(nullptr), _tunnelRight(0), _surface(nullptr), _tunnelPhase(kTunnelNoDoor), _tunnelCode(0),
 	  _doorFrame(0), _doorStep(0), _bottle(kNoBottleAction), _ready(false), _clearTunes(false) {
 }
 
 bool Route::supportsRoom(uint16 room) {
 	return (room >= 5 && room <= 7) ||
 			(room >= 1 && room <= 4) || (room >= 64 && room <= 65) || room == 86 || room == 146 ||
-			(room >= 8 && room <= 31) || room == 85;
+			(room >= 8 && room <= 31) || room == 85 ||
+			(room >= 32 && room <= 34) || (room >= 40 && room <= 47) || room == 49 || room == 51 ||
+			(room >= 53 && room <= 54) || (room >= 60 && room <= 61) || (room >= 66 && room <= 67) ||
+			(room >= 75 && room <= 76) || room == 102 || (room >= 106 && room <= 108) || room == 114 ||
+			room == 116 || (room >= 123 && room <= 124) || (room >= 127 && room <= 128) ||
+			(room >= 132 && room <= 135);
 }
 
 const IconData *Route::held(const Common::String &name) const {
@@ -252,6 +258,32 @@ bool Route::prepareRoom(uint16 from, bool restore) {
 		return prepareAirlock(entryFrom);
 	} else if (room == 3) {
 		return prepareFlightDeck(entryFrom);
+	} else if (_state.inHub) {
+		if (!restore)
+			placeHubActor(from);
+		memset(_state.depth, 7, sizeof(_state.depth));
+	} else if (room == 75) {
+		return prepareElevator(entryFrom);
+	} else if (room == 40) {
+		return prepareStationAccess();
+	} else if (room == 41) {
+		return prepareStationGate(entryFrom);
+	} else if (room == 42) {
+		return preparePersonnelOffice(entryFrom);
+	} else if (_tunnel) {
+		if (!restore && from == _tunnel->left) {
+			actor.x = _state.left;
+			actor.direction = actor.lastDirection = kDirectionRight;
+		} else if (!restore && from == _tunnelRight) {
+			actor.x = _state.right;
+			actor.direction = actor.lastDirection = kDirectionLeft;
+		}
+		actor.y = 95;
+		const char *door = _tunnel->leftDoor() ? "TDOORL" :
+				isRoomPressurized(_tunnelRight, _state) ? "TDOORR" : "TDOORRX";
+		if (_tunnel->doorX && !loadHeldImages(door,
+				kTopDoorFrames, 12, 54, 1, true, "VOLUMEX"))
+			return false;
 	} else if (room == 5) {
 		setDepthBands(1, 137);
 		if (!loadHeldImages("R5D", 7, 16, 72, 1, false) || !loadHeldImages("R5PAN", 6, 18, 7, 1, false) ||
@@ -295,12 +327,22 @@ bool Route::drawRoomEntry(byte code) {
 	const uint16 room = _state.roomNumber;
 	if (_surface) {
 		return drawSurfaceEntry();
+	} else if (room == 75) {
+		return draw(_room.pixels, _images[_state.flags[kFlagMultiuse41] ? 6 : 7].icon, 61, 86);
 	} else if (room == 1) {
 		return drawBridgeEntry(code);
 	} else if (room == 2) {
 		return drawAirlockEntry(code);
 	} else if (room == 3) {
 		return drawFlightDeckEntry(code);
+	} else if (room == 41) {
+		return drawStationGateEntry(code);
+	} else if (room == 42) {
+		return drawPersonnelOfficeEntry(code);
+	} else if (_tunnel) {
+		if (_tunnel->doorX && !draw(_room.pixels, _images.back().icon, _tunnel->doorX, _tunnel->doorY))
+			return false;
+		return draw(_room.pixels, _images.front().icon, _tunnel->panelX, _tunnel->panelY);
 	} else if (room == 5) {
 		if ((code != kDoorApproachCode && !drawHeld(_room.pixels, "R5D7", 120, 68)) ||
 				(_state.flags[kFlagMultiuse41] && !drawHeld(_room.pixels, "R5OPEN5", 32, 118)))
@@ -318,20 +360,26 @@ bool Route::drawRoomEntry(byte code) {
 bool Route::enter(uint16 room, uint16 from, bool restore) {
 	_ready = false;
 	_door = nullptr;
+	_tunnelPhase = kTunnelNoDoor;
 	_bottle = kNoBottleAction;
 	_images.resize(0);
 	_cues.clear();
 	_clearTunes = false;
+	_tunnel = findTunnel(room);
 	_surface = findSurfaceRoom(room);
-	if (!supportsRoom(room))
+	if (!_tunnel && !_surface && !supportsRoom(room))
 		return false;
 	_state.inHub = room == 45 || room == 108;
 	if (room >= 5 && room <= 7)
 		_images.reserve(room == 6 ? 24 : room == 5 ? 18 : 8);
 	resetRoomBoundaries(_state);
+	const uint16 entryFrom = restore ? 0 : from;
+	if (_tunnel && _tunnel->label[0] && !prepareTunnelPanels(entryFrom))
+		return false;
 	_state.roomNumber = _state.character.room = room;
 	uint16 &x = _state.character.x;
 	uint16 &y = _state.character.y;
+	const uint16 savedY = y;
 	if (!_state.inHub && !inTransit())
 		_state.panelCounter = _state.panelFrame = 1;
 	if (!prepareRoom(from, restore))
@@ -349,6 +397,12 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 	// Shared room artwork does not change the WDS script number.
 	if (!_resources.loadRoomScript(archive, (byte)room, _script))
 		return false;
+	if (hallway) {
+		IconData icon;
+		if (!_resources.loadIcon("VOLUMEX", hallway->resourceName, icon) ||
+				!draw(_room.pixels, icon, hallway->xPacked, hallway->y))
+			return false;
+	}
 	resetWorkFromRoom();
 	if (room == 3 && _state.flags[kFlagShuttleBayOpen] && !drawStars(kFlightDeckStars, _images[kFlightDeckStarBank].icon, false))
 		return false;
@@ -372,6 +426,13 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 	if (room == 86 && from == 4 && !restore) {
 		_host._status.clear();
 		return landInEngineBay();
+	} else if (room == 40) {
+		enterStationAccess(entryFrom);
+	} else if (_tunnel) {
+		beginTunnelEntry(entryFrom, code);
+		// A public load reapplies the saved actor after TUNNEL samples its entrance.
+		if (restore)
+			y = _state.previousY = savedY;
 	} else if (!_state.inHub && !inTransit()) {
 		_doorCode = room == 2 ? actorSpecial() : code;
 	}
@@ -413,6 +474,10 @@ uint Route::advancePanel(uint16 period, int limit, uint16 reset) {
 	return _state.panelFrame - 1;
 }
 
+uint Route::nextStationPanel() {
+	return advancePanel(4, kTunnelPanelFrames, 1);
+}
+
 bool Route::drawPanel(Common::Rect &panel, uint frame, int xPacked, int y, int widthPacked, int height) {
 	// Some panels publish a larger rectangle than the artwork after MOVEIT draws the actor.
 	panel = Common::Rect(2 * xPacked, y, 2 * (xPacked + widthPacked), y + height);
@@ -434,6 +499,8 @@ bool Route::updateScenery(Common::Rect &panel) {
 		return updateAirlockStars();
 	if (_state.roomNumber == 1)
 		return updateBridge();
+	if (_tunnel)
+		return drawPanel(panel, nextStationPanel(), _tunnel->panelX, _tunnel->panelY, 12, 10);
 	if (_state.roomNumber == 5)
 		return drawPanel(panel, kRoom5PanelBank + advancePanel(5, 6), 67, 94, 9, 7);
 	if (_state.roomNumber != 6)
@@ -478,7 +545,9 @@ bool Route::moveActor() {
 	_state.specialCode = (attribute(x + sample, foot) >> 1) & 7;
 	const bool blocked = _state.flags[kFlagOnLadder] ? _state.specialCode == kLadderBlockedCode : !canWalk(x, foot, dir);
 	if (blocked ||
-			(_state.roomNumber == 19 && _state.flags[kFlagForcefieldsActive] && _state.specialCode == kForcefieldBarrierCode)) {
+			(_state.roomNumber == 19 && _state.flags[kFlagForcefieldsActive] && _state.specialCode == kForcefieldBarrierCode) ||
+			(_state.specialCode == kSecurityBarrierCode && ((_state.roomNumber == 41 && _state.flags[kFlagStationGateClosed]) ||
+			(_state.roomNumber == 42 && !_state.inventory[kInventoryBadge])))) {
 		character.direction = kDirectionNone;
 	} else if (_state.moved) {
 		character.setPosition(x, y);
@@ -676,6 +745,12 @@ bool Route::waitForStep() {
 	return true;
 }
 
+bool Route::finishRoomMove() {
+	if (_state.restored || _state.character.room != _state.roomNumber)
+		return changeRoom();
+	return daemon();
+}
+
 bool Route::daemon() {
 	if (++_state.turnCounter >= 50) {
 		_state.turnCounter = 0;
@@ -725,6 +800,8 @@ bool Route::daemon() {
 bool Route::move(bool voiceActive) {
 	if (!_ready)
 		return false;
+	if (_tunnel)
+		return moveTunnel(voiceActive);
 	if (_bottle == kTakeBottle || _bottle == kReturnBottle)
 		return finishRackBottle();
 	if (_bottle == kFillBottle) {
@@ -744,6 +821,10 @@ bool Route::move(bool voiceActive) {
 				return false;
 			_doorCode = _doorStep < 0 ? _door->code : 0;
 			_door = nullptr;
+			if (_state.roomNumber == 41)
+				return finishStationGateMove();
+			if (_state.roomNumber == 42)
+				return finishPersonnelOfficeMove();
 			if (_state.roomNumber == 2 || _state.roomNumber == 3)
 				return true; // These rooms resume the command tail after the door.
 			return finishShipMove();
@@ -752,7 +833,19 @@ bool Route::move(bool voiceActive) {
 		return drawDoor();
 	}
 	if (_state.restored || _state.character.room != _state.roomNumber) {
+		if (_state.roomNumber == 75)
+			_state.flags[kFlagMultiuse41] = false;
 		return changeRoom();
+	}
+	if (_state.inHub)
+		return finishHubMove();
+	if (_state.roomNumber == 75) {
+		if ((int16)_state.character.y < (int16)_state.top) {
+			_state.character.room = _state.flags[kFlagMultiuse41] ? 45 : 108;
+			_state.flags[kFlagMultiuse41] = false;
+			return changeRoom();
+		}
+		return daemon();
 	}
 	if (_state.roomNumber == 31) {
 		if (_state.character.y <= _state.top)
@@ -761,6 +854,10 @@ bool Route::move(bool voiceActive) {
 	}
 	if (_state.roomNumber == 86)
 		return daemon();
+	if (_state.roomNumber == 41)
+		return moveStationGate();
+	if (_state.roomNumber == 42)
+		return movePersonnelOffice();
 	if (_surface) {
 		if (_state.roomNumber == 19 && _state.flags[kFlagForcefieldsActive])
 			updateFieldContact(voiceActive);
@@ -870,6 +967,8 @@ bool Route::command(ParsedCommand &parsed) {
 	if (!_ready || busy())
 		return false;
 	const CharacterState &character = _state.character;
+	// ROOM40 calls CHECKCOM directly, even for the pressure panel.
+	const bool tunnelCommands = _tunnel && _state.roomNumber != 40;
 	if (_state.roomNumber == 1) {
 		return bridgeCommand(parsed);
 	} else if (_state.roomNumber == 2) {
@@ -904,6 +1003,31 @@ bool Route::command(ParsedCommand &parsed) {
 		return skylightCommand(parsed);
 	} else if (_state.roomNumber == 19) {
 		return excavationCommand(parsed);
+	} else if (_state.roomNumber == 41) {
+		return stationGateCommand(parsed);
+	} else if (_state.roomNumber == 75) {
+		return elevatorCommand(parsed);
+	} else if (_state.roomNumber == 42) {
+		return personnelOfficeCommand(parsed);
+	} else if (tunnelCommands && parsed.matches("LOOK WALL")) {
+		return _host.readRoomPassage(kTextTunnelWallFirst, 2);
+	} else if (tunnelCommands && _tunnel->doorX && parsed.matches("LOOK AIRLOCK")) {
+		return _host.readRoomPassage(kTextTunnelAirlock, 1);
+	} else if (tunnelCommands && parsed.matches("LOOK PANEL")) {
+		if (!atPosition(_tunnel->panelX, 90, 8))
+			return _host.readRoomPassage(farText(), 1);
+		const bool pressurized = isRoomPressurized(character.room, _state);
+		const GameTextId panel[] = {
+			kTextTunnelPanelPrefix,
+			pressurized ? kTextTunnelPressurized : kTextTunnelVacuum,
+			character.room == 34 && !_state.flags[kFlagGlittenAlive] ? kTextTunnelRoom34OxygenWarning :
+					pressurized ? kTextTunnelPressureSuffix : kTextTunnelVacuumSuffix
+		};
+		if (!_host.readRoomLines(panel, ARRAYSIZE(panel)))
+			return false;
+		for (const char *p = _tunnel->label; *p; ++p)
+			_host._lines[0].push_back(*p);
+		return true;
 	} else if (_state.roomNumber == 7 && (parsed.matches("TAKE OXYGEN") ||
 			parsed.matches("FILL BOTTLE") || parsed.matches("CONNECT BOTTLE VALVE"))) {
 		if (!_state.inventory[kInventoryOxygenBottle])

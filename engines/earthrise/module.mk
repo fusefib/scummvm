@@ -29,8 +29,10 @@ MODULE_OBJS := \
 	winter_score.o \
 	rooms/disintegrator.o \
 	rooms/engine_pit.o \
+	rooms/hub.o \
 	rooms/shore.o \
 	rooms/surface.o \
+	rooms/tunnel.o \
 	rooms/vol0a_shuttle_cockpit.o \
 	rooms/vol0b_airlock_drift.o \
 	rooms/vol0b_shuttle_transit.o \
@@ -40,7 +42,10 @@ MODULE_OBJS := \
 	rooms/vol0d_bridge_controls.o \
 	rooms/vol1a_slime.o \
 	rooms/vol2a_excavation.o \
-	rooms/vol2a_skylight.o
+	rooms/vol2a_skylight.o \
+	rooms/vol2b_personnel_office.o \
+	rooms/vol2b_station_access.o \
+	rooms/vol2b_station_gate.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_EARTHRISE), DYNAMIC_PLUGIN)

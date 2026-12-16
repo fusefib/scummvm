@@ -105,7 +105,7 @@ private:
 	void publishDisplay();
 	Common::Rect present(int sayRow = 0, bool accent = false);
 	void scheduleRoomStep(uint32 now);
-	bool playRoomStep();
+	bool playRoomStep(bool timedDoor);
 	Common::Error roomError() const;
 	uint32 gameTime() const;
 

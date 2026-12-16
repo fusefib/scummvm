@@ -46,12 +46,14 @@ public:
 	static bool supportsRoom(uint16 room);
 	bool enter(uint16 room, uint16 from, bool restore);
 	bool move(bool voiceActive);
+	bool advanceTimedTunnelDoor(bool voiceActive);
+	uint16 tunnelDoorDelay() const;
 	bool moveActor();
 	bool decompressing() const { return _state.decompressionCount >= 30; }
 	bool decompress();
 	bool hasEntrySequence() const { return inTransit() || _state.falling || _state.roomNumber == 146; }
 	bool playEntrySequence();
-	bool busy() const { return hasEntrySequence() || _door || _bottle != kNoBottleAction; }
+	bool busy() const { return hasEntrySequence() || _door || _bottle != kNoBottleAction || _tunnelPhase != kTunnelNoDoor; }
 	int sayTopRow() const { return _bottle != kNoBottleAction ? 2 : -1; }
 	bool command(ParsedCommand &parsed);
 	bool dismiss();
@@ -65,11 +67,24 @@ public:
 
 private:
 	friend class Opening;
+	struct Tunnel {
+		byte room, left, right;
+		char label[5];
+		// X coordinates use packed pixel pairs.
+		byte panelX, panelY;
+		byte doorX, doorY;
+		bool leftDoor() const { return doorX != 0 && doorX < panelX; }
+	};
+	static const Tunnel *findTunnel(uint16 room);
 	struct SurfaceRoom;
 	static const SurfaceRoom *findSurfaceRoom(uint16 room);
+	void placeHubActor(uint16 from);
+	bool finishHubMove();
 	void setDepthBands(uint firstRow, uint last8, uint last6 = kDepthRowCount - 1, uint last4 = kDepthRowCount - 1);
 	bool prepareRoom(uint16 from, bool restore);
 	bool drawRoomEntry(byte code);
+	bool prepareElevator(uint16 from);
+	bool elevatorCommand(ParsedCommand &parsed);
 	void advanceAirlockStars();
 	bool prepareAirlock(uint16 from);
 	bool drawAirlockEntry(byte code);
@@ -95,13 +110,39 @@ private:
 			uint width, uint height, byte variant, bool opaque, ImageUsage usage = kImageScene);
 	bool loadHeldImage(HeldImage &image, const Common::String &name, const char *archive,
 			uint width, uint height, byte variant, bool opaque);
+	enum TunnelDoorPhase { kTunnelNoDoor, kTunnelMovingDoor, kTunnelEntryDelay, kTunnelOpening, kTunnelClosing };
+	void beginTunnelEntry(uint16 from, byte code);
+	enum { kTunnelPanelFrames = 6, kTopDoorFrames = 5 };
+	bool prepareTunnelPanels(uint16 from);
+	bool prepareStationAccess();
+	void enterStationAccess(uint16 from);
+	bool finishStationAccessMove(bool voiceActive);
+	bool prepareStationGate(uint16 from);
+	bool drawStationGateEntry(byte code);
+	bool moveStationGate();
+	bool finishStationGateMove();
+	bool operateStationGateDoor(bool opening);
+	bool stationGateCommand(ParsedCommand &parsed);
+	bool preparePersonnelOffice(uint16 from);
+	bool drawPersonnelOfficeEntry(byte code);
+	bool movePersonnelOffice();
+	bool finishPersonnelOfficeMove();
+	bool operateBadgeCabinet(bool open);
+	bool personnelOfficeCommand(ParsedCommand &parsed);
+	bool runDecontamination(bool equipment);
+	bool decontaminationTone(uint frequencyHz, uint durationMs, uint nextFrequencyHz = 0, uint nextDurationMs = 0);
 	// Restore the dialog rectangle from room work before acknowledging it.
 	bool sayOverRoomWork(GameTextId first, uint count = 1, int row = 0, bool accent = false);
 	bool commonCommand(const ParsedCommand &parsed);
 	bool fallbackReply(const ParsedCommand &parsed);
 	bool selectVolume();
 	void advanceComputerSound(bool powered);
+	bool operateTopDoor(int xPacked, int y, bool opening, bool timed);
 	bool waitOverRoomWork(int row, bool accent, SoundCueCode cue = kSoundCueNone);
+	bool closeTimedTunnelDoor(bool voiceActive);
+	bool moveTunnel(bool voiceActive);
+	bool drawTunnelDoorFrame(bool commit = false);
+	bool finishTunnelIteration(bool voiceActive);
 	struct Star { byte x, y; };
 	bool drawStars(uint count, const IconData &icon, bool repair);
 	void publishStars(uint count);
@@ -200,6 +241,7 @@ private:
 	bool atPosition(uint16 xPacked, uint16 y, int radius) const;
 	bool canWalk(int x, int foot, uint16 direction) const;
 	uint advancePanel(uint16 period, int limit, uint16 reset = 0);
+	uint nextStationPanel();
 	bool drawPanel(Common::Rect &panel, uint frame, int xPacked, int y, int widthPacked, int height);
 	bool updateScenery(Common::Rect &panel);
 	bool updateLadder();
@@ -214,6 +256,7 @@ private:
 	bool changeRoom(uint16 destination);
 	bool changeRoom();
 	bool waitForStep();
+	bool finishRoomMove();
 	bool daemon();
 	bool outOfOxygen();
 	bool batteryWarning(bool lamp);
@@ -235,7 +278,11 @@ private:
 	Common::Array<byte> _live;
 	Common::Array<HeldImage> _images;
 	const Door *_door;
+	const Tunnel *_tunnel;
+	uint16 _tunnelRight;
 	const SurfaceRoom *_surface;
+	TunnelDoorPhase _tunnelPhase;
+	byte _tunnelCode;
 	int _doorFrame, _doorStep;
 	Star _stars[30];
 	uint16 _starCounter;

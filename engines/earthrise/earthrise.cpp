@@ -68,11 +68,20 @@ void EarthriseEngine::pauseEngineIntern(bool pause) {
 		_pauseStart = _system->getMillis();
 	else
 		_totalPaused += _system->getMillis() - _pauseStart;
-	_clockValid = false;
+	if (!_route.tunnelDoorDelay())
+		_clockValid = false;
 	Engine::pauseEngineIntern(pause);
 }
 
 void EarthriseEngine::scheduleRoomStep(uint32 now) {
+	const uint16 hold = _route.tunnelDoorDelay();
+	if (hold) {
+		// Hold the published scene, including the closed door before it opens.
+		present();
+		_deadline = gameTime() + hold;
+		_clockValid = true;
+		return;
+	}
 	const uint16 speed = _state.character.speed;
 	const uint32 period = 10 + (uint16)((10 - (int)speed) * 10);
 	if (!_clockValid || _clockRoom != _state.roomNumber || _clockSpeed != speed ||
@@ -196,7 +205,10 @@ bool EarthriseEngine::waitForScoreVoice() {
 	return true;
 }
 
-bool EarthriseEngine::playRoomStep() {
+bool EarthriseEngine::playRoomStep(bool timedDoor) {
+	if (timedDoor)
+		return _route.advanceTimedTunnelDoor(_music.voiceActive(1));
+
 	if (!readMoveInput())
 		return false;
 	if (_roomReplaced)
@@ -377,9 +389,10 @@ Common::Error EarthriseEngine::run() {
 			continue;
 		}
 		const uint16 room = _state.roomNumber;
+		const bool timedDoor = _route.tunnelDoorDelay() != 0;
 		_roomReplaced = false;
 		_inRoomAction = true;
-		const bool stepped = playRoomStep();
+		const bool stepped = playRoomStep(timedDoor);
 		_inRoomAction = false;
 		if (!stepped) {
 			if (shouldQuit())
@@ -390,7 +403,7 @@ Common::Error EarthriseEngine::run() {
 		}
 		if (room != _state.roomNumber)
 			_status.clear();
-		if (room == _state.roomNumber && !_route.busy() && !_command.empty()) {
+		if (!timedDoor && room == _state.roomNumber && !_route.busy() && !_command.empty()) {
 			Common::String submitted = Common::move(_command);
 			_inRoomAction = true;
 			const bool success = executeCommand(submitted);
@@ -408,6 +421,9 @@ Common::Error EarthriseEngine::run() {
 		if (_menuOpen || !_lines.empty()) {
 			_clockValid = false;
 		} else {
+			redraw = !_route.tunnelDoorDelay();
+			if (timedDoor)
+				_clockValid = false;
 			scheduleRoomStep(gameTime());
 		}
 	}

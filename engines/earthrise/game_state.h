@@ -82,6 +82,7 @@ static const byte kSpecialNone = 0;
 enum GameFlag {
 	kFlagOnLadder = 0,
 	kFlagTymakAlive = 3,
+	kFlagGlittenAlive = 4, // Also cleared by the oxygen valve and checked by the tunnel oxygen warning.
 	kFlagAntennaPowered = 8,
 	kFlagAntennaBoxLocked = 9,
 	kFlagAntennaBoxCoverAttached = 10,
@@ -96,6 +97,7 @@ enum GameFlag {
 	kFlagShuttleBayOpen = 32,
 	kFlagBeeUnavailable = 35, // Blocks bee transfers and examination; no known setter.
 	kFlagWireStripped = 37,
+	kFlagBadgeCabinetOpen = 40,
 	kFlagMultiuse41 = 41, // Seating, pod occupancy, shuttle travel and hub elevation.
 	kFlagMultiuse42 = 42, // Antenna panel state and bridge helmet examination.
 	kFlagAntennaScrewPresent = 43,
@@ -140,6 +142,9 @@ enum ScoreFlag {
 	kScoreTakeRegularScrewdriver = 4,
 	kScoreTakeNugget = 5,
 	kScoreBreakSkylight = 6,
+	kScorePersonnelDecontamination = 9,
+	kScoreTakeBadge = 10,
+	kScoreOpenStationGate = 11,
 	kScoreLaunchShuttle = 25,
 	kScoreTakeOxygenBottle = 26,
 	kScoreBridgeCommunications = 27,
