@@ -89,7 +89,9 @@ bool Route::supportsRoom(uint16 room) {
 			(room >= 132 && room <= 135) ||
 			room == 48 || room == 50 || room == 52 ||
 			room == 88 || (room >= 90 && room <= 91) || (room >= 93 && room <= 96) ||
-			(room >= 98 && room <= 100) || room == 105 || (room >= 136 && room <= 138) || room == 148;
+			(room >= 98 && room <= 100) || room == 105 || (room >= 136 && room <= 138) || room == 148 ||
+			(room >= 55 && room <= 57) || room == 59 || room == 109 || room == 112 ||
+			(room >= 125 && room <= 126) || room == 149;
 }
 
 const IconData *Route::held(const Common::String &name) const {
@@ -270,6 +272,10 @@ bool Route::prepareRoom(uint16 from, bool restore) {
 		return prepareQuarters(entryFrom);
 	} else if (room == 99 || room == 100) {
 		return prepareResidencePassage(entryFrom);
+	} else if (room == 149) {
+		_state.top = 4;
+		_state.bottom = 146;
+		memset(_state.depth, 6, sizeof(_state.depth));
 	} else if (room == 146) {
 		memset(_state.depth + 1, 7, sizeof(_state.depth) - 1);
 	} else if (inTransit()) {
@@ -292,10 +298,29 @@ bool Route::prepareRoom(uint16 from, bool restore) {
 		return prepareStationAccess();
 	} else if (room == 50 || room == 52) {
 		return prepareObservatory(entryFrom);
+	} else if (room == 125) {
+		return prepareShaftControl(entryFrom);
+	} else if (room == 126) {
+		return prepareLadderRoom(entryFrom);
+	} else if (room == 109) {
+		_state.left = 2;
+		_state.right = 149;
+		memset(_state.depth, 7, sizeof(_state.depth));
+	} else if (room == 112) {
+		memset(_state.depth + 1, 7, sizeof(_state.depth) - 1);
+		if (!loadHeldImages("R112O2", 1, 36, 51, 0, false))
+			return false;
+		_state.bottom = 141;
+		if (!restore && from == 125)
+			actor.setPosition(89, 141);
 	} else if (room == 105) {
 		return prepareMagnetRoom(entryFrom);
 	} else if (room >= 136 && room <= 138) {
 		return prepareKitchen(entryFrom);
+	} else if (room == 57) {
+		return prepareSpiderRoom(entryFrom);
+	} else if (room == 55 || room == 56 || room == 59) {
+		return prepareGreenhouse(entryFrom);
 	} else if (room == 41) {
 		return prepareStationGate(entryFrom);
 	} else if (room == 42) {
@@ -376,6 +401,10 @@ bool Route::drawRoomEntry(byte code) {
 		return drawAirlockEntry(code);
 	} else if (room == 3) {
 		return drawFlightDeckEntry(code);
+	} else if (room == 125) {
+		return drawShaftControlEntry(code);
+	} else if (room == 126) {
+		return drawLadderEntry();
 	} else if (room == 105) {
 		return drawMagnetRoomEntry(code);
 	} else if (room == 136) {
@@ -390,6 +419,17 @@ bool Route::drawRoomEntry(byte code) {
 			return false;
 	} else if (room == 138) {
 		if (_state.inventory[kInventoryCylinder] && !draw(_room.pixels, _images[0].icon, 101, 98))
+			return false;
+	} else if (room == 55) {
+		if (code != kFirstDoorCode && !draw(_room.pixels, _images[9].icon, 14, 65))
+			return false;
+	} else if (room == 56) {
+		if (!_state.flags[kFlagGreenhouseDoorOpen] && (!draw(_room.pixels, _images[9].icon, 128, 65) || !drawAttributes(_images[11].icon, 128, 105)))
+			return false;
+		if (!_state.flags[kFlagVinesCut] && !draw(_room.pixels, _images[10].icon, 133, 72))
+			return false;
+	} else if (room == 59) {
+		if (_state.inventory[kInventoryLamp] && !draw(_room.pixels, _images[0].icon, 58, 91))
 			return false;
 	} else if (room == 41) {
 		return drawStationGateEntry(code);
@@ -415,6 +455,13 @@ bool Route::drawRoomEntry(byte code) {
 		return false;
 	}
 	return true;
+}
+
+void Route::placePassageActor(bool fromWest, bool fromEast) {
+	if (fromWest || fromEast)
+		_state.character.setPositionAndDirection(fromWest ? 3 : 148, 95, fromWest ? kDirectionRight : kDirectionLeft);
+	else
+		_state.character.y = 95;
 }
 
 bool Route::enter(uint16 room, uint16 from, bool restore) {
@@ -472,6 +519,13 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 	copyPlane(_work, _live);
 	_state.previousX = x;
 	_state.previousY = y;
+	if (room == 109 && !restore) {
+		placePassageActor(from == 34, from == 110);
+	} else if (room == 149 && !restore && _state.flags[kFlagOnLadder]) {
+		x = 72;
+		if (from == 24 || from == 126)
+			y = from == 24 ? 5 : 145;
+	}
 	if (_surface && !finishSurfaceEntry(from, restore))
 		return false;
 	if (room == 6 || room == 48)
@@ -500,7 +554,7 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 		if (restore)
 			y = _state.previousY = savedY;
 	} else if (!_state.inHub && !inTransit()) {
-		_doorCode = room == 2 ? actorSpecial() : code;
+		_doorCode = room == 2 || room == 126 ? actorSpecial() : code;
 	}
 	return _ready;
 }
@@ -551,6 +605,8 @@ bool Route::drawPanel(Common::Rect &panel, uint frame, int xPacked, int y, int w
 }
 
 bool Route::updateScenery(Common::Rect &panel) {
+	if (_state.roomNumber == 126)
+		return drawPanel(panel, 15 + advancePanel(5, 4, 1), 28, 110, 5, 11);
 	if (_bedroom)
 		return drawBedroomMirror();
 	if (_state.roomNumber == 88 || _state.roomNumber == 95) {
@@ -567,6 +623,8 @@ bool Route::updateScenery(Common::Rect &panel) {
 		return drawPanel(panel, advancePanel(5, 5), 31, 95, 7, 14);
 	if (_state.roomNumber == 19 && _state.flags[kFlagForcefieldsActive])
 		return drawExcavationField();
+	if (_state.roomNumber == 57)
+		return updateSpider();
 	if (_state.roomNumber == 48)
 		return updateSecurityConsole();
 	if (_state.roomNumber == 12)
@@ -986,6 +1044,22 @@ bool Route::move(bool voiceActive) {
 	}
 	if (_state.roomNumber == 86)
 		return daemon();
+	if (_state.roomNumber == 125)
+		return moveShaftControl();
+	if (_state.roomNumber == 126)
+		return moveLadderRoom();
+	if (_state.roomNumber == 109 || _state.roomNumber == 112) {
+		CharacterState &actor = _state.character;
+		if (_state.roomNumber == 109) {
+			if ((int16)actor.x < (int16)_state.left)
+				actor.room = 34;
+			if ((int16)actor.x > (int16)_state.right)
+				actor.room = 110;
+		} else if ((int16)actor.y > (int16)_state.bottom) {
+			actor.room = 125;
+		}
+		return actor.room == _state.roomNumber ? daemon() : changeRoom();
+	}
 	if (_state.roomNumber == 41)
 		return moveStationGate();
 	if (_state.roomNumber == 50 || _state.roomNumber == 52)
@@ -1004,7 +1078,7 @@ bool Route::move(bool voiceActive) {
 
 	// These rooms service the daemon before checking exits and doors.
 	const uint16 room = _state.roomNumber;
-	if ((room == 1 || room == 5 || room == 7) && !updateLadder())
+	if ((room == 1 || room == 5 || room == 7 || room == 149) && !updateLadder())
 		return false;
 	if (!daemon())
 		return false;
@@ -1015,10 +1089,22 @@ bool Route::move(bool voiceActive) {
 		return finishAirlockMove();
 	if (room == 4)
 		return moveEnginePit();
+	if (room == 55 || room == 56 || room == 59)
+		return moveGreenhouse();
+	if (room == 57)
+		return moveSpiderRoom();
 	if (room == 105)
 		return moveMagnetRoom();
 	if (room >= 136 && room <= 138)
 		return moveKitchen();
+	if (room == 149) {
+		CharacterState &actor = _state.character;
+		if (actor.y <= _state.top)
+			actor.room = 24;
+		else if (actor.y >= _state.bottom)
+			actor.room = 126;
+		return actor.room == 149 || changeRoom();
+	}
 	if (room == 3 && (int16)_state.character.x < (int16)_state.left)
 		return changeRoom(2);
 	const byte code = actorSpecial();
@@ -1156,10 +1242,18 @@ bool Route::command(ParsedCommand &parsed) {
 		return observatoryCommand(parsed);
 	} else if (_state.roomNumber == 42) {
 		return personnelOfficeCommand(parsed);
+	} else if (_state.roomNumber == 125 && parsed.matches("PRESS BUTTON")) {
+		return toggleShaftControlDoor();
+	} else if (_state.roomNumber == 126) {
+		return ladderRoomCommand(parsed);
+	} else if (_state.roomNumber == 109 || _state.roomNumber == 112) {
+		return oxygenValveCommand(parsed);
 	} else if (_state.roomNumber == 105) {
 		return magnetRoomCommand(parsed);
 	} else if (_state.roomNumber >= 136 && _state.roomNumber <= 138) {
 		return kitchenCommand(parsed);
+	} else if (_state.roomNumber == 55 || _state.roomNumber == 56 || _state.roomNumber == 59) {
+		return greenhouseCommand(parsed);
 	} else if (_state.roomNumber == 48) {
 		return securityOfficeCommand(parsed);
 	} else if (tunnelCommands && parsed.matches("LOOK WALL")) {
@@ -1243,6 +1337,28 @@ bool Route::commonCommand(const ParsedCommand &parsed) {
 			_state.inventory[kInventoryCake] = false;
 			scoreOnce(5, kScoreEatCake);
 		}
+		return true;
+	}
+	const bool lampOn = parsed.matches("TURN LAMP ON");
+	if (lampOn || parsed.matches("TURN LAMP OFF")) {
+		GameTextId message;
+		uint count = 1;
+		if (!_state.inventory[kInventoryLamp]) {
+			message = kTextGlobalLampMissing;
+		} else if (lampOn && _state.flags[kFlagLampOn]) {
+			message = kTextGlobalLampAlreadyOn;
+		} else if (lampOn && !character.lampPower) {
+			message = kTextGlobalLampDepleted;
+		} else if (lampOn) {
+			message = kTextGlobalLampOnFirst;
+			count = 3;
+		} else {
+			message = _state.flags[kFlagLampOn] ? kTextGlobalLampOff : kTextGlobalLampAlreadyOff;
+		}
+		if (!_host.readRoomPassage(message, count))
+			return false;
+		if (message == kTextGlobalLampOnFirst || message == kTextGlobalLampOff)
+			_state.flags[kFlagLampOn] = lampOn;
 		return true;
 	}
 	bool handled = false;

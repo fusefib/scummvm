@@ -50,10 +50,15 @@ MODULE_OBJS := \
 	rooms/vol3d_observatory.o \
 	rooms/vol3d_security_office.o \
 	rooms/vol3d_security_terminal.o \
+	rooms/vol4a_greenhouse.o \
+	rooms/vol4a_spider.o \
 	rooms/vol5a_bedrooms.o \
 	rooms/vol5a_residence_passages.o \
 	rooms/vol5b_kitchen.o \
-	rooms/vol5b_magnet.o
+	rooms/vol5b_magnet.o \
+	rooms/vol6a_oxygen_valves.o \
+	rooms/vol6b_ladder_shaft.o \
+	rooms/vol6b_shaft_control.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_EARTHRISE), DYNAMIC_PLUGIN)
