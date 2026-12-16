@@ -60,6 +60,7 @@ struct Scenario {
 	bool read(Common::SeekableReadStream &file, bool mac);
 	void enter(uint16 destination);
 	void download();
+	void closeMail();
 	void changeFloor(uint16 landing);
 
 private:

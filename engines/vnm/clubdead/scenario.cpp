@@ -346,6 +346,15 @@ void Scenario::download() {
 	}
 }
 
+void Scenario::closeMail() {
+	// Next can wrap around to a message already played. Remove it
+	// only when Sam closes On Line, even if he cut the film short.
+	for (uint i = messages.size(); i > 0; --i) {
+		if (readMessages[messages[i - 1]])
+			messages.remove_at(i - 1);
+	}
+}
+
 bool Scenario::matchScenes(const Common::Array<uint16> &scenes, bool played) const {
 	for (uint i = 0; i < scenes.size(); ++i) {
 		if (_rules[scenes[i]].played != played)
