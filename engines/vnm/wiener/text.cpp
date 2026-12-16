@@ -310,21 +310,30 @@ bool Text::fail(const char *message, bool unsupported) {
 	return false;
 }
 
-bool Text::begin(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint16 length, bool nameControls) {
-	_error.clear();
-	closeNameControls();
+uint Text::positionField(uint32 id, uint16 font, int16 x, int16 y, byte layer, bool create) {
 	id = fieldWindowId(id);
 	uint index = 0;
 	while (index < _fields.size() && _fields[index].id != id)
 		++index;
-	if (index == _fields.size())
+	if (index == _fields.size()) {
+		if (!create)
+			return index;
 		_fields.push_back(Field());
+		_fields[index].id = id;
+	}
 	Field &field = _fields[index];
-	field.id = id;
 	field.font = font;
 	field.x = x;
 	field.y = y;
 	field.layer = layer;
+	return index;
+}
+
+bool Text::begin(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint16 length, bool nameControls) {
+	_error.clear();
+	closeNameControls();
+	const uint index = positionField(id, font, x, y, layer, true);
+	Field &field = _fields[index];
 	field.length = length;
 	field.value.clear();
 	_result = 0;
@@ -350,18 +359,8 @@ bool Text::show(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint32 eff
 		return fail("Stored text effects are not implemented", true);
 	_scene.compose();
 	_error.clear();
-	id = fieldWindowId(id);
-	for (uint i = 0; i < _fields.size(); ++i) {
-		Field &field = _fields[i];
-		if (field.id != id)
-			continue;
-		field.font = font;
-		field.x = x;
-		field.y = y;
-		field.layer = layer;
-		return display(field, 1);
-	}
-	return true;
+	const uint index = positionField(id, font, x, y, layer, false);
+	return index == _fields.size() || display(_fields[index], 1);
 }
 
 bool Text::showNumber(uint32 id, uint16 font, int16 x, int16 y, byte layer, int32 value, uint32 effect) {
@@ -369,18 +368,7 @@ bool Text::showNumber(uint32 id, uint16 font, int16 x, int16 y, byte layer, int3
 		return fail("Numeric text effects are not implemented", true);
 	_scene.compose();
 	_error.clear();
-	id = fieldWindowId(id);
-	uint index = 0;
-	while (index < _fields.size() && _fields[index].id != id)
-		++index;
-	if (index == _fields.size())
-		_fields.push_back(Field());
-	Field &field = _fields[index];
-	field.id = id;
-	field.font = font;
-	field.x = x;
-	field.y = y;
-	field.layer = layer;
+	Field &field = _fields[positionField(id, font, x, y, layer, true)];
 	field.length = 19;
 	field.value = Common::String::format("%d", value);
 	return display(field, 2);

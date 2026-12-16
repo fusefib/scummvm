@@ -130,6 +130,7 @@ private:
 	bool fail(const char *message, bool unsupported = false);
 	bool key(byte character);
 	bool draw();
+	uint positionField(uint32 id, uint16 font, int16 x, int16 y, byte layer, bool create);
 	bool drawWindow(uint64 id, BitmapFont &font, const Common::String &text,
 		int16 x, int16 y, byte layer, uint alignment = 0, bool selectedAnswer = false, int maxWidth = 0);
 	static void shadeSelectedAnswer(Graphic &graphic);
