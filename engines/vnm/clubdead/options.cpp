@@ -58,10 +58,25 @@ bool ClubDeadEngine::confirmLeave() {
 
 enum { kQuitGame = 1, kResume, kSave, kSaveAs, kNew, kOpen, kSwitch };
 
-bool ClubDeadEngine::handleShortcut(const Common::Event &event) {
+bool ClubDeadEngine::handleShortcut(const Common::Event &event, bool *redrawDisk) {
 	if (!_mac || event.type != Common::EVENT_KEYDOWN || event.kbdRepeat ||
 			!event.kbd.hasFlags(Common::KBD_META) || _screen.tracking() || _waitStep >= 0)
 		return true;
+
+	// The Mac menus switch these options without a button sound.
+	static const Common::KeyCode kKeys[kOptionCount] = {
+		Common::KEYCODE_f, Common::KEYCODE_e, Common::KEYCODE_h, Common::KEYCODE_g, Common::KEYCODE_a
+	};
+	for (uint i = 0; i < kOptionCount; ++i) {
+		if (event.kbd.keycode == kKeys[i]) {
+			_options[i] = !_options[i];
+			if (redrawDisk)
+				*redrawDisk = true;
+			if (i == (_scenario.inLift && !redrawDisk ? kLiftMusic : kGameMusic))
+				_mixer->stopHandle(_ambience);
+			return true;
+		}
+	}
 
 	// The Mac File menu assigns Command-S to Save As. It goes
 	// dim after a save, unlike the button in Disk Access.
@@ -160,8 +175,10 @@ bool ClubDeadEngine::diskAccess() {
 					return false;
 				continue;
 			}
-			if (!handleShortcut(event))
+			if (!handleShortcut(event, &redraw))
 				return false;
+			if (redraw)
+				break;
 			if (_mac && event.type == Common::EVENT_KEYDOWN && event.kbd.keycode != Common::KEYCODE_ESCAPE)
 				continue;
 			const uint action = _screen.input(event);
