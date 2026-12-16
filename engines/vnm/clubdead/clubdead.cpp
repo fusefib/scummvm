@@ -102,13 +102,18 @@ bool ClubDeadEngine::playSound(uint16 id, Audio::SoundHandle *handle, Audio::Mix
 	return true;
 }
 
-bool ClubDeadEngine::playAmbience(const uint16 *sounds) {
+bool ClubDeadEngine::readRoomSounds() {
+	return readWords(_catalog, _room[5], _ambientSounds, ARRAYSIZE(_ambientSounds)) &&
+			_ambientSounds[0] == ARRAYSIZE(_ambientSounds) - 1;
+}
+
+bool ClubDeadEngine::playAmbience() {
 	return _mixer->isSoundHandleActive(_ambience) ||
-			playSound(sounds[_rng.getRandomNumberRng(1, sounds[0])], &_ambience);
+			playSound(_ambientSounds[_rng.getRandomNumberRng(1, _ambientSounds[0])], &_ambience);
 }
 
 bool ClubDeadEngine::updateRoom(Graphics::ManagedSurface *background) {
-	return playAmbience(_roomSounds) && updateClock(background);
+	return playAmbience() && updateClock(background);
 }
 
 bool ClubDeadEngine::drawTools(uint tool, bool locked) {
@@ -448,8 +453,7 @@ Common::Error ClubDeadEngine::run() {
 	CursorMan.setDefaultArrowCursor();
 	CursorMan.showMouse(true);
 	uint16 toolSounds[8];
-	if (!readRoom() || !readWords(_catalog, _room[5], _roomSounds, ARRAYSIZE(_roomSounds)) ||
-			_roomSounds[0] != ARRAYSIZE(_roomSounds) - 1 ||
+	if (!readRoom() || !readRoomSounds() ||
 			!readWords(_catalog, _tools[17], toolSounds, ARRAYSIZE(toolSounds)) ||
 			toolSounds[0] != ARRAYSIZE(toolSounds) - 1)
 		return Common::kReadingFailed;
@@ -502,7 +506,7 @@ Common::Error ClubDeadEngine::run() {
 				return Common::kReadingFailed;
 			if (action < kBag || action >= kRoute)
 				break;
-			if (!drawRoom(action) || !playAmbience(_roomSounds))
+			if (!drawRoom(action) || !playAmbience())
 				return Common::kReadingFailed;
 			Audio::SoundHandle voice;
 			bool ok;
@@ -539,7 +543,7 @@ Common::Error ClubDeadEngine::run() {
 			if (destination == Scenario::kElevator) {
 				const bool ok = elevator();
 				_mixer->stopHandle(_ambience);
-				if (!ok)
+				if (!ok || !readRoomSounds())
 					return Common::kReadingFailed;
 				if (!shouldQuit() && !_scenario.dead)
 					_scenario.enter(_scenario.location);

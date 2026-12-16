@@ -70,7 +70,7 @@ bool ClubDeadEngine::pickFloor(const uint16 *lift, uint &action) {
 			if (action >= kFloor || (action == kDoor && !covered))
 				return true;
 		}
-		if (!playAmbience(_liftSounds))
+		if (!playAmbience())
 			return false;
 		_screen.present();
 		_system->delayMillis(10);
@@ -103,7 +103,7 @@ bool ClubDeadEngine::waitForLiftButton(uint16 id, uint &action) {
 			if (action)
 				return true;
 		}
-		if (!playAmbience(_liftSounds))
+		if (!playAmbience())
 			return false;
 		_screen.present();
 		_system->delayMillis(5);
@@ -128,8 +128,7 @@ bool ClubDeadEngine::elevator() {
 	uint16 lift[32], sounds[8];
 	if (!readWords(_catalog, _nav[2], lift, ARRAYSIZE(lift)) ||
 			!readWords(_catalog, lift[30], sounds, ARRAYSIZE(sounds)) || sounds[0] != 7 ||
-			!readWords(_catalog, lift[31], _liftSounds, ARRAYSIZE(_liftSounds)) ||
-			_liftSounds[0] != ARRAYSIZE(_liftSounds) - 1)
+			!readWords(_catalog, lift[31], _ambientSounds, 5) || _ambientSounds[0] != 4)
 		return false;
 
 	// The night encounter precedes the floor selector. Its jump to
