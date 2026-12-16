@@ -340,6 +340,7 @@ private:
 	uint32 _lastKey;
 	uint16 _keyModifiers;
 	int16 _bonusChoiceX;
+	bool _skipQuizIntro;
 	const uint _quizTimeoutPercent;
 
 	bool fail(State state, const char *message);
@@ -369,6 +370,8 @@ private:
 	void editSlotName(byte key);
 	void executeWienerOpcode();
 	bool wienerInput(const Common::Event &input, uint32 &key);
+	bool skipWienerSetup();
+	bool advanceWienerQuizIntroSkip();
 	bool readItem(Item &item);
 	bool readValue(uint32 &value);
 	bool evaluateItem(const Item &item, uint32 &value);

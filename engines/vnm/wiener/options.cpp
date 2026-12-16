@@ -129,7 +129,6 @@ Common::KeymapArray initKeymaps(const char *target) {
 
 	const Common::KeyActionEntry keys[] = {
 		{"CONFIRM", Common::KeyState(Common::KEYCODE_RETURN, Common::ASCII_RETURN), "RETURN", _s("Confirm")},
-		{"ESCAPE", Common::KeyState(Common::KEYCODE_ESCAPE, Common::ASCII_ESCAPE), "ESCAPE", _s("Cancel / Skip")},
 		{"BUZZ1", Common::KeyState(Common::KEYCODE_q, 'q'), nullptr, _s("Player 1 buzzer (Q)")},
 		{"BUZZ2", Common::KeyState(Common::KEYCODE_b, 'b'), nullptr, _s("Player 2 buzzer (B)")},
 		{"BUZZ3", Common::KeyState(Common::KEYCODE_p, 'p'), nullptr, _s("Player 3 buzzer (P)")},
@@ -147,6 +146,11 @@ Common::KeymapArray initKeymaps(const char *target) {
 			action->addDefaultInputMapping(keys[i].defaultHwId);
 		game->addAction(action);
 	}
+
+	action = new Common::Action("ESCAPE", _("Cancel / Skip"));
+	action->setCustomEngineActionEvent(kActionSkip);
+	action->addDefaultInputMapping("ESCAPE");
+	game->addAction(action);
 
 	Common::Keymap *menu = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "wiener-menu", _("Game menu"));
 	menu->setPartialMatchAllowed(false);

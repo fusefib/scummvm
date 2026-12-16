@@ -22,6 +22,7 @@
 #include "vnm/script.h"
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
+#include "vnm/sound.h"
 #include "vnm/wiener/animation.h"
 #include "vnm/wiener/options.h"
 #include "vnm/wiener/text.h"
@@ -33,6 +34,87 @@ int16 Script::graphicX(int16 x) const {
 	// Windows draws the 600-pixel warranty at x=0. Center the artwork and
 	// both button states together so their window-based hotspots follow.
 	return _game == kGameWiener && _viewPC == 0x3ecf0 ? x + (640 - 600) / 2 : x;
+}
+
+bool Script::skipWienerSetup() {
+	if (_viewPC == 0x33fea) {
+		// Follow the intro's normal exit to setup, which clears its timers.
+		_sound.stop(1);
+		_sound.stop(2);
+		return jump(0x33fda);
+	}
+	if (_viewPC == 0x350a8 && _pc >= 0x340a0 && _pc < 0x34140) {
+		// The backdrop is on screen. Leave the opening loop and keep the
+		// player-count prompt and its input setup in the original script.
+		_returns.clear();
+		_sound.stop(1);
+		_animations.remove(0x350b2);
+		if (_pc <= 0x3412e) {
+			_sound.stop(2);
+			return jump(0x3412e);
+		}
+		return jump(0x34140);
+	}
+	if (_viewPC == 0x36124 && _pc >= 0x356c8 && _pc <= 0x36118) {
+		_skipQuizIntro = true;
+		_animations.remove(0x31e9c); // Beach Patrol
+		_animations.remove(0x321ba);
+		_animations.remove(0x311a2);
+		if (_pc < 0x35ebc) // The quiz soundtrack starts here.
+			_sound.stop(0);
+		_sound.stop(2);
+		return true;
+	}
+	// Release setup waits so the script can finish the current selection.
+	switch (_pc) {
+	case 0x334c0: case 0x3366e: case 0x3381c: // Game-length speech
+	case 0x334d0: case 0x3367e: case 0x3382c: // Game-length animation
+		// The GNC records the selected length before entering the quiz.
+		_animations.remove(0x350e4);
+		_sound.stop(1);
+		// fall through
+	case 0x3ed46: // Copyright narration
+	case 0x32b38: case 0x32ce0: case 0x32e88: // Player count
+	case 0x34826: case 0x348d4: // After entering the names
+	case 0x34c64: case 0x34db4: case 0x34f04: // Category
+		_sound.stop(2);
+		return true;
+	case 0x34880: // The name reaction uses the second speech channel.
+		_sound.stop(1);
+		return true;
+	default:
+		return false;
+	}
+}
+
+bool Script::advanceWienerQuizIntroSkip() {
+	// Skip presentations around the GNC's quiz initialization. Keep the
+	// original picture cleanup, table setup and first $50 card routine.
+	switch (_pc) {
+	case 0x356c8: case 0x356d0: case 0x356d2: case 0x356da:
+		return jump(0x356dc); // Close the game-length picture.
+	case 0x356e6:
+		// Close its offscreen batch before bypassing the Beach Patrol draw.
+		if (!_scene.onScreen(0))
+			return fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		// fall through
+	case 0x35714: case 0x3571c: case 0x35724: case 0x3572c:
+	case 0x35734: case 0x35736: case 0x357a2:
+		return jump(0x357aa); // Populate the quiz arrays.
+	case 0x35c7c: case 0x35c84: case 0x35c8c:
+		return jump(0x35c8e); // Close any intro overlays already drawn.
+	case 0x35caa: case 0x35cb2: case 0x35cba:
+		return jump(0x35d2e); // Close the TV graphic and prepare questions.
+	case 0x36118:
+		_sound.stop(2);
+		break;
+	case 0x3611a:
+		_skipQuizIntro = false;
+		break;
+	default:
+		break;
+	}
+	return true;
 }
 
 bool Script::wienerInput(const Common::Event &input, uint32 &key) {
@@ -58,6 +140,11 @@ bool Script::wienerInput(const Common::Event &input, uint32 &key) {
 			input.customType == Wiener::kActionGameMenu && !_text.active()) {
 		key = ' ';
 		processKey(' ');
+	} else if (input.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && input.customType == Wiener::kActionSkip) {
+		if (skipWienerSetup())
+			return false;
+		key = Common::ASCII_ESCAPE;
+		processKey(byte(key));
 	} else if (input.type == Common::EVENT_LBUTTONDOWN && !_capturedHotspot) {
 		const QuizInput phase = quizInput();
 		key = quizKeyAt(phase, input.mouse);

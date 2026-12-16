@@ -37,7 +37,8 @@ namespace Wiener {
 
 enum WienerAction {
 	kActionGameMenu = 1,
-	kActionPause
+	kActionPause,
+	kActionSkip
 };
 
 void registerDefaultSettings();

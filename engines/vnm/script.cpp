@@ -53,7 +53,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	_eventLockDepth(0), _delayUntil(0), _viewPC(0), _view(),
 	_closeStarted(0), _cachedParameter(0),
 	_transitionMode(1), _firstBackground(false), _navigation(false), _keySequence(0), _keyboardArray(0),
-	_lastKey(0), _keyModifiers(0), _bonusChoiceX(0), _quizTimeoutPercent(quizTimeoutPercent) {
+	_lastKey(0), _keyModifiers(0), _bonusChoiceX(0), _skipQuizIntro(false), _quizTimeoutPercent(quizTimeoutPercent) {
 	for (uint i = 0; i < ARRAYSIZE(_inputFlags); ++i)
 		_inputFlags[i] = 0;
 	if (_game == kGameIndian) {
@@ -1501,6 +1501,8 @@ Script::State Script::step() {
 			_delayUntil = 0;
 		return _state;
 	}
+	if (_skipQuizIntro && !advanceWienerQuizIntroSkip())
+		return _state;
 	_instruction = _pc;
 	_opcode = 0;
 	if (!_program.readUint16(_pc, _opcode)) {
@@ -1763,6 +1765,7 @@ bool Script::clearView() {
 	if (!_scene.finishBatch())
 		return fail(kInvalidData, _scene.getError().c_str());
 	if (_game == kGameWiener) {
+		_skipQuizIntro = false;
 		if (!_animations.clear())
 			return fail(kInvalidData, _animations.getError().c_str());
 		_sound.stop(0);
