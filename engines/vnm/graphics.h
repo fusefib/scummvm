@@ -49,6 +49,8 @@ struct Graphic {
 	bool paletteWrites[256];
 	bool hasPalette;
 
+	// Return a diagnostic on failure, or nullptr on success.
+	const char *readPalette(Common::SeekableReadStream &stream);
 	bool covers(uint32 index) const { return coverage.empty() || coverage[index]; }
 };
 
@@ -176,7 +178,6 @@ private:
 	uint32 _drawEventStart;
 	bool _excludeTransitionTime;
 
-	bool readPalette(Common::SeekableReadStream &stream, Graphic &graphic);
 	bool decode(Common::SeekableReadStream &stream, Graphic &graphic);
 	bool fail(const char *message, bool unsupported = false);
 	void discardWindow(uint index);

@@ -85,9 +85,9 @@ bool Scene::fail(const char *message, bool unsupported) {
 	return false;
 }
 
-bool Scene::readPalette(Common::SeekableReadStream &stream, Graphic &graphic) {
+const char *Graphic::readPalette(Common::SeekableReadStream &stream) {
 	if (stream.size() - stream.pos() < 2)
-		return fail("Truncated palette header");
+		return "Truncated palette header";
 	uint remaining = stream.readUint16BE();
 	while (remaining) {
 		uint first = stream.readByte();
@@ -97,17 +97,17 @@ bool Scene::readPalette(Common::SeekableReadStream &stream, Graphic &graphic) {
 			last = stream.readByte();
 		}
 		if (stream.err() || stream.eos() || last < first)
-			return fail("Invalid palette selector");
+			return "Invalid palette selector";
 		const uint count = MIN<uint>(last - first + 1, remaining);
 		if (stream.size() - stream.pos() < int64(count * 3))
-			return fail("Truncated palette colours");
-		if (stream.read(graphic.palette + first * 3, count * 3) != count * 3)
-			return fail("Palette read failed");
+			return "Truncated palette colours";
+		if (stream.read(palette + first * 3, count * 3) != count * 3)
+			return "Palette read failed";
 		for (uint i = first; i < first + count; ++i)
-			graphic.paletteWrites[i] = true;
+			paletteWrites[i] = true;
 		remaining -= count;
 	}
-	return !stream.err() || fail("Palette read failed");
+	return stream.err() ? "Palette read failed" : nullptr;
 }
 
 bool Scene::readGraphicHeader(Common::SeekableReadStream &stream, Graphic &graphic, uint16 &flags) {
@@ -125,8 +125,9 @@ bool Scene::readGraphicHeader(Common::SeekableReadStream &stream, Graphic &graph
 	}
 	if (flags & 1) {
 		graphic.hasPalette = true;
-		if (!readPalette(stream, graphic))
-			return false;
+		const char *error = graphic.readPalette(stream);
+		if (error)
+			return fail(error);
 	} else if (flags & 2) {
 		const uint16 id = stream.readUint16BE();
 		if (id) {
@@ -134,7 +135,7 @@ bool Scene::readGraphicHeader(Common::SeekableReadStream &stream, Graphic &graph
 			Common::SeekableReadStream *palette = _resources.readResource(id);
 			if (!palette)
 				return fail("Missing graphic palette");
-			const bool valid = readPalette(*palette, graphic) && palette->pos() == palette->size();
+			const bool valid = !graphic.readPalette(*palette) && palette->pos() == palette->size();
 			delete palette;
 			if (!valid)
 				return fail("Invalid graphic palette");
