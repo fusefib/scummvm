@@ -80,6 +80,7 @@ static const byte kSpecialNone = 0;
 // Other unnamed flags (13, 14, 18, 28, 29, 33, 34, 38, 39, 64..70) start false.
 // Original F/INV positions are part of the save format; keep their values.
 enum GameFlag {
+	kFlagOnLadder = 0,
 	kFlagUnknown17 = 17, // Initialized by DOS; purpose unknown.
 	kFlagStationGateClosed = 24,
 	kFlagHelmetWorn = 31,

@@ -1,6 +1,7 @@
 MODULE := engines/earthrise
 
 MODULE_OBJS := \
+	figures.o \
 	game_data.o \
 	game_state.o \
 	graphics_profile.o \
