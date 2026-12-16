@@ -47,6 +47,8 @@ public:
 	void stopMovie(uint32 movie);
 	bool isActive(uint channel) const;
 	void setVolume(uint channel, uint32 percent);
+	void setIndianVolume(uint32 volume);
+	uint indianVolume() const { return _indianVolume; }
 
 	Audio::AudioStream *load(uint16 resource);
 	// Takes ownership of a decoded stream, also used by animation replacement.
@@ -61,10 +63,12 @@ private:
 	Audio::SoundHandle _sounds[4];
 	uint32 _movies[4];
 	uint32 _volumes[4];
+	uint _indianVolume;
 	Common::String _error;
 	bool _unsupported;
 
 	bool fail(const char *message, bool unsupported = false);
+	byte mixerVolume(uint channel) const;
 	Sound(const Sound &);
 	Sound &operator=(const Sound &);
 };

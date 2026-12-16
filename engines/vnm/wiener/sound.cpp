@@ -32,7 +32,7 @@ namespace VNM {
 namespace Wiener {
 
 Sound::Sound(ResourceFile &resources, Clock &clock, Audio::Mixer &mixer)
-	: _resources(resources), _clock(clock), _mixer(mixer), _unsupported(false) {
+	: _resources(resources), _clock(clock), _mixer(mixer), _indianVolume(0), _unsupported(false) {
 	for (uint i = 0; i < ARRAYSIZE(_volumes); ++i) {
 		_volumes[i] = 100;
 		_movies[i] = 0;
@@ -61,7 +61,7 @@ void Sound::stopMovie(uint32 movie) {
 void Sound::start(Audio::AudioStream *stream, uint channel) {
 	assert(channel < ARRAYSIZE(_sounds));
 	_movies[channel] = 0;
-	_mixer.playStream(Audio::Mixer::kSFXSoundType, &_sounds[channel], stream, -1, _volumes[channel] * 255 / 100);
+	_mixer.playStream(Audio::Mixer::kSFXSoundType, &_sounds[channel], stream, -1, mixerVolume(channel));
 }
 
 bool Sound::fail(const char *message, bool unsupported) {
@@ -74,7 +74,25 @@ void Sound::setVolume(uint channel, uint32 percent) {
 	if (channel >= 4)
 		return;
 	_volumes[channel] = MIN<uint32>(percent, 100);
-	_mixer.setChannelVolume(_sounds[channel], _volumes[channel] * 255 / 100);
+	_mixer.setChannelVolume(_sounds[channel], mixerVolume(channel));
+}
+
+byte Sound::mixerVolume(uint channel) const {
+	if (!_indianVolume)
+		return _volumes[channel] * Audio::Mixer::kMaxChannelVolume / 100;
+	const uint level = _indianVolume * _volumes[channel] / 100;
+	if (!level)
+		return 0;
+	// Indian maps steps 1..127 to DirectSound attenuation in hundredths
+	// of a decibel. ScummVM's mixer takes a linear amplitude.
+	const int attenuation = int((level * 3000 + 63) / 127) - 3000;
+	return byte(Audio::Mixer::kMaxChannelVolume * pow(10.0, attenuation / 2000.0) + 0.5);
+}
+
+void Sound::setIndianVolume(uint32 volume) {
+	_indianVolume = CLIP<uint32>(volume, 1, 127);
+	for (uint i = 0; i < ARRAYSIZE(_sounds); ++i)
+		_mixer.setChannelVolume(_sounds[i], mixerVolume(i));
 }
 
 bool Sound::isActive(uint channel) const {

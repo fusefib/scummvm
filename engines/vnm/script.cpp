@@ -45,8 +45,10 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Wiener::C
 	_lastKey(0), _keyModifiers(0), _bonusChoiceX(0), _quizTimeoutPercent(quizTimeoutPercent) {
 	for (uint i = 0; i < ARRAYSIZE(_inputFlags); ++i)
 		_inputFlags[i] = 0;
-	if (_game == kGameIndian)
+	if (_game == kGameIndian) {
 		_indianCursor.set(0);
+		_sound.setIndianVolume(80);
+	}
 }
 
 bool Script::fail(State state, const char *message) {
@@ -271,6 +273,10 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 		return !count || _program.getVariable(item.value + 3 + cursor, value);
 	}
 	case kItemSystem:
+		if (_game == kGameIndian && (item.value == 0xc3 || item.value == 0xc4)) {
+			value = _sound.indianVolume();
+			return true;
+		}
 		switch (item.value) {
 		case 0x1c:
 			value = _viewPC;

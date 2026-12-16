@@ -106,6 +106,7 @@ bool Script::handleIndianOpcode() {
 	// numbers. Only the matching instructions use the shared dispatcher.
 	uint32 address;
 	switch (_opcode) {
+	case kOpContinue:
 	case kOpIf:
 	case kOpWhile:
 	case kOpAssign:
@@ -156,9 +157,22 @@ bool Script::handleIndianOpcode() {
 	case kOpSetInputFlag1:
 	case kOpSetInputFlag2:
 	case kOpSetInputFlag3:
+	case kOpTransitionMode:
 	case kOpPlaySound2: // Indian uses channel two at its default full volume.
 	case kOpPreloadResource:
 		return false; // Use the shared GNC handler.
+	case 0xa3:
+	case kOpSetVolume0: {
+		uint32 volume;
+		if (readValue(volume)) {
+			if (volume <= 127)
+				_sound.setIndianVolume(volume);
+			// Both Windows volume slots fall through to the transition-mode
+			// operand. The two volume buttons are followed by a block return.
+			readValue(_transitionMode);
+		}
+		break;
+	}
 	case kOpOpenMovie:
 	case kOpOpenMovieAlias:
 		if (readValue(address) && address && pushReturn(_pc))
@@ -348,7 +362,12 @@ bool Script::handleIndianOpcode() {
 		break;
 	}
 	default:
-		fail(kUnsupported, "Opcode service is not implemented for Indian");
+		// Words beyond the Windows dispatch table end the current block.
+		// Some volume callbacks reach that return through adjacent GNC data.
+		if (_opcode > 0xf6)
+			finishBlock();
+		else
+			fail(kUnsupported, "Opcode service is not implemented for Indian");
 	}
 	return true;
 }
