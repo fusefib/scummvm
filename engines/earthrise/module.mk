@@ -11,6 +11,7 @@ MODULE_OBJS := \
 	random.o \
 	resident_ui.o \
 	resources.o \
+	savegame.o \
 	user_keys.o
 
 # This module can be built as a plugin
