@@ -1,6 +1,7 @@
 MODULE := engines/vnm
 
 MODULE_OBJS := \
+	dracula/screen.o \
 	graphics.o \
 	indian/cursor.o \
 	indian/graphics.o \
