@@ -98,6 +98,7 @@ Common::Error WienerEngine::run() {
 	const bool gameKeysEnabled = gameKeys && gameKeys->isEnabled();
 	Common::Error result(Common::kNoError);
 	Script::State state = Script::kRunning;
+	uint32 lastScreenUpdate = _system->getMillis();
 	while (!shouldQuit() && state == Script::kRunning) {
 		for (uint i = 0; i < script.serviceInterval() && state == Script::kRunning; ++i)
 			state = script.step();
@@ -118,6 +119,12 @@ Common::Error WienerEngine::run() {
 				break;
 			}
 			script.handleEvent(event);
+		}
+		// The software cursor needs updates even when the scene has no damage.
+		const uint32 now = _system->getMillis();
+		if (now - lastScreenUpdate >= 16) {
+			_system->updateScreen();
+			lastScreenUpdate = now;
 		}
 		_system->delayMillis(1);
 	}
