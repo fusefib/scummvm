@@ -82,7 +82,8 @@ bool Route::supportsRoom(uint16 room) {
 			(room >= 53 && room <= 54) || (room >= 60 && room <= 61) || (room >= 66 && room <= 67) ||
 			(room >= 75 && room <= 76) || room == 102 || (room >= 106 && room <= 108) || room == 114 ||
 			room == 116 || (room >= 123 && room <= 124) || (room >= 127 && room <= 128) ||
-			(room >= 132 && room <= 135);
+			(room >= 132 && room <= 135) ||
+			room == 48 || room == 50 || room == 52;
 }
 
 const IconData *Route::held(const Common::String &name) const {
@@ -266,10 +267,14 @@ bool Route::prepareRoom(uint16 from, bool restore) {
 		return prepareElevator(entryFrom);
 	} else if (room == 40) {
 		return prepareStationAccess();
+	} else if (room == 50 || room == 52) {
+		return prepareObservatory(entryFrom);
 	} else if (room == 41) {
 		return prepareStationGate(entryFrom);
 	} else if (room == 42) {
 		return preparePersonnelOffice(entryFrom);
+	} else if (room == 48) {
+		return prepareSecurityOffice(entryFrom);
 	} else if (_tunnel) {
 		if (!restore && from == _tunnel->left) {
 			actor.x = _state.left;
@@ -337,8 +342,12 @@ bool Route::drawRoomEntry(byte code) {
 		return drawFlightDeckEntry(code);
 	} else if (room == 41) {
 		return drawStationGateEntry(code);
+	} else if (room == 50 || room == 52) {
+		return drawObservatoryEntry(code);
 	} else if (room == 42) {
 		return drawPersonnelOfficeEntry(code);
+	} else if (room == 48) {
+		return drawSecurityOfficeEntry(code);
 	} else if (_tunnel) {
 		if (_tunnel->doorX && !draw(_room.pixels, _images.back().icon, _tunnel->doorX, _tunnel->doorY))
 			return false;
@@ -397,6 +406,8 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 	// Shared room artwork does not change the WDS script number.
 	if (!_resources.loadRoomScript(archive, (byte)room, _script))
 		return false;
+	if (room == 52 && !_state.inventory[kInventoryGlasses] && !drawRoomIcon("R52BIN", 79, 113))
+		return false;
 	if (hallway) {
 		IconData icon;
 		if (!_resources.loadIcon("VOLUMEX", hallway->resourceName, icon) ||
@@ -411,7 +422,7 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 	_state.previousY = y;
 	if (_surface && !finishSurfaceEntry(from, restore))
 		return false;
-	if (room == 6)
+	if (room == 6 || room == 48)
 		_state.computerSoundCountdown = 40;
 	_ready = true;
 	if (room == 85 && _state.falling && !restore) {
@@ -491,6 +502,8 @@ bool Route::updateScenery(Common::Rect &panel) {
 		return drawPanel(panel, advancePanel(5, 5), 31, 95, 7, 14);
 	if (_state.roomNumber == 19 && _state.flags[kFlagForcefieldsActive])
 		return drawExcavationField();
+	if (_state.roomNumber == 48)
+		return updateSecurityConsole();
 	if (_state.roomNumber == 12)
 		return updateLandingSlime();
 	if (_state.roomNumber == 3)
@@ -501,6 +514,12 @@ bool Route::updateScenery(Common::Rect &panel) {
 		return updateBridge();
 	if (_tunnel)
 		return drawPanel(panel, nextStationPanel(), _tunnel->panelX, _tunnel->panelY, 12, 10);
+	if (_state.roomNumber == 50)
+		return drawPanel(panel, 6 + nextStationPanel(), 54, 83, 12, 10);
+	if (_state.roomNumber == 52) {
+		const uint frame = advancePanel(5, 6);
+		return draw(_work, _images[6 + frame].icon, 122, 122) && draw(_work, _images[12 + frame].icon, 131, 129);
+	}
 	if (_state.roomNumber == 5)
 		return drawPanel(panel, kRoom5PanelBank + advancePanel(5, 6), 67, 94, 9, 7);
 	if (_state.roomNumber != 6)
@@ -574,12 +593,18 @@ bool Route::moveActor() {
 		publishBridge();
 	} else if (_state.roomNumber == 19 && _state.flags[kFlagForcefieldsActive]) {
 		publishExcavationField();
+	} else if (_state.roomNumber == 48) {
+		copy(_work, _live, 57, 73, 38, 6);
+		copy(_work, _live, 58, 79, 35, 18);
 	} else if (_state.roomNumber == 12 && _state.flags[kFlagMainEngineStarted] && _state.flags[kFlagSlimeAlive]) {
 		copy(_work, _live, 86, 94, 14, 7);
 	} else if (_state.roomNumber == 3) {
 		publishFlightDeck();
 	} else if (_state.roomNumber == 2) {
 		publishAirlockStars();
+	} else if (_state.roomNumber == 52) {
+		copy(_work, _live, 122, 122, 15, 4);
+		copy(_work, _live, 131, 129, 6, 6);
 	} else if (_state.roomNumber == 6) {
 		copy(_work, _live, 89, 110, 8, 7);
 		copy(_work, _live, 72, 86, 46, 14);
@@ -819,12 +844,17 @@ bool Route::move(bool voiceActive) {
 		if (_doorFrame == (_doorStep < 0 ? 1 : _door->frameCount)) {
 			if (!drawDoor(true))
 				return false;
-			_doorCode = _doorStep < 0 ? _door->code : 0;
+			if (_state.roomNumber != 52)
+				_doorCode = _doorStep < 0 ? _door->code : 0;
 			_door = nullptr;
+			if (_state.roomNumber == 50 || _state.roomNumber == 52)
+				return finishObservatoryMove();
 			if (_state.roomNumber == 41)
 				return finishStationGateMove();
 			if (_state.roomNumber == 42)
 				return finishPersonnelOfficeMove();
+			if (_state.roomNumber == 48)
+				return finishSecurityOfficeMove();
 			if (_state.roomNumber == 2 || _state.roomNumber == 3)
 				return true; // These rooms resume the command tail after the door.
 			return finishShipMove();
@@ -856,6 +886,8 @@ bool Route::move(bool voiceActive) {
 		return daemon();
 	if (_state.roomNumber == 41)
 		return moveStationGate();
+	if (_state.roomNumber == 50 || _state.roomNumber == 52)
+		return moveObservatory();
 	if (_state.roomNumber == 42)
 		return movePersonnelOffice();
 	if (_surface) {
@@ -863,8 +895,10 @@ bool Route::move(bool voiceActive) {
 			updateFieldContact(voiceActive);
 		return moveSurface();
 	}
-	if (_state.roomNumber == 6)
+	if (_state.roomNumber == 6 || _state.roomNumber == 48)
 		advanceComputerSound(true);
+	if (_state.roomNumber == 48)
+		return moveSecurityOffice();
 
 	// These rooms service the daemon before checking exits and doors.
 	const uint16 room = _state.roomNumber;
@@ -1007,8 +1041,12 @@ bool Route::command(ParsedCommand &parsed) {
 		return stationGateCommand(parsed);
 	} else if (_state.roomNumber == 75) {
 		return elevatorCommand(parsed);
+	} else if (_state.roomNumber == 52) {
+		return observatoryCommand(parsed);
 	} else if (_state.roomNumber == 42) {
 		return personnelOfficeCommand(parsed);
+	} else if (_state.roomNumber == 48) {
+		return securityOfficeCommand(parsed);
 	} else if (tunnelCommands && parsed.matches("LOOK WALL")) {
 		return _host.readRoomPassage(kTextTunnelWallFirst, 2);
 	} else if (tunnelCommands && _tunnel->doorX && parsed.matches("LOOK AIRLOCK")) {

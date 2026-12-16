@@ -121,6 +121,11 @@ private:
 	bool drawStationGateEntry(byte code);
 	bool moveStationGate();
 	bool finishStationGateMove();
+	bool prepareObservatory(uint16 from);
+	bool drawObservatoryEntry(byte code);
+	bool moveObservatory();
+	bool finishObservatoryMove();
+	bool observatoryCommand(const ParsedCommand &parsed);
 	bool operateStationGateDoor(bool opening);
 	bool stationGateCommand(ParsedCommand &parsed);
 	bool preparePersonnelOffice(uint16 from);
@@ -131,6 +136,15 @@ private:
 	bool personnelOfficeCommand(ParsedCommand &parsed);
 	bool runDecontamination(bool equipment);
 	bool decontaminationTone(uint frequencyHz, uint durationMs, uint nextFrequencyHz = 0, uint nextDurationMs = 0);
+	bool prepareSecurityOffice(uint16 from);
+	bool drawSecurityOfficeEntry(byte code);
+	bool updateSecurityConsole();
+	bool moveSecurityOffice();
+	bool finishSecurityOfficeMove();
+	bool securityOfficeCommand(ParsedCommand &parsed);
+	bool useSecurityChair(bool sit);
+	bool readSecurityMemo();
+	bool useSecurityTerminal();
 	// Restore the dialog rectangle from room work before acknowledging it.
 	bool sayOverRoomWork(GameTextId first, uint count = 1, int row = 0, bool accent = false);
 	bool commonCommand(const ParsedCommand &parsed);
@@ -139,6 +153,8 @@ private:
 	void advanceComputerSound(bool powered);
 	bool operateTopDoor(int xPacked, int y, bool opening, bool timed);
 	bool waitOverRoomWork(int row, bool accent, SoundCueCode cue = kSoundCueNone);
+	enum LaserTarget { kGlass, kDoorLock, kForcefieldPanel };
+	bool fireSecurityLaser(LaserTarget target);
 	bool closeTimedTunnelDoor(bool voiceActive);
 	bool moveTunnel(bool voiceActive);
 	bool drawTunnelDoorFrame(bool commit = false);
@@ -289,6 +305,9 @@ private:
 	bool _starFlip;
 	byte _fieldFrames[3];
 	byte _fieldContact;
+	byte _consoleTopPulse;
+	byte _consoleBodyPulse;
+	byte _forcefieldPulse;
 	byte _doorCode;
 	BottleAction _bottle;
 	bool _ready;

@@ -45,7 +45,10 @@ MODULE_OBJS := \
 	rooms/vol2a_skylight.o \
 	rooms/vol2b_personnel_office.o \
 	rooms/vol2b_station_access.o \
-	rooms/vol2b_station_gate.o
+	rooms/vol2b_station_gate.o \
+	rooms/vol3d_observatory.o \
+	rooms/vol3d_security_office.o \
+	rooms/vol3d_security_terminal.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_EARTHRISE), DYNAMIC_PLUGIN)
