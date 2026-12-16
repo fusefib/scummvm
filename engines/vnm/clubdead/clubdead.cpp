@@ -419,6 +419,12 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 					mode = kHold;
 				}
 			} else {
+				// If the mixer ran dry, the silence during the stall doesn't
+				// count towards playback. Audio through this frame was queued.
+				const uint32 queued = (count + 1) * 1000 / reader.fps();
+				if (now - start > queued && sound->endOfData())
+					start = now - queued;
+
 				// Queue the next interval while the current picture is visible.
 				valid = screen.movieFrame(frame, pos.x, pos.y, false, false);
 				if (count)
