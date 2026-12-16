@@ -20,61 +20,23 @@
  */
 
 #include "vnm/script.h"
+#include "vnm/saves.h"
 #include "vnm/orpheo/sound.h"
 #include "common/algorithm.h"
 #include "common/config-manager.h"
 #include "common/memstream.h"
 #include "common/savefile.h"
 #include "common/serializer.h"
-#include "common/substream.h"
 #include "common/system.h"
 
 namespace VNM {
 
+const SaveFormat kOrpheoSaveFormat = {MKTAG('V', 'N', 'M', 'O'), 1, 10, true};
+
 namespace {
 
-static const uint32 kSaveMagic = MKTAG('V', 'N', 'M', 'O');
-static const uint16 kSaveVersion = 1;
-static const uint kSaveHeaderSize = 13;
-static const uint kSaveNameSize = 20;
 static const uint kMaxSaveSize = 4 * 1024 * 1024;
 static const uint16 kEndOfPackets = 0xffff;
-
-static Common::SeekableReadStream *openSlotFile(Common::SaveFileManager &saves, const Common::String &filename,
-		uint32 signature, bool mac, uint16 slot) {
-	Common::ScopedPtr<Common::InSaveFile> file(saves.openForLoading(filename));
-	// Even a late game includes the entire collection of retry checkpoints.
-	if (!file || file->size() < kSaveHeaderSize + kSaveNameSize + 2 || file->size() > kMaxSaveSize ||
-			file->readUint32BE() != kSaveMagic || file->readUint16BE() != kSaveVersion ||
-			file->readUint32BE() != signature || file->readByte() != byte(mac) || file->readUint16BE() != slot)
-		return nullptr;
-
-	const uint32 size = file->size() - file->pos();
-	byte *data = (byte *)malloc(size);
-	if (!data)
-		return nullptr;
-	Common::ScopedPtr<Common::SeekableReadStream> record(new Common::MemoryReadStream(data, size, DisposeAfterUse::YES));
-	byte extra;
-	// Check the gzip trailer and the extent of every checkpoint.
-	if (file->read(data, size) != size || file->read(&extra, 1) || file->err())
-		return nullptr;
-	record->seek(kSaveNameSize);
-	while (record->size() - record->pos() >= 2) {
-		if (record->readUint16BE() == kEndOfPackets) {
-			if (record->pos() != record->size())
-				return nullptr;
-			record->seek(0);
-			return record.release();
-		}
-		if (record->size() - record->pos() < 4)
-			break;
-		const uint32 length = record->readUint32BE();
-		if (length > record->size() - record->pos())
-			break;
-		record->skip(length);
-	}
-	return nullptr;
-}
 
 template<class T>
 static bool syncCount(Common::Serializer &s, Common::SeekableReadStream *in, Common::Array<T> &items, uint size) {
@@ -212,83 +174,111 @@ bool Script::syncOrpheoPacket(Common::SeekableReadStream *in, Common::WriteStrea
 	return !s.err();
 }
 
-bool Script::writeOrpheoGame(Common::WriteStream &out, uint16 slot) {
-	out.writeUint32BE(kSaveMagic);
-	out.writeUint16BE(kSaveVersion);
-	out.writeUint32BE(_program.saveSignature());
-	// The two releases use different GNC addresses but the same game signature.
-	out.writeByte(_platform == Common::kPlatformMacintosh);
-	out.writeUint16BE(slot);
-	char label[kSaveNameSize] = {};
-	Common::strlcpy(label, _saveSlotName.c_str(), sizeof(label));
-	out.write(label, sizeof(label));
+bool Script::writeOrpheoSlot(uint16 slot, const Common::String &name, OrpheoPacket *current) {
+	Common::MemoryWriteStreamDynamic out(DisposeAfterUse::YES);
+	if (!writeSlotHeader(out, kOrpheoSaveFormat, _platform, slot, _program.saveSignature(), name))
+		return false;
 	// Keep the checkpoint order stable, including earlier retries.
 	Common::Array<uint16> ids;
 	for (Common::HashMap<uint16, OrpheoPacket>::const_iterator it = _orpheoPackets.begin(); it != _orpheoPackets.end(); ++it)
 		ids.push_back(it->_key);
+	if (current && !_orpheoPackets.contains(0))
+		ids.push_back(0);
 	Common::sort(ids.begin(), ids.end());
 	for (uint i = 0; i < ids.size(); ++i) {
 		Common::MemoryWriteStreamDynamic packet(DisposeAfterUse::YES);
-		if (!syncOrpheoPacket(nullptr, &packet, _orpheoPackets[ids[i]]))
+		OrpheoPacket &entry = !ids[i] && current ? *current : _orpheoPackets[ids[i]];
+		if (!syncOrpheoPacket(nullptr, &packet, entry))
 			return false;
 		out.writeUint16BE(ids[i]);
 		out.writeUint32BE(packet.size());
 		out.write(packet.getData(), packet.size());
 	}
 	out.writeUint16BE(kEndOfPackets);
-	return !out.err();
+	const Common::String filename = slotFilename(ConfMan.getActiveDomainName(), slot, !slot);
+	return !out.err() && out.size() <= kMaxSaveSize && writeSlotFile(filename, out.getData(), out.size());
 }
 
-bool Script::accessOrpheoSlot(uint16 slot) {
-	const bool query = _opcode == kOpQuerySaveSlot;
+bool Script::readOrpheoSlot(uint16 slot, uint16 operation) {
+	const bool query = operation == kOpQuerySaveSlot;
 	if (query)
 		_saveSlotName.clear();
-	if (!slot || slot > 10)
+	const Common::String filename = slotFilename(ConfMan.getActiveDomainName(), slot, !slot);
+
+	Common::String name;
+	Common::ScopedPtr<Common::InSaveFile> in(openGameSlot(filename, kOrpheoSaveFormat, _platform,
+			slot, _program.saveSignature(), name));
+	if (!in || in->size() > kMaxSaveSize)
 		return false;
-	Common::SaveFileManager &saves = *g_system->getSavefileManager();
-	const Common::String filename = Common::String::format("%s.%03u", ConfMan.getActiveDomainName().c_str(), unsigned(slot));
-	const uint32 signature = _program.saveSignature();
-	const bool mac = _platform == Common::kPlatformMacintosh;
-	if (_opcode != kOpWriteSaveSlot) {
-		Common::ScopedPtr<Common::SeekableReadStream> in(openSlotFile(saves, filename, signature, mac, slot));
-		if (!in)
-			return false;
-		if (_opcode == 0xb1) // Delete a named save.
-			return saves.removeSavefile(filename);
-		char name[kSaveNameSize + 1] = {};
-		if (in->read(name, kSaveNameSize) != kSaveNameSize)
-			return false;
-		if (query) {
-			_saveSlotName = name;
-			return true;
-		}
-		// Parse every retry point before replacing the player's current game.
-		Common::HashMap<uint16, OrpheoPacket> packets;
-		for (uint16 id = in->readUint16BE(); id != kEndOfPackets; id = in->readUint16BE()) {
-			const uint32 size = in->readUint32BE();
-			const int64 end = in->pos() + size;
-			Common::SeekableSubReadStream data(in.get(), in->pos(), end);
-			if (packets.contains(id) || !syncOrpheoPacket(&data, nullptr, packets[id]) || !in->seek(end))
-				return false;
-		}
-		_orpheoPackets = packets;
+	if (query) {
 		_saveSlotName = name;
 		return true;
 	}
+	if (operation == 0xb1) { // Delete a named save.
+		in.reset();
+		return g_system->getSavefileManager()->removeSavefile(filename);
+	}
 
-	Common::MemoryWriteStreamDynamic data(DisposeAfterUse::YES);
-	if (!writeOrpheoGame(data, slot) || data.size() > kMaxSaveSize)
+	// Read the complete set of retries before changing the current game.
+	Common::HashMap<uint16, OrpheoPacket> packets;
+	while (in->size() - in->pos() >= 2) {
+		const uint16 id = in->readUint16BE();
+		if (id == kEndOfPackets) {
+			byte extra;
+			if (in->pos() != in->size() || in->read(&extra, 1) || in->err() || !packets.contains(0))
+				return false;
+			_orpheoPackets = packets;
+			_saveSlotName = name;
+			return true;
+		}
+		const uint32 size = in->readUint32BE();
+		if (!size || size > in->size() - in->pos() || packets.contains(id))
+			return false;
+		Common::ScopedPtr<Common::SeekableReadStream> data(in->readStream(size));
+		if (!data || data->size() != size || !syncOrpheoPacket(data.get(), nullptr, packets[id]))
+			return false;
+	}
+	return false;
+}
+
+bool Script::canSaveOrpheo(bool autosave) const {
+	const bool mac = _platform == Common::kPlatformMacintosh;
+	uint32 disabled;
+	// The hover strip installs its disc button only when this flag is clear.
+	if (!_program.getVariable(mac ? 270 : 259, disabled) || disabled || findHotspot(mac ? 0xe0a : 0xa98) < 0 ||
+			!_orpheoSavedHotspots.empty())
 		return false;
-	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename));
-	if (!out)
+	if (autosave) {
+		// Global timers include the statue escape. A retry should leave time to act.
+		for (uint i = 0; i < _events.size(); ++i) {
+			if (_events[i].kind == 1)
+				return false;
+		}
+	}
+	return true;
+}
+
+bool Script::saveOrpheoDecision(uint16 slot, const Common::String &name) {
+	OrpheoPacket current;
+	captureOrpheoPacket(current);
+	const bool mac = _platform == Common::kPlatformMacintosh;
+	Common::Array<uint32> &v = current.variables;
+	// Both Save panels choose a gallery chapter just before recording packet 0.
+	if (v.size() <= (mac ? 594U : 568U))
 		return false;
-	const bool copied = out->write(data.getData(), data.size()) == data.size();
-	out->finalize();
-	const bool written = copied && !out->err();
-	out.reset();
-	if (!written)
-		saves.removeSavefile(filename);
-	return written;
+	if (v[mac ? 367 : 356] && v[mac ? 361 : 350] && v[mac ? 377 : 366] && v[mac ? 370 : 359] && v[mac ? 363 : 352])
+		current.tag = 1;
+	else if (v[mac ? 592 : 566] == v[mac ? 593 : 567])
+		current.tag = 2;
+	else if (!v[mac ? 278 : 267])
+		current.tag = 4;
+	else if (!v[14] || (v[mac ? 365 : 354] && v[mac ? 592 : 566] == v[mac ? 594 : 568]))
+		current.tag = 0;
+	else
+		current.tag = 3;
+	if (mac)
+		v[417] = 1; // The Mac panel sets this menu flag only in the saved copy.
+	return writeOrpheoSlot(slot, name, &current);
 }
 
 } // End of namespace VNM

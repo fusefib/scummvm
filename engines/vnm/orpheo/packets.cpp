@@ -29,9 +29,8 @@ namespace VNM {
 
 // AFRAID.GM0 holds the current game's checkpoints. Both players clear it
 // at startup. The ending panels can return here without a named disk save.
-void Script::recordOrpheoPacket(uint16 id) {
+void Script::captureOrpheoPacket(OrpheoPacket &packet) {
 	const uint32 started = _clock.ticks();
-	OrpheoPacket &packet = _orpheoPackets[id];
 	packet.view = _viewPC;
 	packet.clock = _clock.eventTime();
 	packet.tag = _saveTag;

@@ -63,6 +63,10 @@ public:
 		Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent,
 		Common::Platform platform = Common::kPlatformWindows, Orpheo::SoundEvents *soundEvents = nullptr);
 	State step();
+	bool canLoadGame() const;
+	bool canSaveGame(bool autosave) const;
+	bool saveGame(uint16 slot, const Common::String &name);
+	bool loadGame(uint16 slot);
 	void handleEvent(const Common::Event &input);
 	void updateGameplayUI();
 	bool startingSpeech() const { return _pendingSpeech.resource != 0; }
@@ -285,6 +289,13 @@ private:
 	Common::Array<Hotspot> _hotspots;
 	Common::Array<Hotspot> _orpheoSavedHotspots;
 	Common::Array<KeyHandler> _orpheoSavedKeys;
+	struct IndianSlot {
+		uint32 view, tag, clock;
+		uint16 seed;
+		Common::Array<uint32> variables;
+		Common::Array<KeyHandler> keys;
+		Common::Array<Event> timers;
+	};
 	struct OrpheoPacket {
 		uint32 view, clock, tag;
 		Common::Array<uint32> variables;
@@ -356,22 +367,26 @@ private:
 	bool trackingOrpheoMenu() const;
 	void showOrpheoMenu();
 	void closeOrpheoMenu();
-	void recordOrpheoPacket(uint16 id);
+	void captureOrpheoPacket(OrpheoPacket &packet);
 	bool loadOrpheoPacket(uint16 id);
 	bool finishOrpheoPacketLoad();
 	bool syncOrpheoPacket(Common::SeekableReadStream *in, Common::WriteStream *out, OrpheoPacket &packet);
-	bool accessOrpheoSlot(uint16 slot);
-	bool writeOrpheoGame(Common::WriteStream &out, uint16 slot);
+	bool readOrpheoSlot(uint16 slot, uint16 operation);
+	bool writeOrpheoSlot(uint16 slot, const Common::String &name, OrpheoPacket *current = nullptr);
+	bool canSaveOrpheo(bool autosave) const;
+	bool saveOrpheoDecision(uint16 slot, const Common::String &name);
 	bool playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup);
 	bool readOrpheoMediaHeader(uint32 &pc, uint16 &flags, uint32 (&callbacks)[3]);
 	bool openIndianMovie(uint32 address, bool afterSetup);
-	uint32 writeIndianSlot(uint32 slot);
-	bool loadIndianSlot(uint32 slot);
+	bool canSaveIndian(bool autosave) const;
+	bool syncIndianSlot(Common::SeekableReadStream *in, Common::WriteStream *out, IndianSlot &slot);
+	uint32 writeIndianSlot(uint32 slot, const Common::String &name, bool autosave = false);
+	bool loadIndianSlot(uint32 slot, bool autosave = false);
 	void printText(byte ink, byte background);
 	void drawFixedText(const Common::String &text, int16 x, int16 y, byte ink, byte background, bool editing = false);
 	void loadOrpheoSlotFont();
 	void slotName();
-	void drawSlotName(bool editing);
+	void drawSlotName(const Common::String &name, bool editing);
 	void drawSlotCaret(int caret, byte color);
 	void editSlotName(byte key);
 	bool isWienerSecondVoice(uint32 resource) const;

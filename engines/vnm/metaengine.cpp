@@ -22,8 +22,11 @@
 #include "base/plugins.h"
 #include "common/config-manager.h"
 #include "common/gui_options.h"
+#include "common/ptr.h"
+#include "common/system.h"
 #include "common/translation.h"
 #include "vnm/detection.h"
+#include "vnm/saves.h"
 #include "vnm/vnm.h"
 #include "vnm/wiener/options.h"
 
@@ -56,8 +59,12 @@ class VNMMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
 public:
 	const char *getName() const override { return "vnm"; }
 	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override { return optionsList; }
-	bool hasFeature(MetaEngineFeature) const override { return false; }
-	int getAutosaveSlot() const override { return -1; }
+	bool hasFeature(MetaEngineFeature feature) const override;
+	int getMaximumSaveSlot() const override;
+	Common::String getSavegameFile(int slot, const char *target = nullptr) const override;
+	SaveStateList listSaves(const char *target) const override;
+	SaveStateDescriptor querySaveMetaInfos(const char *target, int slot) const override;
+	bool removeSaveState(const char *target, int slot) const override;
 	void registerDefaultSettings(const Common::String &target) const override;
 	GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name,
 			const Common::String &target) const override;
@@ -65,6 +72,62 @@ public:
 
 	Common::Error createInstance(OSystem *system, Engine **engine, const ADGameDescription *description) const override;
 };
+
+static const VNM::SaveFormat *targetSaveFormat(const Common::String &target) {
+	const Common::String game = ConfMan.get("gameid", target);
+	if (game == "indian")
+		return &VNM::kIndianSaveFormat;
+	if (game == "orpheo")
+		return &VNM::kOrpheoSaveFormat;
+	return nullptr;
+}
+
+bool VNMMetaEngine::hasFeature(MetaEngineFeature feature) const {
+	return feature == kSupportsListSaves || feature == kSupportsDeleteSave ||
+			feature == kSavesSupportMetaInfo || feature == kSimpleSavesNames;
+}
+
+int VNMMetaEngine::getMaximumSaveSlot() const {
+	const VNM::SaveFormat *format = targetSaveFormat(ConfMan.getActiveDomainName());
+	return format ? format->lastNamedSlot : 0;
+}
+
+Common::String VNMMetaEngine::getSavegameFile(int slot, const char *target) const {
+	if (slot == 0)
+		return VNM::slotFilename(target ? target : getName(), 0, true);
+	return MetaEngine::getSavegameFile(slot, target);
+}
+
+SaveStateDescriptor VNMMetaEngine::querySaveMetaInfos(const char *target, int slot) const {
+	const VNM::SaveFormat *format = targetSaveFormat(target);
+	if (!format || slot < 0 || slot > format->lastNamedSlot)
+		return SaveStateDescriptor();
+	const Common::Platform platform = Common::parsePlatform(ConfMan.get("platform", target));
+	Common::String name;
+	Common::ScopedPtr<Common::InSaveFile> in(VNM::openGameSlot(getSavegameFile(slot, target), *format, platform, slot, 0, name));
+	if (!in)
+		return SaveStateDescriptor();
+	SaveStateDescriptor desc(this, slot, name);
+	desc.setAutosave(slot == 0);
+	return desc;
+}
+
+SaveStateList VNMMetaEngine::listSaves(const char *target) const {
+	SaveStateList result;
+	const VNM::SaveFormat *format = targetSaveFormat(target);
+	for (int slot = 0; format && slot <= format->lastNamedSlot; ++slot) {
+		const SaveStateDescriptor desc = querySaveMetaInfos(target, slot);
+		if (desc.isValid())
+			result.push_back(desc);
+	}
+	return result;
+}
+
+bool VNMMetaEngine::removeSaveState(const char *target, int slot) const {
+	if (slot <= 0 || !querySaveMetaInfos(target, slot).isValid())
+		return false;
+	return g_system->getSavefileManager()->removeSavefile(getSavegameFile(slot, target));
+}
 
 void VNMMetaEngine::registerDefaultSettings(const Common::String &target) const {
 	MetaEngine::registerDefaultSettings(target);

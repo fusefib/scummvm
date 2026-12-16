@@ -25,6 +25,7 @@
 #include "vnm/orpheo/sound.h"
 #include "vnm/program.h"
 #include "vnm/resource.h"
+#include "vnm/saves.h"
 #include "vnm/script.h"
 #include "vnm/sound.h"
 #include "vnm/wiener/animation.h"
@@ -42,15 +43,47 @@
 namespace VNM {
 
 VNMEngine::VNMEngine(OSystem *system, GameId game, bool alphaDissolves, Common::Platform platform)
-	: Engine(system), _game(game), _platform(platform), _alphaDissolves(alphaDissolves), _clock(nullptr) {
+	: Engine(system), _game(game), _platform(platform), _alphaDissolves(alphaDissolves), _clock(nullptr), _script(nullptr) {
 }
 
 bool VNMEngine::hasFeature(EngineFeature feature) const {
-	return feature == kSupportsReturnToLauncher;
+	return feature == kSupportsReturnToLauncher || (_game != kGameWiener &&
+			(feature == kSupportsSavingDuringRuntime || feature == kSupportsLoadingDuringRuntime));
 }
 
 int VNMEngine::getAutosaveSlot() const {
-	return -1;
+	return _game == kGameWiener ? -1 : 0;
+}
+
+bool VNMEngine::canLoadGameStateCurrently(Common::U32String *) {
+	return _game != kGameWiener && _script && _script->canLoadGame();
+}
+
+bool VNMEngine::canSaveGameStateCurrently(Common::U32String *) {
+	return _script && _script->canSaveGame(false);
+}
+
+bool VNMEngine::canSaveAutosaveCurrently() {
+	return _script && _script->canSaveGame(true);
+}
+
+static bool validSaveSlot(GameId game, int slot) {
+	if (slot < 0)
+		return false;
+	return (game == kGameIndian && slot <= kIndianSaveFormat.lastNamedSlot) ||
+			(game == kGameOrpheo && slot <= kOrpheoSaveFormat.lastNamedSlot);
+}
+
+Common::Error VNMEngine::saveGameState(int slot, const Common::String &desc, bool isAutosave) {
+	if (!_script || !validSaveSlot(_game, slot) || isAutosave != (slot == 0) || !_script->saveGame(slot, desc))
+		return Common::kWritingFailed;
+	return Common::kNoError;
+}
+
+Common::Error VNMEngine::loadGameState(int slot) {
+	if (!canLoadGameStateCurrently() || !validSaveSlot(_game, slot))
+		return Common::kReadingFailed;
+	return _script->loadGame(slot) ? Common::kNoError : Common::kReadingFailed;
 }
 
 void VNMEngine::pauseEngineIntern(bool pause) {
@@ -117,6 +150,7 @@ Common::Error VNMEngine::run() {
 	Wiener::Text text(data, scene, gameClock);
 	Script script(_game, program, data, gameClock, scene, sound, animations, text,
 			wiener ? Wiener::readQuizTimeoutPercent(_targetName) : 100, _platform, soundEvents.get());
+	_script = &script;
 	_clock = &gameClock;
 	gameClock.pause(isPaused());
 	Common::Keymap *gameKeys = wiener ? _eventMan->getKeymapper()->getKeymap("wiener-game") : nullptr;
@@ -182,6 +216,7 @@ Common::Error VNMEngine::run() {
 		}
 		_system->delayMillis(1);
 	}
+	_script = nullptr;
 	_clock = nullptr;
 	if (gameKeys)
 		gameKeys->setEnabled(gameKeysEnabled);

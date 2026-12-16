@@ -22,6 +22,7 @@
 #include "vnm/script.h"
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
+#include "common/ustr.h"
 #include "graphics/font.h"
 #include "graphics/fontman.h"
 
@@ -82,9 +83,9 @@ void Script::drawSlotCaret(int caret, byte color) {
 	_scene.paintArea(_slotNamePos.x + caret * cell, _slotNamePos.y + 13, width, 1, color);
 }
 
-void Script::drawSlotName(bool editing) {
+void Script::drawSlotName(const Common::String &name, bool editing) {
 	const bool indian = _game == kGameIndian;
-	drawFixedText(_saveSlotName, _slotNamePos.x, _slotNamePos.y, indian ? 10 : 2, indian ? 0 : 255, editing);
+	drawFixedText(name, _slotNamePos.x, _slotNamePos.y, indian ? 10 : 2, indian ? 0 : 255, editing);
 }
 
 void Script::slotName() {
@@ -92,16 +93,19 @@ void Script::slotName() {
 	if (!readValue(x) || !readValue(y))
 		return;
 	_slotNamePos = Common::Point(int16(x), int16(y));
+	const bool indian = _game == kGameIndian;
+	const int length = indian ? 12 : 15;
+	// The GMM keeps the full UTF-8 description. The original panels have
+	// fixed-width fields and accept printable ASCII from the keyboard.
+	const Common::String label = _saveSlotName.decode().encode(Common::kASCII).substr(0, length);
 	if (_opcode == kOpDrawSlotName) {
-		drawSlotName(false);
+		drawSlotName(label, false);
 		return;
 	}
 	_slotEditStarted = _clock.ticks();
-	const bool indian = _game == kGameIndian;
 	if (indian)
 		_indianCursor.show(false);
-	const int length = indian ? 12 : 15;
-	_saveSlotName = Common::String::format("%-*.*s", length, length, _saveSlotName.c_str());
+	_saveSlotName = Common::String::format("%-*s", length, label.c_str());
 	_previousSlotName = _saveSlotName;
 	// A name with only its first cell occupied opens with the caret on it.
 	_slotCaret = 0;
@@ -109,7 +113,7 @@ void Script::slotName() {
 		if (_saveSlotName[i] > ' ')
 			_slotCaret = i + 1;
 	}
-	drawSlotName(true);
+	drawSlotName(_saveSlotName, true);
 }
 
 void Script::editSlotName(byte key) {
@@ -143,7 +147,7 @@ void Script::editSlotName(byte key) {
 	// At the end of an Orpheo name only the underline extends past the field.
 	if (_game == kGameOrpheo)
 		drawSlotCaret(oldCaret, 255);
-	drawSlotName(true);
+	drawSlotName(_saveSlotName, true);
 	if (_slotCaret < 0) {
 		if (_game == kGameIndian)
 			_indianCursor.show(true);

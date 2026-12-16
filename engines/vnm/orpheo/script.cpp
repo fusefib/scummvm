@@ -24,6 +24,7 @@
 #include "vnm/graphics.h"
 #include "vnm/orpheo/sound.h"
 #include "vnm/resource.h"
+#include "vnm/saves.h"
 #include "vnm/sound.h"
 #include "common/config-manager.h"
 #include "common/translation.h"
@@ -346,7 +347,11 @@ bool Script::handleOrpheoOpcode() {
 	case 0xb1: // Delete a named save.
 		if (readValue(value)) {
 			const uint32 started = _clock.ticks();
-			const bool success = value <= 0xffff && accessOrpheoSlot(uint16(value));
+			const bool success = value >= 1 && value <= kOrpheoSaveFormat.lastNamedSlot && (_opcode == kOpWriteSaveSlot ?
+					writeOrpheoSlot(value, _saveSlotName) : readOrpheoSlot(value, _opcode));
+			// The panel tests for packet zero after ReadSlot, even on a failed read.
+			if (_opcode == kOpReadSaveSlot && !success)
+				_orpheoPackets.erase(0);
 			if (_opcode == kOpQuerySaveSlot || (_opcode == kOpWriteSaveSlot && _platform == Common::kPlatformMacintosh))
 				_lastResult = success;
 			if (_opcode == kOpWriteSaveSlot && !success) {
@@ -358,7 +363,7 @@ bool Script::handleOrpheoOpcode() {
 		break;
 	case 0x99:
 		if (readValue(value))
-			recordOrpheoPacket(uint16(value));
+			captureOrpheoPacket(_orpheoPackets[uint16(value)]);
 		break;
 	case 0x9a:
 		if (readValue(value))

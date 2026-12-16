@@ -1,0 +1,124 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "vnm/saves.h"
+#include "vnm/graphics.h"
+#include "vnm/script.h"
+#include "common/ptr.h"
+#include "common/system.h"
+
+namespace VNM {
+
+Common::String slotFilename(const Common::String &target, uint16 slot, bool autosave) {
+	if (autosave)
+		return target + ".auto";
+	return Common::String::format("%s.%03u", target.c_str(), unsigned(slot));
+}
+
+Common::InSaveFile *openGameSlot(const Common::String &filename, const SaveFormat &format, Common::Platform platform,
+		uint16 slot, uint32 signature, Common::String &name) {
+	Common::ScopedPtr<Common::InSaveFile> in(g_system->getSavefileManager()->openForLoading(filename));
+	if (!in || in->readUint32BE() != format.tag || in->readUint16BE() != format.version)
+		return nullptr;
+	const uint32 storedSignature = in->readUint32BE();
+	if (signature && signature != storedSignature)
+		return nullptr;
+	// Both Orpheo discs have the same signature but different script addresses.
+	if (format.hasEdition) {
+		const byte mac = in->readByte();
+		if (mac > 1 || (platform != Common::kPlatformUnknown && mac != byte(platform == Common::kPlatformMacintosh)))
+			return nullptr;
+	}
+	if (in->readUint16BE() != slot)
+		return nullptr;
+	const uint16 length = in->readUint16BE();
+	if (length > in->size() - in->pos())
+		return nullptr;
+	const Common::String label = in->readString(0, length);
+	if (in->err() || in->eos() || label.size() != length)
+		return nullptr;
+	name = label;
+	return in.release();
+}
+
+bool writeSlotHeader(Common::WriteStream &out, const SaveFormat &format, Common::Platform platform,
+		uint16 slot, uint32 signature, const Common::String &name) {
+	if (name.size() > 0xffff)
+		return false;
+	out.writeUint32BE(format.tag);
+	out.writeUint16BE(format.version);
+	out.writeUint32BE(signature);
+	if (format.hasEdition)
+		out.writeByte(platform == Common::kPlatformMacintosh);
+	out.writeUint16BE(slot);
+	out.writeUint16BE(name.size());
+	out.writeString(name);
+	return !out.err();
+}
+
+bool writeSlotFile(const Common::String &filename, const byte *data, uint32 size, bool compress) {
+	Common::SaveFileManager &saves = *g_system->getSavefileManager();
+	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename, compress));
+	if (!out)
+		return false;
+	const bool copied = out->write(data, size) == size;
+	out->finalize();
+	if (copied && !out->err())
+		return true;
+	out.reset();
+	saves.removeSavefile(filename);
+	return false;
+}
+
+bool Script::canLoadGame() const {
+	uint32 pc = _pc;
+	uint16 op;
+	return _state == kRunning && _viewPC && !_eventLockDepth && !_leftDown && _slotCaret < 0 &&
+			!_scene.transitioning() && !_orpheoMovie.playing() && !_waitingMovie && !_pendingSpeech.resource &&
+			_pendingOrpheoPacket < 0 && (!_orpheoMenu || !trackingOrpheoMenu()) &&
+			_program.readUint16(pc, op) && op == kOpWait;
+}
+
+bool Script::canSaveGame(bool autosave) const {
+	if (!canLoadGame() || !_returns.empty() || _delayUntil || _soundWaitOpcode || _mouseSuspendDepth || _capturedHotspot)
+		return false;
+	if (_game == kGameOrpheo)
+		return canSaveOrpheo(autosave);
+	return _game == kGameIndian && canSaveIndian(autosave);
+}
+
+bool Script::saveGame(uint16 slot, const Common::String &name) {
+	if (!canSaveGame(!slot))
+		return false;
+	if (_game == kGameIndian)
+		return writeIndianSlot(slot, name, !slot) != 0;
+	return saveOrpheoDecision(slot, name);
+}
+
+bool Script::loadGame(uint16 slot) {
+	if (!canLoadGame())
+		return false;
+	if (_game == kGameIndian)
+		return loadIndianSlot(slot, !slot);
+	return _game == kGameOrpheo && readOrpheoSlot(slot, kOpReadSaveSlot) && loadOrpheoPacket(0);
+}
+
+} // End of namespace VNM

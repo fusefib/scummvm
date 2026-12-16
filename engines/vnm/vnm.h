@@ -30,6 +30,7 @@ namespace VNM {
 enum GameId { kGameWiener, kGameIndian, kGameOrpheo };
 
 class Clock;
+class Script;
 
 class VNMEngine : public Engine {
 public:
@@ -38,6 +39,11 @@ public:
 	Common::Error run() override;
 	bool hasFeature(EngineFeature feature) const override;
 	int getAutosaveSlot() const override;
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
+	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
+	bool canSaveAutosaveCurrently() override;
+	Common::Error saveGameState(int slot, const Common::String &desc, bool isAutosave) override;
+	Common::Error loadGameState(int slot) override;
 
 protected:
 	void pauseEngineIntern(bool pause) override;
@@ -48,6 +54,7 @@ private:
 	const bool _alphaDissolves;
 	// Borrowed from run() only while its session is alive.
 	Clock *_clock;
+	Script *_script;
 };
 
 } // End of namespace VNM

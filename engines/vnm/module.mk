@@ -20,6 +20,7 @@ MODULE_OBJS := \
 	orpheo/sound.o \
 	program.o \
 	resource.o \
+	saves.o \
 	script.o \
 	slot_name.o \
 	sound.o \
