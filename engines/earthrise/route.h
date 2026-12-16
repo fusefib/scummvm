@@ -45,7 +45,7 @@ public:
 	Route(EarthriseEngine &host, ResourceManager &resources, PlayerFigureSet &figures, GameState &state);
 	static bool supportsRoom(uint16 room);
 	bool enter(uint16 room, uint16 from, bool restore);
-	bool move();
+	bool move(bool voiceActive);
 	bool moveActor();
 	bool decompressing() const { return _state.decompressionCount >= 30; }
 	bool decompress();
@@ -65,6 +65,8 @@ public:
 
 private:
 	friend class Opening;
+	struct SurfaceRoom;
+	static const SurfaceRoom *findSurfaceRoom(uint16 room);
 	void setDepthBands(uint firstRow, uint last8, uint last6 = kDepthRowCount - 1, uint last4 = kDepthRowCount - 1);
 	bool prepareRoom(uint16 from, bool restore);
 	bool drawRoomEntry(byte code);
@@ -120,11 +122,41 @@ private:
 	bool restorePodExit();
 	void finishPodExit();
 	bool inTransit() const { return _state.roomNumber == 64 || _state.roomNumber == 65; }
+	bool runSurfaceArrival();
 	bool flyShuttle(bool departing);
+	bool prepareSurface();
+	enum BoxAction { kUnlockBox = 1, kRemoveCover, kCutWires };
+	uint antennaBoxStage() const;
+	bool drawSurfaceEntry();
+	bool finishSurfaceEntry(uint16 from, bool restore);
+	bool moveSurface();
+	enum { kMachineryGooBank = 24 };
+	bool dissolveInGoo();
+	bool seaMonster();
+	bool deepWater();
+	bool waterFrame(const IconData *image, int xPacked, int y, int widthPacked, int height, uint milliseconds);
+	bool skylightCommand(const ParsedCommand &parsed);
+	bool smashSkylight();
+	bool showSkylightCrack(const IconData &frame, uint delay);
+	bool scatterSkylightGlass();
+	bool prepareExcavation();
 	bool prepareEnginePit(uint16 from);
 	bool moveEnginePit();
 	bool landInEngineBay();
 	bool fall(int xPacked, int y, int endY, byte depth, uint figure);
+	bool drawExcavationEntry();
+	bool drawExcavationField();
+	void publishExcavationField();
+	void updateFieldContact(bool voiceActive);
+	bool excavationCommand(const ParsedCommand &parsed);
+	bool updateLandingSlime();
+	bool slimeAttack();
+	bool walkManually(uint16 direction, uint steps);
+	bool showSlimeFrames(const IconData frames[], uint count,
+			int xPacked, int y, int widthPacked, int height, uint milliseconds);
+	bool throwCake();
+	bool landingDoor(bool opening);
+	bool landingCommand(const ParsedCommand &parsed);
 	bool drawOrbitFrame(int frame, int x, int y);
 	bool flyOrbitVertical(bool departing);
 	bool flyOrbitAcross(bool departing);
@@ -203,10 +235,13 @@ private:
 	Common::Array<byte> _live;
 	Common::Array<HeldImage> _images;
 	const Door *_door;
+	const SurfaceRoom *_surface;
 	int _doorFrame, _doorStep;
 	Star _stars[30];
 	uint16 _starCounter;
 	bool _starFlip;
+	byte _fieldFrames[3];
+	byte _fieldContact;
 	byte _doorCode;
 	BottleAction _bottle;
 	bool _ready;

@@ -203,7 +203,7 @@ bool EarthriseEngine::playRoomStep() {
 		return true;
 	if (_opening.active())
 		return _route.moveActor() && _opening.finishAfterMove(_route);
-	if (!_route.move())
+	if (!_route.move(_music.voiceActive(1)))
 		return false;
 	if (!_route.decompressing())
 		return true;

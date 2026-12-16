@@ -82,11 +82,15 @@ static const byte kSpecialNone = 0;
 enum GameFlag {
 	kFlagOnLadder = 0,
 	kFlagTymakAlive = 3,
+	kFlagAntennaPowered = 8,
+	kFlagAntennaBoxLocked = 9,
+	kFlagAntennaBoxCoverAttached = 10,
 	kFlagForcefieldsActive = 11,
 	kFlagUnknown17 = 17, // Initialized by DOS; purpose unknown.
 	kFlagLampOn = 19,
 	kFlagMagnetOn = 20,
 	kFlagStationGateClosed = 24,
+	kFlagSkylightBroken = 26,
 	kFlagHelmetCabinetOpen = 30,
 	kFlagHelmetWorn = 31,
 	kFlagShuttleBayOpen = 32,
@@ -133,6 +137,9 @@ enum InventoryItem {
 
 // Original one-based SCORE indices; index 0 is unused.
 enum ScoreFlag {
+	kScoreTakeRegularScrewdriver = 4,
+	kScoreTakeNugget = 5,
+	kScoreBreakSkylight = 6,
 	kScoreLaunchShuttle = 25,
 	kScoreTakeOxygenBottle = 26,
 	kScoreBridgeCommunications = 27,
@@ -140,6 +147,7 @@ enum ScoreFlag {
 	kScoreInitiateReturnToEarth = 58,
 	kScoreReturnOxygenBottle = 59,
 	kScoreReturnHelmet = 60,
+	kScoreFeedSlimeCake = 61,
 	kScoreFinishMissionInPod = 62,
 	kScoreOpenShuttleBay = 64,
 	kScoreFillOxygenBottle = 65

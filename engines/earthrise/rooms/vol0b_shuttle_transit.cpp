@@ -100,6 +100,8 @@ bool Route::playEntrySequence() {
 		return driftOutOfAirlock();
 	if (_state.roomNumber == 3)
 		return flyShuttle(false);
+	if (!inTransit())
+		return runSurfaceArrival();
 	const bool departing = _state.flags[kFlagMultiuse41];
 	_host._clockValid = false;
 	if (_state.roomNumber == 65) {

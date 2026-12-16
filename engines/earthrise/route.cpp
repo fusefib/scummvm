@@ -37,7 +37,9 @@ enum {
 	kLadderMountCode = 1,
 	kLadderExitCode = 2,
 	kLadderDropCode = 3,
-	kLadderBlockedCode = 4
+	kLadderBlockedCode = 4,
+	kForcefieldBarrierCode = 4,
+	kDisintegratorGooCode = 1
 };
 
 // Entry fills consecutive native image slots. MOVE reuses their decoded pixels.
@@ -67,12 +69,14 @@ void nextFrame(uint16 &counter, uint16 &frame, uint16 period, int limit, uint16 
 
 Route::Route(EarthriseEngine &host, ResourceManager &resources, PlayerFigureSet &figures, GameState &state)
 	: _host(host), _resources(resources), _figures(figures), _state(state), _door(nullptr),
+	  _surface(nullptr),
 	  _doorFrame(0), _doorStep(0), _bottle(kNoBottleAction), _ready(false), _clearTunes(false) {
 }
 
 bool Route::supportsRoom(uint16 room) {
 	return (room >= 5 && room <= 7) ||
-			(room >= 1 && room <= 4) || (room >= 64 && room <= 65) || room == 86 || room == 146;
+			(room >= 1 && room <= 4) || (room >= 64 && room <= 65) || room == 86 || room == 146 ||
+			(room >= 8 && room <= 31) || room == 85;
 }
 
 const IconData *Route::held(const Common::String &name) const {
@@ -227,12 +231,21 @@ bool Route::prepareRoom(uint16 from, bool restore) {
 	CharacterState &actor = _state.character;
 	if (room == 4) {
 		return prepareEnginePit(entryFrom);
+	} else if (room == 31) {
+		setDepthBands(1, 134);
+		if (!loadHeldImages("R31GOO", 4, 50, 21, 1, true))
+			return false;
+		_state.top = 38;
+		if (!restore && from == 29)
+			actor.setPosition(89, 39);
 	} else if (room == 86) {
 		setDepthBands(0, 112, 124);
 	} else if (room == 146) {
 		memset(_state.depth + 1, 7, sizeof(_state.depth) - 1);
 	} else if (inTransit()) {
 		return prepareTransit();
+	} else if (_surface) {
+		return prepareSurface();
 	} else if (room == 1) {
 		return prepareBridge(entryFrom);
 	} else if (room == 2) {
@@ -280,7 +293,9 @@ bool Route::prepareRoom(uint16 from, bool restore) {
 
 bool Route::drawRoomEntry(byte code) {
 	const uint16 room = _state.roomNumber;
-	if (room == 1) {
+	if (_surface) {
+		return drawSurfaceEntry();
+	} else if (room == 1) {
 		return drawBridgeEntry(code);
 	} else if (room == 2) {
 		return drawAirlockEntry(code);
@@ -307,6 +322,7 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 	_images.resize(0);
 	_cues.clear();
 	_clearTunes = false;
+	_surface = findSurfaceRoom(room);
 	if (!supportsRoom(room))
 		return false;
 	_state.inHub = room == 45 || room == 108;
@@ -339,9 +355,20 @@ bool Route::enter(uint16 room, uint16 from, bool restore) {
 	copyPlane(_work, _live);
 	_state.previousX = x;
 	_state.previousY = y;
+	if (_surface && !finishSurfaceEntry(from, restore))
+		return false;
 	if (room == 6)
 		_state.computerSoundCountdown = 40;
 	_ready = true;
+	if (room == 85 && _state.falling && !restore) {
+		_host._status.clear();
+		_host.present();
+		if (!fall((int16)x, _state.top, _state.bottom, 8, 12))
+			return false;
+		copyPlane(_room.pixels, _live);
+		_host.present();
+		return changeRoom(130);
+	}
 	if (room == 86 && from == 4 && !restore) {
 		_host._status.clear();
 		return landInEngineBay();
@@ -393,8 +420,14 @@ bool Route::drawPanel(Common::Rect &panel, uint frame, int xPacked, int y, int w
 }
 
 bool Route::updateScenery(Common::Rect &panel) {
+	if (_state.roomNumber == 31)
+		return drawPanel(panel, advancePanel(5, 4), 100, 130, 25, 21);
 	if (_state.roomNumber == 4)
 		return drawPanel(panel, advancePanel(5, 5), 31, 95, 7, 14);
+	if (_state.roomNumber == 19 && _state.flags[kFlagForcefieldsActive])
+		return drawExcavationField();
+	if (_state.roomNumber == 12)
+		return updateLandingSlime();
 	if (_state.roomNumber == 3)
 		return updateFlightDeck();
 	if (_state.roomNumber == 2)
@@ -444,7 +477,8 @@ bool Route::moveActor() {
 	const int foot = y + footOffset();
 	_state.specialCode = (attribute(x + sample, foot) >> 1) & 7;
 	const bool blocked = _state.flags[kFlagOnLadder] ? _state.specialCode == kLadderBlockedCode : !canWalk(x, foot, dir);
-	if (blocked) {
+	if (blocked ||
+			(_state.roomNumber == 19 && _state.flags[kFlagForcefieldsActive] && _state.specialCode == kForcefieldBarrierCode)) {
 		character.direction = kDirectionNone;
 	} else if (_state.moved) {
 		character.setPosition(x, y);
@@ -469,6 +503,10 @@ bool Route::moveActor() {
 		restoreLiveFromWork(panel);
 	} else if (_state.roomNumber == 1) {
 		publishBridge();
+	} else if (_state.roomNumber == 19 && _state.flags[kFlagForcefieldsActive]) {
+		publishExcavationField();
+	} else if (_state.roomNumber == 12 && _state.flags[kFlagMainEngineStarted] && _state.flags[kFlagSlimeAlive]) {
+		copy(_work, _live, 86, 94, 14, 7);
 	} else if (_state.roomNumber == 3) {
 		publishFlightDeck();
 	} else if (_state.roomNumber == 2) {
@@ -478,6 +516,24 @@ bool Route::moveActor() {
 		copy(_work, _live, 72, 86, 46, 14);
 		copy(_work, _live, 77, 102, 7, 16);
 	}
+	return true;
+}
+
+bool Route::walkManually(uint16 direction, uint steps) {
+	if (!steps)
+		return true;
+	_state.character.direction = _state.character.lastDirection = direction;
+	// MOVEMANUAL runs MOVEIT without MOVE's input or speed delay.
+	// Pace its drawing so intermediate poses reach the display.
+	while (steps--) {
+		do {
+			if (!_host.waitRoomDeadline(_host._screenDeadline) || !moveActor())
+				return false;
+			_host.advanceScreenDeadline(_host.gameTime());
+			_host.present();
+		} while (!_state.moved);
+	}
+	_state.character.direction = kDirectionNone;
 	return true;
 }
 
@@ -666,7 +722,7 @@ bool Route::daemon() {
 	return true;
 }
 
-bool Route::move() {
+bool Route::move(bool voiceActive) {
 	if (!_ready)
 		return false;
 	if (_bottle == kTakeBottle || _bottle == kReturnBottle)
@@ -698,8 +754,18 @@ bool Route::move() {
 	if (_state.restored || _state.character.room != _state.roomNumber) {
 		return changeRoom();
 	}
+	if (_state.roomNumber == 31) {
+		if (_state.character.y <= _state.top)
+			return changeRoom(29);
+		return daemon() && (decompressing() || _state.specialCode != kDisintegratorGooCode || dissolveInGoo());
+	}
 	if (_state.roomNumber == 86)
 		return daemon();
+	if (_surface) {
+		if (_state.roomNumber == 19 && _state.flags[kFlagForcefieldsActive])
+			updateFieldContact(voiceActive);
+		return moveSurface();
+	}
 	if (_state.roomNumber == 6)
 		advanceComputerSound(true);
 
@@ -810,6 +876,8 @@ bool Route::command(ParsedCommand &parsed) {
 		return airlockCommand(parsed);
 	} else if (_state.roomNumber == 5) {
 		return podCommand(parsed);
+	} else if (_state.roomNumber == 12) {
+		return landingCommand(parsed);
 	} else if (_state.roomNumber == 3) {
 		return shuttleCommand(parsed);
 	} else if (_state.roomNumber == 4) {
@@ -821,6 +889,21 @@ bool Route::command(ParsedCommand &parsed) {
 			return sayOverRoomWork(kTextRoom86LookRoomFirst, 5);
 		if (parsed.matches("LOOK ENGINES"))
 			return sayOverRoomWork(kTextRoom86LookEngines);
+	} else if (_state.roomNumber == 31) {
+		if (parsed.matches("PRESS BUTTON") &&
+				!parsed.matches("UP") && !parsed.matches("DOWN")) {
+			byte selection;
+			if (!_host.roomMenu(kTextRoom31ButtonMenuFirst, kTextRoom31ButtonMenuSecond, 2, 5, 5, selection))
+				return false;
+			if (!selection)
+				return true;
+			if (!parsed.addWord(selection == 1 ? "UP" : "DOWN"))
+				return false;
+		}
+	} else if (_state.roomNumber == 21) {
+		return skylightCommand(parsed);
+	} else if (_state.roomNumber == 19) {
+		return excavationCommand(parsed);
 	} else if (_state.roomNumber == 7 && (parsed.matches("TAKE OXYGEN") ||
 			parsed.matches("FILL BOTTLE") || parsed.matches("CONNECT BOTTLE VALVE"))) {
 		if (!_state.inventory[kInventoryOxygenBottle])
