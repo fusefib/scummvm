@@ -20,6 +20,7 @@
  */
 
 #include "vnm/clubdead/clubdead.h"
+#include "common/events.h"
 #include "common/system.h"
 #include "common/util.h"
 
@@ -28,7 +29,16 @@ namespace VNM {
 namespace ClubDead {
 
 uint ClubDeadEngine::roomInput(const Common::Event &event) {
-	const uint action = _screen.input(event);
+	uint action;
+	// Mac buttons match the translated character and Shift, Control
+	// and Command. Option still lets Return and the arrows through.
+	if (_mac && event.type == Common::EVENT_KEYDOWN && (event.kbd.flags & Common::KBD_ALT)) {
+		Common::Event key = event;
+		key.kbd.flags &= ~Common::KBD_ALT;
+		action = _screen.input(key);
+	} else {
+		action = _screen.input(event);
+	}
 	if (action != kWait)
 		return action;
 
