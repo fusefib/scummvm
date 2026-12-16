@@ -100,10 +100,13 @@ private:
 		kOpDrawRegion = 0x80,
 		kOpDrawGraphic = 0x81,
 		kOpWaitSound2 = 0x8a,
+		kOpWaitSoundWithCursor = 0x8b,
 		kOpPreloadResource = 0x8c,
 		kOpStopSound2 = 0x8d,
 		kOpDefaultCursor = 0x8e,
 		kOpBusyCursor = 0x8f,
+		kOpSoundCursor = 0x90,
+		kOpPlaySoundAndWait = 0x95,
 		kOpWriteSaveSlot = 0x97,
 		kOpSetVolume2 = 0xa4,
 		kOpSetVolume0 = 0xa5,
@@ -230,8 +233,10 @@ private:
 	bool _lockCapture;
 	bool _leftDown;
 	Indian::Cursor _indianCursor;
-	uint16 _defaultCursor, _busyCursor;
+	uint16 _defaultCursor, _busyCursor, _soundCursor;
 	uint32 _mouseSuspendDepth;
+	uint16 _soundWaitOpcode;
+	uint32 _soundWaitStarted;
 	Common::Array<Event> _events;
 	uint32 _queuedInputCount;
 	uint32 _removedInputCount;
@@ -257,6 +262,7 @@ private:
 
 	bool fail(State state, const char *message);
 	bool handleIndianOpcode();
+	bool waitingForIndianSound(bool interrupted);
 	void executeWienerOpcode();
 	bool wienerInput(const Common::Event &input, uint32 &key);
 	bool readItem(Item &item);

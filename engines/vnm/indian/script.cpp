@@ -27,6 +27,21 @@
 
 namespace VNM {
 
+bool Script::waitingForIndianSound(bool interrupted) {
+	const bool pair = _soundWaitOpcode != kOpPlaySoundAndWait;
+	if (interrupted) {
+		_sound.stop(2);
+		if (pair)
+			_sound.stop(3);
+	}
+	if (_sound.isActive(2) || (pair && _sound.isActive(3)))
+		return true;
+	if (_soundWaitOpcode != kOpWaitSound2)
+		_clock.exclude(_soundWaitStarted);
+	_soundWaitOpcode = 0;
+	return false;
+}
+
 bool Script::handleIndianOpcode() {
 	// The Windows interpreters assign different services to some opcode
 	// numbers. Share only the instructions traced through Indian's startup.
@@ -79,11 +94,14 @@ bool Script::handleIndianOpcode() {
 		}
 		break;
 	case kOpDefaultCursor:
-	case kOpBusyCursor: {
+	case kOpBusyCursor:
+	case kOpSoundCursor: {
 		uint32 resource;
 		if (!readValue(resource))
 			break;
-		if (_opcode == kOpBusyCursor) {
+		if (_opcode == kOpSoundCursor) {
+			_soundCursor = uint16(resource);
+		} else if (_opcode == kOpBusyCursor) {
 			_busyCursor = uint16(resource);
 		} else {
 			_defaultCursor = uint16(resource);
@@ -91,6 +109,28 @@ bool Script::handleIndianOpcode() {
 			if (resource && (index < 0 || !_hotspots[index].cursor) && !_indianCursor.set(_defaultCursor))
 				fail(kInvalidData, _scene.getError().c_str());
 		}
+		break;
+	}
+	case kOpPlaySoundAndWait:
+	case kOpWaitSoundWithCursor:
+	case kOpWaitSound2: {
+		uint32 resource = 0;
+		if (_opcode == kOpPlaySoundAndWait && !readValue(resource))
+			break;
+		if (_opcode != kOpPlaySoundAndWait && !_sound.isActive(2) && !_sound.isActive(3))
+			break;
+		if (_soundCursor && (_opcode == kOpWaitSoundWithCursor || resource) && !_indianCursor.set(_soundCursor)) {
+			fail(kInvalidData, _scene.getError().c_str());
+			break;
+		}
+		_soundWaitStarted = _clock.ticks();
+		if (_opcode == kOpPlaySoundAndWait && !_sound.play(resource, 2)) {
+			fail(_sound.unsupported() ? kUnsupported : kInvalidData, _sound.getError().c_str());
+			break;
+		}
+		// The original pumps the mixer and allows a key to skip narration.
+		// Script callbacks resume only after the blocking sound service returns.
+		_soundWaitOpcode = _opcode;
 		break;
 	}
 	case kOpDrawRegion: {

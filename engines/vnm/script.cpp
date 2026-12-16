@@ -36,7 +36,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Wiener::C
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
 	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
 	_indianCursor(scene),
-	_defaultCursor(0), _busyCursor(0), _mouseSuspendDepth(0),
+	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _mouseSuspendDepth(0), _soundWaitOpcode(0), _soundWaitStarted(0),
 	_queuedInputCount(0), _removedInputCount(0), _serviceInterval(1),
 	_inEvent(false), _closingView(false), _viewPC(0), _viewExit(0),
 	_closeStarted(0), _viewItems(0), _viewItemCount(0), _cachedParameter(0),
@@ -1109,6 +1109,11 @@ void Script::handleEvent(const Common::Event &input) {
 		return;
 	if (key)
 		_lastKey = key;
+	if (_soundWaitOpcode && key) {
+		bufferKey(key);
+		waitingForIndianSound(true);
+		return;
+	}
 	if (_text.active()) {
 		if (!key)
 			return;
@@ -1190,6 +1195,8 @@ Script::State Script::step() {
 		return _state;
 	// The native editor services audio/animation but does not dispatch script callbacks.
 	if (_text.active())
+		return _state;
+	if (_soundWaitOpcode && waitingForIndianSound(false))
 		return _state;
 	if (!dispatchEvent() || _state != kRunning)
 		return _state;
