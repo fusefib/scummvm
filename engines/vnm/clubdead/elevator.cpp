@@ -29,29 +29,49 @@ namespace ClubDead {
 
 enum LiftAction { kDoor = 1, kPanel, kFloor };
 
-uint ClubDeadEngine::liftInput(bool selecting) {
+bool ClubDeadEngine::pickFloor(const uint16 *lift, uint &action) {
+	uint16 floors[15], names[42], numbers[42];
+	if (!readWords(_catalog, lift[20], floors, ARRAYSIZE(floors)) || floors[0] != ARRAYSIZE(floors) - 1 ||
+			!readWords(_catalog, lift[21], names, ARRAYSIZE(names)) ||
+			!readWords(_catalog, lift[22], numbers, ARRAYSIZE(numbers)))
+		return false;
+	for (uint i = 0; i < floors[0]; ++i) {
+		const uint16 floor = floors[i + 1];
+		if (floor >= ARRAYSIZE(_scenario.available))
+			return false;
+		if (_scenario.available[floor] && !_screen.button(lift[6 + i], kFloor + floor))
+			return false;
+	}
+
+	uint16 shown = _scenario.location;
+	if (!_screen.still(numbers[shown + 1]) || !_screen.still(names[shown + 1]))
+		return false;
 	while (!shouldQuit()) {
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
-			const uint action = _screen.input(event);
-			if (!action)
-				continue;
+			if (event.type == Common::EVENT_MOUSEMOVE) {
+				const uint over = _screen.buttonAt(event.mouse);
+				const uint16 floor = over >= kFloor ? over - kFloor : _scenario.location;
+				if (floor != shown) {
+					if (!_screen.still(numbers[floor + 1]) || !_screen.still(names[floor + 1]))
+						return false;
+					shown = floor;
+				}
+			}
+			action = _screen.input(event);
 			// The lowered readouts cover all but the foot of the door.
-			if (!selecting || action >= kFloor || (action == kDoor && event.mouse.y >= 364))
-				return action;
+			if (action >= kFloor || (action == kDoor && event.mouse.y >= 364))
+				return true;
 		}
 		_screen.present();
 		_system->delayMillis(10);
 	}
-	return kNone;
+	return true;
 }
 
 bool ClubDeadEngine::elevator() {
-	uint16 lift[32], floors[15], names[42], numbers[42];
-	if (!readWords(_catalog, _nav[2], lift, ARRAYSIZE(lift)) ||
-			!readWords(_catalog, lift[20], floors, ARRAYSIZE(floors)) || floors[0] != ARRAYSIZE(floors) - 1 ||
-			!readWords(_catalog, lift[21], names, ARRAYSIZE(names)) ||
-			!readWords(_catalog, lift[22], numbers, ARRAYSIZE(numbers)))
+	uint16 lift[32];
+	if (!readWords(_catalog, _nav[2], lift, ARRAYSIZE(lift)))
 		return false;
 
 	_screen.clear();
@@ -66,30 +86,30 @@ bool ClubDeadEngine::elevator() {
 		if (!_screen.button(lift[4], kDoor) || !_screen.button(lift[5], kPanel) ||
 				!animate(lift[26], !open, cabin.rawSurface()))
 			return false;
-		if (liftInput(false) == kDoor || shouldQuit())
+		uint action = kNone;
+		while (!action && !shouldQuit()) {
+			Common::Event event;
+			while (_eventMan->pollEvent(event)) {
+				action = _screen.input(event);
+				if (action)
+					break;
+			}
+			_screen.present();
+			_system->delayMillis(10);
+		}
+		if (action == kDoor || shouldQuit())
 			return true;
 		if (open && !animate(lift[26], true, cabin.rawSurface()))
 			return false;
 
 		Graphics::ManagedSurface closed;
 		closed.copyFrom(_screen.canvas());
-		if (!animate(lift[23], false, closed.rawSurface()))
+		if (!animate(lift[23], false, closed.rawSurface()) || !pickFloor(lift, action))
 			return false;
-		for (uint i = 0; i < floors[0]; ++i) {
-			const uint16 floor = floors[i + 1];
-			if (floor >= ARRAYSIZE(_scenario.available))
-				return false;
-			if (_scenario.available[floor] && !_screen.button(lift[6 + i], kFloor + floor))
-				return false;
-		}
-
-		const uint16 from = _scenario.location;
-		if (!_screen.still(numbers[from + 1]) || !_screen.still(names[from + 1]))
-			return false;
-		const uint action = liftInput(true);
 		if (action == kDoor || shouldQuit())
 			return true;
 
+		const uint16 from = _scenario.location;
 		const uint16 to = action - kFloor;
 		// Mac updates the clock before the panel rises, DOS afterwards.
 		if (_mac && from != to) {

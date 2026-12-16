@@ -172,6 +172,14 @@ bool Screen::button(uint16 id, uint action, uint variant, bool disabled) {
 	return true;
 }
 
+uint Screen::buttonAt(const Common::Point &pos) const {
+	for (uint i = 0; i < _buttons.size(); ++i) {
+		if (_buttons[i].enabled && _buttons[i].up.hit(pos))
+			return _buttons[i].action;
+	}
+	return 0;
+}
+
 uint Screen::input(const Common::Event &event) {
 	if (_capture < 0) {
 		for (uint i = 0; i < _buttons.size(); ++i) {
