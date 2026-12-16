@@ -83,6 +83,8 @@ Common::Error VNMEngine::saveGameState(int slot, const Common::String &desc, boo
 Common::Error VNMEngine::loadGameState(int slot) {
 	if (!canLoadGameStateCurrently() || !validSaveSlot(_game, slot))
 		return Common::kReadingFailed;
+	// Reading the selected slot must not advance the outgoing game's clock.
+	PauseToken pause = pauseEngine();
 	return _script->loadGame(slot) ? Common::kNoError : Common::kReadingFailed;
 }
 

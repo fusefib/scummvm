@@ -24,6 +24,7 @@
 #include "vnm/script.h"
 #include "common/ptr.h"
 #include "common/system.h"
+#include "engines/engine.h"
 
 namespace VNM {
 
@@ -116,9 +117,12 @@ bool Script::saveGame(uint16 slot, const Common::String &name) {
 bool Script::loadGame(uint16 slot) {
 	if (!canLoadGame())
 		return false;
+	// Let each reader autosave just before it replaces the current game.
+	// Loading the autosave itself must leave it untouched.
+	Engine *autosaver = slot ? g_engine : nullptr;
 	if (_game == kGameIndian)
-		return loadIndianSlot(slot, !slot);
-	return _game == kGameOrpheo && readOrpheoSlot(slot, kOpReadSaveSlot) && loadOrpheoPacket(0);
+		return loadIndianSlot(slot, !slot, autosaver);
+	return _game == kGameOrpheo && readOrpheoSlot(slot, kOpReadSaveSlot, autosaver) && loadOrpheoPacket(0);
 }
 
 } // End of namespace VNM

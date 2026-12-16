@@ -28,6 +28,7 @@
 #include "common/config-manager.h"
 #include "common/memstream.h"
 #include "common/serializer.h"
+#include "engines/engine.h"
 
 namespace VNM {
 
@@ -146,9 +147,9 @@ uint32 Script::writeIndianSlot(uint32 number, const Common::String &name, bool a
 	return syncIndianSlot(nullptr, &data, slot) && writeSlotFile(path, data.getData(), data.size()) ? data.size() : 0;
 }
 
-bool Script::loadIndianSlot(uint32 number, bool autosave) {
+bool Script::loadIndianSlot(uint32 number, bool loadAutosave, Engine *autosaver) {
 	Common::String name;
-	Common::ScopedPtr<Common::InSaveFile> in(Indian::openSlot(number, _program.saveSignature(), name, autosave));
+	Common::ScopedPtr<Common::InSaveFile> in(Indian::openSlot(number, _program.saveSignature(), name, loadAutosave));
 	IndianSlot slot = {};
 	byte extra;
 	if (!in || !syncIndianSlot(in.get(), nullptr, slot) || in->read(&extra, 1) || in->err())
@@ -157,6 +158,8 @@ bool Script::loadIndianSlot(uint32 number, bool autosave) {
 	View view = {};
 	if (readView(slot.view, view) != kRunning)
 		return false;
+	if (autosaver)
+		autosaver->saveAutosaveIfEnabled();
 	_closeStarted = _clock.ticks();
 	if (!clearView())
 		return false;

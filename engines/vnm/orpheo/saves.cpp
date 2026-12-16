@@ -28,6 +28,7 @@
 #include "common/savefile.h"
 #include "common/serializer.h"
 #include "common/system.h"
+#include "engines/engine.h"
 
 namespace VNM {
 
@@ -199,7 +200,7 @@ bool Script::writeOrpheoSlot(uint16 slot, const Common::String &name, OrpheoPack
 	return !out.err() && out.size() <= kMaxSaveSize && writeSlotFile(filename, out.getData(), out.size());
 }
 
-bool Script::readOrpheoSlot(uint16 slot, uint16 operation) {
+bool Script::readOrpheoSlot(uint16 slot, uint16 operation, Engine *autosaver) {
 	const bool query = operation == kOpQuerySaveSlot;
 	if (query)
 		_saveSlotName.clear();
@@ -227,6 +228,8 @@ bool Script::readOrpheoSlot(uint16 slot, uint16 operation) {
 			byte extra;
 			if (in->pos() != in->size() || in->read(&extra, 1) || in->err() || !packets.contains(0))
 				return false;
+			if (autosaver)
+				autosaver->saveAutosaveIfEnabled();
 			_orpheoPackets = packets;
 			_saveSlotName = name;
 			return true;
@@ -248,12 +251,12 @@ bool Script::canSaveOrpheo(bool autosave) const {
 	if (!_program.getVariable(mac ? 270 : 259, disabled) || disabled || findHotspot(mac ? 0xe0a : 0xa98) < 0 ||
 			!_orpheoSavedHotspots.empty())
 		return false;
-	if (autosave) {
-		// Global timers include the statue escape. A retry should leave time to act.
-		for (uint i = 0; i < _events.size(); ++i) {
-			if (_events[i].kind == 1)
-				return false;
-		}
+	for (uint i = 0; i < _events.size(); ++i) {
+		const Event &event = _events[i];
+		// Packets carry global timers. The picture-cue callback just marks
+		// the narration ready. Other deadlines can take the decision away.
+		if (event.kind != 1 || event.owner || (autosave && event.handler != (mac ? 0xb14eU : 0xa3e4U)))
+			return false;
 	}
 	return true;
 }
