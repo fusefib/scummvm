@@ -165,6 +165,7 @@ private:
 	bool fail(const char *message, bool unsupported = false);
 	void discardWindow(uint index);
 	void invalidate(const Window &window);
+	void invalidateRemoval(uint index);
 	Common::Rect clippedBounds(const Window &window) const;
 	void blitGraphic(const Graphic &graphic, int16 x, int16 y, const Common::Rect &rect, bool opaque);
 	bool update(uint32 effect, bool ordered = false);

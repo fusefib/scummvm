@@ -281,6 +281,23 @@ static void includeRect(Common::Array<Common::Rect> &region, const Common::Rect 
 	region.push_back(rect);
 }
 
+// Keep the parts of rect outside the clipped intersection.
+static void appendExposed(Common::Array<Common::Rect> &region, const Common::Rect &rect,
+		const Common::Rect &overlap) {
+	if (overlap.isEmpty()) {
+		region.push_back(rect);
+		return;
+	}
+	if (rect.top < overlap.top)
+		region.push_back(Common::Rect(rect.left, rect.top, rect.right, overlap.top));
+	if (overlap.bottom < rect.bottom)
+		region.push_back(Common::Rect(rect.left, overlap.bottom, rect.right, rect.bottom));
+	if (rect.left < overlap.left)
+		region.push_back(Common::Rect(rect.left, overlap.top, overlap.left, overlap.bottom));
+	if (overlap.right < rect.right)
+		region.push_back(Common::Rect(overlap.right, overlap.top, rect.right, overlap.bottom));
+}
+
 void Scene::invalidate(const Window &window) {
 	const Common::Rect rect = clippedBounds(window);
 	if (!rect.isEmpty())
@@ -290,6 +307,49 @@ void Scene::invalidate(const Window &window) {
 static Common::Rect screenRect(int x, int y, uint16 width, uint16 height) {
 	return Common::Rect(CLIP<int>(x, 0, 640), CLIP<int>(y, 0, 480),
 			CLIP<int>(x + width, 0, 640), CLIP<int>(y + height, 0, 480));
+}
+
+void Scene::invalidateRemoval(uint index) {
+	// Windows redraws all overlapping survivors. DOS and Mac redraw the
+	// area exposed behind the removed window. A region with no repaint
+	// keeps its pixels and must not become the destination of a fade.
+	if (!_windowsPalette && !index)
+		return;
+	Common::Array<Common::Rect> exposed;
+	const Window &window = _windows[index];
+	for (uint i = 0; i < window.parts.size(); ++i) {
+		const GraphicPart &part = window.parts[i];
+		const Common::Rect bounds = screenRect(part.x, part.y, part.graphic->width, part.graphic->height);
+		if (!bounds.isEmpty())
+			includeRect(exposed, bounds);
+	}
+	for (uint i = index + 1; !_windowsPalette && i < _windows.size() && !exposed.empty(); ++i) {
+		if (!_windows[i].opaque)
+			continue;
+		const Common::Rect cover = clippedBounds(_windows[i]);
+		Common::Array<Common::Rect> next;
+		for (uint j = 0; j < exposed.size(); ++j) {
+			Common::Rect overlap = exposed[j];
+			overlap.clip(cover);
+			appendExposed(next, exposed[j], overlap);
+		}
+		exposed.swap(next);
+	}
+	const uint layers = _windowsPalette ? _windows.size() : index;
+	for (uint i = 0; i < layers; ++i) {
+		if (i == index)
+			continue;
+		for (uint j = 0; j < _windows[i].parts.size(); ++j) {
+			const GraphicPart &part = _windows[i].parts[j];
+			const Common::Rect bounds = screenRect(part.x, part.y, part.graphic->width, part.graphic->height);
+			for (uint k = 0; k < exposed.size(); ++k) {
+				Common::Rect overlap = exposed[k];
+				overlap.clip(bounds);
+				if (!overlap.isEmpty())
+					includeRect(_redraw, overlap);
+			}
+		}
+	}
 }
 
 Graphics::Surface *Scene::paintArea(int x, int y, uint16 width, uint16 height, byte color) {
@@ -459,7 +519,7 @@ bool Scene::windowRowCoverage(uint64 id, int y, int32 &left, int32 &right, bool 
 void Scene::closeWindow(uint64 id) {
 	for (uint i = 0; i < _windows.size(); ++i) {
 		if (_windows[i].id == id) {
-			invalidate(_windows[i]);
+			invalidateRemoval(i);
 			discardWindow(i);
 			return;
 		}
@@ -535,7 +595,7 @@ void Scene::putWindow(uint64 id, uint16 layer, const Common::Array<GraphicPart> 
 		if (_windows[i].id != id)
 			continue;
 		const uint16 oldLayer = _windows[i].layer;
-		invalidate(_windows[i]);
+		invalidateRemoval(i);
 		discardWindow(i);
 		if (oldLayer == layer) {
 			_windows.insert_at(i, window);
@@ -608,18 +668,10 @@ void Scene::compose() {
 			overlap.clip(bounds);
 			if (!overlap.isEmpty())
 				clips[i].push_back(overlap);
-			if (!_windows[i].opaque || overlap.isEmpty()) {
+			if (!_windows[i].opaque)
 				next.push_back(rect);
-				continue;
-			}
-			if (rect.top < overlap.top)
-				next.push_back(Common::Rect(rect.left, rect.top, rect.right, overlap.top));
-			if (overlap.bottom < rect.bottom)
-				next.push_back(Common::Rect(rect.left, overlap.bottom, rect.right, rect.bottom));
-			if (rect.left < overlap.left)
-				next.push_back(Common::Rect(rect.left, overlap.top, overlap.left, overlap.bottom));
-			if (overlap.right < rect.right)
-				next.push_back(Common::Rect(overlap.right, overlap.top, rect.right, overlap.bottom));
+			else
+				appendExposed(next, rect, overlap);
 		}
 		remaining = next;
 	}
