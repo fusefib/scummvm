@@ -24,11 +24,18 @@
 #include "audio/audiostream.h"
 #include "audio/mixer.h"
 #include "common/archive.h"
+#include "common/events.h"
 #include "common/file.h"
+#include "common/system.h"
 
 namespace VNM {
 
 namespace ClubDead {
+
+static bool advance(const Common::Event &event) {
+	return event.type == Common::EVENT_LBUTTONDOWN ||
+			(event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat);
+}
 
 bool ClubDeadEngine::readRoom() {
 	Common::File scenario;
@@ -77,7 +84,7 @@ bool ClubDeadEngine::transport() {
 			_screen.slider(0, _player[16]);
 }
 
-static inline SCNReader::Result readFrame(SCNReader &reader, Common::File &file, Graphic &frame,
+static SCNReader::Result readFrame(SCNReader &reader, Common::File &file, Graphic &frame,
 		Audio::QueuingAudioStream &sound) {
 	uint32 offset;
 	const SCNReader::Result result = reader.nextFrame(file, frame, offset);
@@ -94,6 +101,111 @@ static inline SCNReader::Result readFrame(SCNReader &reader, Common::File &file,
 	}
 	sound.queueBuffer(samples, size, DisposeAfterUse::YES, 0);
 	return SCNReader::kFrame;
+}
+
+bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool title) {
+	Common::File file;
+	SCNReader reader;
+	Graphic frame;
+	if (name.empty() || !file.open(name) || !reader.open(file, frame))
+		return false;
+
+	int x, y;
+	if (title) {
+		Graphics::Surface &canvas = screen.canvas();
+		canvas.fillRect(Common::Rect(canvas.w, canvas.h), 158);
+		x = 0;
+		y = 0;
+	} else {
+		x = _player[2];
+		y = _player[3];
+	}
+	if (!file.seek(80))
+		return false;
+	const uint32 last = file.readUint32BE();
+
+	bool restart;
+	do {
+		restart = false;
+		reader.rewind();
+		if (!title && !transport())
+			return false;
+		Audio::SoundHandle handle;
+		Common::ScopedPtr<Audio::QueuingAudioStream> sound(Audio::makeQueuingAudioStream(reader.rate(), false));
+		SCNReader::Result next = readFrame(reader, file, frame, *sound);
+		if (next != SCNReader::kFrame)
+			return false;
+		_mixer->playStream(Audio::Mixer::kSpeechSoundType, &handle, sound.get(), -1,
+				Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
+		uint32 start = getTotalPlayTime();
+		uint32 count = 0;
+		uint32 pauseTime = 0;
+		bool paused = false;
+		bool ended = false;
+		bool valid = true;
+		while (!shouldQuit()) {
+			Common::Event event;
+			Action action = kNone;
+			while (_eventMan->pollEvent(event)) {
+				if (!title)
+					action = (Action)screen.input(event);
+				else if (advance(event))
+					action = kClose;
+				if (action != kNone)
+					break;
+			}
+			if (action == kClose)
+				break;
+			if (action == kRestart || (ended && action == kPlay)) {
+				restart = true;
+				break;
+			}
+			const uint32 now = getTotalPlayTime();
+			if (!ended && (action == kPause || action == kPlay)) {
+				paused = !paused;
+				_mixer->pauseHandle(handle, paused);
+				if (paused)
+					pauseTime = now;
+				else
+					start += now - pauseTime;
+				if (!playButtons(!paused)) {
+					valid = false;
+					break;
+				}
+			}
+			if (!ended && !paused && !isPaused() && (now - start) * reader.fps() >= count * 1000) {
+				if (next == SCNReader::kEnd) {
+					if (_mixer->isSoundHandleActive(handle) && !sound->endOfData()) {
+						_system->delayMillis(5);
+						continue;
+					}
+					// Only the title advances automatically. Scene 01 leaves
+					// its final picture in the player until dismissal.
+					if (title)
+						break;
+					ended = true;
+					valid = playButtons(false);
+				} else {
+					// Queue the next interval while the current picture is visible.
+					valid = screen.movieFrame(frame, x, y, false, false);
+					if (!title)
+						screen.progress(count, last);
+					++count;
+					next = readFrame(reader, file, frame, *sound);
+					if (next == SCNReader::kEnd)
+						sound->finish();
+				}
+				if (!valid || next == SCNReader::kError)
+					break;
+			}
+			screen.present();
+			_system->delayMillis(5);
+		}
+		_mixer->stopHandle(handle);
+		if (!valid || next == SCNReader::kError)
+			return false;
+	} while (restart);
+	return true;
 }
 
 } // End of namespace ClubDead
