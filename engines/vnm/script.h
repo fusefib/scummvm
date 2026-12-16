@@ -377,6 +377,8 @@ private:
 	bool readOrpheoSlot(uint16 slot, uint16 operation, Engine *autosaver = nullptr);
 	bool writeOrpheoSlot(uint16 slot, const Common::String &name, OrpheoPacket *current = nullptr);
 	bool atOrpheoChoice() const;
+	bool atOrpheoStaircase() const;
+	bool hasOrpheoDisc() const;
 	bool canSaveOrpheo(bool autosave) const;
 	bool saveOrpheoDecision(uint16 slot, const Common::String &name);
 	bool playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup);

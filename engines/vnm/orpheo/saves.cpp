@@ -20,6 +20,7 @@
  */
 
 #include "vnm/script.h"
+#include "vnm/clock.h"
 #include "vnm/saves.h"
 #include "vnm/orpheo/sound.h"
 #include "common/algorithm.h"
@@ -259,12 +260,26 @@ bool Script::atOrpheoChoice() const {
 	return false;
 }
 
-bool Script::canSaveOrpheo(bool autosave) const {
+bool Script::hasOrpheoDisc() const {
 	const bool mac = _platform == Common::kPlatformMacintosh;
 	uint32 disabled;
-	// The hover strip installs its disc button only when this flag is clear.
-	if (!_orpheoSavedHotspots.empty() || (!atOrpheoChoice() &&
-			(!_program.getVariable(mac ? 270 : 259, disabled) || disabled || findHotspot(mac ? 0xe0a : 0xa98) < 0)))
+	return _program.getVariable(mac ? 270 : 259, disabled) && !disabled && findHotspot(mac ? 0xe0a : 0xa98) >= 0;
+}
+
+bool Script::atOrpheoStaircase() const {
+	const bool mac = _platform == Common::kPlatformMacintosh;
+	// All twelve stairs poll the same deadline in an empty while loop.
+	// The disc can save here and the room entry resumes the saved deadline.
+	if (_pc != (mac ? 0x21aa2U : 0x20bf6U) && _pc != (mac ? 0x21ac2U : 0x20c16U))
+		return false;
+	uint32 deadline;
+	return _program.getVariable(mac ? 217 : 206, deadline) && deadline > _clock.eventMillis() &&
+			_orpheoSavedHotspots.empty() && hasOrpheoDisc();
+}
+
+bool Script::canSaveOrpheo(bool autosave) const {
+	const bool mac = _platform == Common::kPlatformMacintosh;
+	if (!_orpheoSavedHotspots.empty() || (!atOrpheoChoice() && !hasOrpheoDisc()))
 		return false;
 	for (uint i = 0; i < _events.size(); ++i) {
 		const Event &event = _events[i];

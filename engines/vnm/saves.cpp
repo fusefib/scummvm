@@ -95,11 +95,15 @@ bool Script::canLoadGame() const {
 	return _state == kRunning && _viewPC && !_eventLockDepth && !_leftDown && _slotCaret < 0 &&
 			!_scene.transitioning() && !_orpheoMovie.playing() && !_waitingMovie && !_pendingSpeech.resource &&
 			_pendingOrpheoPacket < 0 && (!_orpheoMenu || !trackingOrpheoMenu()) &&
-			_program.readUint16(pc, op) && op == kOpWait;
+			((_program.readUint16(pc, op) && op == kOpWait) || (_game == kGameOrpheo && atOrpheoStaircase()));
 }
 
 bool Script::canSaveGame(bool autosave) const {
-	if (!canLoadGame() || !_returns.empty() || _delayUntil || _soundWaitOpcode || _mouseSuspendDepth || _capturedHotspot)
+	if (!canLoadGame() || _delayUntil || _soundWaitOpcode || _mouseSuspendDepth || _capturedHotspot)
+		return false;
+	if (_game == kGameOrpheo && atOrpheoStaircase())
+		return !autosave && canSaveOrpheo(false);
+	if (!_returns.empty())
 		return false;
 	if (_game == kGameOrpheo)
 		return canSaveOrpheo(autosave);
