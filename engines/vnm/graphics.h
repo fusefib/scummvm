@@ -51,6 +51,7 @@ struct Graphic {
 
 	// Return a diagnostic on failure, or nullptr on success.
 	const char *readPalette(Common::SeekableReadStream &stream);
+	const char *readRaster(Common::SeekableReadStream &stream, bool packet);
 	bool covers(uint32 index) const { return coverage.empty() || coverage[index]; }
 };
 

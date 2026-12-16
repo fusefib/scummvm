@@ -153,64 +153,69 @@ bool Scene::decode(Common::SeekableReadStream &stream, Graphic &graphic) {
 	return readRaster(stream, graphic, flags & 0x10);
 }
 
-bool Scene::readRaster(Common::SeekableReadStream &stream, Graphic &graphic, bool packet) {
+const char *Graphic::readRaster(Common::SeekableReadStream &stream, bool packet) {
 	if (stream.size() - stream.pos() < 8)
-		return fail("Truncated raster header");
+		return "Truncated raster header";
 	const uint16 stride = stream.readUint16BE();
-	graphic.width = stream.readUint16BE();
-	graphic.height = stream.readUint16BE();
+	width = stream.readUint16BE();
+	height = stream.readUint16BE();
 	stream.readUint16BE();
-	const uint32 size = uint32(graphic.width) * graphic.height;
+	const uint32 size = uint32(width) * height;
 	// Bound allocations independently of the compressed resource size.
-	if (!size || size > 16 * 1024 * 1024 || stride < graphic.width)
-		return fail("Invalid graphic dimensions");
-	if (!packet && uint32(stride) * graphic.height > stream.size() - stream.pos())
-		return fail("Truncated raw raster");
-	graphic.pixels.resize(size);
+	if (!size || size > 16 * 1024 * 1024 || stride < width)
+		return "Invalid graphic dimensions";
+	if (!packet && uint32(stride) * height > stream.size() - stream.pos())
+		return "Truncated raw raster";
+	pixels.resize(size);
 	if (!packet) {
-		graphic.coverage.clear();
-		const uint padding = stride - graphic.width;
-		const uint32 chunkSize = padding ? graphic.width : size;
+		coverage.clear();
+		const uint padding = stride - width;
+		const uint32 chunkSize = padding ? width : size;
 		for (uint32 offset = 0; offset < size; offset += chunkSize) {
-			if (stream.read(graphic.pixels.data() + offset, chunkSize) != chunkSize)
-				return fail("Truncated raw raster");
+			if (stream.read(pixels.data() + offset, chunkSize) != chunkSize)
+				return "Truncated raw raster";
 			if (padding && !stream.skip(padding))
-				return fail("Truncated raster padding");
+				return "Truncated raster padding";
 		}
 	} else {
-		graphic.coverage.resize(size);
-		memset(graphic.pixels.data(), 0, size);
-		memset(graphic.coverage.data(), 0, size);
-		for (uint y = 0; y < graphic.height; ++y) {
-			byte *pixels = graphic.pixels.data() + y * graphic.width;
-			byte *coverage = graphic.coverage.data() + y * graphic.width;
+		coverage.resize(size);
+		memset(pixels.data(), 0, size);
+		memset(coverage.data(), 0, size);
+		for (uint y = 0; y < height; ++y) {
+			byte *row = pixels.data() + y * width;
+			byte *mask = coverage.data() + y * width;
 			uint x = 0;
-			while (x < graphic.width) {
+			while (x < width) {
 				if (stream.pos() >= stream.size())
-					return fail("Truncated sprite row");
+					return "Truncated sprite row";
 				byte control = 0;
 				if (stream.read(&control, 1) != 1)
-					return fail("Sprite control read failed");
+					return "Sprite control read failed";
 				const uint count = control & 0x7f;
-				if (count > graphic.width - x)
-					return fail("Sprite packet crosses row boundary");
+				if (count > width - x)
+					return "Sprite packet crosses row boundary";
 				if (!(control & 0x80)) {
-					if (stream.read(pixels + x, count) != count)
-						return fail("Truncated sprite literal");
-					memset(coverage + x, 1, count);
+					if (stream.read(row + x, count) != count)
+						return "Truncated sprite literal";
+					memset(mask + x, 1, count);
 				}
 				x += count;
 			}
 		}
 	}
 	if (stream.err())
-		return fail("Graphic read failed");
+		return "Graphic read failed";
 	const int64 residual = stream.size() - stream.pos();
 	if (residual > (packet ? 2 : 0))
-		return fail("Unrecognized graphic residual");
+		return "Unrecognized graphic residual";
 	// Orpheo's packet rasters leave one or two alignment bytes after
 	// the final row. Their values do not describe pixels.
-	return stream.skip(residual) || fail("Truncated raster padding");
+	return stream.skip(residual) ? nullptr : "Truncated raster padding";
+}
+
+bool Scene::readRaster(Common::SeekableReadStream &stream, Graphic &graphic, bool packet) {
+	const char *error = graphic.readRaster(stream, packet);
+	return !error || fail(error);
 }
 
 Graphic *Scene::loadGraphic(uint16 id) {
