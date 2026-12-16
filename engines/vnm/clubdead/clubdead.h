@@ -39,7 +39,7 @@ public:
 	bool hasFeature(EngineFeature feature) const override;
 
 private:
-	enum Action { kNone, kClose, kRestart, kPlay, kPause, kBag, kChips, kJournal, kRoute };
+	enum Action { kNone, kClose, kRestart, kPlay, kPause, kNextMessage, kBag, kChips, kJournal, kRoute };
 
 	const bool _mac;
 	ResourceFile _catalog, _art, _scenes, _sounds;
@@ -79,7 +79,9 @@ private:
 	bool animate(uint16 id, bool reverse, uint16 cues, const Graphics::Surface &background);
 	bool transport();
 	bool playButtons(bool playing);
-	bool playFilm(Screen &screen, const Common::Path &name, bool title, uint &action);
+	enum Film { kTitle, kConversation, kMessage };
+	bool playFilm(Screen &screen, const Common::Path &name, Film type, uint &action,
+			Common::Point pos = Common::Point());
 };
 
 } // End of namespace ClubDead

@@ -205,22 +205,21 @@ static SCNReader::Result readFrame(SCNReader &reader, Common::File &file, Graphi
 	return SCNReader::kFrame;
 }
 
-bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool title, uint &action) {
+bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film type, uint &action,
+		Common::Point pos) {
 	Common::File file;
 	SCNReader reader;
 	Graphic frame;
 	if (name.empty() || !file.open(name) || !reader.open(file, frame, _mac))
 		return false;
 
-	int x, y;
-	if (title) {
+	if (type == kTitle) {
 		Graphics::Surface &canvas = screen.canvas();
 		canvas.fillRect(Common::Rect(canvas.w, canvas.h), 158);
-		x = _mac ? (canvas.w - frame.width) / 2 : 0;
-		y = _mac ? (canvas.h - frame.height) / 2 : 0;
-	} else {
-		x = _player[2];
-		y = _player[3];
+		pos.x = _mac ? (canvas.w - frame.width) / 2 : 0;
+		pos.y = _mac ? (canvas.h - frame.height) / 2 : 0;
+	} else if (type == kConversation) {
+		pos = Common::Point(_player[2], _player[3]);
 	}
 	if (!file.seek(80))
 		return false;
@@ -236,7 +235,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool tit
 	do {
 		restart = false;
 		reader.rewind();
-		if (!title && !transport())
+		if (type == kConversation && !transport())
 			return false;
 		Audio::SoundHandle handle;
 		Common::ScopedPtr<Audio::QueuingAudioStream> sound(Audio::makeQueuingAudioStream(reader.rate(), false));
@@ -255,14 +254,17 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool tit
 			Common::Event event;
 			action = kNone;
 			while (_eventMan->pollEvent(event)) {
-				if (!title)
+				if (type == kMessage && event.type == Common::EVENT_KEYDOWN &&
+						event.kbd.keycode == Common::KEYCODE_RIGHT && !event.kbdRepeat)
+					action = kNextMessage;
+				else if (type != kTitle)
 					action = screen.input(event);
 				else if (advance(event))
 					action = kClose;
 				if (action != kNone)
 					break;
 			}
-			if (action == kClose || action >= kBag)
+			if (action == kClose || action >= kBag || (type == kMessage && action))
 				break;
 			if (action == kRestart || (ended && action == kPlay)) {
 				restart = true;
@@ -287,16 +289,15 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool tit
 						_system->delayMillis(5);
 						continue;
 					}
-					// Only the title advances automatically. Conversations
-					// hold their last picture until the player leaves.
-					if (title)
+					// Conversations hold their last picture until the player leaves.
+					if (type != kConversation)
 						break;
 					ended = true;
 					valid = playButtons(false);
 				} else {
 					// Queue the next interval while the current picture is visible.
-					valid = screen.movieFrame(frame, x, y, false, false);
-					if (!title)
+					valid = screen.movieFrame(frame, pos.x, pos.y, false, false);
+					if (type == kConversation)
 						screen.progress(count, last);
 					++count;
 					next = readFrame(reader, file, frame, *sound, _mac);
@@ -333,7 +334,7 @@ Common::Error ClubDeadEngine::run() {
 		initGraphics(320, 200);
 	{
 		Screen title(*_system, _catalog, _art, _mac ? kMac : kVGA);
-		if (!playFilm(title, "TITL.SCN", true, action))
+		if (!playFilm(title, "TITL.SCN", kTitle, action))
 			return Common::Error(Common::kReadingFailed, "TITL.SCN");
 	}
 	if (shouldQuit())
@@ -354,7 +355,7 @@ Common::Error ClubDeadEngine::run() {
 		if (_scenario.clip >= 0) {
 			const Common::Path scene = readPath(_scenes, _scenario.clip);
 			_scenario.clip = -1;
-			if (!playFilm(_screen, scene, false, action))
+			if (!playFilm(_screen, scene, kConversation, action))
 				return Common::Error(Common::kReadingFailed, scene.toString());
 		} else {
 			// A conversation owns the sound until its player is closed.
