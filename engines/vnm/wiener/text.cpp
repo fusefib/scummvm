@@ -198,13 +198,14 @@ bool BitmapFont::render(const Common::String &text, Graphic &graphic, uint32 *te
 		if (width > 32767 || height > 32767)
 			return fail("Bitmap text dimensions exceed the supported canvas");
 	}
-	if (!width || !height || uint64(width) * height > 16 * 1024 * 1024)
+	const uint32 area = width * height;
+	if (!area || area > 16 * 1024 * 1024)
 		return fail("Invalid bitmap text dimensions");
 	graphic.width = width;
 	graphic.height = height;
 	graphic.hasPalette = graphic.packet = false;
-	graphic.pixels.resize(width * height);
-	graphic.coverage.resize(width * height);
+	graphic.pixels.resize(area);
+	graphic.coverage.resize(area);
 	memset(graphic.pixels.data(), 0, graphic.pixels.size());
 	Graphics::Surface surface;
 	surface.init(width, height, width, graphic.pixels.data(), Graphics::PixelFormat::createFormatCLUT8());
