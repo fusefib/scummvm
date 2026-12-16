@@ -1148,11 +1148,7 @@ bool Scene::closeGraphic(uint64 id, uint32 effect) {
 
 bool Scene::present(uint32 effect, bool ordered) {
 	compose();
-	if (!_offscreenDepth && !update(effect, ordered)) {
-		_unsupported = true;
-		return false;
-	}
-	return true;
+	return _offscreenDepth || update(effect, ordered);
 }
 
 bool Scene::offScreen() {
@@ -1170,10 +1166,8 @@ bool Scene::onScreen(uint32 effect) {
 	if (_offscreenDepth == 1 && !supportsEffect(effect))
 		return fail("Screen transition effects are not implemented", true);
 	compose();
-	if (_offscreenDepth == 1 && !update(effect)) {
-		_unsupported = true;
+	if (_offscreenDepth == 1 && !update(effect))
 		return false;
-	}
 	--_offscreenDepth;
 	return true;
 }
