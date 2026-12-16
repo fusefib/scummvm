@@ -627,7 +627,7 @@ bool SoundEvents::playCue(uint16 event) {
 			code.readByte(); // Alignment before the first command.
 			if (code.err() || code.eos())
 				return false;
-			if (!(_enabled.contains(id) ? _enabled[id] : enabled))
+			if (!_enabled.getValOrDefault(id, enabled))
 				return true;
 			// The link locates the next header. Only command 0x28 ends
 			// playback. The studio cue (601) runs straight into 604.
