@@ -128,6 +128,14 @@ bool Script::handleOrpheoOpcode() {
 	case kOpResumeMouse:
 		suspendMouse(_opcode == kOpSuspendMouse);
 		break;
+	case 0x9b:
+		if (!_scene.saveOrpheoScreen(_platform == Common::kPlatformMacintosh))
+			fail(kInvalidData, _scene.getError().c_str());
+		break;
+	case 0x9c:
+		if (readValue(value) && !_scene.restoreOrpheoScreen(value))
+			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		break;
 	case 0x9f:
 	case 0xa0:
 		// The illustrated sequence resumes this clock even on a fresh

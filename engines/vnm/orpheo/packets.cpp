@@ -74,6 +74,7 @@ bool Script::loadOrpheoPacket(uint16 id) {
 	_closeStarted = _clock.ticks();
 	if (!clearView())
 		return false;
+	_scene.discardOrpheoScreen();
 	_scene.paintArea(0, 0, 640, 480, 255);
 	if (!_scene.present(1) || !_orpheoCursor.set(_defaultCursor))
 		return fail(kInvalidData, _scene.getError().c_str());

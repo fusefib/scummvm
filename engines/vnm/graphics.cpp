@@ -60,6 +60,7 @@ Scene::Scene(ResourceFile &resources, OSystem &system, Clock &clock, bool window
 }
 
 Scene::~Scene() {
+	discardOrpheoScreen();
 	clear();
 	for (uint i = 0; i < _graphics.size(); ++i)
 		delete _graphics[i];
@@ -449,6 +450,52 @@ void Scene::clear() {
 	// Native view cleanup removes records without erasing the displayed pixels.
 	while (!_windows.empty())
 		discardWindow(_windows.size() - 1);
+}
+
+void Scene::discardOrpheoScreen() {
+	_windows.swap(_orpheoScreen.windows);
+	clear();
+	_windows.swap(_orpheoScreen.windows);
+	_orpheoScreen.surface.free();
+}
+
+bool Scene::saveOrpheoScreen(bool mac) {
+	// The panels have their own window lists. Mac keeps the first
+	// saved scene if a second panel replaces one already on screen.
+	if (_orpheoScreen.surface.getPixels()) {
+		if (mac) {
+			clear();
+			return true;
+		}
+		discardOrpheoScreen();
+	}
+	if (!present())
+		return false;
+	_orpheoScreen.windows.swap(_windows);
+	_orpheoScreen.surface.copyFrom(_surface);
+	memcpy(_orpheoScreen.palette, _palette, sizeof(_palette));
+	memcpy(_orpheoScreen.paletteSource, _paletteSource, sizeof(_paletteSource));
+	return true;
+}
+
+bool Scene::restoreOrpheoScreen(uint32 effect) {
+	if (!_orpheoScreen.surface.getPixels())
+		return true;
+	clear();
+	_windows.swap(_orpheoScreen.windows);
+	const Common::Rect screen(640, 480);
+	_surface.copyRectToSurface(_orpheoScreen.surface, 0, 0, screen);
+	_orpheoScreen.surface.free();
+	memcpy(_pendingPalette, _orpheoScreen.palette, sizeof(_pendingPalette));
+	for (uint i = 0; i < ARRAYSIZE(_pendingWrites); ++i)
+		_pendingWrites[i] = true;
+	_hasPendingPalette = true;
+	_redraw.clear();
+	_damage.clear();
+	_damage.push_back(screen);
+	const bool restored = update(effect);
+	memcpy(_paletteSource, _orpheoScreen.paletteSource, sizeof(_paletteSource));
+	return restored;
 }
 
 void Scene::putWindow(uint64 id, uint16 layer, const Common::Array<GraphicPart> &parts, bool usePalette, bool opaque) {

@@ -76,6 +76,9 @@ public:
 	bool drawGraphic(uint16 resource, int16 x, int16 y, uint32 effect);
 	void drawOrpheoFrame(const Graphic &frame, int16 x, int16 y, bool enlarged);
 	void drawOrpheoSprite(const Graphic &frame, int x, int y, Graphics::Surface *backdrop, Common::Rect &previous);
+	bool saveOrpheoScreen(bool mac);
+	bool restoreOrpheoScreen(uint32 effect);
+	void discardOrpheoScreen();
 	bool offScreen();
 	bool onScreen(uint32 effect);
 	bool finishBatch();
@@ -111,6 +114,12 @@ private:
 	Graphics::Surface _visible;
 	Common::Array<Graphic *> _graphics;
 	Common::Array<Window> _windows;
+	struct {
+		Graphics::Surface surface;
+		Common::Array<Window> windows;
+		byte palette[768];
+		byte paletteSource[768];
+	} _orpheoScreen;
 	byte _palette[768];
 	byte _paletteSource[768];
 	byte _pendingPalette[768];
