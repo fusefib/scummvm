@@ -94,6 +94,11 @@ bool Script::playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup
 bool Script::handleOrpheoOpcode() {
 	uint32 value;
 	switch (_opcode) {
+	case 0x5e:
+		// Alex's moving boxes repeat the following block until a drop
+		// changes the view. Its return goes back to this instruction.
+		pushReturn(_instruction, kLoop);
+		break;
 	case kOpSuspendMouse:
 	case kOpResumeMouse:
 		suspendMouse(_opcode == kOpSuspendMouse);
