@@ -3,7 +3,8 @@ MODULE := engines/earthrise
 MODULE_OBJS := \
 	game_data.o \
 	graphics_profile.o \
-	metaengine.o
+	metaengine.o \
+	resources.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_EARTHRISE), DYNAMIC_PLUGIN)

@@ -1,0 +1,80 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef EARTHRISE_RESOURCES_H
+#define EARTHRISE_RESOURCES_H
+
+#include "earthrise/graphics_profile.h"
+
+#include "common/array.h"
+#include "common/scummsys.h"
+#include "common/str.h"
+
+namespace Earthrise {
+
+static const uint16 kScreenWidth = 320;
+static const uint16 kScreenHeight = 200;
+static const uint32 kRoomPlaneSize = 32767;
+
+struct RoomData {
+	Common::Array<byte> pixels;     // 320x200 canonical indices: EGA 0..15, CGA 5..8
+	Common::Array<byte> attributes; // Original 32767-byte banked attribute plane
+
+	byte attributeAt(uint16 x, uint16 y) const;
+	byte priorityAt(uint16 x, uint16 y) const;
+};
+
+class ResourceManager {
+public:
+	ResourceManager() : _graphicsProfile(kGraphicsEga) {}
+	GraphicsProfile graphicsProfile() const { return _graphicsProfile; }
+	void setGraphicsProfile(GraphicsProfile profile) { _graphicsProfile = profile; }
+	bool isCga() const { return Earthrise::isCga(_graphicsProfile); }
+	const GraphicsColors &colors() const { return graphicsColors(_graphicsProfile); }
+
+	bool loadRoom(const Common::String &volume, const Common::String &roomName, RoomData &room) const;
+
+	// These format decoders are public so they can be exercised without
+	// distributing original game data.
+	static bool unmoosh(const Common::Array<byte> &source, Common::Array<byte> &output);
+	static bool decodeRoomRLE(const Common::Array<byte> &source, uint32 start,
+							  Common::Array<byte> &bitmap, Common::Array<byte> &attributes);
+	static bool unpackRoomBitmap(const Common::Array<byte> &packed, Common::Array<byte> &pixels,
+			const byte *lowColorMap = nullptr);
+
+private:
+	struct IndexData {
+		Common::String name;
+		Common::Array<byte> records;
+	};
+
+	GraphicsProfile _graphicsProfile;
+	// Raw index records are immutable for this manager's lifetime.
+	// Payload files remain scoped to each request.
+	mutable Common::Array<IndexData> _indexCache;
+
+	bool readIndexedChunk(const Common::String &indexName, const Common::String &dataName,
+						  const Common::String &resourceName, Common::Array<byte> &chunk) const;
+};
+
+} // End of namespace Earthrise
+
+#endif // EARTHRISE_RESOURCES_H
