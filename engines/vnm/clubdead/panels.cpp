@@ -425,7 +425,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 }
 
 bool ClubDeadEngine::mailButtons(const uint16 *panel) {
-	return _screen.button(panel[4], kClose) && _screen.button(panel[5], kNone) &&
+	return _screen.button(panel[4], kClose) && _screen.button(panel[5], kMessageHelp) &&
 			_screen.button(panel[6], kNextMessage) && _screen.button(panel[7], kPlay);
 }
 
@@ -456,15 +456,21 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice) {
 			_scenario.closeMail();
 			return playSound(sounds[3], nullptr);
 		}
-		if (action == kPlay || action == kNextMessage) {
+		if (action == kPlay || action == kNextMessage || action == kMessageHelp) {
 			_mixer->stopHandle(voice);
 			announce = false;
-			if (!counter.empty()) {
-				// The message replaces the count until the panel closes.
-				// Repaint the exposed left edge before starting the film.
+			const bool help = action == kMessageHelp;
+			// Remove the count on first playback. Help leaves it alone
+			// but clears any message from the viewer.
+			if (!help)
 				counter.clear();
-				if (!_screen.still(panel[3], true) || !mailButtons(panel))
+			if (counter.empty() && (!_screen.still(panel[3], true) || !mailButtons(panel)))
+				return false;
+			if (help) {
+				if (!playSound(panel[16], &voice, Audio::Mixer::kSpeechSoundType))
 					return false;
+				action = kNone;
+				continue;
 			}
 			if (action == kNextMessage)
 				index = (index + 1) % count;

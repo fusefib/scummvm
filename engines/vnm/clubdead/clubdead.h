@@ -41,7 +41,7 @@ public:
 private:
 	enum Action {
 		kNone, kClose, kRestart, kPlay, kPause, kStop, kRewind, kForward, kSeek, kHold,
-		kNextMessage, kWait, kBag, kChips, kJournal, kMail, kRoute
+		kNextMessage, kMessageHelp, kWait, kBag, kChips, kJournal, kMail, kRoute
 	};
 
 	const bool _mac;
