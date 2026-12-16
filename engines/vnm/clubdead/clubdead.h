@@ -98,7 +98,7 @@ private:
 	bool animate(uint16 id, bool reverse, uint16 cues, const Graphics::Surface &background);
 	bool transport();
 	bool playButtons(uint mode);
-	enum { kWinningFilm = 112 };
+	enum { kMedlabFilm = 82, kWinningFilm = 112 };
 	enum Film { kTitle, kConversation, kMessage, kCredits };
 	uint filmInput(Screen &screen, Film type, bool &skipPressed, uint last, uint &target);
 	bool playFilm(Screen &screen, const Common::Path &name, Film type, uint &action,

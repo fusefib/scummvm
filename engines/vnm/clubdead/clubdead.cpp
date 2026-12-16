@@ -189,7 +189,7 @@ bool ClubDeadEngine::drawRoom(uint tool) {
 		if (!_screen.button(control, action))
 			return false;
 	}
-	return !routes->err() && !routes->eos() && drawTools(tool, locked);
+	return !routes->err() && !routes->eos() && drawTools(tool, locked || _scenario.clip == kMedlabFilm);
 }
 
 bool ClubDeadEngine::playButtons(uint mode) {
@@ -465,10 +465,17 @@ Common::Error ClubDeadEngine::run() {
 		if (_scenario.clip >= 0) {
 			// Both editions check the film number on return from 95.SCN.
 			const bool won = _scenario.clip == kWinningFilm;
+			const bool toMedlab = _scenario.clip == kMedlabFilm;
 			const Common::Path scene = readPath(_scenes, _scenario.clip);
 			_scenario.clip = -1;
 			if (!playFilm(_screen, scene, kConversation, action))
 				return Common::Error(Common::kReadingFailed, scene.toString());
+			// Closing 71 or using the crest sends Sam straight to the
+			// lab. There is no intervening lift ride.
+			if (toMedlab && !shouldQuit()) {
+				_scenario.enter(36);
+				continue;
+			}
 			if (won && !shouldQuit())
 				return victory() ? Common::kNoError : Common::kReadingFailed;
 		} else {
