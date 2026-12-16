@@ -1224,10 +1224,16 @@ void Script::handleEvent(const Common::Event &input) {
 	case Common::EVENT_RBUTTONUP:
 	case Common::EVENT_MBUTTONDOWN:
 	case Common::EVENT_MBUTTONUP:
-		if (_mouseSuspendDepth)
+		if (_mouseSuspendDepth) {
 			_mouse = input.mouse;
-		else
+		} else if (_game == kGameIndian && input.type == Common::EVENT_MOUSEMOVE &&
+				!_mouseEvents.empty() && _mouseEvents.back().type == Common::EVENT_MOUSEMOVE) {
+			// Indian samples the current pointer position between callbacks.
+			// Keep the latest move on each side of a button press or release.
+			_mouseEvents.back() = input;
+		} else {
 			_mouseEvents.push(input);
+		}
 		return;
 	default:
 		break;
