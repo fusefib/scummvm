@@ -73,11 +73,10 @@ static void drawItem(Graphics::Surface &dst, const Graphic &icon, int x, int y) 
 }
 
 bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
-	uint16 bag[19], icons[6], clock[4], sounds[6];
+	uint16 bag[19], icons[6], sounds[6];
 	if (!readWords(_catalog, _tools[8], bag, ARRAYSIZE(bag)) ||
 			!readWords(_catalog, bag[13], icons, ARRAYSIZE(icons)) ||
 			!readWords(_catalog, bag[18], sounds, ARRAYSIZE(sounds)) || sounds[0] != 5 ||
-			!readWords(_catalog, _root[5], clock, ARRAYSIZE(clock)) ||
 			!openPanel(bag[17], bag[4]) || !_screen.button(bag[5], kClose) ||
 			!_screen.button(bag[6], kPlay) || !_screen.button(bag[7], kNone) ||
 			!_screen.button(bag[14], kHelp))
@@ -150,7 +149,7 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
 			_screen.enableButton(kPlay, selected && !holding);
-			action = _screen.input(event);
+			action = roomInput(event);
 			if (action == kClose || action >= kBag)
 				return action != kClose || playSound(sounds[3], nullptr);
 			if (action == kHelp || (action == kPlay && selected)) {
@@ -273,12 +272,14 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 					return false;
 			}
 			// The spinner overlaps the top of the In arrows.
-			if (!_screen.button(clock[3], kNone))
+			if (!_screen.button(_clock[3], kNone))
 				return false;
 			if (drag)
 				drawItem(dst, pictures[*drag->item], pos.x - 32, pos.y - 32);
 			redraw = false;
 		}
+		if (!updateClock(&background))
+			return false;
 		_screen.present();
 		_system->delayMillis(10);
 	}
@@ -312,7 +313,7 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice, uint &action) {
 
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
-			action = _screen.input(event);
+			action = roomInput(event);
 			if (action == kClose || action >= kBag)
 				return action != kClose || playSound(sounds[2], nullptr);
 			if (action == kHelp) {
@@ -344,6 +345,8 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice, uint &action) {
 			if (!playSound(panel[9] + id, &voice, Audio::Mixer::kSpeechSoundType))
 				return false;
 		}
+		if (!updateClock())
+			return false;
 		_screen.present();
 		_system->delayMillis(10);
 	}
@@ -420,7 +423,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice, uint &action) {
 					redraw = true;
 					break;
 				}
-				action = _screen.input(event);
+				action = roomInput(event);
 				if (event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat) {
 					if (event.kbd.keycode == Common::KEYCODE_LEFT)
 						action = kPrevious;
@@ -470,6 +473,8 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice, uint &action) {
 				redraw = true;
 				break;
 			}
+			if (!updateClock())
+				return false;
 			_screen.present();
 			_system->delayMillis(10);
 		}
@@ -550,12 +555,14 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice, uint &action) {
 		}
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
-			action = _screen.input(event);
+			action = roomInput(event);
 			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_RIGHT && !event.kbdRepeat)
 				action = kNextMessage;
 			if (action)
 				break;
 		}
+		if (!updateClock())
+			return false;
 		_screen.present();
 		_system->delayMillis(10);
 	}

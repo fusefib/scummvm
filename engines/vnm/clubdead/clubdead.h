@@ -54,6 +54,10 @@ private:
 	Audio::SoundHandle _ambience;
 	uint _journalPage;
 	uint16 _liftSounds[5];
+	uint16 _clock[15];
+	Graphics::ManagedSurface _clockBack;
+	uint32 _waitStart;
+	int _waitStep;
 	uint16 _root[6], _nav[6], _room[7], _player[17], _tools[18];
 
 	bool disclaimer();
@@ -73,7 +77,9 @@ private:
 	bool journal(Audio::SoundHandle &voice, uint &action);
 	bool chipman(Audio::SoundHandle &voice, uint &action);
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text, int *stops = nullptr);
-	bool drawClock(uint16 id, bool canWait = false);
+	uint roomInput(const Common::Event &event);
+	bool updateClock(Graphics::ManagedSurface *background = nullptr);
+	bool drawClock();
 	bool liftFilm(uint16 still);
 	bool elevator();
 	bool waitForLiftButton(uint16 id, uint &action);

@@ -37,7 +37,8 @@ namespace VNM {
 namespace ClubDead {
 
 ClubDeadEngine::ClubDeadEngine(OSystem *system, bool mac)
-	: Engine(system), _mac(mac), _screen(*system, _catalog, _art, mac ? kMac : kSVGA), _rng("clubdead"), _journalPage(0) {
+	: Engine(system), _mac(mac), _screen(*system, _catalog, _art, mac ? kMac : kSVGA), _rng("clubdead"), _journalPage(0),
+	_waitStart(0), _waitStep(-1) {
 }
 
 bool ClubDeadEngine::hasFeature(EngineFeature feature) const {
@@ -74,6 +75,7 @@ bool ClubDeadEngine::disclaimer() {
 bool ClubDeadEngine::newGame() {
 	Common::File scenario;
 	_journalPage = 0;
+	_waitStep = -1;
 	return scenario.open("_DEFAULT.SAV") && _scenario.read(scenario, _mac);
 }
 
@@ -84,6 +86,7 @@ bool ClubDeadEngine::readRoom() {
 			readWords(_catalog, 6, _root, ARRAYSIZE(_root)) &&
 			readWords(_catalog, _root[2], _nav, ARRAYSIZE(_nav)) &&
 			readWords(_catalog, _root[3], _tools, ARRAYSIZE(_tools)) &&
+			readWords(_catalog, _root[5], _clock, ARRAYSIZE(_clock)) &&
 			readWords(_catalog, _nav[3], _room, ARRAYSIZE(_room)) &&
 			_sounds.open(SearchMan.createReadStreamForMember(readPath(_catalog, _room[2])));
 }
@@ -112,7 +115,9 @@ bool ClubDeadEngine::drawTools(uint tool, bool locked) {
 		if (!_screen.button(_tools[10 + i], actions[i], 0, dim))
 			return false;
 	}
-	return drawClock(_root[5], !locked && !tool && _scenario.clip < 0);
+	// The digits show through the transparent face of the clock.
+	_clockBack.copyFrom(_screen.canvas().getSubArea(Common::Rect(104, 84)));
+	return _screen.button(_clock[3], locked ? kNone : kWait) && drawClock();
 }
 
 static uint elapsedMinutes(uint hhmm) {
@@ -238,7 +243,7 @@ uint ClubDeadEngine::filmInput(Screen &screen, Film type, bool &skipPressed, uin
 				if (event.kbd.keycode == Common::KEYCODE_LEFT)
 					return kRewind;
 			}
-			const uint action = screen.input(event);
+			const uint action = roomInput(event);
 			if (action)
 				return action;
 		}
@@ -394,6 +399,10 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, Film typ
 			valid = false;
 		if (!valid || next == SCNReader::kError)
 			break;
+		if ((type == kMessage || type == kConversation) && !updateClock()) {
+			valid = false;
+			break;
+		}
 		screen.present();
 		_system->delayMillis(5);
 	}
@@ -458,11 +467,11 @@ Common::Error ClubDeadEngine::run() {
 		} else {
 			// A conversation owns the sound until its player is closed.
 			while (!shouldQuit() && !action) {
-				if (!playAmbience(ambient))
+				if (!playAmbience(ambient) || !updateClock())
 					return Common::kReadingFailed;
 				Common::Event event;
 				while (_eventMan->pollEvent(event)) {
-					action = _screen.input(event);
+					action = roomInput(event);
 					if (action != kNone)
 						break;
 				}
@@ -502,9 +511,7 @@ Common::Error ClubDeadEngine::run() {
 			if (!ok)
 				return Common::kReadingFailed;
 		}
-		if (action == kWait) {
-			_scenario.wasteTime();
-		} else if (action >= kRoute && !shouldQuit()) {
+		if (action >= kRoute && !shouldQuit()) {
 			if (!playSound(_room[6], nullptr))
 				return Common::kReadingFailed;
 			const uint16 destination = action - kRoute;

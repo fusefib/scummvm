@@ -27,19 +27,56 @@ namespace VNM {
 
 namespace ClubDead {
 
-bool ClubDeadEngine::drawClock(uint16 id, bool canWait) {
-	const TimeDate date = Common::DateTime::int64ToTimeDate(_scenario.minutes * 60);
+uint ClubDeadEngine::roomInput(const Common::Event &event) {
+	const uint action = _screen.input(event);
+	if (action != kWait)
+		return action;
+
+	// Clicking the spiral again finishes the previous quarter hour.
+	if (_waitStep >= 0)
+		_scenario.wasteTime();
+	_waitStart = getTotalPlayTime();
+	_waitStep = 0;
+	if (!playSound(_clock[14], nullptr))
+		warning("Could not play the clock sound");
+	return kNone;
+}
+
+bool ClubDeadEngine::updateClock(Graphics::ManagedSurface *background) {
+	if (_waitStep < 0)
+		return true;
+
+	// Only the display advances each tick. Deliver scheduled messages
+	// and change floor access together on the last tick.
+	const int step = MIN<uint32>(15, (getTotalPlayTime() - _waitStart) * 60 / 1000);
+	if (step == _waitStep)
+		return true;
+	_waitStep = step;
+	if (step == 15) {
+		_scenario.wasteTime();
+		_waitStep = -1;
+	}
+	if (!drawClock())
+		return false;
+	// The bag restores its background every time an arrow flashes.
+	if (background)
+		background->blitFrom(_screen.canvas(), Common::Rect(104, 84), Common::Point());
+	return true;
+}
+
+bool ClubDeadEngine::drawClock() {
+	_screen.canvas().copyRectToSurface(_clockBack.rawSurface(), 0, 0, Common::Rect(104, 84));
+	const uint32 minutes = _scenario.minutes + MAX(0, _waitStep);
+	const TimeDate date = Common::DateTime::int64ToTimeDate(minutes * 60);
 	// The twelve pictures start at noon and each covers two hours.
 	const uint period = ((date.tm_hour + 12) % 24) / 2;
-	uint16 clock[13];
-	if (!readWords(_catalog, id, clock, ARRAYSIZE(clock)) || !_screen.button(clock[3], canWait ? kWait : kNone) ||
-			!_screen.still(clock[12] + period, true))
+	if (!_screen.still(_clock[12] + period, true))
 		return false;
 
 	const int hour = date.tm_hour % 12;
 	const Common::String digits = Common::String::format("%02d%02d%02d%02d",
 			hour ? hour : 12, date.tm_min, date.tm_mon + 1, date.tm_mday);
-	return drawFields(clock + 4, 8, digits);
+	return drawFields(_clock + 4, 8, digits);
 }
 
 } // End of namespace ClubDead

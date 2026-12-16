@@ -143,10 +143,7 @@ bool ClubDeadEngine::elevator() {
 	_screen.clear();
 	if (!_screen.still(lift[3]))
 		return false;
-	// The digits show through the transparent face of the clock.
 	const Common::Rect clockRect(104, 84);
-	Graphics::ManagedSurface blank;
-	blank.copyFrom(_screen.canvas().getSubArea(clockRect));
 	if (!drawTools())
 		return false;
 	Graphics::ManagedSurface cabin;
@@ -186,8 +183,7 @@ bool ClubDeadEngine::elevator() {
 			return false;
 		_scenario.changeFloor(to);
 		if (from != to) {
-			_screen.canvas().copyRectToSurface(blank.rawSurface(), 0, 0, clockRect);
-			if (!drawClock(_root[5]))
+			if (!drawClock())
 				return false;
 			cabin.blitFrom(_screen.canvas(), clockRect, Common::Point());
 			if (_mac)
