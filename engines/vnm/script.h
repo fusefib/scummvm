@@ -250,6 +250,7 @@ private:
 		uint32 owner;
 		uint32 enter;
 		uint32 leave;
+		uint32 drag;
 		uint32 down;
 		uint32 up;
 		uint32 alternate;

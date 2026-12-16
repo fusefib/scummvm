@@ -814,7 +814,6 @@ bool Script::registerHotspot() {
 		if (i < 2 && !evaluateItem(fields[i], values[i]))
 			return false;
 	}
-	// Slot 5 is retained but not dispatched by the original mouse service.
 	if ((_game == kGameWiener && values[1]) || callbacks[3] || callbacks[4])
 		return fail(kUnsupported, "Custom hotspot cursor or auxiliary callback is not implemented");
 	if (((flags & 0x1000) && !_program.readUint16(pc, count)) ||
@@ -828,6 +827,7 @@ bool Script::registerHotspot() {
 	hotspot.inside = false;
 	hotspot.enter = callbacks[1];
 	hotspot.leave = callbacks[2];
+	hotspot.drag = _game == kGameIndian ? callbacks[5] : 0;
 	hotspot.down = callbacks[6];
 	hotspot.up = callbacks[7];
 	hotspot.alternate = callbacks[8];
@@ -893,6 +893,14 @@ void Script::processMouse() {
 		if (_mouse != input.mouse) {
 			_mouse = input.mouse;
 			_refreshHotspots = true;
+			// Indian paints beads and moves the volume control while the
+			// button is held. Windows queues the captured region's drag
+			// before testing which region is now under the pointer.
+			if (!_mouseSuspendDepth && _capturedHotspot) {
+				const int index = findHotspot(_capturedHotspot);
+				if (index >= 0)
+					queueMouseCallback(_hotspots[index].drag, 0);
+			}
 		}
 	}
 	uint32 owner = 0;
