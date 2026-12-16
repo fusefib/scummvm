@@ -36,7 +36,7 @@ class PanelFont {
 public:
 	bool open(ResourceFile &catalog, bool mac, uint16 dosId, uint16 macId);
 	bool draw(Graphics::Surface &dst, const char *text, uint length, int left, int top,
-			byte ink, int centerWidth = 0) const;
+			byte ink, int centerWidth = 0, int *stops = nullptr) const;
 
 private:
 	Graphics::MacFONTFont _face;

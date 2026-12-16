@@ -64,7 +64,7 @@ private:
 	bool mail(Audio::SoundHandle &voice);
 	bool journal(Audio::SoundHandle &voice);
 	bool chipman(Audio::SoundHandle &voice);
-	bool drawFields(const uint16 *fields, uint count, const Common::String &text);
+	bool drawFields(const uint16 *fields, uint count, const Common::String &text, int *stops = nullptr);
 	bool drawClock(uint16 id, bool canWait = false);
 	bool elevator();
 	bool waitForLiftButton(uint16 id, uint &action);

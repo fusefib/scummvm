@@ -51,15 +51,19 @@ bool PanelFont::open(ResourceFile &catalog, bool mac, uint16 dosId, uint16 macId
 }
 
 bool PanelFont::draw(Graphics::Surface &dst, const char *text, uint length, int left, int top,
-		byte ink, int centerWidth) const {
+		byte ink, int centerWidth, int *stops) const {
 	if (_macFont) {
 		int width = 0;
 		for (uint i = 0; i < length && centerWidth; ++i)
 			width += _macFont->getCharWidth(text[i]);
 		int x = left + (centerWidth - width) / 2;
+		if (stops)
+			stops[0] = x;
 		for (uint i = 0; i < length; ++i) {
 			_macFont->drawChar(&dst, text[i], x, top, ink);
 			x += _macFont->getCharWidth(text[i]);
+			if (stops)
+				stops[i + 1] = x;
 		}
 		return true;
 	}
@@ -83,6 +87,8 @@ bool PanelFont::draw(Graphics::Surface &dst, const char *text, uint length, int 
 	}
 
 	int pen = left + (centerWidth ? (centerWidth - width) / 2 : 0);
+	if (stops)
+		stops[0] = pen;
 	for (uint i = 0; i < length; ++i) {
 		if (!font.seek(12 + 4 * (text[i] - first)))
 			return false;
@@ -94,6 +100,8 @@ bool PanelFont::draw(Graphics::Surface &dst, const char *text, uint length, int 
 		const int x = pen - font.readSint16BE();
 		const int y = top + ascent - font.readSint16BE();
 		pen += font.readUint16BE();
+		if (stops)
+			stops[i + 1] = pen;
 		if (x < 0 || y < 0 || x + w > dst.w || y + h > dst.h)
 			return false;
 		for (int row = 0; row < h; ++row) {
@@ -112,21 +120,22 @@ bool PanelFont::draw(Graphics::Surface &dst, const char *text, uint length, int 
 
 // The clock centers one digit per field. The journal stamp uses the
 // same face, with advances and bearings for the whole line.
-bool ClubDeadEngine::drawFields(const uint16 *fields, uint count, const Common::String &text) {
+bool ClubDeadEngine::drawFields(const uint16 *fields, uint count, const Common::String &text, int *stops) {
 	PanelFont font;
-	if (!font.open(_catalog, _mac, 4, 1769))
+	if (!font.open(_catalog, _mac, stops ? 7 : 4, stops ? 24332 : 1769))
 		return false;
 
 	Graphics::Surface &dst = _screen.canvas();
 	const uint length = text.size() / count;
 	for (uint i = 0; i < count; ++i) {
+		// The editor already has its descriptor and needs the caret stops.
 		uint16 label[11];
-		if (!readWords(_catalog, fields[i], label, ARRAYSIZE(label)))
+		if (!stops && !readWords(_catalog, fields[i], label, ARRAYSIZE(label)))
 			return false;
-		const uint16 *field = label;
+		const uint16 *field = stops ? fields : label;
 		const char *line = text.c_str() + i * length;
-		if (!font.draw(dst, line, length, field[7], field[8],
-				field[2], field[9]))
+		if (!font.draw(dst, line, length, stops ? field[5] : field[7], stops ? field[6] : field[8],
+				field[2], stops ? 0 : field[9], stops))
 			return false;
 	}
 	return true;
