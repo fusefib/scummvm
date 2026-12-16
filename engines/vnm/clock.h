@@ -49,6 +49,7 @@ public:
 		const uint32 time = (_eventPausedAt ? _eventPausedAt : ticks()) + _eventOffset;
 		return int32(time) < 0 ? 0 : time;
 	}
+	uint32 eventMillis() const { return ticksToMillis(eventTime()); }
 	void setEventTime(uint32 time) {
 		_eventPausedAt = 0;
 		_eventOffset = time - ticks();

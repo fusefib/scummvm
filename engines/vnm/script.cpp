@@ -294,8 +294,9 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 	}
 	case kItemSystem:
 		if (_game == kGameOrpheo && item.value == 0x20) {
-			// The lobby deadline uses the adjusted event clock in milliseconds.
-			value = int32(_clock.eventTime() * 1000U) / 60;
+			// DOS and Mac overflow when they multiply ten hours of ticks by 1000.
+			// Convert whole seconds first so the stair and rope deadlines keep advancing.
+			value = _clock.eventMillis();
 			return true;
 		}
 		if (_game == kGameOrpheo && _platform == Common::kPlatformMacintosh && item.value == 0xcf) {
