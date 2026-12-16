@@ -34,7 +34,8 @@ uint ClubDeadEngine::roomInput(const Common::Event &event) {
 
 	// Clicking the spiral again finishes the previous quarter hour.
 	if (_waitStep >= 0)
-		_scenario.wasteTime();
+		_scenario.advanceTo(_waitTarget);
+	_waitTarget = _scenario.minutes + 15;
 	_waitStart = getTotalPlayTime();
 	_waitStep = 0;
 	if (!playSound(_clock[14], nullptr))
@@ -53,7 +54,7 @@ bool ClubDeadEngine::updateClock(Graphics::ManagedSurface *background) {
 		return true;
 	_waitStep = step;
 	if (step == 15) {
-		_scenario.wasteTime();
+		_scenario.advanceTo(_waitTarget);
 		_waitStep = -1;
 	}
 	if (!drawClock())
@@ -66,7 +67,7 @@ bool ClubDeadEngine::updateClock(Graphics::ManagedSurface *background) {
 
 bool ClubDeadEngine::drawClock() {
 	_screen.canvas().copyRectToSurface(_clockBack.rawSurface(), 0, 0, Common::Rect(104, 84));
-	const uint32 minutes = _scenario.minutes + MAX(0, _waitStep);
+	const uint32 minutes = _waitStep < 0 ? _scenario.minutes : _waitTarget - 15 + _waitStep;
 	const TimeDate date = Common::DateTime::int64ToTimeDate(minutes * 60);
 	// The twelve pictures start at noon and each covers two hours.
 	const uint period = ((date.tm_hour + 12) % 24) / 2;

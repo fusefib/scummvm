@@ -65,6 +65,7 @@ struct Scenario {
 	void stowItem() { giveItem(0); }
 	void download();
 	void closeMail();
+	void advanceTo(uint32 date);
 	void wasteTime();
 	void changeFloor(uint16 landing);
 	void finishLiftFilm();
@@ -111,7 +112,6 @@ private:
 	void giveItem(uint16 item);
 	void stageEntry(uint16 entry);
 	void updateLocations(const Common::Array<uint16> &removed, const Common::Array<uint16> &added);
-	void advanceTo(uint32 date);
 	void schedule(uint16 event);
 	bool matchScenes(const Common::Array<uint16> &scenes, bool played) const;
 };

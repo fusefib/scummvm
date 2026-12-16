@@ -56,7 +56,7 @@ private:
 	uint16 _liftSounds[5];
 	uint16 _clock[15];
 	Graphics::ManagedSurface _clockBack;
-	uint32 _waitStart;
+	uint32 _waitStart, _waitTarget;
 	int _waitStep;
 	uint16 _root[6], _nav[6], _room[7], _player[17], _tools[18];
 
