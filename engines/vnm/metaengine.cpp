@@ -22,8 +22,8 @@
 #include "base/plugins.h"
 #include "common/config-manager.h"
 #include "engines/advancedDetector.h"
+#include "vnm/vnm.h"
 #include "vnm/wiener/options.h"
-#include "vnm/wiener/wiener.h"
 
 class VNMMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
 public:
@@ -58,10 +58,12 @@ Common::KeymapArray VNMMetaEngine::initKeymaps(const char *target) const {
 }
 
 Common::Error VNMMetaEngine::createInstance(OSystem *system, Engine **engine, const ADGameDescription *description) const {
-	if (strcmp(description->gameId, "wiener") != 0)
+	if (!strcmp(description->gameId, "wiener"))
+		*engine = new VNM::VNMEngine(system, VNM::kGameWiener);
+	else if (!strcmp(description->gameId, "indian"))
+		*engine = new VNM::VNMEngine(system, VNM::kGameIndian);
+	else
 		return Common::kUnsupportedGameidError;
-
-	*engine = new VNM::Wiener::WienerEngine(system);
 	return Common::kNoError;
 }
 

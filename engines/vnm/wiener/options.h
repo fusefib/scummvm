@@ -33,6 +33,11 @@ namespace VNM {
 
 namespace Wiener {
 
+enum WienerAction {
+	kActionGameMenu = 1,
+	kActionPause
+};
+
 void registerDefaultSettings();
 int readQuizTimeoutPercent(const Common::String &target);
 GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name,

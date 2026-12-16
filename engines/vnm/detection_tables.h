@@ -40,7 +40,7 @@ static const ADGameDescription gameDescriptions[] = {
 			"INDIAN.GNC", "f8ca58aa1d3efe4069e021ad1fa4f0f5", 588638),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_UNSUPPORTED,
+		ADGF_UNSTABLE,
 		GUIO1(GUIO_NOLAUNCHLOAD)
 	},
 	{

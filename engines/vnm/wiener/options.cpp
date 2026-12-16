@@ -20,7 +20,6 @@
  */
 
 #include "vnm/wiener/options.h"
-#include "vnm/wiener/wiener.h"
 
 #include "backends/keymapper/action.h"
 #include "backends/keymapper/standard-actions.h"

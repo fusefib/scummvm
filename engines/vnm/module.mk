@@ -4,14 +4,14 @@ MODULE_OBJS := \
 	metaengine.o \
 	program.o \
 	resource.o \
+	vnm.o \
 	wiener/animation.o \
 	wiener/enhancements.o \
 	wiener/graphics.o \
 	wiener/options.o \
 	wiener/script.o \
 	wiener/sound.o \
-	wiener/text.o \
-	wiener/wiener.o
+	wiener/text.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_VNM), DYNAMIC_PLUGIN)

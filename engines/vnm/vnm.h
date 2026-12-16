@@ -19,26 +19,22 @@
  *
  */
 
-#ifndef VNM_WIENER_WIENER_H
-#define VNM_WIENER_WIENER_H
+#ifndef VNM_VNM_H
+#define VNM_VNM_H
 
 #include "engines/engine.h"
 
 namespace VNM {
 
+enum GameId { kGameWiener, kGameIndian };
+
 namespace Wiener {
-
 class Clock;
+}
 
-enum WienerAction {
-	kActionGameMenu = 1,
-	kActionPause
-};
-
-class WienerEngine : public Engine {
+class VNMEngine : public Engine {
 public:
-	explicit WienerEngine(OSystem *system);
-	~WienerEngine() override;
+	VNMEngine(OSystem *system, GameId game);
 
 	Common::Error run() override;
 	bool hasFeature(EngineFeature feature) const override;
@@ -48,12 +44,11 @@ protected:
 	void pauseEngineIntern(bool pause) override;
 
 private:
+	const GameId _game;
 	// Borrowed from run() only while its session is alive.
-	Clock *_clock;
+	Wiener::Clock *_clock;
 };
-
-} // End of namespace Wiener
 
 } // End of namespace VNM
 
-#endif // VNM_WIENER_WIENER_H
+#endif // VNM_VNM_H

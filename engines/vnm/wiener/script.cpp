@@ -25,16 +25,16 @@
 #include "vnm/resource.h"
 #include "vnm/wiener/sound.h"
 #include "vnm/wiener/text.h"
-#include "vnm/wiener/wiener.h"
+#include "vnm/wiener/options.h"
 #include "common/config-manager.h"
 
 namespace VNM {
 
 namespace Wiener {
 
-Script::Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
+Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
 		Sound &sound, AnimationPlayer &animations, Text &text, uint quizTimeoutPercent)
-	: _program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
+	: _game(game), _program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
 	_animations(animations), _text(text), _lastResult(0), _pc(0), _instruction(0),
 	_opcode(0), _state(kRunning),
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
@@ -613,7 +613,7 @@ bool Script::openView(uint32 operands) {
 int16 Script::graphicX(int16 x) const {
 	// Windows draws the 600-pixel warranty at x=0. Center the artwork and
 	// both button states together so their window-based hotspots follow.
-	return _viewPC == 0x3ecf0 ? x + (640 - 600) / 2 : x;
+	return _game == kGameWiener && _viewPC == 0x3ecf0 ? x + (640 - 600) / 2 : x;
 }
 
 bool Script::still(bool open) {
@@ -1115,12 +1115,12 @@ void Script::handleEvent(const Common::Event &input) {
 		key = encodeKey(input);
 		// In gameplay only the mapped menu action opens the GNC Space panel.
 		// In the name editor Space is an ordinary character.
-		if (key == ' ' && !_text.active())
+		if (_game == kGameWiener && key == ' ' && !_text.active())
 			return;
-	} else if (input.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START &&
+	} else if (_game == kGameWiener && input.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START &&
 			input.customType == kActionGameMenu && !_text.active()) {
 		key = ' ';
-	} else if (input.type == Common::EVENT_LBUTTONDOWN && !_capturedHotspot) {
+	} else if (_game == kGameWiener && input.type == Common::EVENT_LBUTTONDOWN && !_capturedHotspot) {
 		const QuizInput phase = quizInput();
 		key = quizKeyAt(phase, input.mouse);
 		// The solo buzzer loop and the following answer loop read the same
@@ -1131,7 +1131,8 @@ void Script::handleEvent(const Common::Event &input) {
 	// The native recognizer and key latch also see the modal editor's keys.
 	if (key) {
 		_lastKey = key;
-		processKey(byte(key));
+		if (_game == kGameWiener)
+			processKey(byte(key));
 	}
 	if (_text.active()) {
 		if (!key)
@@ -1206,6 +1207,35 @@ bool Script::dispatchEvent() {
 	return true;
 }
 
+bool Script::isIndianStartupOpcode() const {
+	// The Windows interpreters assign different services to some opcode
+	// numbers. Share only the instructions traced through Indian's startup.
+	switch (_opcode) {
+	case kOpIf:
+	case kOpAssign:
+	case kOpInitializeArray:
+	case kOpRewindArray:
+	case kOpNextArray:
+	case kOpLocalHotspot:
+	case kOpGotoView:
+	case kOpReturn:
+	case kOpWait:
+	case kOpQuit:
+	case kOpOffScreen:
+	case kOpOnScreen:
+	case kOpOpenStill:
+	case 0x5b: // Call
+	case kOpGlobalKey:
+	case kOpOpenGraphic:
+	case kOpPreloadResource:
+	case kOpStopSound2:
+	case kOpStopSound0:
+		return true;
+	default:
+		return false;
+	}
+}
+
 Script::State Script::step() {
 	if (_state != kRunning)
 		return _state;
@@ -1218,6 +1248,10 @@ Script::State Script::step() {
 	_opcode = 0;
 	if (!_program.readUint16(_pc, _opcode)) {
 		fail(kInvalidData, "Truncated opcode");
+		return _state;
+	}
+	if (_game == kGameIndian && !isIndianStartupOpcode()) {
+		fail(kUnsupported, "Opcode service is not implemented for Indian");
 		return _state;
 	}
 	uint32 target = 0;
@@ -1521,6 +1555,9 @@ Script::State Script::step() {
 	case kOpStopSound1:
 	case kOpStopSound2:
 		_sound.stop(_opcode == kOpStopSound1 ? 1 : _opcode == kOpStopSound2 ? 2 : 0);
+		// Indian stops channel pairs with 0x8D (2, 3) and 0xF2 (0, 1).
+		if (_game == kGameIndian)
+			_sound.stop(_opcode == kOpStopSound2 ? 3 : 1);
 		break;
 	case kOpPreloadResource:
 		if (readValue(target))

@@ -19,12 +19,12 @@
  *
  */
 
-#include "vnm/wiener/wiener.h"
+#include "vnm/vnm.h"
+#include "vnm/program.h"
+#include "vnm/resource.h"
 #include "vnm/wiener/animation.h"
 #include "vnm/wiener/clock.h"
 #include "vnm/wiener/options.h"
-#include "vnm/program.h"
-#include "vnm/resource.h"
 #include "vnm/wiener/script.h"
 #include "vnm/wiener/sound.h"
 #include "vnm/wiener/text.h"
@@ -37,33 +37,32 @@
 
 namespace VNM {
 
-namespace Wiener {
-
-WienerEngine::WienerEngine(OSystem *system) : Engine(system), _clock(nullptr) {
+VNMEngine::VNMEngine(OSystem *system, GameId game) : Engine(system), _game(game), _clock(nullptr) {
 }
 
-WienerEngine::~WienerEngine() {
-}
-
-bool WienerEngine::hasFeature(EngineFeature feature) const {
+bool VNMEngine::hasFeature(EngineFeature feature) const {
 	return feature == kSupportsReturnToLauncher;
 }
 
-int WienerEngine::getAutosaveSlot() const {
+int VNMEngine::getAutosaveSlot() const {
 	return -1;
 }
 
-void WienerEngine::pauseEngineIntern(bool pause) {
+void VNMEngine::pauseEngineIntern(bool pause) {
 	Engine::pauseEngineIntern(pause);
 	if (_clock)
 		_clock->pause(pause);
 }
 
-Common::Error WienerEngine::run() {
+Common::Error VNMEngine::run() {
+	using namespace Wiener;
+	const bool wiener = _game == kGameWiener;
+	const char *dataName = wiener ? "WIENER.DTA" : "INDIAN.DTA";
+	const char *codeName = wiener ? "WIENER.GNC" : "INDIAN.GNC";
 	Common::File *dataFile = new Common::File();
-	if (!dataFile->open("WIENER.DTA")) {
+	if (!dataFile->open(dataName)) {
 		delete dataFile;
-		return Common::Error(Common::kNoGameDataFoundError, "WIENER.DTA is required");
+		return Common::Error(Common::kNoGameDataFoundError, Common::String::format("%s is required", dataName));
 	}
 	ResourceFile data;
 	if (!data.open(dataFile))
@@ -72,9 +71,9 @@ Common::Error WienerEngine::run() {
 	Program program;
 	{
 		Common::File *codeFile = new Common::File();
-		if (!codeFile->open("WIENER.GNC")) {
+		if (!codeFile->open(codeName)) {
 			delete codeFile;
-			return Common::Error(Common::kNoGameDataFoundError, "WIENER.GNC is required");
+			return Common::Error(Common::kNoGameDataFoundError, Common::String::format("%s is required", codeName));
 		}
 		ResourceFile code;
 		if (!code.open(codeFile))
@@ -92,11 +91,12 @@ Common::Error WienerEngine::run() {
 	Sound sound(data, gameClock, *_mixer);
 	AnimationPlayer animations(program, gameClock, scene, sound);
 	Text text(data, scene, gameClock);
-	Script script(program, data, gameClock, scene, sound, animations, text, readQuizTimeoutPercent(_targetName));
+	Script script(_game, program, data, gameClock, scene, sound, animations, text,
+			wiener ? readQuizTimeoutPercent(_targetName) : 100);
 	_clock = &gameClock;
 	gameClock.pause(isPaused());
-	Common::Keymap *gameKeys = _eventMan->getKeymapper()->getKeymap("wiener-game");
-	Common::Keymap *menuKeys = _eventMan->getKeymapper()->getKeymap("wiener-menu");
+	Common::Keymap *gameKeys = wiener ? _eventMan->getKeymapper()->getKeymap("wiener-game") : nullptr;
+	Common::Keymap *menuKeys = wiener ? _eventMan->getKeymapper()->getKeymap("wiener-menu") : nullptr;
 	const bool gameKeysEnabled = gameKeys && gameKeys->isEnabled();
 	const bool menuKeysEnabled = menuKeys && menuKeys->isEnabled();
 	Common::Error result(Common::kNoError);
@@ -127,7 +127,7 @@ Common::Error WienerEngine::run() {
 				state = Script::kFinished;
 				break;
 			}
-			if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kActionPause) {
+			if (wiener && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kActionPause) {
 				if (pause.isActive())
 					pause.clear();
 				else
@@ -157,7 +157,5 @@ Common::Error WienerEngine::run() {
 		return Common::Error(Common::kReadingFailed, script.getError());
 	return result;
 }
-
-} // End of namespace Wiener
 
 } // End of namespace VNM

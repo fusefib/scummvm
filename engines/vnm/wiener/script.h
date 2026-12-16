@@ -23,6 +23,7 @@
 #define VNM_WIENER_SCRIPT_H
 
 #include "vnm/program.h"
+#include "vnm/vnm.h"
 #include "common/events.h"
 #include "common/queue.h"
 
@@ -45,7 +46,7 @@ public:
 		kInvalidData
 	};
 
-	Script(Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
+	Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
 		Sound &sound, AnimationPlayer &animations, Text &text, uint quizTimeoutPercent);
 	State step();
 	void handleEvent(const Common::Event &input);
@@ -143,6 +144,7 @@ private:
 		kItemViewProperty = 0x72
 	};
 
+	const GameId _game;
 	Program &_program;
 	ResourceFile &_resources;
 	Clock &_clock;
@@ -235,6 +237,7 @@ private:
 	const uint _quizTimeoutPercent;
 
 	bool fail(State state, const char *message);
+	bool isIndianStartupOpcode() const;
 	bool readItem(Item &item);
 	bool readValue(uint32 &value);
 	bool evaluateItem(const Item &item, uint32 &value);
