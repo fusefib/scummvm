@@ -40,6 +40,8 @@ struct Scenario {
 	int clip;
 	bool available[41];
 	bool hintsEnabled;
+	uint16 items[30];
+	uint16 inItem, outItem, readyItem;
 	uint32 minutes; // Game calendar, in minutes since 1970.
 
 	bool read(Common::SeekableReadStream &file, bool mac);
@@ -48,7 +50,9 @@ struct Scenario {
 
 private:
 	struct Rule {
-		int location, cost, clip;
+		int location, cost;
+		int16 clip;
+		int16 giveItem, needItem, takeItem, atHand;
 		uint32 start, end;
 		Common::Array<uint16> required, excluded;
 		Common::Array<uint16> added, removed;
@@ -57,6 +61,9 @@ private:
 
 	Rule _rules[182];
 
+	bool hasItem(uint16 item) const;
+	void takeItem(uint16 item);
+	void giveItem(uint16 item);
 	bool matchScenes(const Common::Array<uint16> &scenes, bool played) const;
 };
 

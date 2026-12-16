@@ -20,6 +20,7 @@
  */
 
 #include "vnm/clubdead/scenario.h"
+#include "common/algorithm.h"
 #include "common/stream.h"
 #include "common/system.h"
 #include "common/util.h"
@@ -47,6 +48,13 @@ static uint32 readDate(Common::SeekableReadStreamEndian &in, bool mac) {
 			!date.tm_mday || date.tm_mday > 31 || date.tm_hour >= 24 || date.tm_min >= 60)
 		return 0;
 	return Common::DateTime::dateTimeToInt64(date) / 60;
+}
+
+// A single optional reference is still stored as a counted list.
+static bool readIndex(Common::SeekableReadStreamEndian &in, int16 &index, int limit) {
+	const uint32 count = in.readUint32();
+	index = count ? in.readSint16() : -1;
+	return count <= 1 && index >= -1 && index < limit && !in.err() && !in.eos();
 }
 
 static bool readIndices(Common::SeekableReadStreamEndian &in, Common::Array<uint16> &indices, uint limit) {
@@ -90,7 +98,19 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 				return false;
 		}
 	}
-	if (!skipList(in, 2) || in.readUint32() != ARRAYSIZE(available))
+	// New games start with all five possessions in ordinary slots.
+	// The inventory list uses -1 for an empty slot, the panel uses zero.
+	if (in.readUint32() != ARRAYSIZE(items))
+		return false;
+	for (uint i = 0; i < ARRAYSIZE(items); ++i) {
+		const uint16 item = in.readUint16();
+		items[i] = item == 0xffff ? 0 : item;
+		if (items[i] >= ARRAYSIZE(items))
+			return false;
+	}
+	inItem = outItem = readyItem = 0;
+
+	if (in.readUint32() != ARRAYSIZE(available))
 		return false;
 	memset(available, 0, sizeof(available));
 	for (uint i = 0; i < ARRAYSIZE(available); ++i) {
@@ -129,7 +149,10 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 		if (rule.cost < -1 || rule.cost >= 1440 || !in.skip(dateSize) || in.readSint16() != 100)
 			return false;
 		rule.played = in.readUint32() != 0;
-		if (!in.skip(10))
+		if (!in.skip(8))
+			return false;
+		rule.atHand = in.readSint16();
+		if (rule.atHand < -1 || rule.atHand >= (int)ARRAYSIZE(items))
 			return false;
 
 		// Both discs have at most one time window and no blackout periods.
@@ -142,28 +165,49 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 			return false;
 
 		if (!readIndices(in, rule.required, ARRAYSIZE(_rules)) ||
-				!readIndices(in, rule.excluded, ARRAYSIZE(_rules)))
+				!readIndices(in, rule.excluded, ARRAYSIZE(_rules)) ||
+				!readIndex(in, rule.giveItem, ARRAYSIZE(items)) ||
+				!readIndex(in, rule.needItem, ARRAYSIZE(items)) ||
+				!readIndex(in, rule.takeItem, ARRAYSIZE(items)) ||
+				!readIndices(in, rule.added, ARRAYSIZE(available)) ||
+				!readIndices(in, rule.removed, ARRAYSIZE(available)) ||
+				!readIndex(in, rule.clip, 139))
 			return false;
-		for (int list = 2; list < 14; ++list) {
-			if (list == 5 || list == 6) {
-				if (!readIndices(in, list == 5 ? rule.added : rule.removed, ARRAYSIZE(available)))
-					return false;
-			} else if (list == 7) {
-				const uint32 count = in.readUint32();
-				if (count > 1)
-					return false;
-				rule.clip = count ? in.readSint16() : -1;
-				if (rule.clip < -1 || rule.clip >= 139)
-					return false;
-			} else if (!skipList(in, 2)) {
+		for (int list = 8; list < 14; ++list) {
+			if (!skipList(in, 2))
 				return false;
-			}
 		}
 	}
 	if (in.err() || in.eos())
 		return false;
 	enter(location);
 	return true;
+}
+
+bool Scenario::hasItem(uint16 item) const {
+	return item == inItem || item == outItem || item == readyItem ||
+			Common::find(items, items + ARRAYSIZE(items), item) != items + ARRAYSIZE(items);
+}
+
+void Scenario::takeItem(uint16 item) {
+	uint16 *slot = Common::find(items, items + ARRAYSIZE(items), item);
+	if (slot != items + ARRAYSIZE(items))
+		*slot = 0;
+	if (inItem == item)
+		inItem = 0;
+	if (outItem == item)
+		outItem = 0;
+	if (readyItem == item)
+		readyItem = 0;
+}
+
+void Scenario::giveItem(uint16 item) {
+	// Receiving the autopsy report moves Sam's drawing into the
+	// space left by the V-Timer.
+	uint16 *slot = Common::find(items, items + ARRAYSIZE(items), 0);
+	if (slot != items + ARRAYSIZE(items))
+		*slot = inItem;
+	inItem = item;
 }
 
 bool Scenario::matchScenes(const Common::Array<uint16> &scenes, bool played) const {
@@ -186,6 +230,14 @@ void Scenario::enter(uint16 destination) {
 		if (!matchScenes(rule.required, true) || !matchScenes(rule.excluded, false))
 			continue;
 
+		if ((rule.needItem >= 0 && !hasItem(rule.needItem)) ||
+				(rule.atHand >= 0 && rule.atHand != readyItem))
+			continue;
+
+		if (rule.takeItem >= 0)
+			takeItem(rule.takeItem);
+		if (rule.giveItem >= 0)
+			giveItem(rule.giveItem);
 		for (uint j = 0; j < rule.removed.size(); ++j)
 			available[rule.removed[j]] = false;
 		for (uint j = 0; j < rule.added.size(); ++j)
