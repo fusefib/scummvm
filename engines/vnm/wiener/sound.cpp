@@ -20,7 +20,7 @@
  */
 
 #include "vnm/wiener/sound.h"
-#include "vnm/wiener/clock.h"
+#include "vnm/clock.h"
 #include "vnm/resource.h"
 #include "audio/audiostream.h"
 #include "audio/decoders/raw.h"

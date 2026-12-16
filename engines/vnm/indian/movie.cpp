@@ -21,7 +21,7 @@
 
 #include "vnm/indian/movie.h"
 #include "vnm/resource.h"
-#include "vnm/wiener/clock.h"
+#include "vnm/clock.h"
 #include "vnm/wiener/graphics.h"
 #include "vnm/wiener/sound.h"
 #include "common/substream.h"
@@ -42,7 +42,7 @@ struct MoviePlayer::Movie {
 	bool paused;
 };
 
-MoviePlayer::MoviePlayer(ResourceFile &resources, Wiener::Scene &scene, Wiener::Sound &sound, Wiener::Clock &clock)
+MoviePlayer::MoviePlayer(ResourceFile &resources, Wiener::Scene &scene, Wiener::Sound &sound, Clock &clock)
 	: _resources(resources), _scene(scene), _sound(sound), _clock(clock) {
 }
 

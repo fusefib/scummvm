@@ -28,9 +28,7 @@ namespace VNM {
 
 enum GameId { kGameWiener, kGameIndian };
 
-namespace Wiener {
 class Clock;
-}
 
 class VNMEngine : public Engine {
 public:
@@ -46,7 +44,7 @@ protected:
 private:
 	const GameId _game;
 	// Borrowed from run() only while its session is alive.
-	Wiener::Clock *_clock;
+	Clock *_clock;
 };
 
 } // End of namespace VNM

@@ -19,14 +19,12 @@
  *
  */
 
-#ifndef VNM_WIENER_CLOCK_H
-#define VNM_WIENER_CLOCK_H
+#ifndef VNM_CLOCK_H
+#define VNM_CLOCK_H
 
 #include "common/system.h"
 
 namespace VNM {
-
-namespace Wiener {
 
 class Clock {
 public:
@@ -70,8 +68,6 @@ private:
 	uint32 _start;
 };
 
-} // End of namespace Wiener
-
 } // End of namespace VNM
 
-#endif // VNM_WIENER_CLOCK_H
+#endif // VNM_CLOCK_H

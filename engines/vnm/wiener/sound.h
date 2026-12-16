@@ -31,11 +31,10 @@ class AudioStream;
 
 namespace VNM {
 
+class Clock;
 class ResourceFile;
 
 namespace Wiener {
-
-class Clock;
 
 class Sound {
 public:

@@ -24,7 +24,7 @@
 #include "vnm/resource.h"
 #include "vnm/script.h"
 #include "vnm/wiener/animation.h"
-#include "vnm/wiener/clock.h"
+#include "vnm/clock.h"
 #include "vnm/wiener/options.h"
 #include "vnm/wiener/sound.h"
 #include "vnm/wiener/text.h"

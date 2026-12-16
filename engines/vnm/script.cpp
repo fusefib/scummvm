@@ -22,13 +22,13 @@
 #include "vnm/script.h"
 #include "vnm/resource.h"
 #include "vnm/wiener/animation.h"
-#include "vnm/wiener/clock.h"
+#include "vnm/clock.h"
 #include "vnm/wiener/sound.h"
 #include "vnm/wiener/text.h"
 
 namespace VNM {
 
-Script::Script(GameId game, Program &program, ResourceFile &resources, Wiener::Clock &clock, Wiener::Scene &scene,
+Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Wiener::Scene &scene,
 		Wiener::Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent)
 	: _game(game), _program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
 	_animations(animations), _text(text), _lastResult(0), _pc(0), _instruction(0),

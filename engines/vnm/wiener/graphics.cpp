@@ -20,7 +20,7 @@
  */
 
 #include "vnm/wiener/graphics.h"
-#include "vnm/wiener/clock.h"
+#include "vnm/clock.h"
 #include "vnm/resource.h"
 #include "common/stream.h"
 #include "common/system.h"

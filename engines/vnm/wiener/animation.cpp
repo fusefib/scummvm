@@ -20,7 +20,7 @@
  */
 
 #include "vnm/wiener/animation.h"
-#include "vnm/wiener/clock.h"
+#include "vnm/clock.h"
 #include "vnm/program.h"
 #include "vnm/wiener/sound.h"
 

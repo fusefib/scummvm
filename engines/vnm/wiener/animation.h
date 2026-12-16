@@ -26,11 +26,11 @@
 
 namespace VNM {
 
+class Clock;
 class Program;
 
 namespace Wiener {
 
-class Clock;
 class Sound;
 
 class AnimationPlayer {

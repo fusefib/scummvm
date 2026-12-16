@@ -34,11 +34,10 @@ class OSystem;
 
 namespace VNM {
 
+class Clock;
 class ResourceFile;
 
 namespace Wiener {
-
-class Clock;
 
 struct Graphic {
 	uint16 id;

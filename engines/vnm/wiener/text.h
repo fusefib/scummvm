@@ -32,11 +32,11 @@ class SeekableReadStream;
 
 namespace VNM {
 
+class Clock;
 class ResourceFile;
 
 namespace Wiener {
 
-class Clock;
 class Scene;
 struct Graphic;
 
