@@ -74,13 +74,16 @@ bool Script::canSaveIndian(bool autosave) const {
 }
 
 template<class T>
-static bool syncCount(Common::Serializer &s, Common::Array<T> &array, uint limit) {
+static bool syncCount(Common::Serializer &s, Common::SeekableReadStream *in, Common::Array<T> &array, uint recordSize) {
 	uint32 count = array.size();
 	s.syncAsUint32BE(count);
-	if (count > limit || s.err())
+	if (count > 65535 || s.err())
 		return false;
-	if (s.isLoading())
+	if (in) {
+		if (in->eos() || in->size() - in->pos() < count * recordSize)
+			return false;
 		array.resize(count);
+	}
 	return true;
 }
 
@@ -94,7 +97,7 @@ bool Script::syncIndianSlot(Common::SeekableReadStream *in, Common::WriteStream 
 		slot.variables.resize(_program.variableCount());
 	for (uint i = 0; i < slot.variables.size(); ++i)
 		s.syncAsUint32BE(slot.variables[i]);
-	if (!syncCount(s, slot.keys, 65535))
+	if (!syncCount(s, in, slot.keys, 8))
 		return false;
 	for (uint i = 0; i < slot.keys.size(); ++i) {
 		KeyHandler &key = slot.keys[i];
@@ -105,7 +108,7 @@ bool Script::syncIndianSlot(Common::SeekableReadStream *in, Common::WriteStream 
 		if (in && (!_program.contains(pc, 14) || !_program.readUint32(pc, handler) || !_program.contains(handler, 2)))
 			return false;
 	}
-	if (!syncCount(s, slot.timers, 65535))
+	if (!syncCount(s, in, slot.timers, 13))
 		return false;
 	for (uint i = 0; i < slot.timers.size(); ++i) {
 		Event &timer = slot.timers[i];
