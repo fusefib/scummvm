@@ -22,6 +22,7 @@
 #ifndef VNM_CLUBDEAD_H
 #define VNM_CLUBDEAD_H
 
+#include "audio/mixer.h"
 #include "engines/engine.h"
 #include "vnm/clubdead/scenario.h"
 #include "vnm/screen.h"
@@ -40,13 +41,14 @@ private:
 	enum Action { kNone, kClose, kRestart, kPlay, kPause, kRoute };
 
 	const bool _mac;
-	ResourceFile _catalog, _art, _scenes;
+	ResourceFile _catalog, _art, _scenes, _sounds;
 	Screen _screen;
 	Scenario _scenario;
-	uint16 _player[17];
+	uint16 _root[6], _room[7], _player[17];
 
 	bool disclaimer();
 	bool readRoom();
+	bool playSound(uint16 id, Audio::SoundHandle *handle);
 	bool drawRoom();
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text);
 	bool drawClock(uint16 id);

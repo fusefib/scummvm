@@ -22,8 +22,8 @@
 #include "vnm/clubdead/clubdead.h"
 #include "vnm/clubdead/scn.h"
 #include "audio/audiostream.h"
+#include "audio/decoders/aiff.h"
 #include "audio/decoders/raw.h"
-#include "audio/mixer.h"
 #include "common/archive.h"
 #include "common/events.h"
 #include "common/file.h"
@@ -72,25 +72,38 @@ bool ClubDeadEngine::disclaimer() {
 
 bool ClubDeadEngine::readRoom() {
 	Common::File scenario;
+	uint16 nav[4];
 	return scenario.open("_DEFAULT.SAV") && _scenario.read(scenario, _mac) &&
 			_catalog.open(SearchMan.createReadStreamForMember("RESOURCE.DTA")) &&
 			_art.open(SearchMan.createReadStreamForMember(readPath(_catalog, 0))) &&
-			_scenes.open(SearchMan.createReadStreamForMember(readPath(_catalog, 4)));
+			_scenes.open(SearchMan.createReadStreamForMember(readPath(_catalog, 4))) &&
+			readWords(_catalog, 6, _root, ARRAYSIZE(_root)) &&
+			readWords(_catalog, _root[2], nav, ARRAYSIZE(nav)) &&
+			readWords(_catalog, nav[3], _room, ARRAYSIZE(_room)) &&
+			_sounds.open(SearchMan.createReadStreamForMember(readPath(_catalog, _room[2])));
+}
+
+bool ClubDeadEngine::playSound(uint16 id, Audio::SoundHandle *handle) {
+	Common::SeekableReadStream *data = _sounds.readResource(id);
+	if (!data)
+		return false;
+	Audio::AudioStream *sound = Audio::makeAIFFStream(data, DisposeAfterUse::YES);
+	if (!sound)
+		return false;
+	_mixer->playStream(Audio::Mixer::kSFXSoundType, handle, sound);
+	return true;
 }
 
 bool ClubDeadEngine::drawRoom() {
-	uint16 root[6], nav[4], room[5], locations[42];
+	uint16 locations[42];
 	uint16 descriptor, selector[3], tools[17];
 	// Both rooms have one presentation regardless of the time of day.
-	if (!readWords(_catalog, 6, root, ARRAYSIZE(root)) ||
-			!readWords(_catalog, root[2], nav, ARRAYSIZE(nav)) ||
-			!readWords(_catalog, nav[3], room, ARRAYSIZE(room)) ||
-			!readWords(_catalog, room[3], locations, ARRAYSIZE(locations)) ||
+	if (!readWords(_catalog, _room[3], locations, ARRAYSIZE(locations)) ||
 			locations[0] != 41 || _scenario.location >= locations[0] ||
 			!readWords(_catalog, locations[1 + _scenario.location], &descriptor, 1) ||
 			!readWords(_catalog, descriptor, selector, ARRAYSIZE(selector)) || selector[0] != 1 ||
-			!readWords(_catalog, root[3], tools, ARRAYSIZE(tools)) ||
-			!readWords(_catalog, room[4], _player, ARRAYSIZE(_player)))
+			!readWords(_catalog, _root[3], tools, ARRAYSIZE(tools)) ||
+			!readWords(_catalog, _room[4], _player, ARRAYSIZE(_player)))
 		return false;
 
 	_screen.clear();
@@ -114,7 +127,7 @@ bool ClubDeadEngine::drawRoom() {
 		if (destination >= locations[0] || !_screen.button(control, action))
 			return false;
 	}
-	return !routes->err() && !routes->eos() && drawClock(root[5]);
+	return !routes->err() && !routes->eos() && drawClock(_root[5]);
 }
 
 bool ClubDeadEngine::playButtons(bool playing) {
@@ -301,8 +314,11 @@ Common::Error ClubDeadEngine::run() {
 			_screen.present();
 			_system->delayMillis(10);
 		}
-		if (action >= kRoute)
+		if (action >= kRoute) {
+			if (!playSound(_room[6], nullptr))
+				return Common::kReadingFailed;
 			_scenario.enter(action - kRoute);
+		}
 	}
 	return Common::kNoError;
 }
