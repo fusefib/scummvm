@@ -24,6 +24,7 @@
 #include "vnm/wiener/clock.h"
 #include "vnm/wiener/graphics.h"
 #include "vnm/wiener/sound.h"
+#include "graphics/cursorman.h"
 
 namespace VNM {
 
@@ -55,6 +56,14 @@ bool Script::handleIndianOpcode() {
 	case kOpPlaySound2: // Indian uses channel two at its default full volume.
 	case kOpPreloadResource:
 		return false; // Use the shared GNC handler.
+	case kOpShowCursor:
+		if (_cursorHideDepth && --_cursorHideDepth == 0)
+			CursorMan.showMouse(true);
+		break;
+	case kOpHideCursor:
+		if (_cursorHideDepth++ == 0)
+			CursorMan.showMouse(false);
+		break;
 	case kOpDrawRegion: {
 		uint32 args[6];
 		for (uint i = 0; i < ARRAYSIZE(args); ++i) {

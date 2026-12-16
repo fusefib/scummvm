@@ -241,12 +241,12 @@ byte Script::quizKeyAt(QuizInput input, Common::Point point) const {
 }
 
 void Script::updateGameplayUI() {
-	const QuizInput input = _game == kGameWiener ? quizInput() : kNoQuizInput;
+	const QuizInput input = quizInput();
 	uint32 players = 0;
 	byte buzzers = 0;
 	if (input == kBonusBuzzerInput && _program.getVariable(0xe9, players))
 		buzzers = bonusBuzzers(players);
-	if (_game == kGameWiener && !_text.setBonusBuzzers(buzzers, players))
+	if (!_text.setBonusBuzzers(buzzers, players))
 		fail(kInvalidData, _text.getError().c_str());
 	const bool visible = !_hotspots.empty() || _text.active() ||
 		(input == kBonusBuzzerInput ? buzzers != 0 : input != kNoQuizInput);

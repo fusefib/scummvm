@@ -112,6 +112,8 @@ private:
 		kOpSetInputFlag1 = 0xbc,
 		kOpSetInputFlag2 = 0xbd,
 		kOpSetInputFlag3 = 0xbe,
+		kOpShowCursor = 0xc8,
+		kOpHideCursor = 0xc9,
 		kOpCreateTable = 0xe2,
 		kOpDeleteTable = 0xe3,
 		kOpWriteTable = 0xe4,
@@ -220,6 +222,7 @@ private:
 	bool _refreshHotspots;
 	bool _lockCapture;
 	bool _leftDown;
+	uint32 _cursorHideDepth;
 	Common::Array<Event> _events;
 	uint32 _queuedInputCount;
 	uint32 _removedInputCount;

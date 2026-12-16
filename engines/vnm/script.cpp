@@ -34,7 +34,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Wiener::C
 	_animations(animations), _text(text), _lastResult(0), _pc(0), _instruction(0),
 	_opcode(0), _state(kRunning),
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
-	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
+	_refreshHotspots(false), _lockCapture(false), _leftDown(false), _cursorHideDepth(0),
 	_queuedInputCount(0), _removedInputCount(0), _serviceInterval(1),
 	_inEvent(false), _closingView(false), _viewPC(0), _viewExit(0),
 	_closeStarted(0), _viewItems(0), _viewItemCount(0), _cachedParameter(0),

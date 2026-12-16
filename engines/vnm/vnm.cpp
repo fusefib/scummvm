@@ -84,7 +84,7 @@ Common::Error VNMEngine::run() {
 
 	initGraphics(640, 480);
 	CursorMan.setDefaultArrowCursor();
-	CursorMan.showMouse(false);
+	CursorMan.showMouse(!wiener);
 	// Destruction reverses this order: users before resources, sounds before mixer.
 	Clock gameClock(*_system);
 	Scene scene(data, *_system, gameClock);
@@ -108,7 +108,8 @@ Common::Error VNMEngine::run() {
 			for (uint i = 0; i < script.serviceInterval() && state == Script::kRunning; ++i)
 				state = script.step();
 			animations.update();
-			script.updateGameplayUI();
+			if (wiener)
+				script.updateGameplayUI();
 			if (!scene.present()) {
 				result = Common::Error(Common::kReadingFailed, scene.getError());
 				break;
