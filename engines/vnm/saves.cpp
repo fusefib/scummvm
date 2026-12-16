@@ -42,7 +42,7 @@ Common::InSaveFile *openGameSlot(const Common::String &filename, const SaveForma
 	const uint32 storedSignature = in->readUint32BE();
 	if (signature && signature != storedSignature)
 		return nullptr;
-	// Both Orpheo discs have the same signature but different script addresses.
+	// DOS and Macintosh Orpheo share a signature but use different script addresses.
 	if (format.hasEdition) {
 		const byte mac = in->readByte();
 		if (mac > 1 || (platform != Common::kPlatformUnknown && mac != byte(platform == Common::kPlatformMacintosh)))

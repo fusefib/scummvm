@@ -102,7 +102,7 @@ bool Script::playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup
 		filename.replace('\\', '/');
 		const Common::Path path(filename, '/');
 		if (!_orpheoMovie.open(path, int16(fields[1]), int16(fields[2]), enlarged, _platform == Common::kPlatformMacintosh)) {
-			// The extended credits request ten clips. Both discs ship two.
+			// The extended credits request ten clips. Only two shipped.
 			// GNRPlayVideo returns to the script if preparation fails.
 			_orpheoMovie.close();
 			_clock.exclude(_movieStarted);
@@ -171,8 +171,8 @@ bool Script::waitingForOrpheoPictureCue() const {
 
 uint32 Script::orpheoStageDoorCue(uint32 millis) const {
 	const uint32 macOffset = _platform == Common::kPlatformMacintosh ? 0x0e32 : 0;
-	// Both discs use speech 509. Let Terry's fade settle as she starts
-	// speaking, and start the magician's close-up as he answers.
+	// Time the close-ups to speech 509. Let Terry's fade settle as she
+	// starts speaking, then show the magician as he answers.
 	switch (_instruction - macOffset) {
 	case 0x0114ae:
 		return 16650;
@@ -419,7 +419,7 @@ bool Script::handleOrpheoOpcode() {
 			if (!_scene.drawGraphic(uint16(value), int16(x), int16(y), effect)) {
 				fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
 			} else if (value == 298 && isOrpheoCopyrightDraw()) {
-				// Both discs clear the copyright image on the next draw.
+				// The script clears the copyright image on the next draw.
 				// Leave it readable for three seconds, or until Space.
 				_delayUntil = _clock.ticks() + 180;
 			}

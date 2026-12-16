@@ -203,7 +203,7 @@ Common::SeekableReadStream *unpackResource(Common::SeekableReadStream *stored) {
 	const uint32 start = stored->pos();
 	const uint32 packedBytes = MIN<int64>(stored->size() - start, maxPackedBytes);
 	Common::SeekableSubReadStream packed(stored, start, start + packedBytes);
-	// Both discs expand at most 307212 bytes per LZW member. Count larger
+	// The largest retail LZW member expands to 307212 bytes. Count larger
 	// outputs through the end code before reserving their declared size.
 	if (size > 512 * 1024 && (!unpackLZW(packed, maxBits, nullptr, size) || !packed.seek(0)))
 		return nullptr;

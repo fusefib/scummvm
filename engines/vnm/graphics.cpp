@@ -371,7 +371,7 @@ Graphics::Surface *Scene::paintArea(int x, int y, uint16 width, uint16 height, b
 }
 
 void Scene::blitGraphic(const Graphic &graphic, int16 x, int16 y, const Common::Rect &rect, bool opaque) {
-	// Raw overlays use index 1 for transparency on both Orpheo discs.
+	// Orpheo's raw overlays use index 1 for transparency.
 	// Wiener and Indian use index 0. Packet sprites carry their own mask.
 	const byte transparent = _windowsPalette ? 0 : 1;
 	for (int row = rect.top; row < rect.bottom; ++row) {
