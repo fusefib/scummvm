@@ -376,6 +376,23 @@ bool SoundEvents::startSong(uint slot) {
 	return false;
 }
 
+static bool isMacScore(const Common::Path &path) {
+	// The Mac bank plays both its recorded score and room noises with the
+	// same command, often in the same slot. Follow the track on restores too.
+	static const char *const kMacScoreTracks[] = {
+		"ALDO.AIF", "CATWALK.AIF", "CREDITS.AIF", "ELECMNST.AIF", "EXPLOR.AIF",
+		"LIZROOM.AIF", "MAGICSHP.AIF", "MARROOM.AIF", "MARYCHSE.AIF", "MARYPENT.AIF",
+		"MICE.AIF", "MUMMY.AIF", "MUMTAG.AIF", "ORPHAPT.AIF", "PUZZLE40.AIF",
+		"ROOFTOP.AIF", "SKELCHASE.AIF", "STATUE.AIF", "TOMB.AIF"
+	};
+	const Common::String name = path.baseName();
+	for (uint i = 0; i < ARRAYSIZE(kMacScoreTracks); ++i) {
+		if (name.equalsIgnoreCase(kMacScoreTracks[i]))
+			return true;
+	}
+	return false;
+}
+
 void SoundEvents::startEffect(uint slot) {
 	Effect &effect = _effects[slot];
 	Common::SeekableReadStream *file = _mac ? Common::MacResManager::openFileOrDataFork(effect.path)
@@ -386,7 +403,8 @@ void SoundEvents::startEffect(uint slot) {
 		warning("Could not play sound '%s'", effect.path.toString('/').c_str());
 		return;
 	}
-	_mixer.playStream(Audio::Mixer::kSFXSoundType, &effect.handle, sample, -1, musicLevel(effect.level.at(soundTime()) * 255 / 127));
+	const Audio::Mixer::SoundType type = _mac && isMacScore(effect.path) ? Audio::Mixer::kMusicSoundType : Audio::Mixer::kSFXSoundType;
+	_mixer.playStream(type, &effect.handle, sample, -1, musicLevel(effect.level.at(soundTime()) * 255 / 127));
 }
 
 uint32 SoundEvents::soundTime() const {
