@@ -332,6 +332,26 @@ bool Scene::drawGraphic(uint16 resource, int16 x, int16 y, uint32 effect) {
 	return present(effect);
 }
 
+void Scene::drawOrpheoFrame(const Graphic &frame, int16 x, int16 y, bool enlarged) {
+	const int scale = enlarged ? 2 : 1;
+	const Common::Rect rect = screenRect(x, y, scale * frame.width, scale * frame.height);
+	if (rect.isEmpty())
+		return;
+	compose();
+	stagePalette(frame);
+	for (int row = rect.top; row < rect.bottom; ++row) {
+		byte *dst = (byte *)_surface.getBasePtr(rect.left, row);
+		const byte *previous = (const byte *)_visible.getBasePtr(rect.left, row);
+		const uint start = (row - y) / scale * frame.width;
+		for (int col = rect.left; col < rect.right; ++col, ++dst, ++previous) {
+			const uint index = start + (col - x) / scale;
+			*dst = frame.coverage[index] ? frame.pixels[index] : *previous;
+		}
+	}
+	includeRect(_damage, rect);
+	update(0);
+}
+
 bool Scene::hasWindow(uint64 id) const {
 	for (uint i = 0; i < _windows.size(); ++i) {
 		if (_windows[i].id == id)

@@ -30,6 +30,7 @@
 #include "vnm/wiener/options.h"
 #include "vnm/wiener/text.h"
 #include "backends/keymapper/keymapper.h"
+#include "common/config-manager.h"
 #include "common/events.h"
 #include "common/file.h"
 #include "common/macresman.h"
@@ -60,6 +61,8 @@ void VNMEngine::pauseEngineIntern(bool pause) {
 Common::Error VNMEngine::run() {
 	const bool wiener = _game == kGameWiener;
 	const bool orpheo = _game == kGameOrpheo;
+	if (orpheo)
+		SearchMan.addDirectory("orpheo-disc", ConfMan.getPath("path"), 0, 3, false);
 	const char *dataName = orpheo ? "AFRAID.DTA" : wiener ? "WIENER.DTA" : "INDIAN.DTA";
 	Common::SeekableReadStream *dataFile = _platform == Common::kPlatformMacintosh
 		? Common::MacResManager::openFileOrDataFork(dataName) : SearchMan.createReadStreamForMember(dataName);

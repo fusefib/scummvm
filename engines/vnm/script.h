@@ -26,6 +26,7 @@
 #include "vnm/indian/cursor.h"
 #include "vnm/indian/movie.h"
 #include "vnm/orpheo/cursor.h"
+#include "vnm/orpheo/movie.h"
 #include "vnm/vnm.h"
 #include "common/events.h"
 #include "common/queue.h"
@@ -217,7 +218,9 @@ private:
 		kLoop,
 		kViewChange,
 		kEvent,
-		kOpenMovie
+		kOpenMovie,
+		kPlayVideo,
+		kPlayEnlargedVideo
 	};
 	struct ReturnPoint {
 		uint32 address;
@@ -275,6 +278,8 @@ private:
 	bool _leftDown;
 	Indian::Cursor _indianCursor;
 	Orpheo::Cursor _orpheoCursor;
+	Orpheo::Movie _orpheoMovie;
+	uint32 _afterVideo;
 	Indian::MoviePlayer _movies;
 	uint32 _waitingMovie;
 	uint16 _indianRandomSeed;
@@ -312,6 +317,7 @@ private:
 	bool fail(State state, const char *message);
 	bool handleIndianOpcode();
 	bool handleOrpheoOpcode();
+	bool playOrpheoVideo(uint32 descriptor, bool enlarged, bool afterSetup);
 	bool openIndianMovie(uint32 address, bool afterSetup);
 	bool waitingForIndianSound(bool interrupted);
 	uint32 writeIndianSlot(uint32 slot);

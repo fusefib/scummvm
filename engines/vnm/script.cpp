@@ -20,13 +20,13 @@
  */
 
 #include "vnm/script.h"
-#include "common/archive.h"
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
 #include "vnm/resource.h"
 #include "vnm/sound.h"
 #include "vnm/wiener/animation.h"
 #include "vnm/wiener/text.h"
+#include "common/archive.h"
 #include "common/debug.h"
 
 namespace VNM {
@@ -43,6 +43,7 @@ Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &cl
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
 	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
 	_indianCursor(scene), _orpheoCursor(scene, platform),
+	_orpheoMovie(scene, sound, clock), _afterVideo(0),
 	_movies(resources, scene, sound, clock), _waitingMovie(0), _indianRandomSeed(0x5555),
 	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _outsideCursor(0), _mouseSuspendDepth(0),
 	_soundWaitOpcode(0), _soundWaitStarted(0),
@@ -513,6 +514,10 @@ void Script::finishBlock() {
 	while (!_returns.empty()) {
 		const ReturnPoint next = _returns.back();
 		_returns.pop_back();
+		if (next.kind == kPlayVideo || next.kind == kPlayEnlargedVideo) {
+			playOrpheoVideo(next.address, next.kind == kPlayEnlargedVideo, true);
+			return;
+		}
 		if (next.kind == kOpenMovie) {
 			openIndianMovie(next.address, true);
 			return;
@@ -1191,7 +1196,7 @@ void Script::processKey(byte key) {
 }
 
 void Script::handleEvent(const Common::Event &input) {
-	if (_state != kRunning)
+	if (_state != kRunning || _orpheoMovie.playing())
 		return;
 	// Native key consumers request fresh key-downs, not repeat events.
 	if (input.type == Common::EVENT_KEYDOWN && input.kbdRepeat)
@@ -1307,6 +1312,19 @@ bool Script::dispatchEvent() {
 Script::State Script::step() {
 	if (_state != kRunning)
 		return _state;
+	if (_orpheoMovie.playing()) {
+		if (!_orpheoMovie.update()) {
+			fail(kInvalidData, "Invalid UMV frame");
+		} else if (!_orpheoMovie.playing()) {
+			if (!_orpheoMovie.enlarged())
+				_orpheoCursor.show(true);
+			if (_afterVideo)
+				jump(_afterVideo);
+			else
+				finishBlock();
+		}
+		return _state;
+	}
 	if (_game == kGameIndian) {
 		if (!_movies.update())
 			fail(kInvalidData, _movies.getError().c_str());

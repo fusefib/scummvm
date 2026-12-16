@@ -27,9 +27,48 @@
 
 namespace VNM {
 
+bool Script::playOrpheoVideo(uint32 descriptor, bool enlarged, bool afterSetup) {
+	uint32 pc = descriptor;
+	uint16 flags;
+	uint32 callbacks[3] = {0, 0, 0};
+	if (!_program.readUint16(pc, flags))
+		return fail(kInvalidData, "Missing video descriptor");
+	for (uint i = 0; i < ARRAYSIZE(callbacks); ++i) {
+		if ((flags & (1 << i)) && !_program.readUint32(pc, callbacks[i]))
+			return fail(kInvalidData, "Truncated video callback");
+	}
+	if (!afterSetup && callbacks[1])
+		return pushReturn(descriptor, enlarged ? kPlayEnlargedVideo : kPlayVideo) && jump(callbacks[1]);
+	uint32 fields[3] = {0, 0, 0};
+	for (uint i = 0; i < ARRAYSIZE(fields); ++i) {
+		if (flags & (8 << i)) {
+			Item item;
+			if (!_program.readItem(pc, item) || !evaluateItem(item, fields[i]))
+				return fail(kInvalidData, "Invalid video field");
+		}
+	}
+	Common::ScopedPtr<Common::SeekableReadStream> name(_resources.readResource(fields[0]));
+	if (!name)
+		return fail(kInvalidData, "Missing video filename");
+	Common::String filename = name->readString();
+	filename.replace('\\', '/');
+	const Common::Path path(filename, '/');
+	if (!_orpheoMovie.open(path, int16(fields[1]), int16(fields[2]), enlarged, _platform == Common::kPlatformMacintosh))
+		return fail(kInvalidData, Common::String::format("Cannot open video %s", filename.c_str()).c_str());
+	if (!enlarged)
+		_orpheoCursor.show(false);
+	_afterVideo = callbacks[2];
+	return true;
+}
+
 bool Script::handleOrpheoOpcode() {
 	uint32 value;
 	switch (_opcode) {
+	case 0x58:
+	case 0x89:
+		if (readValue(value) && pushReturn(_pc))
+			playOrpheoVideo(value, _opcode == 0x58, false);
+		break;
 	case 0x7b: {
 		// Both ProcessView implementations read three typed items verbatim.
 		// The title's six, 444 and zero are never passed to a drawing routine.

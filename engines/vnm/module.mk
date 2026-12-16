@@ -11,6 +11,7 @@ MODULE_OBJS := \
 	indian/text.o \
 	metaengine.o \
 	orpheo/cursor.o \
+	orpheo/movie.o \
 	orpheo/resource.o \
 	orpheo/script.o \
 	program.o \
