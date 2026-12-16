@@ -50,12 +50,13 @@ static bool readLabels(ResourceFile &catalog, Common::String *labels, uint count
 }
 
 bool ClubDeadEngine::guide(Audio::SoundHandle &voice, uint &action) {
-	uint16 panel[18], list[10], sounds[5];
+	uint16 panel[18], list[10], portraits[31], sounds[5];
 	Common::String labels[80];
 	PanelFont font;
 	Graphics::ManagedSurface room;
 	if (!readWords(_catalog, _tools[6], panel, ARRAYSIZE(panel)) ||
 			!readWords(_catalog, panel[11], list, ARRAYSIZE(list)) ||
+			!readWords(_catalog, panel[12], portraits, ARRAYSIZE(portraits)) || portraits[0] != 30 ||
 			!readWords(_catalog, panel[17], sounds, ARRAYSIZE(sounds)) || sounds[0] != 4 ||
 			!readLabels(_catalog, labels, ARRAYSIZE(labels)) || !font.open(_catalog, _mac, list[1] + 1, 2335) ||
 			!openPanel(panel[16], panel[4], &room))
@@ -79,6 +80,14 @@ bool ClubDeadEngine::guide(Audio::SoundHandle &voice, uint &action) {
 	const Common::Rect area(list[6], list[7], list[6] + list[8], list[7] + list[9]);
 	Graphics::ManagedSurface blank;
 	blank.copyFrom(_screen.canvas().getSubArea(area));
+	const Common::Rect oval(271, 138, 366, 210);
+	Graphics::ManagedSurface swirl;
+	swirl.copyFrom(_screen.canvas().getSubArea(oval));
+	Common::Array<Frame> frames;
+	Graphic image;
+	int portrait = -1;
+	uint frame = 0;
+	uint32 nextFrame = 0;
 	GuidePage page = {0, 0};
 	int selected = -1, pressed = -1, highlight = -1;
 	int caption = -1;
@@ -135,11 +144,31 @@ bool ClubDeadEngine::guide(Audio::SoundHandle &voice, uint &action) {
 
 		if (!updateRoom())
 			return false;
+		const uint32 elapsed = getTotalPlayTime() - start;
+		const int entry = selected < 0 ? -1 : page.first + selected;
+		if (entry != portrait) {
+			_screen.canvas().copyRectToSurface(swirl.rawSurface(), oval.left, oval.top, Common::Rect(oval.width(), oval.height()));
+			portrait = entry;
+			if (entry >= 0) {
+				if (!readFrames(portraits[1 + entry], frames))
+					return false;
+				frame = 0;
+				// The swirl stays visible for the first frame delay.
+				nextFrame = start + frames.front().ticks * 1000 / 60;
+			}
+		}
+		if (portrait >= 0 && (int32)(getTotalPlayTime() - nextFrame) >= 0) {
+			if (!frames[frame].readImage(_art, image) || !frames[frame].draw(_screen.canvas(), image))
+				return false;
+			frame = (frame + 1) % frames.size();
+			nextFrame += frames[frame].ticks * 1000 / 60;
+		}
+
 		// Pod listings have a third caption with the hours for the
 		// day Sam selected the row. Waiting does not refresh the hours.
 		const int name = page.first * 2 + selected;
 		const bool pod = name >= 36 && name <= 40 && day < 4;
-		const uint phase = (getTotalPlayTime() - start) / 1000 % (pod ? 3 : 2);
+		const uint phase = elapsed / 1000 % (pod ? 3 : 2);
 		const int label = selected < 0 ? -1 : name + (phase == 2 ? 24 + 5 * day : phase * page.count);
 		if (redraw || caption != label) {
 			Graphics::Surface dst = _screen.canvas().getSubArea(area);
