@@ -88,6 +88,8 @@ Script::QuizInput Script::quizInput() const {
 		{0x37118, kBuzzerInput,      0x162, 0xfb},
 		{0x390b4, kBuzzerInput,      0x164, 0xfb},
 		{0x37d44, kAnswerInput,      0x163, 0x07},
+		{0x3c3aa, kBonusBuzzerInput, 0x166, 0x21},
+		{0x3cd70, kBonusBuzzerInput, 0x166, 0x22},
 		{0x3c61e, kBonusAnswerInput, 0x166, 0x22},
 		{0x3cf2a, kBonusAnswerInput, 0x166, 0x22}
 	};
@@ -115,16 +117,78 @@ bool Script::eligiblePlayer(uint player, uint flag) const {
 		_program.getVariable(flag, eliminated) && !eliminated;
 }
 
+static uint64 bonusNameId(uint player) {
+	// Keep the added labels separate from script and animation windows.
+	return (uint64(2) << 32) | player;
+}
+
+byte Script::bonusBuzzers(uint32 players) const {
+	static const uint16 kBonusEliminationFlags[] = {0x2b, 0x29, 0x2a};
+	uint32 prize;
+	if (players > ARRAYSIZE(kBonusEliminationFlags) || !_program.getVariable(0x27, prize) || !prize)
+		return 0; // The sixth picture goes straight to the reveal.
+	byte mask = 0;
+	for (uint i = 0; i < players; ++i) {
+		uint32 out;
+		if (_program.getVariable(kBonusEliminationFlags[i], out) && !out)
+			mask |= 1 << i;
+	}
+	return mask;
+}
+
+bool Text::setBonusBuzzers(byte mask, uint32 players) {
+	if (mask == _bonusBuzzers)
+		return true;
+	// Windows only identifies the player who has already buzzed. Divide the
+	// strip to the right of the prize box equally among the original players.
+	// An eliminated player leaves an empty slot during a handoff.
+	const int prizeRight = 150; // The box covers x=13 through 149.
+	BitmapFont font;
+	// Font 119 is the outlined player-name lettering above the ordinary scores.
+	if ((mask & ~_bonusBuzzers) && !font.load(_resources, 119))
+		return fail(font.getError().c_str());
+	for (uint i = 0; i < _fields.size(); ++i) {
+		const Field &field = _fields[i];
+		const uint32 player = field.id == 1234567890U ? 0 : field.id;
+		if (player >= 3 || !((mask ^ _bonusBuzzers) & (1 << player)))
+			continue;
+		const uint64 id = bonusNameId(player);
+		if (mask & (1 << player)) {
+			// Name entry pads to seven characters. Drop that padding so the
+			// displayed label and its click target end together.
+			Common::String name = field.value;
+			while (name.lastChar() == ' ')
+				name.deleteLastChar();
+			const int centerX = prizeRight + (2 * player + 1) * (640 - prizeRight) / (2 * players);
+			const int slotWidth = (640 - prizeRight) / players;
+			if (!drawWindow(id, font, name, centerX, 40 - font.getFontHeight() / 2, 50, 1, false, slotWidth))
+				return false;
+		} else {
+			_scene.closeWindow(id);
+		}
+	}
+	_bonusBuzzers = mask;
+	return true;
+}
+
 // Mouse interaction
 
 // The Windows quiz expects buzzer letters and answer digits. Match clicks to
 // those keys only while the corresponding game window is accepting input.
 byte Script::quizKeyAt(Common::Point point) const {
 	const QuizInput input = quizInput();
+	static const char buzzers[] = "qbp";
 	int32 left, top, right, bottom;
+	if (input == kBonusBuzzerInput) {
+		for (uint i = 0; i < 3; ++i) {
+			if (_scene.windowBounds(bonusNameId(i), left, top, right, bottom) &&
+					Common::Rect(left, top, right, bottom).contains(point))
+				return buzzers[i];
+		}
+		return 0;
+	}
 	if (input == kBuzzerInput) {
 		static const uint16 eliminated[] = {0xfe, 0xfc, 0xfd};
-		static const char buzzers[] = "qbp";
 		for (uint i = 0; i < ARRAYSIZE(eliminated); ++i) {
 			// The first stored player-name field uses the zero-ID alias.
 			if (eligiblePlayer(i, eliminated[i]) &&
@@ -157,7 +221,15 @@ byte Script::quizKeyAt(Common::Point point) const {
 }
 
 void Script::updateGameplayUI() {
-	const bool visible = !_hotspots.empty() || _text.active() || quizInput() != kNoQuizInput;
+	const QuizInput input = quizInput();
+	uint32 players = 0;
+	byte buzzers = 0;
+	if (input == kBonusBuzzerInput && _program.getVariable(0xe9, players))
+		buzzers = bonusBuzzers(players);
+	if (!_text.setBonusBuzzers(buzzers, players))
+		fail(kInvalidData, _text.getError().c_str());
+	const bool visible = !_hotspots.empty() || _text.active() ||
+		(input == kBonusBuzzerInput ? buzzers != 0 : input != kNoQuizInput);
 	if (visible != CursorMan.isVisible())
 		CursorMan.showMouse(visible);
 }

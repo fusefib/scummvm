@@ -82,6 +82,7 @@ public:
 	bool showNumber(uint32 id, uint16 font, int16 x, int16 y, byte layer, int32 value, uint32 effect = 0);
 	bool open(uint32 id, const Common::String &text, uint16 font, int16 x, int16 y, byte layer, uint32 effect);
 	bool handleKey(byte character);
+	bool setBonusBuzzers(byte mask, uint32 players);
 	bool unsupported() const { return _unsupported; }
 	bool active() const { return _active >= 0; }
 	uint32 result() const { return _result; }
@@ -109,11 +110,12 @@ private:
 	uint _cursor;
 	byte _hidden;
 	uint32 _result;
+	byte _bonusBuzzers;
 	bool fail(const char *message, bool unsupported = false);
 	bool key(byte character);
 	bool draw();
-	bool drawWindow(uint32 id, BitmapFont &font, const Common::String &text,
-		int16 x, int16 y, byte layer, uint alignment = 0, bool selectedAnswer = false);
+	bool drawWindow(uint64 id, BitmapFont &font, const Common::String &text,
+		int16 x, int16 y, byte layer, uint alignment = 0, bool selectedAnswer = false, int maxWidth = 0);
 	static void shadeSelectedAnswer(Graphic &graphic);
 	bool display(const Field &field, uint alignment);
 	Text(const Text &);

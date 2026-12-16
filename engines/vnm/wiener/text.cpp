@@ -25,6 +25,7 @@
 #include "vnm/resource.h"
 #include "common/memstream.h"
 #include "common/ptr.h"
+#include "graphics/blit.h"
 
 namespace VNM {
 
@@ -226,7 +227,7 @@ bool BitmapFont::render(const Common::String &text, Graphic &graphic, uint32 *te
 
 Text::Text(ResourceFile &resources, Scene &scene, Clock &clock)
 	: _resources(resources), _scene(scene), _clock(clock), _unsupported(false),
-	_active(-1), _cursor(0), _hidden(' '), _result(0) {
+	_active(-1), _cursor(0), _hidden(' '), _result(0), _bonusBuzzers(0) {
 }
 
 bool Text::draw() {
@@ -247,8 +248,8 @@ void Text::shadeSelectedAnswer(Graphic &graphic) {
 	}
 }
 
-bool Text::drawWindow(uint32 id, BitmapFont &font, const Common::String &text,
-		int16 x, int16 y, byte layer, uint alignment, bool selectedAnswer) {
+bool Text::drawWindow(uint64 id, BitmapFont &font, const Common::String &text,
+		int16 x, int16 y, byte layer, uint alignment, bool selectedAnswer, int maxWidth) {
 	Graphic *graphic = new Graphic();
 	graphic->references = 1;
 	uint32 textEnd = 0;
@@ -258,6 +259,22 @@ bool Text::drawWindow(uint32 id, BitmapFont &font, const Common::String &text,
 	}
 	if (selectedAnswer)
 		shadeSelectedAnswer(*graphic);
+	// Seven wide letters can exceed a three-player bonus slot. Fit the whole
+	// name about its center, preserving the font's proportions and palette.
+	if (maxWidth && graphic->width > maxWidth) {
+		const int height = MAX(1, (graphic->height * maxWidth + graphic->width / 2) / graphic->width);
+		Common::Array<byte> pixels(maxWidth * height);
+		Graphics::scaleBlit(pixels.data(), graphic->pixels.data(), maxWidth, graphic->width,
+				maxWidth, height, graphic->width, graphic->height, Graphics::PixelFormat::createFormatCLUT8());
+		textEnd = textEnd * maxWidth / graphic->width;
+		y += graphic->height / 2 - height / 2;
+		graphic->width = maxWidth;
+		graphic->height = height;
+		graphic->pixels.swap(pixels);
+		graphic->coverage.resize(graphic->pixels.size());
+		for (uint i = 0; i < graphic->pixels.size(); ++i)
+			graphic->coverage[i] = graphic->pixels[i] != 0;
+	}
 	Common::Array<GraphicPart> parts;
 	GraphicPart part;
 	part.graphic = graphic;

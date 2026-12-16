@@ -257,10 +257,11 @@ private:
 	bool still(bool open);
 	int16 graphicX(int16 x) const;
 	bool positionBonusChoice(int16 &x, int16 &y);
-	enum QuizInput { kNoQuizInput, kBuzzerInput, kAnswerInput, kBonusAnswerInput };
+	enum QuizInput { kNoQuizInput, kBuzzerInput, kAnswerInput, kBonusBuzzerInput, kBonusAnswerInput };
 	QuizInput quizInput() const;
 	byte quizKeyAt(Common::Point point) const;
 	bool eligiblePlayer(uint player, uint flag) const;
+	byte bonusBuzzers(uint32 players) const;
 	bool registerKey();
 	bool removeKey();
 	uint32 encodeKey(const Common::Event &event);
