@@ -612,18 +612,18 @@ void Scene::putWindow(uint64 id, uint16 layer, Common::Array<GraphicPart> parts,
 		invalidateRemoval(i);
 		discardWindow(i);
 		if (oldLayer == layer) {
-			_windows.insert_at(i, window);
+			_windows.insert_at(i, Window());
+			_windows[i] = Common::move(window);
 			return;
 		}
 		break;
 	}
 	// Lower layers are in front; a new equal-layer window is also in front.
 	uint position = 0;
-	while (position < _windows.size() && _windows[position].layer > layer)
+	while (position < _windows.size() && _windows[position].layer >= layer)
 		++position;
-	while (position < _windows.size() && _windows[position].layer == layer)
-		++position;
-	_windows.insert_at(position, window);
+	_windows.insert_at(position, Window());
+	_windows[position] = Common::move(window);
 }
 
 void Scene::stagePalette(const Graphic &graphic, bool immediate) {
