@@ -104,22 +104,6 @@ bool Script::openIndianMovie(uint32 address, bool afterSetup) {
 	return _state == kRunning;
 }
 
-bool Script::waitingForIndianSound(bool interrupted) {
-	const bool pair = _soundWaitOpcode != kOpPlaySoundAndWait;
-	const bool playing = pair ? (_sound.isStandaloneActive(2) || _sound.isStandaloneActive(3)) : _sound.isActive(2);
-	if (playing) {
-		if (!interrupted)
-			return true;
-		_sound.stop(2);
-		if (pair)
-			_sound.stop(3);
-	}
-	if (_soundWaitOpcode != kOpWaitSound2)
-		_clock.exclude(_soundWaitStarted);
-	_soundWaitOpcode = 0;
-	return false;
-}
-
 bool Script::handleIndianOpcode() {
 	// The Windows interpreters assign different services to some opcode
 	// numbers. Only the matching instructions use the shared dispatcher.

@@ -326,7 +326,6 @@ private:
 	bool handleOrpheoOpcode();
 	bool playOrpheoMovie(uint32 descriptor, ReturnKind kind, bool afterSetup);
 	bool openIndianMovie(uint32 address, bool afterSetup);
-	bool waitingForIndianSound(bool interrupted);
 	uint32 writeIndianSlot(uint32 slot);
 	bool loadIndianSlot(uint32 slot);
 	void drawIndianText(const Common::String &text, int16 x, int16 y, byte ink, byte background, bool editing = false);
@@ -383,6 +382,7 @@ private:
 	void addEvent(Event event);
 	void removeEvent(uint index);
 	bool dispatchEvent();
+	bool waitingForSound(bool interrupted);
 	bool jump(uint32 target);
 	bool pushReturn(uint32 address, ReturnKind kind = kContinue);
 	void finishBlock();

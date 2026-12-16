@@ -1248,9 +1248,9 @@ void Script::handleEvent(const Common::Event &input) {
 		_waitingMovie = 0;
 		return;
 	}
-	if (_soundWaitOpcode && key) {
+	if (_game == kGameIndian && _soundWaitOpcode && key) {
 		bufferKey(key);
-		waitingForIndianSound(true);
+		waitingForSound(true);
 		return;
 	}
 	if (_text.active()) {
@@ -1334,6 +1334,26 @@ bool Script::dispatchEvent() {
 	return true;
 }
 
+bool Script::waitingForSound(bool interrupted) {
+	// Orpheo waits for a single speech voice. Indian's channel waits
+	// also cover the second standalone sound and allow a key to skip.
+	const bool pair = _game == kGameIndian && _soundWaitOpcode != kOpPlaySoundAndWait;
+	const bool playing = pair ? (_sound.isStandaloneActive(2) || _sound.isStandaloneActive(3)) : _sound.isActive(2);
+	if (playing) {
+		if (!interrupted)
+			return true;
+		_sound.stop(2);
+		if (pair)
+			_sound.stop(3);
+	}
+	if (_soundWaitOpcode != kOpWaitSound2)
+		_clock.exclude(_soundWaitStarted);
+	if (_game == kGameOrpheo)
+		_refreshHotspots = true;
+	_soundWaitOpcode = 0;
+	return false;
+}
+
 Script::State Script::step() {
 	if (_state != kRunning)
 		return _state;
@@ -1363,7 +1383,7 @@ Script::State Script::step() {
 	// The native editor services audio/animation but does not dispatch script callbacks.
 	if (_text.active() || _slotCaret >= 0)
 		return _state;
-	if (_soundWaitOpcode && waitingForIndianSound(false))
+	if (_soundWaitOpcode && waitingForSound(false))
 		return _state;
 	if (!dispatchEvent() || _state != kRunning)
 		return _state;
