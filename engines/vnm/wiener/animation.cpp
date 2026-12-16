@@ -92,6 +92,7 @@ bool AnimationPlayer::loadSnippet(Animation &animation, uint32 address, uint &in
 			!_program.readByte(pc, frame.layer) || !_program.readByte(pc, parts) ||
 			(parts && !_program.contains(pc, uint32(parts) * 6)))
 			return fail("Truncated animation frame");
+		frame.parts.reserve(parts);
 		for (uint j = 0; j < parts; ++j) {
 			uint16 id = 0;
 			uint16 x = 0;
@@ -134,13 +135,12 @@ bool AnimationPlayer::loadAnimation(Animation &animation) {
 			uint16 count = 0;
 			if (!_program.readUint16(entryPC, count) || (count && !_program.contains(entryPC, uint32(count) * 12)))
 				return fail("Truncated animation stream");
-			Stream stream;
+			animation.streams.insert_at(0, Stream());
+			Stream &stream = animation.streams.front();
 			stream.entry = -1;
-			stream.frame = stream.mode = stream.pattern = 0;
-			stream.window = 0;
-			stream.nextEntry = stream.nextFrame = 0;
+			stream.entries.resize(count);
 			for (uint i = 0; i < count; ++i) {
-				Entry entry;
+				Entry &entry = stream.entries[i];
 				uint32 snippet = 0;
 				_program.readUint16(entryPC, entry.mode);
 				_program.readUint32(entryPC, entry.offset);
@@ -148,9 +148,7 @@ bool AnimationPlayer::loadAnimation(Animation &animation) {
 					return fail("Animation mode is not implemented", true);
 				if (!reference(entryPC, 0x76, snippet) || !loadSnippet(animation, snippet, entry.snippet))
 					return false;
-				stream.entries.push_back(entry);
 			}
-			animation.streams.insert_at(0, stream);
 		}
 		if (!_program.readItem(pc, item))
 			return fail("Unterminated animation stream list");
