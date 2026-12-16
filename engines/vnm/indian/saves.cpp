@@ -148,25 +148,25 @@ uint32 Script::writeIndianSlot(uint32 number, const Common::String &name, bool a
 }
 
 bool Script::loadIndianSlot(uint32 number, bool loadAutosave, Engine *autosaver) {
+	const uint32 started = _clock.ticks();
 	Common::String name;
 	Common::ScopedPtr<Common::InSaveFile> in(Indian::openSlot(number, _program.saveSignature(), name, loadAutosave));
 	IndianSlot slot = {};
+	View view = {};
 	byte extra;
 	if (!in || ((number || loadAutosave) && !Graphics::skipThumbnail(*in)) ||
-			!syncIndianSlot(in.get(), nullptr, slot) || in->read(&extra, 1) || in->err())
+			!syncIndianSlot(in.get(), nullptr, slot) || in->read(&extra, 1) || in->err() ||
+			readView(slot.view, view) != kRunning || !view.entry) {
+		_clock.exclude(started);
 		return false;
-
-	View view = {};
-	if (readView(slot.view, view) != kRunning || !view.entry)
-		return false;
+	}
 	if (autosaver)
 		autosaver->saveAutosaveIfEnabled();
-	_closeStarted = _clock.ticks();
+	_closeStarted = started;
 	if (!clearView())
 		return false;
 	_sound.stop(2);
 	_soundWaitOpcode = 0;
-	_clock.setEventTime(slot.clock);
 	for (uint i = 0; i < slot.variables.size(); ++i)
 		_program.setVariable(i, slot.variables[i]);
 	_indianRandomSeed = slot.seed;
@@ -183,7 +183,11 @@ bool Script::loadIndianSlot(uint32 number, bool loadAutosave, Engine *autosaver)
 	_eventLockDepth = _delayUntil = 0;
 	_saveTag = slot.tag;
 	_saveSlotName = name;
-	return _scene.drawIndianRegion(0, 0, 640, 480, 10, 0) && enterView(slot.view, 0x01000001, view);
+	if (!_scene.drawIndianRegion(0, 0, 640, 480, 10, 0))
+		return false;
+	// Both menus resume at the saved tick after reading and repainting.
+	_clock.setEventTime(slot.clock);
+	return enterView(slot.view, 0x01000001, view);
 }
 
 } // End of namespace VNM
