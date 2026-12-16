@@ -22,6 +22,7 @@
 #include "vnm/clubdead/clubdead.h"
 #include "vnm/clubdead/scn.h"
 #include "audio/audiostream.h"
+#include "audio/decoders/raw.h"
 #include "audio/mixer.h"
 #include "common/archive.h"
 #include "common/events.h"
@@ -117,7 +118,7 @@ bool ClubDeadEngine::transport() {
 }
 
 static SCNReader::Result readFrame(SCNReader &reader, Common::File &file, Graphic &frame,
-		Audio::QueuingAudioStream &sound) {
+		Audio::QueuingAudioStream &sound, bool mac) {
 	uint32 offset;
 	const SCNReader::Result result = reader.nextFrame(file, frame, offset);
 	if (result != SCNReader::kFrame)
@@ -131,7 +132,7 @@ static SCNReader::Result readFrame(SCNReader &reader, Common::File &file, Graphi
 		free(samples);
 		return SCNReader::kError;
 	}
-	sound.queueBuffer(samples, size, DisposeAfterUse::YES, 0);
+	sound.queueBuffer(samples, size, DisposeAfterUse::YES, mac ? Audio::FLAG_UNSIGNED : 0);
 	return SCNReader::kFrame;
 }
 
@@ -164,7 +165,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool tit
 			return false;
 		Audio::SoundHandle handle;
 		Common::ScopedPtr<Audio::QueuingAudioStream> sound(Audio::makeQueuingAudioStream(reader.rate(), false));
-		SCNReader::Result next = readFrame(reader, file, frame, *sound);
+		SCNReader::Result next = readFrame(reader, file, frame, *sound, _mac);
 		if (next != SCNReader::kFrame)
 			return false;
 		_mixer->playStream(Audio::Mixer::kSpeechSoundType, &handle, sound.get(), -1,
@@ -223,7 +224,7 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool tit
 					if (!title)
 						screen.progress(count, last);
 					++count;
-					next = readFrame(reader, file, frame, *sound);
+					next = readFrame(reader, file, frame, *sound, _mac);
 					if (next == SCNReader::kEnd)
 						sound->finish();
 				}
