@@ -67,6 +67,7 @@ void Screen::clearButtons(uint keep) {
 	_vertical = false;
 	_capture = -1;
 	_pressed = false;
+	_keyHeld = false;
 }
 
 void Screen::clear() {
@@ -218,6 +219,8 @@ bool Screen::button(uint16 id, uint action, uint variant, bool disabled) {
 		if (v[1] && !load(button.down, v[1], v[5], v[6]))
 			return false;
 		button.key = words[10] >> 8;
+		button.modifiers = (words[11] & 1 ? Common::KBD_SHIFT : 0) |
+				(words[11] & 2 ? Common::KBD_CTRL : 0) | (words[11] & 4 ? Common::KBD_ALT : 0);
 	}
 	// The transport changes its Play and Pause buttons in place.
 	for (uint i = 0; i < _buttons.size(); ++i) {
@@ -274,13 +277,32 @@ uint Screen::input(const Common::Event &event) {
 			const Button &button = _buttons[i];
 			if (!button.enabled)
 				continue;
-			if (event.type == Common::EVENT_KEYDOWN && button.key && button.key == event.kbd.ascii && !event.kbdRepeat)
-				return button.action;
-			if (event.type == Common::EVENT_LBUTTONDOWN && button.up.hit(event.mouse)) {
-				_capture = i;
-				pressButton(button, true);
-				break;
+			if (event.type == Common::EVENT_KEYDOWN) {
+				if (!button.key || event.kbdRepeat || !event.kbd.hasFlags(button.modifiers))
+					continue;
+				if (!(button.modifiers & Common::KBD_ALT)) {
+					if (button.key == event.kbd.ascii)
+						return button.action;
+					continue;
+				}
+				// Alt can suppress the character. Keep the button down
+				// until the player releases the shortcut letter.
+				if (button.key != event.kbd.keycode)
+					continue;
+			} else if (event.type != Common::EVENT_LBUTTONDOWN || !button.up.hit(event.mouse)) {
+				continue;
 			}
+			_capture = i;
+			_keyHeld = event.type == Common::EVENT_KEYDOWN;
+			pressButton(button, true);
+			break;
+		}
+	} else if (_keyHeld) {
+		const Button &button = _buttons[_capture];
+		if (event.type == Common::EVENT_KEYUP && event.kbd.keycode == button.key) {
+			pressButton(button, false);
+			_capture = -1;
+			return button.action;
 		}
 	} else if (event.type == Common::EVENT_MOUSEMOVE || event.type == Common::EVENT_LBUTTONUP) {
 		const Button &button = _buttons[_capture];

@@ -117,7 +117,7 @@ bool ClubDeadEngine::diskAccess() {
 					return false;
 				continue;
 			}
-			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode != Common::KEYCODE_ESCAPE)
+			if (_mac && event.type == Common::EVENT_KEYDOWN && event.kbd.keycode != Common::KEYCODE_ESCAPE)
 				continue;
 			const uint action = _screen.input(event);
 			if (action == kResume)

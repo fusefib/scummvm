@@ -73,7 +73,7 @@ public:
 private:
 	struct Button {
 		uint action;
-		byte key;
+		byte key, modifiers;
 		bool enabled;
 		Image up, down;
 	};
@@ -88,7 +88,7 @@ private:
 	Image _thumb, _thumbDown;
 	int _origin, _travel, _trackHeight, _grip;
 	int _capture;
-	bool _pressed, _vertical;
+	bool _pressed, _keyHeld, _vertical;
 	bool _dirty;
 
 	bool load(Image &image, uint16 bitmap, int16 x, int16 y, bool packet = false);
