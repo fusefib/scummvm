@@ -545,6 +545,7 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice, uint &action) {
 		return false;
 
 	bool announce = true;
+	bool hasPlayer = false;
 	uint index = 0;
 	uint frame = 0;
 	action = kNone;
@@ -560,6 +561,7 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice, uint &action) {
 			const bool help = action == kHelp;
 			// Remove the count on first playback. Help leaves it alone
 			// but clears any message from the viewer.
+			hasPlayer = !help;
 			if (!help)
 				counter.clear();
 			if (counter.empty() && (!_screen.still(panel[3], true) || !mailButtons(panel)))
@@ -595,7 +597,12 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice, uint &action) {
 		}
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
-			action = roomInput(event);
+			// The Mac player still owns the keyboard at the end of a
+			// message. Help removes it and makes File available again.
+			if (!toolInput(event, action, hasPlayer))
+				return false;
+			if (_restored)
+				return true; // Don't clear messages in the incoming game.
 			if (action)
 				break;
 		}
