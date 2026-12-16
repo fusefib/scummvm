@@ -137,6 +137,8 @@ bool Script::handleIndianOpcode() {
 	case kOpCall:
 	case kOpReturn:
 	case kOpWait:
+	case kOpSuspendEvents:
+	case kOpResumeEvents:
 	case kOpQuit:
 	case kOpRetainOffscreen:
 	case kOpOffScreen:
