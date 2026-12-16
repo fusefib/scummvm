@@ -109,7 +109,7 @@ bool ClubDeadEngine::drawTools(uint tool, bool locked) {
 	for (uint i = 0; i < ARRAYSIZE(actions); ++i) {
 		const bool dim = locked || (actions[i] == kJournal && !_scenario.hintsEnabled) ||
 				(actions[i] == kMail && _scenario.messages.empty()) || (tool && tool == actions[i]);
-		if (!_screen.button(_tools[10 + i], tool ? kNone : actions[i], 0, dim))
+		if (!_screen.button(_tools[10 + i], actions[i], 0, dim))
 			return false;
 	}
 	return drawClock(_root[5], !locked && !tool && _scenario.clip < 0);
@@ -469,27 +469,29 @@ Common::Error ClubDeadEngine::run() {
 			}
 			_mixer->stopHandle(_ambience);
 		}
-		if (action >= kRoute && _scenario.needsCode(action - kRoute) && !access(action))
-			return Common::kReadingFailed;
-		if (action == kWait) {
-			_scenario.wasteTime();
-		} else if (action >= kBag && action < kRoute) {
+		// A tool can hand control straight to another tool. Only entering
+		// a room should run its encounter again.
+		while (action >= kBag && !shouldQuit()) {
+			if (action >= kRoute && _scenario.needsCode(action - kRoute) && !access(action))
+				return Common::kReadingFailed;
+			if (action < kBag || action >= kRoute)
+				break;
 			if (!drawRoom(action))
 				return Common::kReadingFailed;
 			Audio::SoundHandle voice;
 			bool ok;
 			switch (action) {
 			case kBag:
-				ok = inventory(voice);
+				ok = inventory(voice, action);
 				break;
 			case kChips:
-				ok = chipman(voice);
+				ok = chipman(voice, action);
 				break;
 			case kJournal:
-				ok = journal(voice);
+				ok = journal(voice, action);
 				break;
 			case kMail:
-				ok = mail(voice);
+				ok = mail(voice, action);
 				break;
 			default:
 				return Common::kUnknownError;
@@ -497,7 +499,10 @@ Common::Error ClubDeadEngine::run() {
 			_mixer->stopHandle(voice);
 			if (!ok)
 				return Common::kReadingFailed;
-		} else if (action >= kRoute) {
+		}
+		if (action == kWait) {
+			_scenario.wasteTime();
+		} else if (action >= kRoute && !shouldQuit()) {
 			if (!playSound(_room[6], nullptr))
 				return Common::kReadingFailed;
 			const uint16 destination = action - kRoute;

@@ -49,7 +49,8 @@ public:
 	Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, DisplayMode mode);
 
 	void clear();
-	void clearButtons();
+	uint buttonCount() const { return _buttons.size(); }
+	void clearButtons(uint keep = 0);
 	bool palette(uint16 id);
 	bool still(uint16 id, bool keyed = false, Image *retain = nullptr);
 	Graphics::Surface &canvas() {

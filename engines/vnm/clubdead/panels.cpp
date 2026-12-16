@@ -72,7 +72,7 @@ static void drawItem(Graphics::Surface &dst, const Graphic &icon, int x, int y) 
 	dst.copyRectToSurfaceWithKey(icon.pixels.data(), icon.width, left, top, icon.width, icon.height, 1);
 }
 
-bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
+bool ClubDeadEngine::inventory(Audio::SoundHandle &voice, uint &action) {
 	uint16 bag[19], icons[6], clock[4], sounds[6];
 	if (!readWords(_catalog, _tools[8], bag, ARRAYSIZE(bag)) ||
 			!readWords(_catalog, bag[13], icons, ARRAYSIZE(icons)) ||
@@ -150,9 +150,9 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
 			_screen.enableButton(kPlay, selected && !holding);
-			const uint action = _screen.input(event);
-			if (action == kClose)
-				return playSound(sounds[3], nullptr);
+			action = _screen.input(event);
+			if (action == kClose || action >= kBag)
+				return action != kClose || playSound(sounds[3], nullptr);
 			if (action == kHelp || (action == kPlay && selected)) {
 				_mixer->stopHandle(voice);
 				const uint16 sound = action == kHelp ? bag[15] : bag[3] + *selected->item;
@@ -285,7 +285,7 @@ bool ClubDeadEngine::inventory(Audio::SoundHandle &voice) {
 	return true;
 }
 
-bool ClubDeadEngine::chipman(Audio::SoundHandle &voice) {
+bool ClubDeadEngine::chipman(Audio::SoundHandle &voice, uint &action) {
 	uint16 panel[14], sounds[3];
 	if (!readWords(_catalog, _tools[9], panel, ARRAYSIZE(panel)) ||
 			!readWords(_catalog, panel[13], sounds, ARRAYSIZE(sounds)) || sounds[0] != 2 ||
@@ -312,9 +312,9 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice) {
 
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
-			const uint action = _screen.input(event);
-			if (action == kClose)
-				return playSound(sounds[2], nullptr);
+			action = _screen.input(event);
+			if (action == kClose || action >= kBag)
+				return action != kClose || playSound(sounds[2], nullptr);
 			if (action == kHelp) {
 				queued = 0;
 				_mixer->stopHandle(voice);
@@ -350,7 +350,7 @@ bool ClubDeadEngine::chipman(Audio::SoundHandle &voice) {
 	return true;
 }
 
-bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
+bool ClubDeadEngine::journal(Audio::SoundHandle &voice, uint &action) {
 	enum { kPrevious = kPlay + 1, kNext, kDownload, kLink };
 	uint16 pda[27], sounds[5];
 	if (!readWords(_catalog, _tools[4], pda, ARRAYSIZE(pda)) ||
@@ -363,6 +363,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 	const uint count = pages.size() + (_scenario.pendingEntry >= 0);
 	if (!count)
 		return false;
+	const uint roomButtons = _screen.buttonCount();
 	bool first = true;
 	uint page = _scenario.pendingEntry >= 0 ? pages.size() : _journalPage;
 	while (!shouldQuit()) {
@@ -370,7 +371,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 		const bool fax = !pending && pages[page] >= Scenario::kFirstFax;
 		const uint day = fax ? _scenario.faxDays[pages[page] - Scenario::kFirstFax] : 0;
 		const uint still = pending ? pda[15] : (fax ? pda[16] + day : pda[11] + pages[page]);
-		_screen.clearButtons();
+		_screen.clearButtons(roomButtons);
 		if ((!first && !_screen.still(pda[3], true)) || !_screen.button(pda[4], kPlay) ||
 				!_screen.button(pda[5], kClose) || !_screen.button(pda[6], kHelp) ||
 				!_screen.button(pda[7], kPrevious) || !_screen.button(pda[8], kNext) ||
@@ -419,7 +420,7 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 					redraw = true;
 					break;
 				}
-				uint action = _screen.input(event);
+				action = _screen.input(event);
 				if (event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat) {
 					if (event.kbd.keycode == Common::KEYCODE_LEFT)
 						action = kPrevious;
@@ -430,8 +431,8 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 						(action == kNext && page + 1 >= count))
 					continue;
 				_mixer->stopHandle(voice);
-				if (action == kClose)
-					return playSound(sounds[2], nullptr);
+				if (action == kClose || action >= kBag)
+					return action != kClose || playSound(sounds[2], nullptr);
 				if (action == kPlay || action == kHelp) {
 					const int sound = action == kHelp ? pda[21] : pda[19] + pages[page];
 					if (!playSound(sound, &voice, Audio::Mixer::kSpeechSoundType))
@@ -481,7 +482,7 @@ bool ClubDeadEngine::mailButtons(const uint16 *panel) {
 			_screen.button(panel[6], kNextMessage) && _screen.button(panel[7], kPlay);
 }
 
-bool ClubDeadEngine::mail(Audio::SoundHandle &voice) {
+bool ClubDeadEngine::mail(Audio::SoundHandle &voice, uint &action) {
 	uint16 panel[18], origin[4], counters[21], sounds[4];
 	if (!readWords(_catalog, _tools[5], panel, ARRAYSIZE(panel)) ||
 			!readWords(_catalog, panel[14], origin, ARRAYSIZE(origin)) ||
@@ -501,12 +502,12 @@ bool ClubDeadEngine::mail(Audio::SoundHandle &voice) {
 	bool announce = true;
 	uint index = 0;
 	uint frame = 0;
-	uint action = kNone;
+	action = kNone;
 	uint32 next = getTotalPlayTime();
 	while (!shouldQuit()) {
-		if (action == kClose) {
+		if (action == kClose || action >= kBag) {
 			_scenario.closeMail();
-			return playSound(sounds[3], nullptr);
+			return action != kClose || playSound(sounds[3], nullptr);
 		}
 		if (action == kPlay || action == kNextMessage || action == kHelp) {
 			_mixer->stopHandle(voice);

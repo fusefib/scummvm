@@ -41,7 +41,9 @@ public:
 private:
 	enum Action {
 		kNone, kClose, kRestart, kHelp, kPlay, kPause, kStop, kRewind, kForward, kSeek, kHold,
-		kNextMessage, kWait, kBag, kChips, kJournal, kMail, kRoute
+		kNextMessage,
+		// Leave room for the tool's own controls, including PDA links.
+		kWait = 256, kBag, kChips, kJournal, kMail, kRoute
 	};
 
 	const bool _mac;
@@ -65,11 +67,11 @@ private:
 	bool drawTools(uint tool = kNone, bool locked = false);
 	bool openPanel(uint16 animation, uint16 still);
 	bool access(uint &action);
-	bool inventory(Audio::SoundHandle &voice);
+	bool inventory(Audio::SoundHandle &voice, uint &action);
 	bool mailButtons(const uint16 *panel);
-	bool mail(Audio::SoundHandle &voice);
-	bool journal(Audio::SoundHandle &voice);
-	bool chipman(Audio::SoundHandle &voice);
+	bool mail(Audio::SoundHandle &voice, uint &action);
+	bool journal(Audio::SoundHandle &voice, uint &action);
+	bool chipman(Audio::SoundHandle &voice, uint &action);
 	bool drawFields(const uint16 *fields, uint count, const Common::String &text, int *stops = nullptr);
 	bool drawClock(uint16 id, bool canWait = false);
 	bool liftFilm(uint16 still);

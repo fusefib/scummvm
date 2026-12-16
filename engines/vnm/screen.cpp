@@ -61,8 +61,8 @@ Screen::Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, Displa
 	clear();
 }
 
-void Screen::clearButtons() {
-	_buttons.resize(0);
+void Screen::clearButtons(uint keep) {
+	_buttons.resize(keep);
 	_trackHeight = 0;
 	_capture = -1;
 	_pressed = false;
