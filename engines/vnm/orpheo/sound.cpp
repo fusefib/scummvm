@@ -137,6 +137,8 @@ private:
 };
 
 uint SoundEvents::Level::at(uint32 now) const {
+	if (int32(now - start) < 0)
+		return from;
 	const uint32 elapsed = now - start;
 	if (elapsed >= duration)
 		return to;
@@ -153,6 +155,7 @@ void SoundEvents::Level::set(uint volume, uint seconds, uint32 now) {
 SoundEvents::SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool mac)
 	: _sound(sound), _mixer(mixer), _clock(clock), _mac(mac), _nextSong(0), _playlistSong(-1),
 	_loopPlaylist(false), _lastTick(clock.animationTime()), _paused(false), _pauseStart(0), _pauseTime(0) {
+	_playlistLevel.set(127, 0, _lastTick);
 }
 
 SoundEvents::~SoundEvents() {
@@ -171,10 +174,15 @@ void SoundEvents::reset() {
 	}
 	for (uint i = 0; i < ARRAYSIZE(_samples); ++i)
 		_samples[i].clear();
+	clearPlaylist();
+}
+
+void SoundEvents::clearPlaylist() {
 	_playlist.clear();
 	_nextSong = 0;
 	_playlistSong = -1;
 	_loopPlaylist = false;
+	_playlistLevel.set(127, 0, soundTime());
 }
 
 bool SoundEvents::startSong(uint slot) {
@@ -216,7 +224,10 @@ void SoundEvents::update() {
 		_lastTick += 10;
 		for (uint i = 0; i < ARRAYSIZE(_sequences); ++i) {
 			Sequence &seq = _sequences[i];
-			if (seq.song && !seq.song->tick(seq.level.at(_lastTick))) {
+			uint level = seq.level.at(_lastTick);
+			if (int(i) == _playlistSong)
+				level = level * _playlistLevel.at(_lastTick) / 127;
+			if (seq.song && !seq.song->tick(level)) {
 				delete seq.song;
 				seq.song = nullptr;
 			}
@@ -283,15 +294,21 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 			// Device assignments are followed by one byte per MIDI channel.
 			code.skip(code.readByte());
 			break;
-		case 3: {
+		case 3:
+		case 5: {
 			const uint slot = code.readByte();
 			if (!slot || slot > ARRAYSIZE(_samples))
 				return false;
-			_samples[slot - 1] = readPath(code);
+			if (op == 3)
+				_samples[slot - 1] = readPath(code);
+			else
+				_samples[slot - 1].clear();
 			break;
 		}
 		case 6:
+		case 7:
 		case 8:
+		case 9:
 		case 12:
 		case 14: {
 			const uint slot = code.readByte();
@@ -302,6 +319,11 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 				seq.path = readPath(code);
 				seq.level.set(code.readByte(), 0, now);
 				seq.loop = code.readByte() != 0;
+			} else if (op == 7 || op == 9) {
+				delete seq.song;
+				seq.song = nullptr;
+				if (op == 7)
+					seq.path.clear();
 			} else if (op == 8) {
 				if (!startSong(slot))
 					return false;
@@ -324,6 +346,25 @@ bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
 		case 20:
 			_loopPlaylist = true;
 			break;
+		case 16:
+		case 24:
+			if (_playlistSong >= 0) {
+				delete _sequences[_playlistSong].song;
+				_sequences[_playlistSong].song = nullptr;
+				_playlistSong = -1;
+			}
+			if (op == 24)
+				clearPlaylist();
+			break;
+		case 22: {
+			// The stage door fades the playlist independently of the
+			// wind and traffic sequences, then releases all three.
+			const uint level = code.readByte();
+			const uint seconds = code.readByte();
+			if (_playlistSong >= 0 && seconds)
+				_playlistLevel.set(level, seconds, now);
+			break;
+		}
 		case 25:
 		case 26:
 		case 27:

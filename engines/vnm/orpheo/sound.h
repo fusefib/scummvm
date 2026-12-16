@@ -83,11 +83,13 @@ private:
 	uint _nextSong;
 	int _playlistSong;
 	bool _loopPlaylist;
+	Level _playlistLevel;
 	uint32 _lastTick;
 	bool _paused;
 	uint32 _pauseStart, _pauseTime;
 
 	void reset();
+	void clearPlaylist();
 	void pause(bool paused);
 	uint32 soundTime() const;
 	bool startSong(uint slot);
