@@ -29,13 +29,30 @@
 
 namespace VNM {
 
+static bool readDimensions(Common::SeekableReadStream &in, uint32 &width, uint32 &height) {
+	if (in.size() < 8)
+		return false;
+	width = in.readUint32BE();
+	height = in.readUint32BE();
+	return !in.err() && uint64(width) * height <= uint64(in.size() - 8) / 4;
+}
+
 // The beadwork activity saves its designs as BYD files. The six CAP
 // patterns on the disc use the same two dimensions and big-endian cells.
 static bool saveDesign(const Common::String &filename, uint32 width, uint32 height, const Common::Array<uint32> &cells) {
 	Common::SaveFileManager &saves = *g_system->getSavefileManager();
 	const Common::String backup = filename + ".bak";
-	if (saves.exists(filename) && !saves.copySavefile(filename, backup, false))
-		return false;
+	if (saves.exists(filename)) {
+		Common::ScopedPtr<Common::InSaveFile> previous(saves.openForLoading(filename));
+		if (!previous)
+			return false;
+		uint32 oldWidth, oldHeight;
+		const bool complete = readDimensions(*previous, oldWidth, oldHeight);
+		previous.reset();
+		// An interrupted write can leave a short primary and an intact backup.
+		if (complete && !saves.copySavefile(filename, backup, false))
+			return false;
+	}
 	Common::ScopedPtr<Common::OutSaveFile> out(saves.openForSaving(filename, false));
 	if (!out)
 		return false;
@@ -88,20 +105,21 @@ void Script::indianTableFile(bool save) {
 	if (index >= 0)
 		_tables.remove_at(index);
 	Common::SaveFileManager &saves = *g_system->getSavefileManager();
-	Common::ScopedPtr<Common::SeekableReadStream> in(saves.openForLoading(filename));
-	if (!in)
-		in.reset(saves.openForLoading(filename + ".bak"));
+	uint32 width, height;
+	Common::ScopedPtr<Common::SeekableReadStream> in;
+	for (uint i = 0; i < 2; ++i) {
+		in.reset(saves.openForLoading(i ? filename + ".bak" : filename));
+		if (in && readDimensions(*in, width, height))
+			break;
+		in.reset();
+	}
 	if (!in) {
 		Common::ScopedPtr<Common::File> disc(new Common::File());
-		if (!disc->open(Common::Path(name)))
+		if (!disc->open(Common::Path(name)) || !readDimensions(*disc, width, height))
 			return;
 		in.reset(disc.release());
 	}
-	if (in->size() < 8)
-		return;
-	const uint32 width = in->readUint32BE();
-	const uint32 height = in->readUint32BE();
-	if (uint64(width) * height > uint64(in->size() - 8) / 4 || !resizeTable(id, width, height))
+	if (!resizeTable(id, width, height))
 		return;
 	Table &table = _tables.back();
 	for (uint i = 0; i < table.cells.size(); ++i)
