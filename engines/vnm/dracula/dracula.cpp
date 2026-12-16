@@ -186,7 +186,7 @@ bool DraculaEngine::update() {
 }
 
 Common::Error DraculaEngine::run() {
-	const char *catalog = _mode == kVGA ? "RESOURCE.VGA" : "RESOURCE.DTA";
+	const char *catalog = _mode == kMac ? "RESOURCE.MAC" : _mode == kVGA ? "RESOURCE.VGA" : "RESOURCE.DTA";
 	if (!_catalog.open(SearchMan.createReadStreamForMember(catalog)))
 		return Common::Error(Common::kReadingFailed, catalog);
 	ResourceFile *archives[] = {&_art, nullptr, &_sounds, &_scenes};

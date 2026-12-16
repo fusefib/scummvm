@@ -196,7 +196,9 @@ Common::Error VNMMetaEngine::createInstance(OSystem *system, Engine **engine, co
 			ConfMan.getBool(kAlphaDissolvesOption.configOption);
 	if (!strcmp(description->gameId, "dracula")) {
 		VNM::Dracula::DisplayMode mode = VNM::Dracula::kSVGA;
-		if (Common::parseRenderMode(ConfMan.get("render_mode")) == Common::kRenderVGA)
+		if (description->platform == Common::kPlatformMacintosh)
+			mode = VNM::Dracula::kMac;
+		else if (Common::parseRenderMode(ConfMan.get("render_mode")) == Common::kRenderVGA)
 			mode = VNM::Dracula::kVGA;
 		*engine = new VNM::Dracula::DraculaEngine(system, mode);
 	} else if (!strcmp(description->gameId, "wiener")) {
