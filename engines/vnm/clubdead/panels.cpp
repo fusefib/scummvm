@@ -328,7 +328,6 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 		first = false;
 		_screen.progress(page, count - 1);
 		if (!pending) {
-			_journalPage = page;
 			const TimeDate date = Common::DateTime::int64ToTimeDate(_scenario.journalDates[page] * 60);
 			const int hour = date.tm_hour % 12;
 			const Common::String stamp = Common::String::format("%02d:%02d %s %02d/%02d",
@@ -336,6 +335,9 @@ bool ClubDeadEngine::journal(Audio::SoundHandle &voice) {
 			if (!drawFields(pda + 26, 1, stamp))
 				return false;
 			const Common::Array<uint16> &links = _scenario.pageLinks[pages[page]];
+			// The originals remember the page when installing its links.
+			if (!links.empty())
+				_journalPage = page;
 			for (uint i = 0; i < links.size(); ++i) {
 				const uint button = fax ? pda[17] + day : pda[12] + links[i];
 				if (!_screen.button(button, kLink + links[i]))
