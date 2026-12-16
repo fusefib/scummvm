@@ -69,9 +69,9 @@ void Screen::clear() {
 	_dirty = true;
 }
 
-bool Screen::load(Image &image, uint16 bitmap, int16 x, int16 y) {
+bool Screen::load(Image &image, uint16 bitmap, int16 x, int16 y, bool packet) {
 	Common::ScopedPtr<Common::SeekableReadStream> in(_art.readResource(bitmap));
-	if (!in || image.bitmap.readRaster(*in, false))
+	if (!in || image.bitmap.readRaster(*in, packet))
 		return false;
 	image.x = x;
 	image.y = y;
@@ -80,7 +80,10 @@ bool Screen::load(Image &image, uint16 bitmap, int16 x, int16 y) {
 
 void Screen::draw(const Image &image, bool keyed) {
 	const Graphic &g = image.bitmap;
-	if (keyed)
+	if (!g.coverage.empty())
+		Graphics::maskBlit((byte *)_canvas.getBasePtr(image.x, image.y), g.pixels.data(),
+				g.coverage.data(), _canvas.pitch, g.width, g.width, g.width, g.height, 1);
+	else if (keyed)
 		_canvas.copyRectToSurfaceWithKey(g.pixels.data(), g.width, image.x, image.y, g.width, g.height, 1);
 	else
 		_canvas.copyRectToSurface(g.pixels.data(), g.width, image.x, image.y, g.width, g.height);
@@ -117,10 +120,12 @@ void Screen::setPalette(const Graphic &graphic) {
 }
 
 bool Screen::still(uint16 id, bool keyed) {
-	uint16 words[7];
+	// Club Dead's overlays carry two extra words, including the
+	// packet flag. The PDA has a packet frame and raw pages.
+	uint16 words[9];
 	Image image;
-	if (!readWords(_catalog, id, words, ARRAYSIZE(words)) || words[1] != 1 ||
-			!load(image, words[3], words[4], words[5]))
+	if (!readWords(_catalog, id, words, keyed ? 9 : 7) || words[1] != 1 ||
+			!load(image, words[3], words[4], words[5], keyed && words[8]))
 		return false;
 	if (words[2]) {
 		Common::ScopedPtr<Common::SeekableReadStream> in(_art.readResource(words[2]));

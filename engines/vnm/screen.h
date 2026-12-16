@@ -82,7 +82,7 @@ private:
 	bool _pressed;
 	bool _dirty;
 
-	bool load(Image &image, uint16 bitmap, int16 x, int16 y);
+	bool load(Image &image, uint16 bitmap, int16 x, int16 y, bool packet = false);
 	void draw(const Image &image, bool keyed);
 	void setPalette(const Graphic &graphic);
 };
