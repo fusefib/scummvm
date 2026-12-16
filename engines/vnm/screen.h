@@ -50,6 +50,7 @@ public:
 	Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, DisplayMode mode);
 
 	void clear();
+	bool tracking() const { return _capture >= 0 || _grip >= 0; }
 	uint buttonCount() const { return _buttons.size(); }
 	void clearButtons(uint keep = 0);
 	bool palette(uint16 id);

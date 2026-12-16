@@ -38,14 +38,15 @@ namespace ClubDead {
 
 ClubDeadEngine::ClubDeadEngine(OSystem *system, bool mac)
 	: Engine(system), _mac(mac), _volume(mac ? 75 : 50),
-	_screen(*system, _catalog, _art, mac ? kMac : kSVGA), _rng("clubdead"), _journalPage(0),
-	_waitStart(0), _waitStep(-1) {
+	_screen(*system, _catalog, _art, mac ? kMac : kSVGA), _rng("clubdead"),
+	_atCheckpoint(false), _restored(false), _journalPage(0), _waitStart(0), _waitStep(-1) {
 	for (uint i = 0; i < kOptionCount; ++i)
 		_options[i] = true;
 }
 
 bool ClubDeadEngine::hasFeature(EngineFeature feature) const {
-	return feature == kSupportsReturnToLauncher;
+	return feature == kSupportsReturnToLauncher || feature == kSupportsLoadingDuringRuntime ||
+			feature == kSupportsSavingDuringRuntime;
 }
 
 static bool advance(const Common::Event &event) {
@@ -177,17 +178,20 @@ static bool selectRoom(Common::SeekableReadStream &in, uint32 elapsed, uint16 &s
 	return false;
 }
 
-bool ClubDeadEngine::drawRoom(uint tool) {
-	uint16 locations[42];
-	uint16 descriptor, still, exits;
+bool ClubDeadEngine::roomResources(const Scenario &state, uint16 &still, uint16 &exits) {
+	uint16 locations[42], descriptor;
 	if (!readWords(_catalog, _room[3], locations, ARRAYSIZE(locations)) ||
-			locations[0] != 41 || _scenario.location >= locations[0] ||
-			!readWords(_catalog, locations[1 + _scenario.location], &descriptor, 1) ||
-			!readWords(_catalog, _room[4], _player, ARRAYSIZE(_player)))
+			locations[0] != 41 || state.location >= locations[0] ||
+			!readWords(_catalog, locations[1 + state.location], &descriptor, 1) || !descriptor)
 		return false;
 
 	Common::ScopedPtr<Common::SeekableReadStream> selector(_catalog.readResource(descriptor));
-	if (!selector || !selectRoom(*selector, _scenario.elapsedAtEntry, still, exits))
+	return selector && selectRoom(*selector, state.elapsedAtEntry, still, exits);
+}
+
+bool ClubDeadEngine::drawRoom(uint tool) {
+	uint16 still, exits;
+	if (!roomResources(_scenario, still, exits) || !readWords(_catalog, _room[4], _player, ARRAYSIZE(_player)))
 		return false;
 	_screen.clear();
 	if (!_screen.still(still))
@@ -202,7 +206,7 @@ bool ClubDeadEngine::drawRoom(uint tool) {
 	for (uint i = 0; i < count; ++i) {
 		const uint16 control = routes->readUint16BE();
 		const uint16 destination = routes->readUint16BE();
-		if (destination >= locations[0])
+		if (destination >= ARRAYSIZE(_scenario.available))
 			return false;
 		// Floor access controls the lift panel. Even after the last
 		// deadline Sam can still leave the room and enter the lift.
@@ -510,6 +514,10 @@ Common::Error ClubDeadEngine::run() {
 
 	bool playEncounter = true;
 	while (!shouldQuit()) {
+		if (_restored) {
+			_restored = false;
+			playEncounter = true;
+		}
 		if (_scenario.dead && (!playEncounter || _scenario.clip < 0)) {
 			if (!death(action))
 				return Common::kReadingFailed;
@@ -524,7 +532,7 @@ Common::Error ClubDeadEngine::run() {
 			_mixer->stopHandle(_ambience);
 			if (!ok || !readRoomSounds())
 				return Common::kReadingFailed;
-			if (!shouldQuit() && !_scenario.dead)
+			if (!shouldQuit() && !_restored && !_scenario.dead)
 				_scenario.enter(_scenario.location);
 			continue;
 		}
@@ -546,11 +554,12 @@ Common::Error ClubDeadEngine::run() {
 			}
 		} else {
 			// A conversation owns the sound until its player is closed.
-			while (!shouldQuit() && !action) {
+			_atCheckpoint = true;
+			while (!shouldQuit() && !_restored && !action) {
 				if (!updateRoom())
 					return Common::kReadingFailed;
 				Common::Event event;
-				while (_eventMan->pollEvent(event)) {
+				while (_eventMan->pollEvent(event) && !_restored) {
 					action = roomInput(event);
 					if (action != kNone)
 						break;
@@ -558,6 +567,7 @@ Common::Error ClubDeadEngine::run() {
 				_screen.present();
 				_system->delayMillis(10);
 			}
+			_atCheckpoint = false;
 		}
 		playEncounter = false;
 		// A tool can hand control straight to another tool. Only entering

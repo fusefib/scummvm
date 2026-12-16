@@ -98,11 +98,13 @@ bool ClubDeadEngine::waitForLiftButton(uint16 id, uint &action) {
 			index = (index + 1) % lamp.size();
 		}
 		Common::Event event;
-		while (_eventMan->pollEvent(event)) {
+		while (_eventMan->pollEvent(event) && !_restored) {
 			action = roomInput(event);
 			if (action)
 				return true;
 		}
+		if (_restored)
+			return true;
 		if (!updateRoom())
 			return false;
 		_screen.present();
@@ -181,9 +183,12 @@ bool ClubDeadEngine::elevator() {
 	bool open = false;
 	while (!shouldQuit()) {
 		uint action = kNone;
-		if (!waitForLiftButton(lift[24], action))
+		_atCheckpoint = true;
+		const bool ok = waitForLiftButton(lift[24], action);
+		_atCheckpoint = false;
+		if (!ok)
 			return false;
-		if (action == kRoute || shouldQuit())
+		if (action == kRoute || _restored || shouldQuit())
 			return true;
 		cabin.blitFrom(_screen.canvas(), clockRect, Common::Point());
 		if (open && !animate(lift[26], true, sounds[7], cabin.rawSurface()))

@@ -37,6 +37,10 @@ public:
 	ClubDeadEngine(OSystem *system, bool mac);
 	Common::Error run() override;
 	bool hasFeature(EngineFeature feature) const override;
+	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
+	Common::Error saveGameState(int slot, const Common::String &desc, bool isAutosave = false) override;
+	Common::Error loadGameState(int slot) override;
 
 private:
 	enum Action {
@@ -56,6 +60,7 @@ private:
 	Scenario _scenario;
 	Common::RandomSource _rng;
 	Audio::SoundHandle _ambience;
+	bool _atCheckpoint, _restored;
 	uint _journalPage;
 	uint16 _ambientSounds[6], _toolSounds[8];
 	uint16 _clock[15];
@@ -64,6 +69,7 @@ private:
 	int _waitStep;
 	uint16 _root[6], _nav[6], _room[7], _player[17], _tools[18];
 
+	bool captureThumbnail(Graphics::Surface &thumb);
 	bool disclaimer();
 	bool newGame();
 	bool readRoom();
@@ -75,6 +81,7 @@ private:
 	bool readRoomSounds();
 	bool playAmbience();
 	bool updateRoom();
+	bool roomResources(const Scenario &state, uint16 &still, uint16 &exits);
 	bool drawRoom(uint tool = kNone);
 	bool drawTools(uint tool = kNone, bool locked = false);
 	bool useTool(uint &action);

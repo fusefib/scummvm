@@ -90,6 +90,8 @@ static VNM::OrpheoEdition orpheoEdition(Common::Platform platform, const Common:
 
 static const VNM::SaveFormat *targetSaveFormat(const Common::String &target) {
 	const Common::String game = ConfMan.get("gameid", target);
+	if (game == "clubdead")
+		return &VNM::clubDeadSaveFormat(Common::parsePlatform(ConfMan.get("platform", target)) == Common::kPlatformMacintosh);
 	if (game == "indian")
 		return &VNM::kIndianSaveFormat;
 	if (game == "orpheo")

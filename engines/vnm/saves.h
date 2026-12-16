@@ -36,6 +36,7 @@ struct SaveFormat {
 	bool hasEdition;
 };
 
+const SaveFormat &clubDeadSaveFormat(bool mac);
 extern const SaveFormat kIndianSaveFormat;
 extern const SaveFormat kOrpheoSaveFormat;
 
