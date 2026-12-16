@@ -22,7 +22,9 @@
 #ifndef VNM_DRACULA_H
 #define VNM_DRACULA_H
 
-#include "common/scummsys.h"
+#include "engines/engine.h"
+#include "vnm/dracula/movie.h"
+#include "vnm/dracula/screen.h"
 
 namespace VNM {
 
@@ -37,6 +39,37 @@ struct GameState {
 
 	GameState();
 	void enterHome();
+};
+
+class DraculaEngine : public Engine {
+public:
+	DraculaEngine(OSystem *system, bool vga);
+	Common::Error run() override;
+	bool hasFeature(EngineFeature feature) const override;
+
+private:
+	enum View { kOpening, kHome, kEncounter, kStopped, kOutside };
+	enum Action { kNone, kLeave, kEnter, kClose, kRestart, kPlay, kPause, kStop };
+
+	const bool _vga;
+	ResourceFile _catalog, _art, _sounds, _scenes;
+	Screen _screen;
+	Movie _movie;
+	Audio::SoundHandle _ambience;
+	GameState _state;
+	View _view;
+	uint32 _seed;
+	uint16 _room[10], _address[7], _player[16];
+
+	uint randomBelow(uint limit);
+	bool home();
+	bool drawHome();
+	bool transport();
+	bool playButtons();
+	bool outside();
+	bool playAmbience();
+	bool act(uint action);
+	bool update();
 };
 
 } // End of namespace Dracula
