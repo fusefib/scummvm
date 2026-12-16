@@ -58,7 +58,7 @@ struct GraphicPart {
 
 class Scene {
 public:
-	Scene(ResourceFile &resources, OSystem &system, Clock &clock);
+	Scene(ResourceFile &resources, OSystem &system, Clock &clock, bool windowsPalette = true);
 	~Scene();
 	static bool supportsEffect(uint32 effect);
 	void setDissolveTicks(uint32 ticks) { _dissolveTicks = ticks; }
@@ -101,6 +101,7 @@ private:
 	ResourceFile &_resources;
 	OSystem &_system;
 	Clock &_clock;
+	const bool _windowsPalette;
 	uint32 _offscreenDepth;
 	uint32 _dissolveTicks;
 	bool _unsupported;

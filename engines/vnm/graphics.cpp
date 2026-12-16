@@ -29,8 +29,8 @@
 
 namespace VNM {
 
-Scene::Scene(ResourceFile &resources, OSystem &system, Clock &clock)
-	: _resources(resources), _system(system), _clock(clock), _offscreenDepth(0), _dissolveTicks(0),
+Scene::Scene(ResourceFile &resources, OSystem &system, Clock &clock, bool windowsPalette)
+	: _resources(resources), _system(system), _clock(clock), _windowsPalette(windowsPalette), _offscreenDepth(0), _dissolveTicks(0),
 	_unsupported(false), _hasPendingPalette(false) {
 	memset(_palette, 0, sizeof(_palette));
 	// Windows reserves the first and last ten palette entries. In particular,
@@ -42,13 +42,18 @@ Scene::Scene(ResourceFile &resources, OSystem &system, Clock &clock)
 		{128, 128, 128}, {255, 0, 0}, {0, 255, 0}, {255, 255, 0},
 		{0, 0, 255}, {255, 0, 255}, {0, 255, 255}, {255, 255, 255}
 	};
-	memcpy(_palette, kWindowsSystemColors, 10 * 3);
-	memcpy(_palette + 246 * 3, kWindowsSystemColors + 10, 10 * 3);
+	if (_windowsPalette) {
+		memcpy(_palette, kWindowsSystemColors, 10 * 3);
+		memcpy(_palette + 246 * 3, kWindowsSystemColors + 10, 10 * 3);
+	} else {
+		// Orpheo's pictures put black at 255 and start their gray ramp at 2.
+		memset(_palette, 255, 3);
+	}
 	memset(_paletteSource, 0, sizeof(_paletteSource));
 	_surface.create(640, 480, Graphics::PixelFormat::createFormatCLUT8());
-	_surface.fillRect(Common::Rect(640, 480), 0);
+	_surface.fillRect(Common::Rect(640, 480), _windowsPalette ? 0 : 255);
 	_visible.create(640, 480, Graphics::PixelFormat::createFormatCLUT8());
-	_visible.fillRect(Common::Rect(640, 480), 0);
+	_visible.fillRect(Common::Rect(640, 480), _windowsPalette ? 0 : 255);
 	_system.getPaletteManager()->setPalette(_palette, 0, 256);
 	_system.copyRectToScreen(_visible.getPixels(), _visible.pitch, 0, 0, _visible.w, _visible.h);
 	_system.updateScreen();
@@ -519,7 +524,9 @@ void Scene::installPalette() {
 		return;
 	// Only the last packed update in an offscreen batch is installed.
 	memcpy(_paletteSource, _pendingPalette, sizeof(_paletteSource));
-	for (uint i = 10; i < 246; ++i) {
+	const uint first = _windowsPalette ? 10 : 0;
+	const uint end = _windowsPalette ? 246 : 256;
+	for (uint i = first; i < end; ++i) {
 		if (_pendingWrites[i])
 			memcpy(_palette + i * 3, _pendingPalette + i * 3, 3);
 	}
@@ -528,25 +535,26 @@ void Scene::installPalette() {
 }
 
 bool Scene::grayMap(byte *map) {
-	int last = 9;
-	for (int i = 10; i < 255; ++i) {
+	const int first = _windowsPalette ? 10 : 2;
+	int last = first - 1;
+	for (int i = first; i < 255; ++i) {
 		const byte *rgb = _paletteSource + i * 3;
 		if (rgb[0] != rgb[1] || rgb[0] != rgb[2])
 			break;
 		last = i;
 	}
 	// The native path has no defined search range without an initial gray entry.
-	if (last == 9)
+	if (last < first)
 		return fail("Transition palette has no gray ramp");
 	if (last == 254)
 		return true;
 	for (int i = 1; i < 255; ++i) {
-		if (i >= 10 && i <= last)
+		if (i >= first && i <= last)
 			continue;
 		const byte *rgb = _paletteSource + i * 3;
 		const int value = (307 * rgb[0] + 604 * rgb[1] + 113 * rgb[2]) >> 10;
 		int distance = 1000;
-		for (int j = 10; j <= last; ++j) {
+		for (int j = first; j <= last; ++j) {
 			const int delta = ABS(value - _paletteSource[j * 3]);
 			if (delta < distance) {
 				distance = delta;
@@ -704,7 +712,7 @@ bool Scene::update(uint32 effect) {
 	if (!ticks)
 		ticks = (effect & 0x00100000) ? 15 : 30;
 	if ((effect >> 24) == 1)
-		pixelate(bounds, _visible, ticks, 10);
+		pixelate(bounds, _visible, ticks, _windowsPalette ? 10 : 255);
 	const bool gray = (effect >> 24) == 6;
 	if (gray) {
 		byte map[256];

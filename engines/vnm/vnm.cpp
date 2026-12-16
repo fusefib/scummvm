@@ -92,7 +92,7 @@ Common::Error VNMEngine::run() {
 	CursorMan.showMouse(!wiener);
 	// Destruction reverses this order: users before resources, sounds before mixer.
 	Clock gameClock(*_system);
-	Scene scene(data, *_system, gameClock);
+	Scene scene(data, *_system, gameClock, !orpheo);
 	Sound sound(data, gameClock, *_mixer);
 	Wiener::AnimationPlayer animations(program, gameClock, scene, sound);
 	Wiener::Text text(data, scene, gameClock);
