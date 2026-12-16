@@ -296,6 +296,36 @@ bool Scene::drawRegion(int16 x, int16 y, uint16 width, uint16 height, uint32 col
 	return present(effect);
 }
 
+static void blitGraphic(Graphics::Surface &surface, const Graphic &graphic, int16 x, int16 y,
+		const Common::Rect &rect, bool opaque) {
+	for (int row = rect.top; row < rect.bottom; ++row) {
+		byte *dst = (byte *)surface.getBasePtr(rect.left, row);
+		uint at = (row - y) * graphic.width + rect.left - x;
+		for (int col = rect.left; col < rect.right; ++col, ++dst, ++at) {
+			// Packet literals remain opaque, even when their index is zero.
+			if (graphic.coverage[at] && (opaque || graphic.packet || graphic.pixels[at]))
+				*dst = graphic.pixels[at];
+		}
+	}
+}
+
+bool Scene::drawGraphic(uint16 resource, int16 x, int16 y, uint32 effect) {
+	Graphic *graphic = loadGraphic(resource);
+	if (!graphic)
+		return false;
+	// Indian paints intro frames directly. They persist until painted over
+	// and have no window record to close when the script changes views.
+	compose();
+	const Common::Rect rect = screenRect(x, y, graphic->width, graphic->height);
+	if (!rect.isEmpty()) {
+		stagePalette(*graphic);
+		blitGraphic(_surface, *graphic, x, y, rect, false);
+		includeRect(_damage, rect);
+	}
+	releaseGraphic(graphic);
+	return present(effect);
+}
+
 bool Scene::hasWindow(uint64 id) const {
 	for (uint i = 0; i < _windows.size(); ++i) {
 		if (_windows[i].id == id)
@@ -473,15 +503,7 @@ void Scene::compose() {
 					continue;
 				if (window.usePalette)
 					stagePalette(graphic);
-				for (int y = top; y < bottom; ++y) {
-					byte *dst = (byte *)_surface.getBasePtr(left, y);
-					uint at = (y - part.y) * graphic.width + left - part.x;
-					for (int x = left; x < right; ++x, ++dst, ++at) {
-						// Packet literals remain opaque, even when their index is zero.
-						if (graphic.coverage[at] && (window.opaque || graphic.packet || graphic.pixels[at]))
-							*dst = graphic.pixels[at];
-					}
-				}
+				blitGraphic(_surface, graphic, part.x, part.y, Common::Rect(left, top, right, bottom), window.opaque);
 			}
 		}
 	}

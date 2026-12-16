@@ -67,6 +67,18 @@ bool Script::handleIndianOpcode() {
 		_clock.exclude(started);
 		break;
 	}
+	case kOpDrawGraphic: {
+		uint32 resource;
+		uint32 x, y;
+		uint32 effect;
+		if (readValue(resource) && readValue(x) && readValue(y) && readValue(effect) && resource) {
+			const uint32 started = _clock.ticks();
+			if (!_scene.drawGraphic(uint16(resource), int16(x), int16(y), effect))
+				fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+			_clock.exclude(started);
+		}
+		break;
+	}
 	case kOpStopSound2:
 	case kOpStopSound0: {
 		// Indian stops channel pairs with 0x8D (2, 3) and 0xF2 (0, 1).
