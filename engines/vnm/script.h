@@ -80,6 +80,7 @@ private:
 		kOpReturn = 0x4f,
 		kOpWait = 0x50,
 		kOpQuit = 0x51,
+		kOpRetainOffscreen = 0x53,
 		kOpOffScreen = 0x54,
 		kOpOnScreen = 0x55,
 		kOpOpenStill = 0x56,

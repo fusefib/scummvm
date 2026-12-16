@@ -1285,6 +1285,10 @@ Script::State Script::step() {
 		if (readValue(target))
 			_serviceInterval = (target < 1 || target > 1000) ? 1 : target;
 		break;
+	case kOpRetainOffscreen:
+		// Windows keeps the offscreen surface between drawing batches.
+		// Scene already owns that surface for the lifetime of the game.
+		break;
 	case kOpOffScreen:
 		if (!_scene.offScreen())
 			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());

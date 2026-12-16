@@ -40,6 +40,7 @@ bool Script::handleIndianOpcode() {
 	case kOpReturn:
 	case kOpWait:
 	case kOpQuit:
+	case kOpRetainOffscreen:
 	case kOpOffScreen:
 	case kOpOnScreen:
 	case kOpOpenStill:
