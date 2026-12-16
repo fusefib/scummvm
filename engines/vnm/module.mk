@@ -3,7 +3,6 @@ MODULE := engines/vnm
 MODULE_OBJS := \
 	dracula/dracula.o \
 	dracula/movie.o \
-	dracula/screen.o \
 	graphics.o \
 	indian/cursor.o \
 	indian/graphics.o \
@@ -24,6 +23,7 @@ MODULE_OBJS := \
 	program.o \
 	resource.o \
 	saves.o \
+	screen.o \
 	script.o \
 	slot_name.o \
 	sound.o \

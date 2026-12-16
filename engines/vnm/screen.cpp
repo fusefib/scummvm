@@ -19,7 +19,7 @@
  *
  */
 
-#include "vnm/dracula/screen.h"
+#include "vnm/screen.h"
 #include "common/events.h"
 #include "common/ptr.h"
 #include "common/stream.h"
@@ -28,8 +28,6 @@
 #include "graphics/paletteman.h"
 
 namespace VNM {
-
-namespace Dracula {
 
 bool readWords(ResourceFile &file, uint16 id, uint16 *words, uint count) {
 	Common::ScopedPtr<Common::SeekableReadStream> in(file.readResource(id));
@@ -252,7 +250,5 @@ void Screen::present() {
 	}
 	_system.updateScreen();
 }
-
-} // End of namespace Dracula
 
 } // End of namespace VNM

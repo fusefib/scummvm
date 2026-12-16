@@ -195,11 +195,11 @@ Common::Error VNMMetaEngine::createInstance(OSystem *system, Engine **engine, co
 	const bool alphaDissolves = Common::String(description->guiOptions).contains(GAMEOPTION_ALPHA_DISSOLVES) &&
 			ConfMan.getBool(kAlphaDissolvesOption.configOption);
 	if (!strcmp(description->gameId, "dracula")) {
-		VNM::Dracula::DisplayMode mode = VNM::Dracula::kSVGA;
+		VNM::DisplayMode mode = VNM::kSVGA;
 		if (description->platform == Common::kPlatformMacintosh)
-			mode = VNM::Dracula::kMac;
+			mode = VNM::kMac;
 		else if (Common::parseRenderMode(ConfMan.get("render_mode")) == Common::kRenderVGA)
-			mode = VNM::Dracula::kVGA;
+			mode = VNM::kVGA;
 		*engine = new VNM::Dracula::DraculaEngine(system, mode);
 	} else if (!strcmp(description->gameId, "wiener")) {
 		*engine = new VNM::VNMEngine(system, VNM::kGameWiener, alphaDissolves);

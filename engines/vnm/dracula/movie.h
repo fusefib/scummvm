@@ -33,9 +33,9 @@ class QueuingAudioStream;
 
 namespace VNM {
 
-namespace Dracula {
-
 class Screen;
+
+namespace Dracula {
 
 class Movie {
 public:

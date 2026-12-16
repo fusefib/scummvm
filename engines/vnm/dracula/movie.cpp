@@ -20,7 +20,7 @@
  */
 
 #include "vnm/dracula/movie.h"
-#include "vnm/dracula/screen.h"
+#include "vnm/screen.h"
 #include "audio/audiostream.h"
 #include "audio/decoders/raw.h"
 

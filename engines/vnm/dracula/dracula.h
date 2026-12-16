@@ -24,7 +24,7 @@
 
 #include "engines/engine.h"
 #include "vnm/dracula/movie.h"
-#include "vnm/dracula/screen.h"
+#include "vnm/screen.h"
 
 namespace VNM {
 

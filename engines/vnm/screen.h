@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef VNM_DRACULA_SCREEN_H
-#define VNM_DRACULA_SCREEN_H
+#ifndef VNM_SCREEN_H
+#define VNM_SCREEN_H
 
 #include "vnm/graphics.h"
 #include "vnm/resource.h"
@@ -32,8 +32,6 @@ struct Event;
 }
 
 namespace VNM {
-
-namespace Dracula {
 
 enum DisplayMode { kSVGA, kVGA, kMac };
 
@@ -82,8 +80,6 @@ private:
 	void setPalette(const Graphic &graphic);
 };
 
-} // End of namespace Dracula
-
 } // End of namespace VNM
 
-#endif // VNM_DRACULA_SCREEN_H
+#endif // VNM_SCREEN_H
