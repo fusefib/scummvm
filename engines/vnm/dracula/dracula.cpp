@@ -38,7 +38,7 @@ GameState::GameState() : minutes(520260), pendingScene(-1), inSlot(0), pendingJo
 }
 
 void GameState::enterHome() {
-	// DOS 1.0, location zero. The pen commits the journal entry later.
+	// Location zero. The pen commits the journal entry later.
 	if (minutes >= 520260 && !flags[0]) {
 		flags[0] = true;
 		pendingScene = 0;
@@ -88,7 +88,7 @@ bool DraculaEngine::home() {
 	if (_state.pendingScene < 0)
 		return true;
 
-	const Common::String movie = readName(_scenes, _state.pendingScene);
+	const Common::Path movie = readPath(_scenes, _state.pendingScene);
 	_state.pendingScene = -1;
 	_view = kEncounter;
 	// In VGA the Close button overlaps the left edge of the movie border.
@@ -193,9 +193,9 @@ Common::Error DraculaEngine::run() {
 	for (uint i = 0; i < ARRAYSIZE(archives); ++i) {
 		if (!archives[i])
 			continue;
-		const Common::String name = readName(_catalog, i);
-		if (name.empty() || !archives[i]->open(SearchMan.createReadStreamForMember(Common::Path(name))))
-			return Common::Error(Common::kReadingFailed, name);
+		const Common::Path name = readPath(_catalog, i);
+		if (name.empty() || !archives[i]->open(SearchMan.createReadStreamForMember(name)))
+			return Common::Error(Common::kReadingFailed, name.toString());
 	}
 	uint16 shell[3];
 	uint16 root[9];
@@ -210,7 +210,7 @@ Common::Error DraculaEngine::run() {
 	CursorMan.setDefaultArrowCursor();
 	CursorMan.showMouse(false);
 	// The original continues to the new game if the opening is missing.
-	if (!_movie.open(readName(_catalog, 525, 6), intro, false, getTotalPlayTime()) && !home())
+	if (!_movie.open(readPath(_catalog, 525, 6), intro, false, getTotalPlayTime()) && !home())
 		return Common::kReadingFailed;
 
 	while (!shouldQuit()) {

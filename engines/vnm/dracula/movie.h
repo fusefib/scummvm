@@ -41,7 +41,7 @@ class Movie {
 public:
 	explicit Movie(Audio::Mixer &mixer);
 	~Movie();
-	bool open(const Common::String &name, const uint16 *placement, bool border, uint32 now);
+	bool open(const Common::Path &name, const uint16 *placement, bool border, uint32 now);
 	bool restart(uint32 now);
 	void stop();
 	void close();

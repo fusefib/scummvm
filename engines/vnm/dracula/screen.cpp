@@ -40,15 +40,19 @@ bool readWords(ResourceFile &file, uint16 id, uint16 *words, uint count) {
 	return !in->err() && !in->eos();
 }
 
-Common::String readName(ResourceFile &file, uint16 id, uint offset) {
+Common::Path readPath(ResourceFile &file, uint16 id, uint offset) {
 	Common::ScopedPtr<Common::SeekableReadStream> in(file.readResource(id));
 	if (!in || offset >= in->size() || in->size() - offset > 64 || !in->seek(offset))
-		return Common::String();
-	Common::String name = in->readString();
-	// The first DOS release keeps both archives and movies in the root.
-	if (in->err() || in->eos() || name.contains('/') || name.contains('\\') || name.contains(':'))
-		return Common::String();
-	return name;
+		return Common::Path();
+	const Common::String name = in->readString();
+	if (in->err() || in->eos() || name.contains('/') || name.contains(".."))
+		return Common::Path();
+	// Scene catalogues on DOS 2.0 use relative paths.
+	if (name.hasPrefix(".\\SCENES\\"))
+		return Common::Path(name.c_str() + 2, '\\');
+	if (name.contains('\\') || name.contains(':'))
+		return Common::Path();
+	return Common::Path(name);
 }
 
 Screen::Screen(OSystem &system, ResourceFile &catalog, ResourceFile &art, bool vga)

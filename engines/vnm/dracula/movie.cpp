@@ -49,9 +49,9 @@ void Movie::close() {
 	_file.close();
 }
 
-bool Movie::open(const Common::String &name, const uint16 *placement, bool border, uint32 now) {
+bool Movie::open(const Common::Path &name, const uint16 *placement, bool border, uint32 now) {
 	close();
-	if (name.empty() || !_file.open(Common::Path(name)) || !_reader.open(_file, _frame))
+	if (name.empty() || !_file.open(name) || !_reader.open(_file, _frame))
 		return false;
 	_x = placement[0];
 	_y = placement[1];

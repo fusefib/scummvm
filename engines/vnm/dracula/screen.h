@@ -24,6 +24,7 @@
 
 #include "vnm/graphics.h"
 #include "vnm/resource.h"
+#include "common/path.h"
 #include "graphics/managed_surface.h"
 
 namespace Common {
@@ -35,7 +36,7 @@ namespace VNM {
 namespace Dracula {
 
 bool readWords(ResourceFile &file, uint16 id, uint16 *words, uint count);
-Common::String readName(ResourceFile &file, uint16 id, uint offset = 0);
+Common::Path readPath(ResourceFile &file, uint16 id, uint offset = 0);
 
 class Screen {
 public:
