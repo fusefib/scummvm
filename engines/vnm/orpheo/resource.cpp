@@ -22,6 +22,7 @@
 #include "vnm/orpheo/resource.h"
 #include "common/array.h"
 #include "common/bitstream.h"
+#include "common/macresman.h"
 #include "common/memstream.h"
 #include "common/ptr.h"
 #include "common/substream.h"
@@ -29,6 +30,10 @@
 namespace VNM {
 
 namespace Orpheo {
+
+bool openMacApplication(Common::MacResManager &application) {
+	return application.open(Common::Path("Are You Afraid/Are You Afraid")) || application.open("Are You Afraid");
+}
 
 struct Phrase {
 	uint32 start, length;

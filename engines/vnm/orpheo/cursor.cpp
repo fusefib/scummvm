@@ -20,6 +20,7 @@
  */
 
 #include "vnm/orpheo/cursor.h"
+#include "vnm/orpheo/resource.h"
 #include "vnm/graphics.h"
 #include "common/ptr.h"
 #include "graphics/cursorman.h"
@@ -41,8 +42,7 @@ bool Cursor::set(uint16 id) {
 	} else if (_platform == Common::kPlatformMacintosh) {
 		if (!_triedApplication) {
 			_triedApplication = true;
-			if (!_application.open(Common::Path("Are You Afraid/Are You Afraid")))
-				_application.open("Are You Afraid");
+			openMacApplication(_application);
 		}
 		Common::ScopedPtr<Common::SeekableReadStream> resource(_application.getResource(MKTAG('c', 'r', 's', 'r'), id));
 		Graphics::MacCursor cursor;

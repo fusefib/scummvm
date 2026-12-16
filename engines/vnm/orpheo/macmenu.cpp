@@ -22,14 +22,21 @@
 #include "vnm/script.h"
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
+#include "vnm/orpheo/resource.h"
+#include "common/macresman.h"
+#include "common/ptr.h"
 #include "common/system.h"
+#include "graphics/blit.h"
 #include "graphics/macgui/macmenu.h"
 #include "graphics/macgui/macwindowmanager.h"
 #include "graphics/paletteman.h"
+#include "image/pict.h"
 
 namespace VNM {
 
 namespace Orpheo {
+
+enum { kAbout = -1 };
 
 struct MacMenuState {
 	Graphics::ManagedSurface screen;
@@ -37,18 +44,51 @@ struct MacMenuState {
 	Common::Queue<Common::Event> input;
 	uint32 started;
 	int selection;
-	bool updating, tracking;
+	bool updating, tracking, about;
 
 	MacMenuState() : wm(Graphics::kWMModeNoDesktop | Graphics::kWMModeAutohideMenu |
 			Graphics::kWMNoScummVMWallpaper | Graphics::kWMModeNoCursorOverride),
-			started(0), selection(0), updating(false), tracking(false) {
+			started(0), selection(0), updating(false), tracking(false), about(false) {
 		screen.create(640, 480, Graphics::PixelFormat::createFormatCLUT8());
 		wm.setScreen(&screen);
 		Graphics::MacMenu *menu = wm.addMenu();
 		// addStaticMenus supplies the leading Apple menu.
 		static const Graphics::MacMenuData kEmptyMenuList[] = {{0, nullptr, 0, 0, false}};
 		menu->addStaticMenus(kEmptyMenuList);
+		menu->addMenuItem(menu->addSubMenu(nullptr, 0), "About Are You Afraid?", kAbout);
 		menu->setCommandsCallback(select, this);
+	}
+
+	bool showAbout(const Graphics::Surface &room) {
+		Common::MacResManager application;
+		if (!openMacApplication(application))
+			return false;
+		Common::ScopedPtr<Common::SeekableReadStream> resource(application.getResource(MKTAG('P', 'I', 'C', 'T'), 2000));
+		Image::PICTDecoder pict;
+		if (!resource || !pict.loadStream(*resource))
+			return false;
+		const Graphics::Surface *picture = pict.getSurface();
+		if (!picture || picture->format.bytesPerPixel != 1 || picture->w > screen.w || picture->h > screen.h)
+			return false;
+
+		// DLOG 2000 centers a plain window on the main screen. Its only
+		// item is this PICT, which QuickDraw maps into the current palette.
+		screen.blitFrom(room);
+		Common::Rect frame(picture->w, picture->h);
+		frame.moveTo((screen.w - picture->w) / 2, (screen.h - picture->h) / 2);
+		uint32 map[256] = {};
+		const Graphics::Palette &colors = pict.getPalette();
+		for (uint i = 0; i < colors.size(); ++i) {
+			byte red, green, blue;
+			colors.get(i, red, green, blue);
+			map[i] = wm.findBestColor(red, green, blue);
+		}
+		Graphics::crossBlitMap((byte *)screen.getBasePtr(frame.left, frame.top), (const byte *)picture->getPixels(),
+				screen.pitch, picture->pitch, picture->w, picture->h, 1, map);
+		frame.grow(1);
+		screen.frameRect(frame, wm.findBestColor(0, 0, 0));
+		g_system->copyRectToScreen(screen.getPixels(), screen.pitch, 0, 0, screen.w, screen.h);
+		return true;
 	}
 
 	static void select(int action, Common::String &, void *data) {
@@ -118,7 +158,7 @@ bool Script::declareOrpheoMenu(uint32 pc) {
 }
 
 bool Script::trackingOrpheoMenu() const {
-	return _orpheoMenu->tracking;
+	return _orpheoMenu->tracking || _orpheoMenu->about;
 }
 
 void Script::showOrpheoMenu() {
@@ -147,10 +187,20 @@ void Script::showOrpheoMenu() {
 
 void Script::closeOrpheoMenu() {
 	Orpheo::MacMenuState &state = *_orpheoMenu;
-	if (state.tracking) {
+	if (state.selection == Orpheo::kAbout) {
+		state.selection = 0;
+		if (state.showAbout(_scene.visibleSurface())) {
+			state.input.clear(); // PopDialog flushes input before waiting for dismissal.
+			state.tracking = false;
+			state.about = true;
+			return;
+		}
+	}
+	if (state.tracking || state.about) {
 		const Graphics::Surface &room = _scene.visibleSurface();
 		g_system->copyRectToScreen(room.getPixels(), room.pitch, 0, 0, room.w, room.h);
 		state.tracking = false;
+		state.about = false;
 	}
 	_clock.exclude(state.started);
 	if (state.selection) {
@@ -168,6 +218,11 @@ void Script::closeOrpheoMenu() {
 bool Script::handleOrpheoMenuEvent(const Common::Event &input) {
 	Orpheo::MacMenuState &state = *_orpheoMenu;
 	Graphics::MacMenu *menu = state.wm.getMenu();
+	if (state.about) {
+		if (input.type == Common::EVENT_KEYDOWN || input.type == Common::EVENT_LBUTTONDOWN)
+			closeOrpheoMenu();
+		return true;
+	}
 	if (state.updating) {
 		state.input.push(input);
 		return true;

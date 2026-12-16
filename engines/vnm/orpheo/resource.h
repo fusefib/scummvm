@@ -23,12 +23,15 @@
 #define VNM_ORPHEO_RESOURCE_H
 
 namespace Common {
+class MacResManager;
 class SeekableReadStream;
 }
 
 namespace VNM {
 
 namespace Orpheo {
+
+bool openMacApplication(Common::MacResManager &application);
 
 // Takes ownership of the stored DTA extent.
 Common::SeekableReadStream *unpackResource(Common::SeekableReadStream *stored);
