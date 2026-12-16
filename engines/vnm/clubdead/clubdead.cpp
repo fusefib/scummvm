@@ -36,7 +36,7 @@ namespace VNM {
 namespace ClubDead {
 
 ClubDeadEngine::ClubDeadEngine(OSystem *system, bool mac)
-	: Engine(system), _mac(mac), _screen(*system, _catalog, _art, kSVGA) {
+	: Engine(system), _mac(mac), _screen(*system, _catalog, _art, mac ? kMac : kSVGA) {
 }
 
 bool ClubDeadEngine::hasFeature(EngineFeature feature) const {
@@ -147,8 +147,8 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool tit
 	if (title) {
 		Graphics::Surface &canvas = screen.canvas();
 		canvas.fillRect(Common::Rect(canvas.w, canvas.h), 158);
-		x = 0;
-		y = 0;
+		x = _mac ? (canvas.w - frame.width) / 2 : 0;
+		y = _mac ? (canvas.h - frame.height) / 2 : 0;
 	} else {
 		x = _player[2];
 		y = _player[3];
@@ -249,16 +249,18 @@ Common::Error ClubDeadEngine::run() {
 	if (shouldQuit())
 		return Common::kNoError;
 
-	// DOS switches to VGA for TITL only.
-	initGraphics(320, 200);
+	// DOS switches to VGA for TITL only. The Macintosh centers it.
+	if (!_mac)
+		initGraphics(320, 200);
 	{
-		Screen title(*_system, _catalog, _art, kVGA);
+		Screen title(*_system, _catalog, _art, _mac ? kMac : kVGA);
 		if (!playFilm(title, "TITL.SCN", true))
 			return Common::Error(Common::kReadingFailed, "TITL.SCN");
 	}
 	if (shouldQuit())
 		return Common::kNoError;
-	initGraphics(640, 480);
+	if (!_mac)
+		initGraphics(640, 480);
 	CursorMan.setDefaultArrowCursor();
 	CursorMan.showMouse(true);
 	if (!readRoom() || !drawRoom())
