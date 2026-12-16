@@ -164,6 +164,8 @@ bool Scene::readRaster(Common::SeekableReadStream &stream, Graphic &graphic, boo
 	// Bound allocations independently of the compressed resource size.
 	if (!size || size > 16 * 1024 * 1024 || stride < graphic.width)
 		return fail("Invalid graphic dimensions");
+	if (!packet && uint32(stride) * graphic.height > stream.size() - stream.pos())
+		return fail("Truncated raw raster");
 	graphic.pixels.resize(size);
 	graphic.coverage.resize(size);
 	memset(graphic.pixels.data(), 0, size);
@@ -172,7 +174,7 @@ bool Scene::readRaster(Common::SeekableReadStream &stream, Graphic &graphic, boo
 		byte *pixels = graphic.pixels.data() + y * graphic.width;
 		byte *coverage = graphic.coverage.data() + y * graphic.width;
 		if (!packet) {
-			if (stream.size() - stream.pos() < stride || stream.read(pixels, graphic.width) != graphic.width)
+			if (stream.read(pixels, graphic.width) != graphic.width)
 				return fail("Truncated raw raster");
 			memset(coverage, 1, graphic.width);
 			if (!stream.skip(stride - graphic.width))
