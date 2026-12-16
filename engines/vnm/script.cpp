@@ -1298,7 +1298,14 @@ static void queueInput(Common::Queue<Common::Event> &queue, const Common::Event 
 void Script::handleEvent(const Common::Event &input) {
 	if (_state != kRunning)
 		return;
-	if (_scene.transitioning() || _pendingOrpheoPacket >= 0 || startingSpeech() || !_transitionEvents.empty()) {
+	if (_pendingOrpheoPacket >= 0) {
+		// The native view opener drains input. The restored controls only
+		// need the pointer's position at the end of the blackout.
+		if (Common::isMouseEvent(input))
+			_mouse = input.mouse;
+		return;
+	}
+	if (_scene.transitioning() || startingSpeech() || !_transitionEvents.empty()) {
 		// The backend moves the cursor now. Defer clicks and keys until the
 		// draw or speech handoff has completed.
 		queueInput(_transitionEvents, input);

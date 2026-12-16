@@ -103,6 +103,7 @@ bool Script::finishOrpheoPacketLoad() {
 	_keys = packet.keys;
 	_events = packet.timers;
 	_mouseEvents.clear();
+	_transitionEvents.clear();
 	_returns.clear();
 	_selectedHotspot = _capturedHotspot = 0;
 	_queuedInputCount = _removedInputCount = 0;
