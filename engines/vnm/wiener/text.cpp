@@ -227,7 +227,8 @@ bool BitmapFont::render(const Common::String &text, Graphic &graphic, uint32 *te
 
 Text::Text(ResourceFile &resources, Scene &scene, Clock &clock)
 	: _resources(resources), _scene(scene), _clock(clock), _unsupported(false),
-	_active(-1), _cursor(0), _hidden(' '), _result(0), _bonusBuzzers(0) {
+	_active(-1), _cursor(0), _hidden(' '), _result(0), _bonusBuzzers(0),
+	_nameControls(false), _nameHover(kNameNone), _namePressed(kNameNone) {
 }
 
 bool Text::draw() {
@@ -294,8 +295,9 @@ bool Text::fail(const char *message, bool unsupported) {
 	return false;
 }
 
-bool Text::begin(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint16 length) {
+bool Text::begin(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint16 length, bool nameControls) {
 	_error.clear();
+	closeNameControls();
 	if (!id)
 		id = 1234567890U;
 	uint index = 0;
@@ -324,7 +326,9 @@ bool Text::begin(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint16 le
 	for (uint i = 0; i <= length; ++i)
 		_buffer += ' ';
 	_buffer.setChar('|', 0);
-	return draw() && (_scene.present() || fail(_scene.getError().c_str()));
+	_nameControls = nameControls;
+	return draw() && (!_nameControls || drawNameControls()) &&
+		(_scene.present() || fail(_scene.getError().c_str()));
 }
 
 bool Text::show(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint32 effect) {
@@ -406,6 +410,7 @@ bool Text::key(byte character) {
 					++_result;
 		}
 		// Completion stores text but does not redraw the last caret image.
+		closeNameControls();
 		_active = -1;
 		return true;
 	case 28:

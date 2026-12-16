@@ -36,6 +36,21 @@ int16 Script::graphicX(int16 x) const {
 }
 
 bool Script::wienerInput(const Common::Event &input, uint32 &key) {
+	// Consume the entire tap/click before normal script hotspot dispatch.
+	if (_text.nameControlsAvailable() && (input.type == Common::EVENT_MOUSEMOVE ||
+			input.type == Common::EVENT_LBUTTONDOWN || input.type == Common::EVENT_LBUTTONUP)) {
+		bool confirm = false;
+		if (!_text.handleNameControlPointer(input, confirm)) {
+			fail(_text.unsupported() ? kUnsupported : kInvalidData, _text.getError().c_str());
+			return false;
+		}
+		if (!confirm)
+			return false;
+		// Confirm through the same path as a typed Enter.
+		key = 13;
+		processKey(byte(key));
+		return true;
+	}
 	// Only the mapped action opens the Space panel. The name editor uses literal spaces.
 	if (key == ' ' && !_text.active())
 		return false;
@@ -96,7 +111,9 @@ void Script::executeWienerOpcode() {
 				return;
 		}
 		_lastResult = 0;
-		if (!_text.begin(values[0], uint16(values[1]), int16(values[2]), int16(values[3]), byte(values[4]), uint16(values[5])))
+		// These are the seven-character player-name fields in the name-entry room.
+		const bool nameControls = _viewPC == 0x350a8 && values[0] <= 2 && values[1] == 121 && values[5] == 7;
+		if (!_text.begin(values[0], uint16(values[1]), int16(values[2]), int16(values[3]), byte(values[4]), uint16(values[5]), nameControls))
 			fail(_text.unsupported() ? kUnsupported : kInvalidData, _text.getError().c_str());
 		break;
 	}

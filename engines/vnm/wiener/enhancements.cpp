@@ -134,9 +134,11 @@ bool Script::eligiblePlayer(uint player, uint flag) const {
 		_program.getVariable(flag, eliminated) && !eliminated;
 }
 
+// Keep enhancement windows separate from GNC and animation windows.
+static const uint64 kEnhancementWindowBase = uint64(2) << 32;
+
 static uint64 bonusNameId(uint player) {
-	// Keep the added labels separate from script and animation windows.
-	return (uint64(2) << 32) | player;
+	return kEnhancementWindowBase | player;
 }
 
 byte Script::bonusBuzzers(uint32 players) const {
@@ -186,6 +188,172 @@ bool Wiener::Text::setBonusBuzzers(byte mask, uint32 players) {
 	}
 	_bonusBuzzers = mask;
 	return true;
+}
+
+// Player name entry
+
+// The retail editor expects a typed name and Return. Add a die for picking
+// a name and an OK button for confirming it using only the mouse.
+// The first three enhancement windows already hold the bonus player labels.
+static const uint64 kDiceWindow = kEnhancementWindowBase + 3;
+static const uint64 kRandomizeWindow = kEnhancementWindowBase + 4;
+static const uint64 kNameOKWindow = kEnhancementWindowBase + 5;
+static Common::Rect randomizeHit() {
+	return Common::Rect(504, 89, 604, 154);
+}
+
+static Common::Rect nameOKHit() {
+	return Common::Rect(426, 208, 460, 274);
+}
+
+// Dice drawn with indices from the name-entry palette (0xA2).
+static const char kDice[][53] = {
+	"....................................................",
+	".........................#..........................",
+	"......................####..........................",
+	"..................#########.........................",
+	"...............#########L##.........................",
+	"............########LLLLL##..#......................",
+	".........#######LLLLLLWWWW##.####...................",
+	".....########LLLLLLWWWWWWW##########................",
+	"..#######LLLLLLLWWWWW#WWWW####H########.............",
+	"..###LLLLLLLLWWWWWWW###WWW####HHHH#########.........",
+	"...##WLLLLWWWWWWWWWWW#WWWWW##HHHHHHHH#########......",
+	"...###LWWW#WWWWWWWWWWWWWWWW##GGGGHHHHHHH#########...",
+	"...###WWW###WWWWWWWWWWWWWWW##GGGG#GGHHHHHHH#########",
+	"....##WWWW#WWWWWWWWWWWWWWWW##GGG###GGGGGHHHHHH######",
+	"....##WWWWWWWWWWWWWWWWWWWW###GGGG#GGGGGGGGGHHHHHH##.",
+	"....###WWWWWWWWWWWWWWWWWWW##GGGGGGGGGGGGGGGGGGGHG##.",
+	"....###WWWWWWWWWW#WWWWWWWW##GGGGGGGGGGGGGGGGGGGG###.",
+	".....##WWWWWWWWW###WWWWWWW##GGGGGGGGGGGGGGGGGGGG###.",
+	".....##WWWWWWWWWW#WWWWWWW###GGGGGGGGG#GGGGGGGGGG##..",
+	".....###WWWWWWWWWWWWWWWWW##GGGGGGGGG###GGGGGGGG###..",
+	"......##WWWWWWWWWWWWWWWW###GGGGGGGGGG#GGGGGGGGG###..",
+	"......##WWWWWWWWWWWWSSS####DGGGGGGGGGGGGGGGGGGG##...",
+	"......##WWWW#WWWSSSSSSSS###DDDDGGGGGGGGGGGGGGG###...",
+	".......##WW###SSSSSSSSSS##DDDDDDDDGGGGGGGGGGGG###...",
+	".......#SSSS#SSSSSSSSSSS##DDDDDDDDDDGGGG#GGGGG###...",
+	".......##SSSSSSSSSSSSS#######DDDDDDDDDD###GGGG##....",
+	".......##SSSSSSSSSS#############DDDDDDDD#DGGG###....",
+	"........##SSSSS########...#########DDDDDDDDDD###....",
+	"........##S#########.........########DDDDDDDD##.....",
+	"........#########...............########DDDD###.....",
+	".........####.......................#######D###.....",
+	".........#.............................########.....",
+	"..........................................####......",
+	".............................................#......",
+};
+
+static const char kRandomNames[][8] = {
+	"Beavis", "Buzzcut", "Stewart", "Todd", "Daria", "Earl",
+	"Manners", "Muddy", "Dallas", "Bork",
+	"Nachos", "TP4BUNG", "HuhHuh", "HehHeh",
+	"Fire", "ACDC", "Wiener", "Dumbass"
+};
+
+bool Wiener::Text::drawNameControls() {
+	const byte layer = _fields[_active].layer;
+	if (!_scene.hasWindow(kDiceWindow)) {
+		Graphic *dice = new Graphic();
+		dice->references = 1;
+		dice->width = sizeof(kDice[0]) - 1;
+		dice->height = ARRAYSIZE(kDice);
+		dice->hasPalette = dice->packet = false;
+		dice->pixels.resize(dice->width * dice->height);
+		dice->coverage.resize(dice->pixels.size());
+		static const char kDiceSymbols[] = "#LWSGDH";
+		static const byte kDicePaletteIndices[] = {12, 11, 34, 83, 46, 209, 108};
+		for (uint y = 0; y < dice->height; ++y) {
+			for (uint x = 0; x < dice->width; ++x) {
+				const char ch = kDice[y][x];
+				const char *symbol = ch ? strchr(kDiceSymbols, ch) : nullptr;
+				const uint i = y * dice->width + x;
+				dice->pixels[i] = symbol ? kDicePaletteIndices[symbol - kDiceSymbols] : 0;
+				dice->coverage[i] = dice->pixels[i] != 0;
+			}
+		}
+		Common::Array<GraphicPart> parts;
+		GraphicPart part = {dice, int16(randomizeHit().center().x - dice->width / 2), 92};
+		parts.push_back(part);
+		_scene.putWindow(kDiceWindow, layer, parts);
+		_scene.releaseGraphic(dice);
+	}
+
+	// Fonts 119 and 120 are the silver and gold outlined lettering.
+	BitmapFont font;
+	const bool randomHover = _nameHover == kNameRandomize;
+	const bool okHover = _nameHover == kNameOK;
+	if (!font.load(_resources, randomHover ? 120 : 119))
+		return fail(font.getError().c_str());
+	if (!drawWindow(kRandomizeWindow, font, "RANDOMIZE", randomizeHit().center().x,
+			137 - font.getFontHeight() / 2 + (randomHover && _namePressed == kNameRandomize), layer, 1, false, 94))
+		return false;
+	if (!font.load(_resources, okHover ? 119 : 120))
+		return fail(font.getError().c_str());
+	return drawWindow(kNameOKWindow, font, "OK", nameOKHit().center().x,
+			nameOKHit().center().y - font.getFontHeight() / 2 + (okHover && _namePressed == kNameOK), layer, 1);
+}
+
+void Wiener::Text::closeNameControls() {
+	if (_nameControls) {
+		_scene.closeWindow(kDiceWindow);
+		_scene.closeWindow(kRandomizeWindow);
+		_scene.closeWindow(kNameOKWindow);
+	}
+	_nameControls = false;
+	_nameHover = _namePressed = kNameNone;
+}
+
+bool Wiener::Text::randomizeName() {
+	const Field &field = _fields[_active];
+	Common::String current = _buffer;
+	current.setChar(_hidden, _cursor);
+	current = current.substr(0, field.length);
+	while (!current.empty() && current.lastChar() == ' ')
+		current.deleteLastChar();
+
+	// Keep name randomization independent of quiz question selection.
+	if (!_nameRandom)
+		_nameRandom.reset(new Common::RandomSource("vnm-wiener-player-name"));
+	uint index;
+	do {
+		index = _nameRandom->getRandomNumber(ARRAYSIZE(kRandomNames) - 1);
+	} while (current.equalsIgnoreCase(kRandomNames[index]));
+	_buffer = kRandomNames[index];
+	_cursor = _buffer.size();
+	_hidden = ' ';
+	while (_buffer.size() <= field.length)
+		_buffer += ' ';
+	_buffer.setChar('|', _cursor);
+	return draw();
+}
+
+bool Wiener::Text::handleNameControlPointer(const Common::Event &event, bool &confirm) {
+	confirm = false;
+	NameControl hit = kNameNone;
+	if (randomizeHit().contains(event.mouse))
+		hit = kNameRandomize;
+	else if (nameOKHit().contains(event.mouse))
+		hit = kNameOK;
+
+	const NameControl oldHover = _nameHover;
+	const NameControl oldPressed = _namePressed;
+	_nameHover = hit;
+	if (event.type == Common::EVENT_LBUTTONDOWN) {
+		_namePressed = hit;
+	} else if (event.type == Common::EVENT_LBUTTONUP) {
+		const NameControl clicked = hit == _namePressed ? hit : kNameNone;
+		_namePressed = kNameNone;
+		if (clicked == kNameOK) {
+			confirm = true;
+			return true;
+		}
+		if (clicked == kNameRandomize && !randomizeName())
+			return false;
+	}
+	if (oldHover == _nameHover && oldPressed == _namePressed)
+		return true;
+	return drawNameControls() && (_scene.present() || fail(_scene.getError().c_str()));
 }
 
 // Mouse interaction

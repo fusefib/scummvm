@@ -23,10 +23,13 @@
 #define VNM_WIENER_TEXT_H
 
 #include "common/array.h"
+#include "common/ptr.h"
+#include "common/random.h"
 #include "common/str.h"
 #include "graphics/font.h"
 
 namespace Common {
+struct Event;
 class SeekableReadStream;
 }
 
@@ -76,11 +79,13 @@ private:
 class Text {
 public:
 	Text(ResourceFile &resources, Scene &scene, Clock &clock);
-	bool begin(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint16 length);
+	bool begin(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint16 length, bool nameControls = false);
 	bool show(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint32 effect = 0);
 	bool showNumber(uint32 id, uint16 font, int16 x, int16 y, byte layer, int32 value, uint32 effect = 0);
 	bool open(uint32 id, const Common::String &text, uint16 font, int16 x, int16 y, byte layer, uint32 effect);
 	bool handleKey(byte character);
+	bool nameControlsAvailable() const { return active() && _nameControls; }
+	bool handleNameControlPointer(const Common::Event &event, bool &confirm);
 	bool setBonusBuzzers(byte mask, uint32 players);
 	bool unsupported() const { return _unsupported; }
 	bool active() const { return _active >= 0; }
@@ -110,6 +115,14 @@ private:
 	byte _hidden;
 	uint32 _result;
 	byte _bonusBuzzers;
+	enum NameControl { kNameNone, kNameRandomize, kNameOK };
+	bool _nameControls;
+	NameControl _nameHover;
+	NameControl _namePressed;
+	Common::ScopedPtr<Common::RandomSource> _nameRandom;
+	bool drawNameControls();
+	void closeNameControls();
+	bool randomizeName();
 	bool fail(const char *message, bool unsupported = false);
 	bool key(byte character);
 	bool draw();
