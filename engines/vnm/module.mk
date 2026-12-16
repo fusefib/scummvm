@@ -14,6 +14,7 @@ MODULE_OBJS := \
 	orpheo/movie.o \
 	orpheo/resource.o \
 	orpheo/script.o \
+	orpheo/sound.o \
 	program.o \
 	resource.o \
 	script.o \

@@ -22,6 +22,7 @@
 #include "vnm/script.h"
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
+#include "vnm/orpheo/sound.h"
 #include "vnm/resource.h"
 #include "vnm/sound.h"
 
@@ -64,6 +65,10 @@ bool Script::playOrpheoVideo(uint32 descriptor, bool enlarged, bool afterSetup) 
 bool Script::handleOrpheoOpcode() {
 	uint32 value;
 	switch (_opcode) {
+	case 0x93:
+		if (readValue(value) && (!_soundEvents || !_soundEvents->play(value)))
+			fail(kUnsupported, Common::String::format("Cannot play MUSIC.BIN event %u", value).c_str());
+		break;
 	case 0x58:
 	case 0x89:
 		if (readValue(value) && pushReturn(_pc))

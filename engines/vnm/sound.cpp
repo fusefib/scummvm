@@ -29,8 +29,8 @@
 
 namespace VNM {
 
-Sound::Sound(ResourceFile &resources, Clock &clock, Audio::Mixer &mixer)
-	: _resources(resources), _clock(clock), _mixer(mixer), _indianVolume(0), _unsupported(false) {
+Sound::Sound(ResourceFile &resources, Clock &clock, Audio::Mixer &mixer, bool windowsRate)
+	: _resources(resources), _clock(clock), _mixer(mixer), _windowsRate(windowsRate), _indianVolume(0), _unsupported(false) {
 	for (uint i = 0; i < ARRAYSIZE(_volumes); ++i) {
 		_volumes[i] = 100;
 		_movies[i] = 0;
@@ -127,7 +127,11 @@ static bool hasSampleFrames(uint32 frames, uint32 bytes) {
 }
 
 Audio::AudioStream *Sound::load(uint16 resource) {
-	Common::ScopedPtr<Common::SeekableReadStream> stream(_resources.readResource(resource));
+	return loadStream(_resources.readResource(resource));
+}
+
+Audio::AudioStream *Sound::loadStream(Common::SeekableReadStream *input) {
+	Common::ScopedPtr<Common::SeekableReadStream> stream(input);
 	if (!stream) {
 		fail("Missing sound resource");
 		return nullptr;
@@ -156,6 +160,9 @@ Audio::AudioStream *Sound::load(uint16 resource) {
 		}
 		const uint32 tag = stream->readUint32BE();
 		const uint32 size = stream->readUint32BE();
+		// The Macintosh WIND.AIF ends with an empty MARK and zero padding.
+		if (!_windowsRate && !tag && !size && sampleOffset)
+			break;
 		const uint64 payloadEnd = uint64(stream->pos()) + size;
 		const uint64 next = MIN<uint64>(payloadEnd + (size & 1), end);
 		if (payloadEnd > end) {
@@ -177,8 +184,12 @@ Audio::AudioStream *Sound::load(uint16 resource) {
 				valid = false;
 				break;
 			}
-			// The supplied Windows reader uses these mantissa bits as the rate.
-			rate = (stream->readUint32BE() & 0xfffe) >> 1;
+			const uint32 extended = stream->readUint32BE();
+			// Windows assumes the exponent used for 22 kHz. Orpheo
+			// also plays 11 kHz samples under its outdoor scenes.
+			const int shift = _windowsRate ? 1 : 0x400e - int(extended >> 16);
+			if (shift >= 0 && shift <= 15)
+				rate = uint16(extended) >> shift;
 		} else if (tag == MKTAG('S', 'S', 'N', 'D')) {
 			if (sampleOffset || size < 8 || stream->readUint32BE() || stream->readUint32BE()) {
 				valid = false;

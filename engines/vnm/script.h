@@ -37,6 +37,10 @@ class Clock;
 class Scene;
 class Sound;
 
+namespace Orpheo {
+class SoundEvents;
+}
+
 namespace Wiener {
 class AnimationPlayer;
 class Text;
@@ -53,7 +57,7 @@ public:
 
 	Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
 		Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent,
-		Common::Platform platform = Common::kPlatformWindows);
+		Common::Platform platform = Common::kPlatformWindows, Orpheo::SoundEvents *soundEvents = nullptr);
 	State step();
 	void handleEvent(const Common::Event &input);
 	void updateGameplayUI();
@@ -192,6 +196,7 @@ private:
 
 	const GameId _game;
 	const Common::Platform _platform;
+	Orpheo::SoundEvents *_soundEvents;
 	uint32 _orpheoDemoFlag;
 	Common::HashMap<uint16, uint32> _orpheoPackets;
 	Program &_program;

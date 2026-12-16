@@ -29,6 +29,10 @@ namespace Audio {
 class AudioStream;
 }
 
+namespace Common {
+class SeekableReadStream;
+}
+
 namespace VNM {
 
 class Clock;
@@ -36,7 +40,7 @@ class ResourceFile;
 
 class Sound {
 public:
-	Sound(ResourceFile &resources, Clock &clock, Audio::Mixer &mixer);
+	Sound(ResourceFile &resources, Clock &clock, Audio::Mixer &mixer, bool windowsRate = true);
 	~Sound();
 
 	bool play(uint32 resource, uint channel, uint32 movie = 0);
@@ -49,6 +53,7 @@ public:
 	uint indianVolume() const { return _indianVolume; }
 
 	Audio::AudioStream *load(uint16 resource);
+	Audio::AudioStream *loadStream(Common::SeekableReadStream *input);
 	// Takes ownership of a decoded stream, also used by animation replacement.
 	void start(Audio::AudioStream *stream, uint channel);
 	bool unsupported() const { return _unsupported; }
@@ -58,6 +63,7 @@ private:
 	ResourceFile &_resources;
 	Clock &_clock;
 	Audio::Mixer &_mixer;
+	const bool _windowsRate;
 	Audio::SoundHandle _sounds[4];
 	uint32 _movies[4];
 	uint32 _volumes[4];

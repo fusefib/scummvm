@@ -22,6 +22,7 @@
 #include "vnm/vnm.h"
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
+#include "vnm/orpheo/sound.h"
 #include "vnm/program.h"
 #include "vnm/resource.h"
 #include "vnm/script.h"
@@ -96,11 +97,14 @@ Common::Error VNMEngine::run() {
 	// Destruction reverses this order: users before resources, sounds before mixer.
 	Clock gameClock(*_system);
 	Scene scene(data, *_system, gameClock, !orpheo);
-	Sound sound(data, gameClock, *_mixer);
+	Sound sound(data, gameClock, *_mixer, !orpheo);
+	Common::ScopedPtr<Orpheo::SoundEvents> soundEvents;
+	if (orpheo)
+		soundEvents.reset(new Orpheo::SoundEvents(sound, *_mixer, gameClock, _platform == Common::kPlatformMacintosh));
 	Wiener::AnimationPlayer animations(program, gameClock, scene, sound);
 	Wiener::Text text(data, scene, gameClock);
 	Script script(_game, program, data, gameClock, scene, sound, animations, text,
-			wiener ? Wiener::readQuizTimeoutPercent(_targetName) : 100, _platform);
+			wiener ? Wiener::readQuizTimeoutPercent(_targetName) : 100, _platform, soundEvents.get());
 	_clock = &gameClock;
 	gameClock.pause(isPaused());
 	Common::Keymap *gameKeys = wiener ? _eventMan->getKeymapper()->getKeymap("wiener-game") : nullptr;
@@ -115,6 +119,8 @@ Common::Error VNMEngine::run() {
 		if (!pause.isActive()) {
 			for (uint i = 0; i < script.serviceInterval() && state == Script::kRunning; ++i)
 				state = script.step();
+			if (soundEvents)
+				soundEvents->update();
 			if (wiener) {
 				animations.update();
 				script.updateGameplayUI();

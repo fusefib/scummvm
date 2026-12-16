@@ -33,8 +33,8 @@ namespace VNM {
 
 Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
 		Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent,
-		Common::Platform platform)
-	: _game(game), _platform(platform), _orpheoDemoFlag(game == kGameOrpheo &&
+		Common::Platform platform, Orpheo::SoundEvents *soundEvents)
+	: _game(game), _platform(platform), _soundEvents(soundEvents), _orpheoDemoFlag(game == kGameOrpheo &&
 			platform == Common::kPlatformMacintosh && SearchMan.hasFile("demo")),
 	_program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
 	_animations(animations), _text(text), _lastResult(0), _indianSaveTag(0), _slotCaret(-1), _slotEditStarted(0),

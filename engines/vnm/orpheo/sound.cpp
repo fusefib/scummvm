@@ -1,0 +1,381 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "vnm/orpheo/sound.h"
+#include "vnm/clock.h"
+#include "vnm/sound.h"
+#include "audio/audiostream.h"
+#include "audio/mididrv.h"
+#include "audio/midiparser.h"
+#include "common/archive.h"
+#include "common/macresman.h"
+#include "common/substream.h"
+
+namespace VNM {
+
+namespace Orpheo {
+
+class Song : public MidiDriver_BASE {
+public:
+	Song(Sound &sound, Audio::Mixer &mixer, const Common::Path *samples)
+		: _sound(sound), _mixer(mixer), _samples(samples), _volume(0) {
+		for (uint i = 0; i < ARRAYSIZE(_voices); ++i) {
+			_voices[i].volume = _voices[i].velocity = 127;
+			_voices[i].note = -1;
+		}
+	}
+	~Song() {
+		_parser.reset();
+		for (uint i = 0; i < ARRAYSIZE(_voices); ++i)
+			_mixer.stopHandle(_voices[i].handle);
+	}
+	bool open(const Common::Path &path, bool loop) {
+		Common::ScopedPtr<Common::SeekableReadStream> file(SearchMan.createReadStreamForMember(path));
+		if (!file || file->size() < 14 || file->size() > 0xffffffffU)
+			return false;
+		_data.resize(file->size());
+		if (file->read(_data.data(), _data.size()) != _data.size())
+			return false;
+		_parser.reset(MidiParser::createParser_SMF());
+		_parser->setMidiDriver(this);
+		_parser->setTimerRate(10000);
+		_parser->property(MidiParser::mpAutoLoop, loop);
+		return _parser->loadMusic(_data.data(), _data.size());
+	}
+	void pause(bool paused) {
+		for (uint i = 0; i < ARRAYSIZE(_voices); ++i)
+			_mixer.pauseHandle(_voices[i].handle, paused);
+	}
+	bool tick(uint volume) {
+		if (_volume != volume) {
+			_volume = volume;
+			for (uint i = 0; i < ARRAYSIZE(_voices); ++i)
+				setVolume(i);
+		}
+		_parser->onTimer();
+		return _parser->isPlaying();
+	}
+	void send(uint32 message) override {
+		const uint channel = message & 15;
+		const byte key = (message >> 8) & 127;
+		const byte value = (message >> 16) & 127;
+		Voice &voice = _voices[channel];
+		switch (message & 0xf0) {
+		case 0xb0:
+			if (key == 7) {
+				voice.volume = value;
+				setVolume(channel);
+			} else if (key == 123) {
+				_mixer.stopHandle(voice.handle);
+			}
+			break;
+		case 0x90:
+			if (value) {
+				if (_samples[channel].empty())
+					break;
+				Audio::AudioStream *sample = _sound.loadStream(SearchMan.createReadStreamForMember(_samples[channel]));
+				if (!sample)
+					break;
+				_mixer.stopHandle(voice.handle);
+				voice.note = key;
+				voice.velocity = value;
+				// The four exterior instruments specify MIDI note 60 as
+				// the base pitch in their AIFF INST chunks.
+				const uint rate = uint(sample->getRate() * pow(2.0, (int(key) - 60) / 12.0) + 0.5);
+				_mixer.playStream(Audio::Mixer::kMusicSoundType, &voice.handle, sample);
+				_mixer.setChannelRate(voice.handle, rate);
+				setVolume(channel);
+				break;
+			}
+			// A note-on with zero velocity releases the same note.
+			// fall through
+		case 0x80:
+			if (voice.note == key) {
+				_mixer.stopHandle(voice.handle);
+				voice.note = -1;
+			}
+			break;
+		}
+	}
+
+private:
+	struct Voice {
+		Audio::SoundHandle handle;
+		uint volume, velocity;
+		int note;
+	};
+	Sound &_sound;
+	Audio::Mixer &_mixer;
+	const Common::Path *_samples;
+	Common::Array<byte> _data;
+	Common::ScopedPtr<MidiParser> _parser;
+	Voice _voices[16];
+	uint _volume;
+
+	void setVolume(uint channel) {
+		const Voice &v = _voices[channel];
+		_mixer.setChannelVolume(v.handle, v.volume * v.velocity * _volume * 255 / (127 * 127 * 127));
+	}
+};
+
+uint SoundEvents::Level::at(uint32 now) const {
+	const uint32 elapsed = now - start;
+	if (elapsed >= duration)
+		return to;
+	return from + (int(to) - int(from)) * int(elapsed) / int(duration);
+}
+
+void SoundEvents::Level::set(uint volume, uint seconds, uint32 now) {
+	from = at(now);
+	to = MIN(volume, 127U);
+	duration = seconds * 1000;
+	start = now;
+}
+
+SoundEvents::SoundEvents(Sound &sound, Audio::Mixer &mixer, Clock &clock, bool mac)
+	: _sound(sound), _mixer(mixer), _clock(clock), _mac(mac), _nextSong(0), _playlistSong(-1),
+	_loopPlaylist(false), _lastTick(clock.animationTime()), _paused(false), _pauseStart(0), _pauseTime(0) {
+}
+
+SoundEvents::~SoundEvents() {
+	reset();
+}
+
+void SoundEvents::reset() {
+	for (uint i = 0; i < ARRAYSIZE(_effects); ++i) {
+		_mixer.stopHandle(_effects[i].handle);
+		_effects[i].path.clear();
+	}
+	for (uint i = 0; i < ARRAYSIZE(_sequences); ++i) {
+		delete _sequences[i].song;
+		_sequences[i].song = nullptr;
+		_sequences[i].path.clear();
+	}
+	for (uint i = 0; i < ARRAYSIZE(_samples); ++i)
+		_samples[i].clear();
+	_playlist.clear();
+	_nextSong = 0;
+	_playlistSong = -1;
+	_loopPlaylist = false;
+}
+
+bool SoundEvents::startSong(uint slot) {
+	Sequence &sequence = _sequences[slot];
+	delete sequence.song;
+	sequence.song = new Song(_sound, _mixer, _samples);
+	if (sequence.song->open(sequence.path, sequence.loop))
+		return true;
+	delete sequence.song;
+	sequence.song = nullptr;
+	return false;
+}
+
+uint32 SoundEvents::soundTime() const {
+	return (_paused ? _pauseStart : _clock.animationTime()) - _pauseTime;
+}
+
+void SoundEvents::pause(bool paused) {
+	if (paused == _paused)
+		return;
+	_paused = paused;
+	if (paused)
+		_pauseStart = _clock.animationTime();
+	else
+		_pauseTime += _clock.animationTime() - _pauseStart;
+	for (uint i = 0; i < ARRAYSIZE(_effects); ++i)
+		_mixer.pauseHandle(_effects[i].handle, paused);
+	for (uint i = 0; i < ARRAYSIZE(_sequences); ++i) {
+		if (_sequences[i].song)
+			_sequences[i].song->pause(paused);
+	}
+}
+
+void SoundEvents::update() {
+	const uint32 now = soundTime();
+	if (now - _lastTick < 10)
+		return;
+	while (now - _lastTick >= 10) {
+		_lastTick += 10;
+		for (uint i = 0; i < ARRAYSIZE(_sequences); ++i) {
+			Sequence &seq = _sequences[i];
+			if (seq.song && !seq.song->tick(seq.level.at(_lastTick))) {
+				delete seq.song;
+				seq.song = nullptr;
+			}
+		}
+		if (_playlistSong >= 0 && !_sequences[_playlistSong].song) {
+			_playlistSong = -1;
+			if (_nextSong == _playlist.size() && _loopPlaylist)
+				_nextSong = 0;
+			if (_nextSong < _playlist.size() && startSong(_playlist[_nextSong]))
+				_playlistSong = _playlist[_nextSong++];
+		}
+	}
+	for (uint i = 0; i < ARRAYSIZE(_effects); ++i) {
+		if (_mixer.isSoundHandleActive(_effects[i].handle))
+			_mixer.setChannelVolume(_effects[i].handle, _effects[i].level.at(now) * 255 / 127);
+	}
+}
+
+Common::Path SoundEvents::readPath(Common::SeekableReadStream &code) const {
+	Common::String name = code.readString();
+	name.replace(_mac ? ':' : '\\', '/');
+	Common::Path path(name, '/');
+	return _mac ? Common::Path("music").join(path) : path;
+}
+
+bool SoundEvents::play(uint16 event) {
+	if (!_bank) {
+		_bank.reset(_mac ? Common::MacResManager::openFileOrDataFork(Common::Path("music/music.bin"))
+				: SearchMan.createReadStreamForMember("MUSIC.BIN"));
+		if (!_bank || _bank->readUint32BE() != MKTAG('S', 'B', 'I', 'N'))
+			return false;
+	}
+	_bank->seek(4);
+	while (_bank->pos() + 8 <= _bank->size()) {
+		if (_bank->readUint16LE() != 0x27)
+			return false;
+		const uint16 id = _bank->readUint16LE();
+		const int64 start = _bank->pos();
+		const uint32 size = _bank->readUint32LE();
+		if (size < 8 || size > _bank->size() - start)
+			return false;
+		if (id == event) {
+			Common::SeekableSubReadStream code(_bank.get(), start + 4, start + size);
+			const bool enabled = code.readUint16LE() != 0;
+			if (!(_enabled.contains(event) ? _enabled[event] : enabled))
+				return true;
+			return readEvent(code);
+		}
+		_bank->seek(start + size);
+	}
+	return false;
+}
+
+bool SoundEvents::readEvent(Common::SeekableReadStream &code) {
+	const uint32 now = soundTime();
+	while (code.pos() + 2 <= code.size()) {
+		const uint op = code.readUint16LE();
+		switch (op) {
+		case 0:
+			reset();
+			break;
+		case 1:
+		case 2:
+			// Device assignments are followed by one byte per MIDI channel.
+			code.skip(code.readByte());
+			break;
+		case 3: {
+			const uint slot = code.readByte();
+			if (!slot || slot > ARRAYSIZE(_samples))
+				return false;
+			_samples[slot - 1] = readPath(code);
+			break;
+		}
+		case 6:
+		case 8:
+		case 12:
+		case 14: {
+			const uint slot = code.readByte();
+			if (slot >= ARRAYSIZE(_sequences))
+				return false;
+			Sequence &seq = _sequences[slot];
+			if (op == 6) {
+				seq.path = readPath(code);
+				seq.level.set(code.readByte(), 0, now);
+				seq.loop = code.readByte() != 0;
+			} else if (op == 8) {
+				if (!startSong(slot))
+					return false;
+			} else if (op == 12) {
+				const uint level = code.readByte();
+				seq.level.set(level, code.readByte(), now);
+			} else {
+				_playlist.push_back(slot);
+			}
+			break;
+		}
+		case 15:
+			_nextSong = 0;
+			if (!_playlist.empty()) {
+				_playlistSong = _playlist[_nextSong++];
+				if (!startSong(_playlistSong))
+					return false;
+			}
+			break;
+		case 20:
+			_loopPlaylist = true;
+			break;
+		case 25:
+		case 26:
+		case 27:
+		case 28:
+		case 29: {
+			const uint slot = code.readByte();
+			if (slot >= ARRAYSIZE(_effects))
+				return false;
+			Effect &effect = _effects[slot];
+			if (op == 25) {
+				effect.path = readPath(code);
+				effect.level.set(code.readByte(), 0, now);
+			} else if (op == 29) {
+				const uint level = code.readByte();
+				effect.level.set(level, code.readByte(), now);
+			} else if (op == 27) {
+				Common::SeekableReadStream *file = _mac ? Common::MacResManager::openFileOrDataFork(effect.path)
+						: SearchMan.createReadStreamForMember(effect.path);
+				Audio::AudioStream *sample = _sound.loadStream(file);
+				if (!sample)
+					return false;
+				_mixer.stopHandle(effect.handle);
+				_mixer.playStream(Audio::Mixer::kSFXSoundType, &effect.handle, sample, -1, effect.level.at(now) * 255 / 127);
+			} else {
+				_mixer.stopHandle(effect.handle);
+				if (op == 26)
+					effect.path.clear();
+			}
+			break;
+		}
+		case 40:
+			return true;
+		case 31:
+		case 32:
+			pause(op == 31);
+			break;
+		case 41:
+		case 42:
+			// The native bank changes the enable byte of the named cue.
+			_enabled[code.readUint16LE()] = op == 42;
+			break;
+		default:
+			return false;
+		}
+		if (code.pos() & 1)
+			code.readByte();
+		if (code.eos() || code.err())
+			return false;
+	}
+	return false;
+}
+
+} // End of namespace Orpheo
+
+} // End of namespace VNM
