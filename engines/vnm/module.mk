@@ -10,7 +10,9 @@ MODULE_OBJS := \
 	indian/tables.o \
 	indian/text.o \
 	metaengine.o \
+	orpheo/cursor.o \
 	orpheo/resource.o \
+	orpheo/script.o \
 	program.o \
 	resource.o \
 	script.o \

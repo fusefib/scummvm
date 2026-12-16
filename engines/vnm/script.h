@@ -25,6 +25,7 @@
 #include "vnm/program.h"
 #include "vnm/indian/cursor.h"
 #include "vnm/indian/movie.h"
+#include "vnm/orpheo/cursor.h"
 #include "vnm/vnm.h"
 #include "common/events.h"
 #include "common/queue.h"
@@ -50,7 +51,8 @@ public:
 	};
 
 	Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
-		Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent);
+		Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent,
+		Common::Platform platform = Common::kPlatformWindows);
 	State step();
 	void handleEvent(const Common::Event &input);
 	void updateGameplayUI();
@@ -188,6 +190,9 @@ private:
 	};
 
 	const GameId _game;
+	const Common::Platform _platform;
+	uint32 _orpheoDemoFlag;
+	Common::HashMap<uint16, uint32> _orpheoPackets;
 	Program &_program;
 	ResourceFile &_resources;
 	Clock &_clock;
@@ -269,6 +274,7 @@ private:
 	bool _lockCapture;
 	bool _leftDown;
 	Indian::Cursor _indianCursor;
+	Orpheo::Cursor _orpheoCursor;
 	Indian::MoviePlayer _movies;
 	uint32 _waitingMovie;
 	uint16 _indianRandomSeed;
@@ -305,6 +311,7 @@ private:
 
 	bool fail(State state, const char *message);
 	bool handleIndianOpcode();
+	bool handleOrpheoOpcode();
 	bool openIndianMovie(uint32 address, bool afterSetup);
 	bool waitingForIndianSound(bool interrupted);
 	uint32 writeIndianSlot(uint32 slot);

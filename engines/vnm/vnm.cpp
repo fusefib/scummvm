@@ -97,7 +97,7 @@ Common::Error VNMEngine::run() {
 	Wiener::AnimationPlayer animations(program, gameClock, scene, sound);
 	Wiener::Text text(data, scene, gameClock);
 	Script script(_game, program, data, gameClock, scene, sound, animations, text,
-			wiener ? Wiener::readQuizTimeoutPercent(_targetName) : 100);
+			wiener ? Wiener::readQuizTimeoutPercent(_targetName) : 100, _platform);
 	_clock = &gameClock;
 	gameClock.pause(isPaused());
 	Common::Keymap *gameKeys = wiener ? _eventMan->getKeymapper()->getKeymap("wiener-game") : nullptr;

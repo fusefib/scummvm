@@ -1,0 +1,143 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "vnm/script.h"
+#include "vnm/clock.h"
+#include "vnm/graphics.h"
+#include "vnm/resource.h"
+#include "vnm/sound.h"
+
+namespace VNM {
+
+bool Script::handleOrpheoOpcode() {
+	uint32 value;
+	switch (_opcode) {
+	case 0x7b: {
+		// Both ProcessView implementations read three typed items verbatim.
+		// The title's six, 444 and zero are never passed to a drawing routine.
+		Item item;
+		for (uint i = 0; i < 3; ++i) {
+			if (!readItem(item))
+				break;
+		}
+		break;
+	}
+	case 0xd5:
+	case 0xd6:
+		// The Macintosh program declares its menu bar and update procedure
+		// here. Neither declaration calls the procedure during startup.
+		if (_platform != Common::kPlatformMacintosh)
+			return false;
+		readValue(value);
+		break;
+	case 0xce:
+		// InitOptions tests for the Macintosh "demo" file. The script can
+		// subsequently change the same flag through this instruction.
+		if (_platform != Common::kPlatformMacintosh)
+			return false;
+		readValue(_orpheoDemoFlag);
+		break;
+	case 0xb3:
+		if (readValue(value))
+			_lastResult = _orpheoPackets.contains(uint16(value));
+		break;
+	case 0x99:
+		// GM0 packets identify places already recorded within the game.
+		// The opening checks for a packet before recording the current view.
+		if (readValue(value))
+			_orpheoPackets[uint16(value)] = _viewPC;
+		break;
+	case 0xcb: {
+		Item item;
+		while (readItem(item) && item.type != 1) {
+			if (!evaluateItem(item, value))
+				break;
+			_orpheoPackets.erase(uint16(value));
+		}
+		break;
+	}
+	case kOpDrawRegion: {
+		uint32 args[6];
+		for (uint i = 0; i < ARRAYSIZE(args); ++i) {
+			if (!readValue(args[i]))
+				return true;
+		}
+		if (args[4] > 255)
+			fail(kUnsupported, "Unsupported Orpheo region color");
+		else if (_scene.paintArea(int16(args[0]), int16(args[1]), uint16(args[2]), uint16(args[3]), args[4]) &&
+				!_scene.present(args[5]))
+			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		break;
+	}
+	case kOpDrawGraphic: {
+		uint32 x, y;
+		uint32 effect;
+		if (readValue(value) && readValue(x) && readValue(y) && readValue(effect) && value &&
+				!_scene.drawGraphic(uint16(value), int16(x), int16(y), effect))
+			fail(_scene.unsupported() ? kUnsupported : kInvalidData, _scene.getError().c_str());
+		break;
+	}
+	case 0x91:
+		if (readValue(value))
+			preloadResource(value);
+		break;
+	case 0x92:
+		// The group cache can discard preloaded artwork after a scene change.
+		readValue(value);
+		break;
+	case kOpDelay:
+		if (readValue(value) && value)
+			_delayUntil = _clock.ticks() + value / 17;
+		break;
+	case kOpShowCursor:
+	case kOpHideCursor:
+		_orpheoCursor.show(_opcode == kOpShowCursor);
+		break;
+	case kOpDefaultCursor:
+	case kOpBusyCursor:
+	case kOpSoundCursor:
+		if (!readValue(value))
+			break;
+		if (_opcode == kOpDefaultCursor) {
+			_defaultCursor = uint16(value);
+			if (!_orpheoCursor.set(_defaultCursor))
+				fail(kInvalidData, _scene.getError().c_str());
+		} else if (_opcode == kOpBusyCursor) {
+			_busyCursor = uint16(value);
+		} else {
+			_soundCursor = uint16(value);
+		}
+		break;
+	case kOpWaitSoundWithCursor:
+		if (_sound.isActive(2)) {
+			_soundWaitOpcode = _opcode;
+			_soundWaitStarted = _clock.ticks();
+			if (_soundCursor && !_orpheoCursor.set(_soundCursor))
+				fail(kInvalidData, _scene.getError().c_str());
+		}
+		break;
+	default:
+		return false;
+	}
+	return true;
+}
+
+} // End of namespace VNM

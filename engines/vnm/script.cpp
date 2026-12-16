@@ -20,6 +20,7 @@
  */
 
 #include "vnm/script.h"
+#include "common/archive.h"
 #include "vnm/clock.h"
 #include "vnm/graphics.h"
 #include "vnm/resource.h"
@@ -31,14 +32,17 @@
 namespace VNM {
 
 Script::Script(GameId game, Program &program, ResourceFile &resources, Clock &clock, Scene &scene,
-		Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent)
-	: _game(game), _program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
+		Sound &sound, Wiener::AnimationPlayer &animations, Wiener::Text &text, uint quizTimeoutPercent,
+		Common::Platform platform)
+	: _game(game), _platform(platform), _orpheoDemoFlag(game == kGameOrpheo &&
+			platform == Common::kPlatformMacintosh && SearchMan.hasFile("demo")),
+	_program(program), _resources(resources), _clock(clock), _scene(scene), _sound(sound),
 	_animations(animations), _text(text), _lastResult(0), _indianSaveTag(0), _slotCaret(-1), _slotEditStarted(0),
 	_pc(0), _instruction(0),
 	_opcode(0), _state(kRunning),
 	_mouse(0, 0), _selectedHotspot(0), _capturedHotspot(0),
 	_refreshHotspots(false), _lockCapture(false), _leftDown(false),
-	_indianCursor(scene),
+	_indianCursor(scene), _orpheoCursor(scene, platform),
 	_movies(resources, scene, sound, clock), _waitingMovie(0), _indianRandomSeed(0x5555),
 	_defaultCursor(0), _busyCursor(0), _soundCursor(0), _outsideCursor(0), _mouseSuspendDepth(0),
 	_soundWaitOpcode(0), _soundWaitStarted(0),
@@ -283,6 +287,10 @@ bool Script::evaluateItem(const Item &item, uint32 &value) {
 		return !count || _program.getVariable(item.value + 3 + cursor, value);
 	}
 	case kItemSystem:
+		if (_game == kGameOrpheo && _platform == Common::kPlatformMacintosh && item.value == 0xcf) {
+			value = _orpheoDemoFlag;
+			return true;
+		}
 		if (_game == kGameIndian && item.value == 0xb9) {
 			value = _indianSaveTag;
 			return true;
@@ -944,13 +952,15 @@ void Script::processMouse() {
 			else if (selected != _capturedHotspot)
 				selected = 0;
 		}
-		if (_game == kGameIndian && (selected != _selectedHotspot || refreshCursor)) {
+		if (_game != kGameWiener && (selected != _selectedHotspot || refreshCursor)) {
 			const int index = findHotspot(selected);
 			// Leaving a hotspot restores the shape last selected by the GNC.
 			uint16 cursor = _selectedHotspot ? _outsideCursor : 0;
 			if (index >= 0)
 				cursor = _hotspots[index].cursor;
-			if (!_indianCursor.set(cursor ? cursor : _defaultCursor))
+			if (!cursor)
+				cursor = _defaultCursor;
+			if (!(_game == kGameIndian ? _indianCursor.set(cursor) : _orpheoCursor.set(cursor)))
 				fail(kInvalidData, _scene.getError().c_str());
 		}
 		_selectedHotspot = selected;
@@ -1325,6 +1335,8 @@ Script::State Script::step() {
 		return _state;
 	}
 	if (_game == kGameIndian && handleIndianOpcode())
+		return _state;
+	if (_game == kGameOrpheo && handleOrpheoOpcode())
 		return _state;
 	uint32 target = 0;
 	switch (_opcode) {
