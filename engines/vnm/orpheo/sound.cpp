@@ -593,6 +593,11 @@ bool SoundEvents::playCue(uint16 event) {
 			if (result != kNextHeader)
 				return result == kEventEnd;
 			playing = true;
+		} else if (!size) {
+			// The Mac maintenance stairs request cue 1502, absent from
+			// the bank. Ordinary cues still save the sound state. Cues
+			// 3 and 4 and the alternate bank (10000+) return their status.
+			return event != 3 && event != 4 && event < 10000;
 		}
 		if (!_bank->seek(end))
 			return false;
