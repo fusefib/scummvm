@@ -30,6 +30,7 @@
 #include "common/system.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
+#include "graphics/paletteman.h"
 
 namespace VNM {
 
@@ -194,6 +195,12 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool tit
 		return false;
 	const uint32 last = file.readUint32BE();
 
+	// The Mac player borrows the palette until the movie closes. Sparse
+	// room palettes leave some colors untouched, including 158 on floor 17.
+	byte savedPalette[256 * 3];
+	if (_mac)
+		_system->getPaletteManager()->grabPalette(savedPalette, 0, 256);
+
 	bool restart;
 	do {
 		restart = false;
@@ -275,6 +282,9 @@ bool ClubDeadEngine::playFilm(Screen &screen, const Common::Path &name, bool tit
 		if (!valid || next == SCNReader::kError)
 			return false;
 	} while (restart);
+
+	if (_mac)
+		_system->getPaletteManager()->setPalette(savedPalette, 0, 256);
 	return true;
 }
 
