@@ -49,10 +49,12 @@ private:
 	Audio::SoundHandle _ambience;
 	uint _journalPage;
 	uint16 _liftSounds[5];
-	uint16 _root[6], _nav[4], _room[7], _player[17], _tools[17];
+	uint16 _root[6], _nav[6], _room[7], _player[17], _tools[17];
 
 	bool disclaimer();
+	bool newGame();
 	bool readRoom();
+	bool death(uint &action);
 	bool playSound(uint16 id, Audio::SoundHandle *handle, Audio::Mixer::SoundType type = Audio::Mixer::kSFXSoundType);
 	bool playAmbience(const uint16 *sounds);
 	bool drawRoom(uint tool = kNone);

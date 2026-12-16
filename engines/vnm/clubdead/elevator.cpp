@@ -134,6 +134,8 @@ bool ClubDeadEngine::elevator() {
 				!playFilm(_screen, readPath(_scenes, _scenario.clip), kConversation, action))
 			return false;
 		_scenario.clip = -1;
+		if (_scenario.dead || shouldQuit())
+			return true;
 		_screen.clear();
 		if (!_screen.still(lift[3]))
 			return false;

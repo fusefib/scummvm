@@ -71,10 +71,14 @@ bool ClubDeadEngine::disclaimer() {
 	return true;
 }
 
-bool ClubDeadEngine::readRoom() {
+bool ClubDeadEngine::newGame() {
 	Common::File scenario;
-	return scenario.open("_DEFAULT.SAV") && _scenario.read(scenario, _mac) &&
-			_catalog.open(SearchMan.createReadStreamForMember("RESOURCE.DTA")) &&
+	_journalPage = 0;
+	return scenario.open("_DEFAULT.SAV") && _scenario.read(scenario, _mac);
+}
+
+bool ClubDeadEngine::readRoom() {
+	return newGame() && _catalog.open(SearchMan.createReadStreamForMember("RESOURCE.DTA")) &&
 			_art.open(SearchMan.createReadStreamForMember(readPath(_catalog, 0))) &&
 			_scenes.open(SearchMan.createReadStreamForMember(readPath(_catalog, 4))) &&
 			readWords(_catalog, 6, _root, ARRAYSIZE(_root)) &&
@@ -168,11 +172,11 @@ bool ClubDeadEngine::drawRoom(uint tool) {
 			return false;
 		// Floor access controls the lift panel. Even after the last
 		// deadline Sam can still leave the room and enter the lift.
-		const uint action = !tool ? kRoute + destination : kNone;
+		const uint action = !tool && !_scenario.dead ? kRoute + destination : kNone;
 		if (!_screen.button(control, action))
 			return false;
 	}
-	return !routes->err() && !routes->eos() && drawTools(tool);
+	return !routes->err() && !routes->eos() && drawTools(tool, _scenario.dead);
 }
 
 bool ClubDeadEngine::playButtons(bool playing) {
@@ -350,6 +354,14 @@ Common::Error ClubDeadEngine::run() {
 		return Common::kReadingFailed;
 
 	while (!shouldQuit()) {
+		if (_scenario.dead && _scenario.clip < 0) {
+			if (!death(action))
+				return Common::kReadingFailed;
+			if (action != kRestart || shouldQuit())
+				break;
+			if (!newGame())
+				return Common::kReadingFailed;
+		}
 		if (!drawRoom())
 			return Common::kReadingFailed;
 		action = kNone;
@@ -410,7 +422,7 @@ Common::Error ClubDeadEngine::run() {
 				_mixer->stopHandle(_ambience);
 				if (!ok)
 					return Common::kReadingFailed;
-				if (!shouldQuit())
+				if (!shouldQuit() && !_scenario.dead)
 					_scenario.enter(_scenario.location);
 			}
 		}

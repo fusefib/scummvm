@@ -5,6 +5,7 @@ MODULE_OBJS := \
 	clubdead/clock.o \
 	clubdead/clubdead.o \
 	clubdead/elevator.o \
+	clubdead/ending.o \
 	clubdead/font.o \
 	clubdead/panels.o \
 	clubdead/scenario.o \

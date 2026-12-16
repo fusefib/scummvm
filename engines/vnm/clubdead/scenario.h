@@ -40,7 +40,7 @@ struct Scenario {
 	uint16 location;
 	int clip;
 	bool available[41];
-	bool hintsEnabled;
+	bool hintsEnabled, dead;
 	uint16 items[30];
 	uint16 inItem, outItem, readyItem;
 	Common::Array<uint16> chips;
@@ -77,7 +77,7 @@ private:
 		uint32 start, end, jump;
 		Common::Array<uint16> required, excluded;
 		Common::Array<uint16> added, removed;
-		bool played, enablesHints;
+		bool played, enablesHints, fatal;
 	};
 
 	struct TimedEvent {

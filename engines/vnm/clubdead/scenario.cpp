@@ -185,6 +185,7 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 	_rejections = 0;
 	memset(faxDays, 0, sizeof(faxDays));
 	hintsEnabled = false;
+	dead = false;
 	enter(location);
 	return true;
 }
@@ -213,8 +214,8 @@ bool Scenario::readRules(Common::SeekableReadStreamEndian &in, bool mac) {
 		if (rule.cost < -1 || rule.cost >= 1440 || in.readSint16() != 100)
 			return false;
 		rule.played = in.readUint32() != 0;
-		if (!in.skip(8))
-			return false;
+		rule.fatal = in.readUint32() != 0;
+		in.readUint32(); // The win field is clear even on scene 95.
 		rule.atHand = in.readSint16();
 		if (rule.atHand < -1 || rule.atHand >= (int)ARRAYSIZE(items))
 			return false;
@@ -466,6 +467,7 @@ void Scenario::enter(uint16 destination) {
 			hintsEnabled = true;
 		rule.played = true;
 		clip = rule.clip;
+		dead = rule.fatal;
 		return;
 	}
 }
