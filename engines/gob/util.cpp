@@ -324,27 +324,6 @@ void Util::setMousePos(int16 x, int16 y) {
 #endif
 }
 
-void Util::waitMouseUp() {
-	do {
-		processInput();
-		if (_mouseButtons != kMouseButtonsNone)
-			delay(10);
-	} while (_mouseButtons != kMouseButtonsNone);
-}
-
-void Util::waitMouseDown() {
-	int16 x;
-	int16 y;
-	MouseButtons buttons;
-
-	do {
-		processInput();
-		getMouseState(&x, &y, &buttons);
-		if (buttons == 0)
-			delay(10);
-	} while (buttons == 0);
-}
-
 void Util::waitMouseRelease(char drawMouse) {
 	MouseButtons buttons;
 	int16 mouseX;
