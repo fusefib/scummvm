@@ -29,12 +29,10 @@
 #define GOB_CMPFILE_H
 
 #include "common/system.h"
-#include "common/array.h"
 #include "common/ptr.h"
 
 namespace Common {
 	class String;
-	class SeekableReadStream;
 }
 
 namespace Gob {
@@ -81,26 +79,11 @@ public:
 private:
 	CMPFile(const CMPFile &source, const byte colors[256]);
 
-	GobEngine *_vm;
-
-	uint16 _width;
-	uint16 _height;
-	uint16 _bpp;
-
 	uint16 _maxWidth;
 	uint16 _maxHeight;
 
 	Surface *_surface;
 	RXYFile *_coordinates;
-
-	void loadCMP(const Common::String &cmp);
-	void loadRXY(const Common::String &rxy);
-
-	void loadCMP(Common::SeekableReadStream &cmp);
-	void loadRXY(Common::SeekableReadStream &rxy);
-
-	void createRXY();
-	void createSurface();
 };
 
 } // End of namespace Gob

@@ -41,31 +41,55 @@ namespace Gob {
 
 CMPFile::CMPFile(GobEngine *vm, const Common::String &baseName,
 				 uint16 width, uint16 height, uint8 bpp) :
-	_vm(vm), _width(width), _height(height), _bpp(bpp), _maxWidth(0), _maxHeight(0),
-	_surface(nullptr), _coordinates(nullptr) {
+	_maxWidth(0), _maxHeight(0), _surface(nullptr), _coordinates(nullptr) {
 
 	if (baseName.empty())
 		return;
 
-	const Common::String rxyFile = Util::setExtension(baseName, ".RXY");
 	const Common::String cmpFile = Util::setExtension(baseName, ".CMP");
-
-	if (!_vm->_dataIO->hasFile(cmpFile))
+	if (!vm->_dataIO->hasFile(cmpFile))
 		return;
 
-	loadRXY(rxyFile);
-	createSurface();
+	if (Common::SeekableReadStream *rxy = vm->_dataIO->getFile(Util::setExtension(baseName, ".RXY"))) {
+		const bool bigEndian = vm->getEndiannessMethod() == kEndiannessMethodBE ||
+		                       (vm->getEndiannessMethod() == kEndiannessMethodSystem &&
+		                        vm->getEndianness() == kEndiannessBE);
+		Common::SeekableReadStreamEndianWrapper sub(rxy, bigEndian, DisposeAfterUse::YES);
+		_coordinates = new RXYFile(sub);
+		height = _coordinates->getHeight();
 
-	loadCMP(cmpFile);
+		for (uint i = 0; i < _coordinates->size(); ++i) {
+			const RXYFile::Coordinates &c = (*_coordinates)[i];
+			if (c.left != 0xFFFF) {
+				_maxWidth  = MAX<uint16>(_maxWidth, c.right - c.left + 1);
+				_maxHeight = MAX<uint16>(_maxHeight, c.bottom - c.top + 1);
+			}
+		}
+	} else {
+		_coordinates = new RXYFile(width, height);
+		_maxWidth = width;
+		_maxHeight = height;
+	}
+
+	_surface = new Surface(width ? width : 320, height ? height : 200, bpp);
+
+	Common::ScopedPtr<Common::SeekableReadStream> cmp(vm->_dataIO->getFile(cmpFile));
+	if (!cmp)
+		return;
+
+	const uint32 size = cmp->size();
+	byte *data = new byte[size];
+	if (cmp->read(data, size) == size)
+		vm->_video->drawPackedSprite(data, _surface->getWidth(), _surface->getHeight(), 0, 0, 0, *_surface);
+	delete[] data;
 }
 
 CMPFile::CMPFile(const CMPFile &source, const byte colors[256]) :
-	_vm(source._vm), _width(source._width), _height(source._height), _bpp(source._bpp),
 	_maxWidth(source._maxWidth), _maxHeight(source._maxHeight), _surface(nullptr), _coordinates(nullptr) {
-	assert(_bpp == 1);
 	if (source._coordinates)
 		_coordinates = new RXYFile(*source._coordinates);
 	if (source._surface) {
+		assert(source._surface->getBPP() == 1);
 		_surface = new Surface(source._surface->getWidth(), source._surface->getHeight(), 1);
 		const uint32 pixels = (uint32)_surface->getWidth() * _surface->getHeight();
 		const byte *from = source._surface->getData();
@@ -86,85 +110,6 @@ CMPFile::~CMPFile() {
 
 bool CMPFile::empty() const {
 	return (_surface == nullptr) || (_coordinates == nullptr);
-}
-
-void CMPFile::loadCMP(const Common::String &cmp) {
-	Common::SeekableReadStream *dataCMP = _vm->_dataIO->getFile(cmp);
-	if (!dataCMP)
-		return;
-
-	loadCMP(*dataCMP);
-
-	delete dataCMP;
-}
-
-void CMPFile::loadRXY(const Common::String &rxy) {
-	Common::SeekableReadStream *dataRXY = nullptr;
-	if (!rxy.empty())
-		dataRXY = _vm->_dataIO->getFile(rxy);
-
-	if (dataRXY)
-		loadRXY(*dataRXY);
-	else
-		createRXY();
-
-	_height = _coordinates->getHeight();
-
-	delete dataRXY;
-}
-
-void CMPFile::loadCMP(Common::SeekableReadStream &cmp) {
-	uint32 size = cmp.size();
-	byte  *data = new byte[size];
-
-	if (cmp.read(data, size) != size) {
-		delete[] data;
-
-		return;
-	}
-
-	_vm->_video->drawPackedSprite(data, _surface->getWidth(), _surface->getHeight(), 0, 0, 0, *_surface);
-
-	delete[] data;
-}
-
-void CMPFile::loadRXY(Common::SeekableReadStream &rxy) {
-	bool bigEndian = (_vm->getEndiannessMethod() == kEndiannessMethodBE) ||
-	                 ((_vm->getEndiannessMethod() == kEndiannessMethodSystem) &&
-	                  (_vm->getEndianness() == kEndiannessBE));
-
-	Common::SeekableReadStreamEndianWrapper sub(&rxy, bigEndian, DisposeAfterUse::NO);
-
-	_coordinates = new RXYFile(sub);
-
-	for (uint i = 0; i < _coordinates->size(); i++) {
-		const RXYFile::Coordinates &c = (*_coordinates)[i];
-
-		if (c.left == 0xFFFF)
-			continue;
-
-		const uint16 width  = c.right  - c.left + 1;
-		const uint16 height = c.bottom - c.top  + 1;
-
-		_maxWidth  = MAX(_maxWidth , width);
-		_maxHeight = MAX(_maxHeight, height);
-	}
-}
-
-void CMPFile::createRXY() {
-	_coordinates = new RXYFile(_width, _height);
-
-	_maxWidth  = _width;
-	_maxHeight = _height;
-}
-
-void CMPFile::createSurface() {
-	if (_width == 0)
-		_width = 320;
-	if (_height == 0)
-		_height = 200;
-
-	_surface = new Surface(_width, _height, _bpp);
 }
 
 bool CMPFile::getCoordinates(uint16 sprite, uint16 &left, uint16 &top, uint16 &right, uint16 &bottom) const {
