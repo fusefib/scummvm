@@ -41,7 +41,7 @@ namespace Gob {
 
 CMPFile::CMPFile(GobEngine *vm, const Common::String &baseName,
 				 uint16 width, uint16 height, uint8 bpp) :
-	_maxWidth(0), _maxHeight(0), _surface(nullptr), _coordinates(nullptr) {
+	_surface(nullptr), _coordinates(nullptr) {
 
 	if (baseName.empty())
 		return;
@@ -57,18 +57,8 @@ CMPFile::CMPFile(GobEngine *vm, const Common::String &baseName,
 		Common::SeekableReadStreamEndianWrapper sub(rxy, bigEndian, DisposeAfterUse::YES);
 		_coordinates = new RXYFile(sub);
 		height = _coordinates->getHeight();
-
-		for (uint i = 0; i < _coordinates->size(); ++i) {
-			const RXYFile::Coordinates &c = (*_coordinates)[i];
-			if (c.left != 0xFFFF) {
-				_maxWidth  = MAX<uint16>(_maxWidth, c.right - c.left + 1);
-				_maxHeight = MAX<uint16>(_maxHeight, c.bottom - c.top + 1);
-			}
-		}
 	} else {
 		_coordinates = new RXYFile(width, height);
-		_maxWidth = width;
-		_maxHeight = height;
 	}
 
 	_surface = new Surface(width ? width : 320, height ? height : 200, bpp);
@@ -85,7 +75,7 @@ CMPFile::CMPFile(GobEngine *vm, const Common::String &baseName,
 }
 
 CMPFile::CMPFile(const CMPFile &source, const byte colors[256]) :
-	_maxWidth(source._maxWidth), _maxHeight(source._maxHeight), _surface(nullptr), _coordinates(nullptr) {
+	_surface(nullptr), _coordinates(nullptr) {
 	if (source._coordinates)
 		_coordinates = new RXYFile(*source._coordinates);
 	if (source._surface) {
@@ -139,8 +129,10 @@ uint16 CMPFile::getHeight(uint16 sprite) const {
 }
 
 void CMPFile::getMaxSize(uint16 &width, uint16 &height) const {
-	width  = _maxWidth;
-	height = _maxHeight;
+	if (_coordinates)
+		_coordinates->getMaxSize(width, height);
+	else
+		width = height = 0;
 }
 
 void CMPFile::draw(Surface &dest, uint16 sprite, uint16 x, uint16 y, int32 transp) const {

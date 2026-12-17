@@ -32,23 +32,26 @@
 
 namespace Gob {
 
-RXYFile::RXYFile(Common::SeekableReadStream &rxy) : _width(0), _height(0) {
+RXYFile::RXYFile(Common::SeekableReadStream &rxy) :
+	_realCount(0), _height(0), _maxWidth(0), _maxHeight(0) {
 	Common::SeekableReadStreamEndianWrapper sub(&rxy, false, DisposeAfterUse::NO);
 
 	load(sub);
 }
 
-RXYFile::RXYFile(Common::SeekableReadStreamEndian &rxy) : _width(0), _height(0) {
+RXYFile::RXYFile(Common::SeekableReadStreamEndian &rxy) :
+	_realCount(0), _height(0), _maxWidth(0), _maxHeight(0) {
 	load(rxy);
 }
 
-RXYFile::RXYFile(uint16 width, uint16 height) : _realCount(1), _width(width), _height(height) {
+RXYFile::RXYFile(uint16 width, uint16 height) :
+	_realCount(1), _height(height), _maxWidth(width), _maxHeight(height) {
 	_coords.resize(1);
 
 	_coords[0].left   = 0;
 	_coords[0].top    = 0;
-	_coords[0].right  = _width  - 1;
-	_coords[0].bottom = _height - 1;
+	_coords[0].right  = width  - 1;
+	_coords[0].bottom = height - 1;
 }
 
 RXYFile::~RXYFile() {
@@ -58,8 +61,9 @@ uint RXYFile::size() const {
 	return _coords.size();
 }
 
-uint16 RXYFile::getWidth() const {
-	return _width;
+void RXYFile::getMaxSize(uint16 &width, uint16 &height) const {
+	width = _maxWidth;
+	height = _maxHeight;
 }
 
 uint16 RXYFile::getHeight() const {
@@ -94,8 +98,9 @@ void RXYFile::load(Common::SeekableReadStreamEndian &rxy) {
 		coord.bottom = rxy.readUint16();
 
 		if (coord.left != 0xFFFF) {
-			_width  = MAX<uint16>(_width , coord.right  + 1);
-			_height = MAX<uint16>(_height, coord.bottom + 1);
+			_height    = MAX<uint16>(_height, coord.bottom + 1);
+			_maxWidth  = MAX<uint16>(_maxWidth, coord.right - coord.left + 1);
+			_maxHeight = MAX<uint16>(_maxHeight, coord.bottom - coord.top + 1);
 		}
 	}
 }

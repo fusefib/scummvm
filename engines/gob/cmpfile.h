@@ -79,9 +79,6 @@ public:
 private:
 	CMPFile(const CMPFile &source, const byte colors[256]);
 
-	uint16 _maxWidth;
-	uint16 _maxHeight;
-
 	Surface *_surface;
 	RXYFile *_coordinates;
 };

@@ -58,7 +58,7 @@ public:
 
 	uint size() const;
 
-	uint16 getWidth () const;
+	void getMaxSize(uint16 &width, uint16 &height) const;
 	uint16 getHeight() const;
 
 	uint16 getRealCount() const;
@@ -71,10 +71,8 @@ private:
 	CoordArray _coords;
 
 	uint16 _realCount;
-
-	uint16 _width;
 	uint16 _height;
-
+	uint16 _maxWidth, _maxHeight;
 
 	void load(Common::SeekableReadStreamEndian &rxy);
 };
