@@ -60,17 +60,9 @@ class CMPFile {
 public:
 	CMPFile(GobEngine *vm, const Common::String &baseName,
 	        uint16 width, uint16 height, uint8 bpp = 1);
-	CMPFile(GobEngine *vm, const Common::String &cmpFile, const Common::String &rxyFile,
-	        uint16 width, uint16 height, uint8 bpp = 1);
-	CMPFile(GobEngine *vm, Common::SeekableReadStream &cmp, Common::SeekableReadStream &rxy,
-	        uint16 width, uint16 height, uint8 bpp = 1);
-	CMPFile(GobEngine *vm, Common::SeekableReadStream &cmp,
-	        uint16 width, uint16 height, uint8 bpp = 1);
 	~CMPFile();
 
 	bool empty() const;
-
-	uint16 getSpriteCount() const;
 
 	bool getCoordinates(uint16 sprite, uint16 &left, uint16 &top, uint16 &right, uint16 &bottom) const;
 
@@ -82,10 +74,6 @@ public:
 	void draw(Surface &dest, uint16 sprite, uint16 x, uint16 y, int32 transp = -1) const;
 	void draw(Surface &dest, uint16 left, uint16 top, uint16 right, uint16 bottom,
 	          uint16 x, uint16 y, int32 transp = -1) const;
-
-	uint16 addSprite(uint16 left, uint16 top, uint16 right, uint16 bottom);
-
-	void recolor(uint8 from, uint8 to);
 
 	/** Copy this indexed sprite and map all colors in one pass. */
 	CMPFile *cloneRecolored(const byte colors[256]) const;

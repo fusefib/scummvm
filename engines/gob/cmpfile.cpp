@@ -59,42 +59,6 @@ CMPFile::CMPFile(GobEngine *vm, const Common::String &baseName,
 	loadCMP(cmpFile);
 }
 
-CMPFile::CMPFile(GobEngine *vm, const Common::String &cmpFile, const Common::String &rxyFile,
-				 uint16 width, uint16 height, uint8 bpp) :
-	_vm(vm), _width(width), _height(height), _bpp(bpp), _maxWidth(0), _maxHeight(0),
-	_surface(nullptr), _coordinates(nullptr) {
-
-	if (cmpFile.empty() || !_vm->_dataIO->hasFile(cmpFile))
-		return;
-
-	loadRXY(rxyFile);
-	createSurface();
-
-	loadCMP(cmpFile);
-}
-
-CMPFile::CMPFile(GobEngine *vm, Common::SeekableReadStream &cmp, Common::SeekableReadStream &rxy,
-				 uint16 width, uint16 height, uint8 bpp) :
-	_vm(vm), _width(width), _height(height), _bpp(bpp), _maxWidth(0), _maxHeight(0),
-	_surface(nullptr), _coordinates(nullptr) {
-
-	loadRXY(rxy);
-	createSurface();
-
-	loadCMP(cmp);
-}
-
-CMPFile::CMPFile(GobEngine *vm, Common::SeekableReadStream &cmp,
-				 uint16 width, uint16 height, uint8 bpp) :
-	_vm(vm), _width(width), _height(height), _bpp(bpp), _maxWidth(0), _maxHeight(0),
-	_surface(nullptr), _coordinates(nullptr) {
-
-	createRXY();
-	createSurface();
-
-	loadCMP(cmp);
-}
-
 CMPFile::CMPFile(const CMPFile &source, const byte colors[256]) :
 	_vm(source._vm), _width(source._width), _height(source._height), _bpp(source._bpp),
 	_maxWidth(source._maxWidth), _maxHeight(source._maxHeight), _surface(nullptr), _coordinates(nullptr) {
@@ -122,13 +86,6 @@ CMPFile::~CMPFile() {
 
 bool CMPFile::empty() const {
 	return (_surface == nullptr) || (_coordinates == nullptr);
-}
-
-uint16 CMPFile::getSpriteCount() const {
-	if (empty())
-		return 0;
-
-	return _coordinates->size();
 }
 
 void CMPFile::loadCMP(const Common::String &cmp) {
@@ -263,24 +220,6 @@ void CMPFile::draw(Surface &dest, uint16 left, uint16 top, uint16 right, uint16 
 		return;
 
 	dest.blit(*_surface, left, top, right, bottom, x, y, transp);
-}
-
-uint16 CMPFile::addSprite(uint16 left, uint16 top, uint16 right, uint16 bottom) {
-	if (empty())
-		return 0;
-
-	const uint16 height = bottom - top  + 1;
-	const uint16 width  = right  - left + 1;
-
-	_maxWidth  = MAX(_maxWidth , width);
-	_maxHeight = MAX(_maxHeight, height);
-
-	return _coordinates->add(left, top, right, bottom);
-}
-
-void CMPFile::recolor(uint8 from, uint8 to) {
-	if (_surface)
-		_surface->recolor(from, to);
 }
 
 } // End of namespace Gob
