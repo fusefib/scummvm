@@ -170,7 +170,6 @@ protected:
 	bool getKeyFromBuffer(Common::KeyState &key);
 	int16 translateKey(const Common::KeyState &key);
 	int16 toCP850(uint16 latin1);
-	void checkJoystick();
 
 	void keyDown(const Common::Event &event);
 	void keyUp(const Common::Event &event);

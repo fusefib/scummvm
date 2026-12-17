@@ -612,11 +612,6 @@ Common::String Util::readString(Common::SeekableReadStream &stream, int n) {
 	return str;
 }
 
-/* NOT IMPLEMENTED */
-void Util::checkJoystick() {
-	_vm->_global->_useJoystick = 0;
-}
-
 uint32 Util::getKeyState() const {
 	return _keyState;
 }
