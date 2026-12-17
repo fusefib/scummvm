@@ -36,14 +36,6 @@
 
 namespace Gob {
 
-DataIO::File::File() : size(0), offset(0), compression(0), archive(nullptr) {
-}
-
-DataIO::File::File(const Common::String &n, uint32 s, uint32 o, uint8 c, Archive &a) :
-	name(n), size(s), offset(o), compression(c), archive(&a) {
-}
-
-
 DataIO::DataIO(Common::Archive *search) : _search(search ? search : &SearchMan) {
 	// Reserve memory for the standard max amount of archives
 	_archives.reserve(kMaxArchives);
@@ -236,8 +228,7 @@ void DataIO::unpackChunk(Common::SeekableReadStream &src, byte *dest, uint32 siz
 bool DataIO::openArchive(Common::String name, bool base) {
 	// Look for a free archive slot
 	Archive **archive = nullptr;
-	int i = 0;
-	for (Common::Array<Archive *>::iterator it = _archives.begin(); it != _archives.end(); ++it, i++) {
+	for (Common::Array<Archive *>::iterator it = _archives.begin(); it != _archives.end(); ++it) {
 		if (!*it) {
 			archive = &*it;
 			break;
@@ -302,16 +293,16 @@ DataIO::Archive *DataIO::openArchive(const Common::Path &name) {
 		replaceChar(fileName, (char) 0x91, 'C');
 		replaceChar(fileName, (char) 0x92, 'T');
 
-		file.name = fileName;
+		Common::String key(fileName);
 
 		// Geisha use 0ot files, which are compressed TOT files without the packed byte set.
-		if (file.name.hasSuffix(".0OT")) {
-			file.name.setChar('T', file.name.size() - 3);
+		if (key.hasSuffix(".0OT")) {
+			key.setChar('T', key.size() - 3);
 			file.compression = 2;
 		}
 
 		file.archive = archive;
-		archive->files.setVal(file.name, file);
+		archive->files.setVal(key, file);
 	}
 
 	return archive;

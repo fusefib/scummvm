@@ -73,15 +73,11 @@ private:
 	struct Archive;
 
 	struct File {
-		Common::String name;
 		uint32 size;
 		uint32 offset;
 		uint8  compression;
 
 		Archive *archive;
-
-		File();
-		File(const Common::String &n, uint32 s, uint32 o, uint8 c, Archive &a);
 	};
 
 	typedef Common::HashMap<Common::String, File, Common::IgnoreCase_Hash, Common::IgnoreCase_EqualTo> FileMap;
