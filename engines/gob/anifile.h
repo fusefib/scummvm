@@ -113,8 +113,8 @@ private:
 		int16 x; ///< The relative x offset of this chunk.
 		int16 y; ///< The relative y offset of this chunk.
 
-		uint16 layer; ///< The layer the chunk's sprite is on.
-		uint16 part;  ///< The layer part the chunk's sprite is.
+		int8  layer; ///< A zero layer nibble decodes to -1, outside the sheet array.
+		uint8 part;  ///< The layer part the chunk's sprite is.
 	};
 
 	struct FrameRange {
