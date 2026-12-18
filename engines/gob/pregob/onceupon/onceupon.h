@@ -108,6 +108,7 @@ private:
 	void deinit();
 
 	bool doCopyProtection();
+	bool cmd_cpSolve(int argc, const char **argv);
 	void doStartMenu();
 	const MenuButton &animalNamesButton() const;
 
@@ -175,6 +176,7 @@ private:
 	static const char *kSound[kSoundCount];
 
 	bool _openedArchives;
+	int8 _protectionAnswer;
 
 	Font *_plettre;
 	Font *_glettre;
