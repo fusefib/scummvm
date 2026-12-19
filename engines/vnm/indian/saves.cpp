@@ -55,7 +55,7 @@ bool readSaveSlot(uint16 slot, uint32 signature, Common::String &name) {
 void clearSaveSlot(uint16 slot, uint32 signature) {
 	Common::String name;
 	if (readSaveSlot(slot, signature, name))
-		g_system->getSavefileManager()->removeSavefile(slotFilename(ConfMan.getActiveDomainName(), slot));
+		deleteSlotFile(slotFilename(ConfMan.getActiveDomainName(), slot));
 }
 
 } // End of namespace Indian

@@ -30,7 +30,6 @@
 #include "common/savefile.h"
 #include "common/serializer.h"
 #include "common/substream.h"
-#include "common/system.h"
 #include "engines/engine.h"
 #include "graphics/thumbnail.h"
 
@@ -221,7 +220,7 @@ bool Script::readOrpheoSlot(uint16 slot, uint16 operation, Engine *autosaver) {
 	}
 	if (operation == 0xb1) { // Delete a named save.
 		in.reset();
-		return g_system->getSavefileManager()->removeSavefile(filename);
+		return deleteSlotFile(filename);
 	}
 
 	if (!Graphics::skipThumbnail(*in))

@@ -95,9 +95,20 @@ bool writeSlotFile(const Common::String &filename, const byte *data, uint32 size
 	return copied && !out->err();
 }
 
-void showSaveError() {
+static void showSlotError(const Common::U32String &message) {
 	PauseToken pause = g_engine->pauseEngine();
-	GUI::displayErrorDialog(_("Failed to save game to file."));
+	GUI::displayErrorDialog(message);
+}
+
+bool deleteSlotFile(const Common::String &filename) {
+	if (g_system->getSavefileManager()->removeSavefile(filename))
+		return true;
+	showSlotError(_("Error deleting saved game"));
+	return false;
+}
+
+void showSaveError() {
+	showSlotError(_("Failed to save game to file."));
 }
 
 void Script::discardExecutionContext() {

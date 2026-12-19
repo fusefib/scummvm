@@ -46,6 +46,7 @@ Common::InSaveFile *openGameSlot(const Common::String &filename, const SaveForma
 bool writeSlotHeader(Common::WriteStream &out, const SaveFormat &format, uint16 slot,
 		uint32 signature, const Common::String &name, OrpheoEdition edition = kOrpheoDOS10);
 bool writeSlotFile(const Common::String &filename, const byte *data, uint32 size, bool compress = true);
+bool deleteSlotFile(const Common::String &filename);
 void showSaveError();
 
 } // End of namespace VNM
