@@ -123,6 +123,7 @@ void Script::discardExecutionContext() {
 	_queuedInputCount = _removedInputCount = 0;
 	_eventLockDepth = _delayUntil = 0;
 	_leftDown = false;
+	_navigation = false;
 }
 
 bool Script::canLoadGame() const {

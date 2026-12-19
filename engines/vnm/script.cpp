@@ -668,7 +668,7 @@ bool Script::openView(uint32 operands) {
 	const State state = readView(address, view);
 	if (state != kRunning)
 		return fail(state, state == kUnsupported ? "View descriptor flags are not implemented" : "Invalid view descriptor");
-	return enterView(address, parameter, view, _navigation);
+	return enterView(address, parameter, view);
 }
 
 Script::State Script::readView(uint32 pc, View &view) const {
@@ -691,7 +691,7 @@ Script::State Script::readView(uint32 pc, View &view) const {
 	return kRunning;
 }
 
-bool Script::enterView(uint32 address, uint32 parameter, const View &view, bool navigation) {
+bool Script::enterView(uint32 address, uint32 parameter, const View &view) {
 	debug("VNM room 0x%06X (GNC entry 0x%06X)", address, view.entry);
 	_viewPC = address;
 	_view = view;
@@ -716,7 +716,6 @@ bool Script::enterView(uint32 address, uint32 parameter, const View &view, bool 
 		_leftDown = false;
 	}
 	_cachedParameter = parameter;
-	_navigation = navigation;
 	_firstBackground = true;
 	_lockCapture = _refreshHotspots = true;
 	if (!view.entry) {

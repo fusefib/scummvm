@@ -429,7 +429,7 @@ private:
 	void deliverInput(const Common::Event &input);
 	bool openView(uint32 operands);
 	State readView(uint32 pc, View &view) const;
-	bool enterView(uint32 address, uint32 parameter, const View &view, bool navigation = false);
+	bool enterView(uint32 address, uint32 parameter, const View &view);
 	void closeView();
 	bool clearView();
 	bool preloadResource(uint32 resource);
