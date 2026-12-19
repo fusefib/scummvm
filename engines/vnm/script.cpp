@@ -1399,7 +1399,11 @@ void Script::deliverInput(const Common::Event &input) {
 		// a held slider cannot build up a queue of stale positions.
 		if (_mouseSuspendDepth)
 			_mouse = input.mouse;
-		else if (_game == kGameOrpheo)
+		else if (_game == kGameOrpheo && _soundWaitOpcode) {
+			_mouse = input.mouse;
+			if (_leftDown && input.type == Common::EVENT_LBUTTONUP && _mouseEvents.empty())
+				_mouseEvents.push(input);
+		} else if (_game == kGameOrpheo)
 			queueInput(_mouseEvents, input);
 		else if (_game != kGameIndian || input.type != Common::EVENT_MOUSEMOVE)
 			_mouseEvents.push(input);
@@ -1487,8 +1491,15 @@ bool Script::waitingForSound(bool interrupted) {
 	}
 	if (_soundWaitOpcode != kOpWaitSound2)
 		_clock.exclude(_soundWaitStarted);
-	if (_game == kGameOrpheo)
+	if (_game == kGameOrpheo) {
+		if (!_mouseEvents.empty() && _mouseEvents.back().mouse != _mouse) {
+			Common::Event move;
+			move.type = Common::EVENT_MOUSEMOVE;
+			move.mouse = _mouse;
+			_mouseEvents.push(move);
+		}
 		_refreshHotspots = true;
+	}
 	_soundWaitOpcode = 0;
 	return false;
 }

@@ -491,6 +491,20 @@ bool Script::handleOrpheoOpcode() {
 		_soundWaitStarted = _clock.ticks();
 		if (speech && !playSpeech(speech))
 			break;
+		// A burst can already be waiting behind the click that started the
+		// story. Keep only the end of a gesture captured before the wait.
+		if (!_mouseEvents.empty()) {
+			const Common::Point last = _mouseEvents.back().mouse;
+			while (!_mouseEvents.empty()) {
+				const Common::Event event = _mouseEvents.pop();
+				if (_leftDown && event.type == Common::EVENT_LBUTTONUP) {
+					_mouseEvents.clear();
+					_mouseEvents.push(event);
+					break;
+				}
+			}
+			_mouse = last;
+		}
 		_soundWaitOpcode = _opcode;
 		break;
 	}
