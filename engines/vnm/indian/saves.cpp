@@ -150,8 +150,9 @@ uint32 Script::writeIndianSlot(uint32 slotNumber, const Common::String &name, bo
 	return syncIndianSlot(nullptr, &data, slot) && writeSlotFile(path, data.getData(), data.size()) ? data.size() : 0;
 }
 
-bool Script::loadIndianSlot(uint32 slotNumber, bool loadAutosave, Engine *autosaver) {
+bool Script::loadIndianSlot(uint32 slotNumber, bool fromGMM) {
 	const uint32 started = _clock.ticks();
+	const bool loadAutosave = fromGMM && !slotNumber;
 	Common::String name;
 	Common::ScopedPtr<Common::InSaveFile> in(Indian::openSlot(slotNumber, _program.saveSignature(), name, loadAutosave));
 	IndianSlot slot = {};
@@ -160,11 +161,13 @@ bool Script::loadIndianSlot(uint32 slotNumber, bool loadAutosave, Engine *autosa
 	if (!in || ((slotNumber || loadAutosave) && !Graphics::skipThumbnail(*in)) ||
 			!syncIndianSlot(in.get(), nullptr, slot) || in->read(&extra, 1) || in->err() ||
 			readView(slot.view, view) != kRunning || !view.entry) {
+		if (in && slotNumber && !fromGMM)
+			showLoadError();
 		_clock.exclude(started);
 		return false;
 	}
-	if (autosaver)
-		autosaver->saveAutosaveIfEnabled();
+	if (fromGMM && slotNumber && g_engine)
+		g_engine->saveAutosaveIfEnabled();
 	_closeStarted = started;
 	if (!clearView())
 		return false;

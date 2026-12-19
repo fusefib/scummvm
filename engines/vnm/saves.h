@@ -48,6 +48,7 @@ bool writeSlotHeader(Common::WriteStream &out, const SaveFormat &format, uint16 
 bool writeSlotFile(const Common::String &filename, const byte *data, uint32 size, bool compress = true);
 bool deleteSlotFile(const Common::String &filename);
 void showSaveError();
+void showLoadError();
 
 } // End of namespace VNM
 

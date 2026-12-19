@@ -203,7 +203,7 @@ bool Script::writeOrpheoSlot(uint16 slot, const Common::String &name, OrpheoPack
 	return !out.err() && out.size() <= kMaxSaveSize && writeSlotFile(filename, out.getData(), out.size());
 }
 
-bool Script::readOrpheoSlot(uint16 slot, uint16 operation, Engine *autosaver) {
+bool Script::readOrpheoSlot(uint16 slot, uint16 operation, bool fromGMM) {
 	const bool query = operation == kOpQuerySaveSlot;
 	if (query)
 		_saveSlotName.clear();
@@ -223,28 +223,32 @@ bool Script::readOrpheoSlot(uint16 slot, uint16 operation, Engine *autosaver) {
 		return deleteSlotFile(filename);
 	}
 
-	if (!Graphics::skipThumbnail(*in))
-		return false;
-
 	// Read the complete set of retries before changing the current game.
 	Common::HashMap<uint16, OrpheoPacket> packets;
-	while (in->size() - in->pos() >= 2) {
-		const uint16 id = in->readUint16BE();
+	if (!Graphics::skipThumbnail(*in) || !readOrpheoPackets(*in, packets)) {
+		if (!fromGMM)
+			showLoadError();
+		return false;
+	}
+	if (fromGMM && slot && g_engine)
+		g_engine->saveAutosaveIfEnabled();
+	_orpheoPackets = packets;
+	_saveSlotName = name;
+	return true;
+}
+
+bool Script::readOrpheoPackets(Common::SeekableReadStream &in, Common::HashMap<uint16, OrpheoPacket> &packets) {
+	while (in.size() - in.pos() >= 2) {
+		const uint16 id = in.readUint16BE();
 		if (id == kEndOfPackets) {
 			byte extra;
-			if (in->pos() != in->size() || in->read(&extra, 1) || in->err() || !packets.contains(0))
-				return false;
-			if (autosaver)
-				autosaver->saveAutosaveIfEnabled();
-			_orpheoPackets = packets;
-			_saveSlotName = name;
-			return true;
+			return in.pos() == in.size() && !in.read(&extra, 1) && !in.err() && packets.contains(0);
 		}
-		const uint32 size = in->readUint32BE();
-		if (!size || size > in->size() - in->pos() || packets.contains(id))
+		const uint32 size = in.readUint32BE();
+		if (!size || size > in.size() - in.pos() || packets.contains(id))
 			return false;
-		const uint32 start = in->pos();
-		Common::SeekableSubReadStream data(in.get(), start, start + size);
+		const uint32 start = in.pos();
+		Common::SeekableSubReadStream data(&in, start, start + size);
 		if (!syncOrpheoPacket(&data, nullptr, packets[id]) || data.pos() != size)
 			return false;
 	}

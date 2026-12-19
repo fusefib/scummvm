@@ -111,6 +111,10 @@ void showSaveError() {
 	showSlotError(_("Failed to save game to file."));
 }
 
+void showLoadError() {
+	showSlotError(_("Failed to load saved game from file."));
+}
+
 void Script::discardExecutionContext() {
 	_mouseEvents.clear();
 	_transitionEvents.clear();
@@ -156,10 +160,9 @@ bool Script::loadGame(uint16 slot) {
 		return false;
 	// Let each reader autosave just before it replaces the current game.
 	// Loading the autosave itself must leave it untouched.
-	Engine *autosaver = slot ? g_engine : nullptr;
 	if (_game == kGameIndian)
-		return loadIndianSlot(slot, !slot, autosaver);
-	return _game == kGameOrpheo && readOrpheoSlot(slot, kOpReadSaveSlot, autosaver) && loadOrpheoPacket(0);
+		return loadIndianSlot(slot, true);
+	return _game == kGameOrpheo && readOrpheoSlot(slot, kOpReadSaveSlot, true) && loadOrpheoPacket(0);
 }
 
 } // End of namespace VNM

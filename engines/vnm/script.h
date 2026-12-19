@@ -33,8 +33,6 @@
 #include "common/queue.h"
 #include "graphics/macgui/macfontmanager.h"
 
-class Engine;
-
 namespace VNM {
 
 class Clock;
@@ -376,7 +374,8 @@ private:
 	bool loadOrpheoPacket(uint16 id);
 	bool finishOrpheoPacketLoad();
 	bool syncOrpheoPacket(Common::SeekableReadStream *in, Common::WriteStream *out, OrpheoPacket &packet);
-	bool readOrpheoSlot(uint16 slot, uint16 operation, Engine *autosaver = nullptr);
+	bool readOrpheoSlot(uint16 slot, uint16 operation, bool fromGMM = false);
+	bool readOrpheoPackets(Common::SeekableReadStream &in, Common::HashMap<uint16, OrpheoPacket> &packets);
 	bool writeOrpheoSlot(uint16 slot, const Common::String &name, OrpheoPacket *current = nullptr);
 	bool atOrpheoChoice() const;
 	bool atOrpheoStaircase() const;
@@ -389,7 +388,7 @@ private:
 	bool canSaveIndian(bool autosave) const;
 	bool syncIndianSlot(Common::SeekableReadStream *in, Common::WriteStream *out, IndianSlot &slot);
 	uint32 writeIndianSlot(uint32 slotNumber, const Common::String &name, bool autosave = false);
-	bool loadIndianSlot(uint32 slotNumber, bool loadAutosave = false, Engine *autosaver = nullptr);
+	bool loadIndianSlot(uint32 slotNumber, bool fromGMM = false);
 	void printText(byte ink, byte background);
 	void drawFixedText(const Common::String &text, int16 x, int16 y, byte ink, byte background, bool editing = false);
 	void loadOrpheoSlotFont();
