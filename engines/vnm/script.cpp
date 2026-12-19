@@ -442,7 +442,7 @@ bool Script::arithmetic() {
 bool Script::equation(uint32 &pc, uint32 end, uint16 operation, bool &result, uint depth) {
 	if (depth > 64 || pc > end)
 		return fail(kInvalidData, "Invalid condition nesting or extent");
-	while (pc < end && operation != 0x16) {
+	while (operation != 0x16) {
 		uint16 token = 0;
 		uint32 probe = pc;
 		if (end - pc < 2 || !_program.readUint16(probe, token))
@@ -503,7 +503,9 @@ bool Script::equation(uint32 &pc, uint32 end, uint16 operation, bool &result, ui
 			result = result || term;
 		else
 			return fail(kInvalidData, "Invalid boolean operator");
-		if (pc < end && (end - pc < 2 || !_program.readUint16(pc, operation)))
+		if (pc == end)
+			break;
+		if (end - pc < 2 || !_program.readUint16(pc, operation))
 			return fail(kInvalidData, "Truncated boolean operator");
 	}
 	if (depth && operation != 0x16)
