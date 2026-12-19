@@ -48,7 +48,7 @@ public:
 	void pause(bool paused, uint32 now);
 	bool update(Screen &screen, uint32 now);
 	bool paused() const { return _paused; }
-	bool ended() const { return _ended; }
+	bool ended() const { return !_audio; }
 	uint frame() const { return _displayed ? _displayed - 1 : 0; }
 	uint lastFrame() const { return _lastFrame; }
 
@@ -64,7 +64,7 @@ private:
 	uint32 _start, _pauseTime;
 	uint _displayed;
 	uint _lastFrame;
-	bool _paused, _ended, _pending;
+	bool _paused, _pending;
 
 	bool readNext();
 };

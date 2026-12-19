@@ -28,7 +28,7 @@ namespace VNM {
 
 namespace Dracula {
 
-Movie::Movie(Audio::Mixer &mixer) : _mixer(mixer), _audio(nullptr), _paused(false), _ended(true) {
+Movie::Movie(Audio::Mixer &mixer) : _mixer(mixer), _audio(nullptr), _paused(false) {
 }
 
 Movie::~Movie() {
@@ -41,7 +41,6 @@ void Movie::stop() {
 		delete _audio;
 		_audio = nullptr;
 	}
-	_ended = true;
 }
 
 void Movie::close() {
@@ -68,7 +67,7 @@ bool Movie::restart(uint32 now) {
 	stop();
 	_reader.rewind();
 	_displayed = 0;
-	_paused = _ended = false;
+	_paused = false;
 	_start = now;
 	if (!readNext() || !_pending || !_audio)
 		return false;
@@ -100,7 +99,7 @@ bool Movie::readNext() {
 }
 
 void Movie::pause(bool paused, uint32 now) {
-	if (_paused == paused || _ended)
+	if (_paused == paused || ended())
 		return;
 	_mixer.pauseHandle(_handle, paused);
 	_paused = paused;
@@ -111,7 +110,7 @@ void Movie::pause(bool paused, uint32 now) {
 }
 
 bool Movie::update(Screen &screen, uint32 now) {
-	if (_ended || _paused || (now - _start) * _reader.fps() < _displayed * 1000)
+	if (ended() || _paused || (now - _start) * _reader.fps() < _displayed * 1000)
 		return true;
 	if (!_pending) {
 		if (_mixer.isSoundHandleActive(_handle) && !_audio->endOfData())
