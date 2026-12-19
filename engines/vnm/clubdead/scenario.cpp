@@ -34,14 +34,15 @@ static bool skipList(Common::SeekableReadStreamEndian &in, uint stride) {
 	return !in.err() && !in.eos() && count <= (in.size() - in.pos()) / stride && in.skip(count * stride);
 }
 
-static uint32 readDate(Common::SeekableReadStreamEndian &in, bool mac) {
+static uint32 readDate(Common::SeekableReadStreamEndian &in) {
 	TimeDate date = {};
 	date.tm_year = in.readUint16() - 1900;
 	date.tm_mon = in.readByte() - 1;
 	date.tm_mday = in.readByte();
 	date.tm_hour = in.readByte();
 	date.tm_min = in.readByte();
-	if (mac)
+	// Macintosh dates have two trailing bytes.
+	if (in.isBE())
 		in.skip(2);
 
 	if (date.tm_year < 70 || date.tm_year > 205 || date.tm_mon < 0 || date.tm_mon >= 12 ||
@@ -104,7 +105,7 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 	if (in.size() < dateSize + 2 || !in.seek(-dateSize - 2, SEEK_END))
 		return false;
 	location = in.readUint16();
-	minutes = readDate(in, mac);
+	minutes = readDate(in);
 	if (in.err() || in.eos() || location != 30 || !minutes || !in.seek(names))
 		return false;
 
@@ -158,7 +159,7 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 		return false;
 	pendingEntry = pending.empty() ? -1 : pending.front();
 
-	if (!readRules(in, mac) || !readEvents(in, mac))
+	if (!readRules(in) || !readEvents(in))
 		return false;
 	if (in.readUint32() != ARRAYSIZE(links))
 		return false;
@@ -173,7 +174,7 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 	if (in.err() || in.eos() || in.size() - in.pos() < tail || !in.seek(-tail, SEEK_END))
 		return false;
 	for (uint i = 0; i < journal.size(); ++i) {
-		journalDates[i] = readDate(in, mac);
+		journalDates[i] = readDate(in);
 		if (!journalDates[i])
 			return false;
 	}
@@ -192,7 +193,7 @@ bool Scenario::read(Common::SeekableReadStream &file, bool mac) {
 	return true;
 }
 
-bool Scenario::readRules(Common::SeekableReadStreamEndian &in, bool mac) {
+bool Scenario::readRules(Common::SeekableReadStreamEndian &in) {
 	if (in.readUint32() != ARRAYSIZE(_rules))
 		return false;
 	for (uint i = 0; i < ARRAYSIZE(_rules); ++i) {
@@ -212,7 +213,7 @@ bool Scenario::readRules(Common::SeekableReadStreamEndian &in, bool mac) {
 		}
 		rule.location = in.readSint32();
 		rule.cost = in.readSint32();
-		rule.jump = readDate(in, mac);
+		rule.jump = readDate(in);
 		if (rule.cost < -1 || rule.cost >= 1440 || in.readSint16() != 100)
 			return false;
 		rule.played = in.readUint32() != 0;
@@ -226,8 +227,8 @@ bool Scenario::readRules(Common::SeekableReadStreamEndian &in, bool mac) {
 		const uint32 windows = in.readUint32();
 		if (windows > 1)
 			return false;
-		rule.start = windows ? readDate(in, mac) : 0;
-		rule.end = windows ? readDate(in, mac) : 0;
+		rule.start = windows ? readDate(in) : 0;
+		rule.end = windows ? readDate(in) : 0;
 		if ((windows && (!rule.start || rule.end <= rule.start)) || in.readUint32())
 			return false;
 
@@ -259,14 +260,14 @@ static bool emptyLists(Common::SeekableReadStreamEndian &in, uint count) {
 	return !in.err() && !in.eos();
 }
 
-bool Scenario::readEvents(Common::SeekableReadStreamEndian &in, bool mac) {
+bool Scenario::readEvents(Common::SeekableReadStreamEndian &in) {
 	if (in.readUint32() != ARRAYSIZE(_events))
 		return false;
 	for (uint i = 0; i < ARRAYSIZE(_events); ++i) {
 		TimedEvent &event = _events[i];
 		if (!skipList(in, 1))
 			return false;
-		event.date = readDate(in, mac);
+		event.date = readDate(in);
 		event.delay = in.readSint32();
 		// All retail events deliver a message and may change room access.
 		if (event.delay < -1 || (event.delay == -1 && !event.date) ||
@@ -298,7 +299,7 @@ bool Scenario::readEvents(Common::SeekableReadStreamEndian &in, bool mac) {
 	_schedule.resize(count);
 	for (uint i = 0; i < count; ++i) {
 		Appointment &entry = _schedule[i];
-		entry.date = readDate(in, mac);
+		entry.date = readDate(in);
 		entry.event = in.readUint16();
 		if (!entry.date || entry.event >= ARRAYSIZE(_events) || (i && entry.date < _schedule[i - 1].date))
 			return false;

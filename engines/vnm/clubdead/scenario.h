@@ -106,8 +106,8 @@ private:
 	TimedEvent _events[34];
 	Common::Array<Appointment> _schedule;
 
-	bool readRules(Common::SeekableReadStreamEndian &in, bool mac);
-	bool readEvents(Common::SeekableReadStreamEndian &in, bool mac);
+	bool readRules(Common::SeekableReadStreamEndian &in);
+	bool readEvents(Common::SeekableReadStreamEndian &in);
 
 	bool hasItem(uint16 item) const;
 	void takeItem(uint16 item);
