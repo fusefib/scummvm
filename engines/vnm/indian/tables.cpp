@@ -76,6 +76,8 @@ void Script::indianTableFile(bool save) {
 			const Table &table = _tables[index];
 			if (saveDesign(filename, table.width, table.height, table.cells))
 				_lastResult = table.cells.size() + 2; // The writer counts the dimensions too.
+			else
+				showSaveError();
 		}
 		return;
 	}
