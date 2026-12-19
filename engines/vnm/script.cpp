@@ -1389,10 +1389,11 @@ void Script::deliverInput(const Common::Event &input) {
 	if (_text.active()) {
 		if (!key)
 			return;
-		if (!_text.handleKey(byte(key)))
+		uint32 result;
+		if (!_text.handleKey(byte(key), result))
 			fail(_text.unsupported() ? kUnsupported : kInvalidData, _text.getError().c_str());
 		else if (!_text.active())
-			_lastResult = _text.result();
+			_lastResult = result;
 		return;
 	}
 	switch (input.type) {

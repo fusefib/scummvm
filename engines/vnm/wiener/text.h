@@ -88,13 +88,12 @@ public:
 	bool show(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint32 effect = 0);
 	bool showNumber(uint32 id, uint16 font, int16 x, int16 y, byte layer, int32 value, uint32 effect = 0);
 	bool open(uint32 id, const Common::String &text, uint16 font, int16 x, int16 y, byte layer, uint32 effect);
-	bool handleKey(byte character);
+	bool handleKey(byte character, uint32 &result);
 	bool nameControlsAvailable() const { return active() && _nameControls; }
 	bool handleNameControlPointer(const Common::Event &event, bool &confirm);
 	bool setBonusBuzzers(byte mask, uint32 players);
 	bool unsupported() const { return _unsupported; }
 	bool active() const { return _active >= 0; }
-	uint32 result() const { return _result; }
 	const Common::String &getError() const { return _error; }
 
 private:
@@ -118,7 +117,6 @@ private:
 	int _active;
 	uint _cursor;
 	byte _hidden;
-	uint32 _result;
 	byte _bonusBuzzers;
 	enum NameControl { kNameNone, kNameRandomize, kNameOK };
 	bool _nameControls;
@@ -129,7 +127,7 @@ private:
 	void closeNameControls();
 	bool randomizeName();
 	bool fail(const char *message, bool unsupported = false);
-	bool key(byte character);
+	bool key(byte character, uint32 &result);
 	bool draw();
 	uint positionField(uint32 id, uint16 font, int16 x, int16 y, byte layer, bool create);
 	bool drawWindow(uint64 id, BitmapFont &font, const Common::String &text,

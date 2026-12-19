@@ -236,7 +236,7 @@ bool BitmapFont::render(const Common::String &text, Graphic &graphic, uint32 *te
 
 Text::Text(ResourceFile &resources, Scene &scene, Clock &clock)
 	: _resources(resources), _scene(scene), _clock(clock), _unsupported(false),
-	_active(-1), _cursor(0), _hidden(' '), _result(0), _bonusBuzzers(0),
+	_active(-1), _cursor(0), _hidden(' '), _bonusBuzzers(0),
 	_nameControls(false), _nameHover(kNameNone), _namePressed(kNameNone) {
 }
 
@@ -342,7 +342,6 @@ bool Text::begin(uint32 id, uint16 font, int16 x, int16 y, byte layer, uint16 le
 	Field &field = _fields[index];
 	field.length = length;
 	field.value.clear();
-	_result = 0;
 	_active = -1;
 	if (!length || length >= 255)
 		return _scene.present() || fail(_scene.getError().c_str());
@@ -389,7 +388,7 @@ bool Text::display(const Field &field, uint alignment) {
 	return _scene.present() || fail(_scene.getError().c_str());
 }
 
-bool Text::key(byte character) {
+bool Text::key(byte character, uint32 &result) {
 	if (!active())
 		return true;
 	Field &field = _fields[_active];
@@ -412,7 +411,7 @@ bool Text::key(byte character) {
 			field.value = _buffer.substr(0, field.length);
 			for (uint i = 0; i < field.value.size(); ++i)
 				if (field.value[i] > ' ')
-					++_result;
+					++result;
 		}
 		// Completion stores text but does not redraw the last caret image.
 		closeNameControls();
@@ -462,8 +461,9 @@ bool Text::open(uint32 id, const Common::String &text, uint16 font, int16 x, int
 	return result;
 }
 
-bool Text::handleKey(byte character) {
-	if (!key(character))
+bool Text::handleKey(byte character, uint32 &result) {
+	result = 0;
+	if (!key(character, result))
 		return false;
 	return _scene.present() || fail(_scene.getError().c_str());
 }
