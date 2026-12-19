@@ -1081,6 +1081,18 @@ void Script::processMouse() {
 		if (index >= 0)
 			queueMouseCallback(_hotspots[index].alternate, owner);
 	}
+
+	// DOS and Mac drain queued buttons on release. The callback can expose
+	// another hotspot under the pointer, as when picking up the glasses.
+	if (_game == kGameOrpheo && !_leftDown && !_mouseEvents.empty() &&
+			input.type != Common::EVENT_INVALID && input.type != Common::EVENT_MOUSEMOVE) {
+		input.mouse = _mouseEvents.back().mouse;
+		_mouseEvents.clear();
+		if (input.mouse != _mouse) {
+			input.type = Common::EVENT_MOUSEMOVE;
+			_mouseEvents.push(input);
+		}
+	}
 }
 
 void Script::addEvent(Event event) {
