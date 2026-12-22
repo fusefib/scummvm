@@ -21,34 +21,17 @@
 
 #include "stos/grandad1/game.h"
 #include "stos/grandad1/program.h"
+#include "stos/shared/grandad/resources.h"
 
 #include "common/config-manager.h"
-#include "common/file.h"
-#include "common/util.h"
 
 namespace Stos {
 
 namespace Grandad1 {
 
-static bool readFile(const Common::Path &name, Common::Array<byte> &data) {
-	Common::File file;
-	if (!file.open(name))
-		return false;
-	const int64 size = file.size();
-	if (size <= 0 || size > 1024 * 1024)
-		return false;
-	data.resize(size);
-	return file.read(data.data(), data.size()) == data.size() && !file.err();
-}
-
-static bool loadPicture(const Common::String &name, StosPackedPicture &picture) {
-	Common::Array<byte> data;
-	return readFile(Common::Path(name), data) && picture.decode(data.data(), data.size());
-}
-
 bool Grandad1Game::loadEmbeddedAssets() {
 	Common::Array<byte> packed, image;
-	if (!readFile(Common::Path("GRANDAD.PRG"), packed) && !readFile(Common::Path("AUTO/GRANDAD.PRG"), packed))
+	if (!Grandad::readProgram(Common::Path("GRANDAD.PRG"), packed))
 		return false;
 	if (!unpackProgram(packed, image) || !_text.load(image))
 		return false;
@@ -65,7 +48,7 @@ bool Grandad1Game::loadEmbeddedAssets() {
 Common::Error Grandad1Game::initialize(StosPresenter &presenter) {
 	if (!loadEmbeddedAssets())
 		return Common::Error(Common::kReadingFailed, "Cannot read Grandad's program data.");
-	if (!loadPicture("TITLE.MBK", _title) || !loadPicture("TITLEMSK.MBK", _titleMask))
+	if (!Grandad::loadPicture("TITLE.MBK", _title) || !Grandad::loadPicture("TITLEMSK.MBK", _titleMask))
 		return Common::Error(Common::kReadingFailed, "Cannot load Grandad's title pictures.");
 	_showActiveTarget = ConfMan.getBool("grandad_active_target");
 	_presenter = &presenter;
@@ -78,15 +61,7 @@ bool Grandad1Game::loadRoomAssets(int room) {
 	const int image = room == kRoomGalleryMiddle || room == kRoomGalleryEast ? kRoomGalleryWest : room;
 	const int mask = room == kRoomLanding || room == kRoomSwitchCupboard ? kRoomConservatory : image;
 
-	// A failed load must leave the previous room and its mask together.
-	StosPackedPicture picture, overlay;
-	if (!loadPicture(Common::String::format("RM%02d.MBK", image), picture))
-		return false;
-	if (room != kRoomLarder && !loadPicture(Common::String::format("RM%02dMSK.MBK", mask), overlay))
-		return false;
-	_room = Common::move(picture);
-	_roomMask = Common::move(overlay);
-	return true;
+	return Grandad::loadRoom(image, room == kRoomLarder ? -1 : mask, _room, _roomMask);
 }
 
 } // namespace Grandad1
