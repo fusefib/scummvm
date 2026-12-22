@@ -210,6 +210,12 @@ DragonGlobals::DragonGlobals(Clock &clock) : Globals(clock),
 
 Common::Error DragonGlobals::syncState(Common::Serializer &s) {
 	Globals::syncState(s);
+	if (s.isLoading()) {
+		// Restore the script lock instead of inheriting it from the previous
+		// cutscene. An open dialog also makes the saved value zero temporarily.
+		const SDSScene *scene = DgdsEngine::getInstance()->getScene();
+		setGlobal(0x57, _gameIsInteractiveGlobal || scene->hasVisibleOrOpeningDialog());
+	}
 	s.syncAsSint16LE(_sceneOpcode100Var);
 	s.syncAsSint16LE(_arcadeState);
 	s.syncAsSint16LE(_opcode106EndMinutes);
