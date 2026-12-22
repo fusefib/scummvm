@@ -25,6 +25,16 @@ namespace Stos {
 
 namespace Grandad1 {
 
+void Grandad1Game::tearBookCover() {
+	if (!_state.secretPassageOpen())
+		return say(kTextNothingHappens);
+
+	_state.replaceHotspotCode(kBeadleBook, kTornCover);
+	_state.score += 10;
+	_music.playTune(_musicBank, 1);
+	say(kTextTearBookCover);
+}
+
 void Grandad1Game::lookAtBasket() {
 	const bool coverTorn = _state.roomHotspotGrid[kRoomLounge][2][2] == kTornCover;
 	if (!coverTorn)
@@ -43,6 +53,16 @@ void Grandad1Game::lookAtDrainpipe() {
 	_state.replaceHotspotCode(kDrainpipe, kDrainpipeNote);
 	_state.score += 10;
 	say(kTextDrainpipeNote);
+}
+
+void Grandad1Game::digUpNote() {
+	const bool readDrainpipeNote = _state.roomHotspotGrid[kRoomFrontGarden][20][0] == kDrainpipeNote;
+	if (!readDrainpipeNote)
+		return say(kTextNothingHappens);
+
+	_state.replaceHotspotCode(kDaffodils, kDaffodilNote);
+	_state.score += 10;
+	say(kTextDigUpNote);
 }
 
 void Grandad1Game::lookAtPainting() {
