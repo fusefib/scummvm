@@ -657,6 +657,11 @@ void Dialog::updateSelectedAction(int delta) {
 		_lastSelectedDialogItemNum = _lastSelectedDialogItemNum % _action.size();
 	}
 
+	// Looking at an object in Dragon should leave the pointer on the object.
+	const DgdsEngine *engine = DgdsEngine::getInstance();
+	if (_action.size() <= 1 && engine->getGameId() == GID_DRAGON && engine->getPlatform() == Common::kPlatformDOS)
+		return;
+
 	int mouseX = _state->_loc.x + _state->_loc.width;
 	int mouseY = _state->_loc.y + _state->_loc.height - 2;
 	if (_action.size() > 1) {
