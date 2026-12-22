@@ -449,10 +449,14 @@ static const byte kInitialHotspots[State::kRoomCount][State::kGridHeight][State:
 void State::initializeRoom() {
 	if (!roomInitialized[currentRoom]) {
 		roomInitialized[currentRoom] = 1;
+		// The control room can open the tunnel before the first visit.
+		const bool tunnelOpen = currentRoom == kRoomPrehistoric && roomHotspotGrid[currentRoom][20][6] == 61;
 		// Transpose the row-based maps to the saved [x][y] layout.
 		for (int y = 0; y < kGridHeight; ++y)
 			for (int x = 0; x < kGridWidth; ++x)
 				roomHotspotGrid[currentRoom][x][y] = kInitialHotspots[currentRoom][y][x];
+		if (tunnelOpen)
+			roomHotspotGrid[currentRoom][20][6] = 61;
 	}
 	copyPersistentRoomToCurrent();
 	syncTargetCode();
