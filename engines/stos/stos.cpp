@@ -21,11 +21,8 @@
 
 #include "stos/stos.h"
 #include "stos/game.h"
-#include "stos/grandad1/game.h"
-#include "stos/persee/game.h"
 #include "stos/saveload.h"
 
-#include "common/config-manager.h"
 #include "common/events.h"
 #include "common/serializer.h"
 #include "common/substream.h"
@@ -34,13 +31,9 @@
 
 namespace Stos {
 
-StosEngine::StosEngine(OSystem *syst, const char *gameId)
-	: Engine(syst), _saveSlot(ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1),
-	  _presenter(syst, !strcmp(gameId, "persee")), _frameLimiter(syst, 50, false) {
-	if (!strcmp(gameId, "persee"))
-		_game.reset(new Persee::PerseeGame(_saveSlot >= 0, _mixer));
-	else if (!strcmp(gameId, "grandad1"))
-		_game.reset(new Grandad1::Grandad1Game(_saveSlot >= 0, _mixer));
+StosEngine::StosEngine(OSystem *syst, StosGame *game, int saveSlot, bool fixedCanvas)
+	: Engine(syst), _saveSlot(saveSlot), _presenter(syst, fixedCanvas),
+	  _game(game), _frameLimiter(syst, 50, false) {
 }
 
 StosEngine::~StosEngine() {
@@ -48,34 +41,30 @@ StosEngine::~StosEngine() {
 
 void StosEngine::pauseEngineIntern(bool pause) {
 	Engine::pauseEngineIntern(pause);
-	if (_game)
-		_game->pause(pause);
+	_game->pause(pause);
 	_frameLimiter.pause(pause);
 }
 
 bool StosEngine::hasFeature(EngineFeature f) const {
 	if (f == kSupportsQuitDialogOverride)
-		return _game && _game->overridesQuitDialog();
+		return _game->overridesQuitDialog();
 	return f == kSupportsSavingDuringRuntime || f == kSupportsLoadingDuringRuntime ||
 	       f == kSupportsReturnToLauncher;
 }
 
 void StosEngine::getHotspotPositions(Common::Array<Graphics::HotspotInfo> &hotspots) {
-	if (_game)
-		_game->getHotspotPositions(hotspots);
+	_game->getHotspotPositions(hotspots);
 }
 
 bool StosEngine::canSaveGameStateCurrently(Common::U32String *msg) {
-	return _game && _game->canSaveState();
+	return _game->canSaveState();
 }
 
 bool StosEngine::canLoadGameStateCurrently(Common::U32String *msg) {
-	return _game && _game->canLoadState();
+	return _game->canLoadState();
 }
 
 Common::Error StosEngine::saveGameStream(Common::WriteStream *stream, bool isAutosave) {
-	if (!_game)
-		return Common::kWritingFailed;
 	Common::Serializer ser(nullptr, stream);
 	ser.syncVersion(kStosSaveFormatVersion);
 	if (ser.err())
@@ -84,7 +73,7 @@ Common::Error StosEngine::saveGameStream(Common::WriteStream *stream, bool isAut
 }
 
 Common::Error StosEngine::loadGameStream(Common::SeekableReadStream *stream) {
-	if (!stream || !_game)
+	if (!stream)
 		return Common::kReadingFailed;
 	uint32 payloadEnd = 0;
 	if (!readStosSavePayloadEnd(*stream, payloadEnd))
@@ -94,8 +83,6 @@ Common::Error StosEngine::loadGameStream(Common::SeekableReadStream *stream) {
 }
 
 Common::Error StosEngine::run() {
-	if (!_game)
-		return Common::kUnsupportedGameidError;
 	const uint scale = _presenter.scaleY();
 	initGraphics(320 * scale, 200 * scale);
 	_frameLimiter.initialize();

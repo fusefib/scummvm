@@ -24,11 +24,15 @@
 #include "engines/metaengine.h"
 
 #include "stos/stos.h"
+#include "stos/grandad1/game.h"
+#include "stos/persee/game.h"
 #include "stos/persee/input.h"
 #include "stos/persee/options.h"
 
 #include "backends/keymapper/action.h"
 #include "backends/keymapper/keymap.h"
+#include "common/config-manager.h"
+#include "common/system.h"
 #include "common/translation.h"
 
 static const ADExtraGuiOptionsMap optionsList[] = {
@@ -89,7 +93,18 @@ public:
 
 	Common::Error createInstance(OSystem *syst, Engine **engine,
 	                             const ADGameDescription *desc) const override {
-		*engine = new Stos::StosEngine(syst, desc->gameId);
+		const int slot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
+		const bool fromSave = slot >= 0;
+		const bool persee = !strcmp(desc->gameId, "persee");
+		Stos::StosGame *game;
+		if (persee)
+			game = new Stos::Persee::PerseeGame(fromSave, syst->getMixer());
+		else if (!strcmp(desc->gameId, "grandad1"))
+			game = new Stos::Grandad1::Grandad1Game(fromSave, syst->getMixer());
+		else
+			return Common::kUnsupportedGameidError;
+
+		*engine = new Stos::StosEngine(syst, game, slot, persee);
 		return Common::kNoError;
 	}
 };

@@ -33,7 +33,7 @@ class StosGame;
 
 class StosEngine : public Engine {
 public:
-	StosEngine(OSystem *syst, const char *gameId);
+	StosEngine(OSystem *syst, StosGame *game, int saveSlot, bool fixedCanvas);
 	~StosEngine() override;
 	Common::Error run() override;
 	bool hasFeature(EngineFeature f) const override;
