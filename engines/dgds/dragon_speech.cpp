@@ -27,7 +27,9 @@
 
 #include "audio/audiostream.h"
 
+#include "dgds/dgds.h"
 #include "dgds/dragon_speech.h"
+#include "dgds/scene.h"
 
 namespace Dgds {
 
@@ -41,11 +43,23 @@ struct SpeechClip {
 
 // Most DOS bubbles use a whole SD4. Sample ranges split longer takes at pauses,
 // consecutive entries join parts in playback order, and repeated scenes can
-// share a recording. Keep the table sorted by DOS scene and dialog number.
+// share a recording. Keep both tables sorted by DOS scene and dialog number.
 // The extra car ad, duplicate phone samples, crowd, mutation cries and shock
 // sting have no separate DOS cue or would overlap the existing soundtrack.
 static const SpeechClip kSpeechClips[] = {
 #include "dgds/dragon_speech.inc"
+};
+
+// DOS merges these branches into the same bubbles. Keep the Sega takes paired.
+static const SpeechClip kAlternateTakes[] = {
+	{ 16, 43, "RE1210.SD4", 0, 0 },
+	{ 48, 20, "RD0909.SD4", 0, 0 },
+	{ 48, 21, "RE0909.SD4", 0, 0 },
+	{ 59, 3, "RE2504.SD4", 0, 0 },
+	{ 65, 101, "RD3803.SD4", 0, 0 },
+	{ 65, 102, "RE3803.SD4", 0, 0 },
+	{ 77, 9, "RD5401.SD4", 0, 0 },
+	{ 104, 75, "RE6301D.SD4", 65536, 0 },
 };
 
 static bool beforeDialog(const SpeechClip &a, const SpeechClip &b) {
@@ -131,10 +145,33 @@ bool DragonSpeech::isAudible() const {
 			_mixer->getVolumeForSoundType(Audio::Mixer::kSpeechSoundType) > 0;
 }
 
+static bool useAlternateTake(uint16 scene, uint16 dialog) {
+	DgdsEngine *engine = DgdsEngine::getInstance();
+	const GDSScene *gds = engine->getGDSScene();
+	switch (scene) {
+	case 16: // Repeated refusal to surrender a weapon at the entrance
+		return dialog == 43 && gds->getGlobal(101) > 2;
+	case 48: // Flowers lead to a second argument instead of an immediate dismissal
+		return (dialog == 20 || dialog == 21) && gds->getGlobal(342) == 1;
+	case 59: // Arrest after the explosives warning
+		return dialog == 3 && (gds->getGlobal(136) == 1 || gds->getGlobal(144) == 1);
+	case 65:
+		return (dialog == 101 || dialog == 102) && engine->getScene()->useAlternateJakeVoice();
+	case 77: // Blade answers the receptionist only when coming from scene 32
+		return dialog == 9 && gds->getGlobal(97) == 32;
+	case 104: // Continue the narrator's take from dialog 76 when Karyn died
+		return dialog == 75 && gds->getGlobal(314) == 1;
+	default:
+		return false;
+	}
+}
+
 bool DragonSpeech::play(uint16 scene, uint16 dialog) {
 	const SpeechClip key = { scene, dialog, "", 0, 0 };
-	const SpeechClip *end = kSpeechClips + ARRAYSIZE(kSpeechClips);
-	const SpeechClip *clip = Common::lowerBound(kSpeechClips, end, key, beforeDialog);
+	const bool alternate = useAlternateTake(scene, dialog);
+	const SpeechClip *begin = alternate ? kAlternateTakes : kSpeechClips;
+	const SpeechClip *end = begin + (alternate ? ARRAYSIZE(kAlternateTakes) : ARRAYSIZE(kSpeechClips));
+	const SpeechClip *clip = Common::lowerBound(begin, end, key, beforeDialog);
 	if (clip == end || clip->scene != scene || clip->id != dialog || !isAudible())
 		return false;
 

@@ -309,6 +309,7 @@ public:
 
 	bool hasVisibleDialog();
 	bool hasVisibleOrOpeningDialog() const;
+	bool useAlternateJakeVoice() const;
 
 	Common::Error syncState(Common::Serializer &s) override;
 

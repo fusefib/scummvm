@@ -46,7 +46,7 @@ enum DialogFlags {
 	kDlgFlagLo8      =         8,
 	kDlgFlagLo80     =      0x80,
 	kDlgFlagHiFinished = 0x10000,
-	kDlgFlagHi2      =   0x20000,
+	kDlgFlagJakePath =   0x20000,
 	kDlgFlagHi4      =   0x40000,
 	kDlgFlagRedrawSelectedActionChanged      =   0x80000,
 	kDlgFlagHi10     =  0x100000,

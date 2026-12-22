@@ -969,6 +969,26 @@ void SDSScene::addAndShowTiredDialog() {
 }
 
 
+bool SDSScene::useAlternateJakeVoice() const {
+	bool regular = false, alternate = false;
+	for (const Dialog &dlg : _dialogs) {
+		if (dlg._nextDialogDlgNum != 101)
+			continue;
+		if (dlg.hasFlag(kDlgFlagJakePath) || dlg.hasFlag(kDlgFlagVisible))
+			return dlg._num != 100;
+
+		// Older saves retain Hi4 on previously drawn dialogs. If both paths
+		// have been seen, we can't tell which was last.
+		if (dlg.hasFlag(kDlgFlagHi4)) {
+			if (dlg._num == 100)
+				regular = true;
+			else
+				alternate = true;
+		}
+	}
+	return alternate && !regular;
+}
+
 void SDSScene::showDialog(uint16 fileNum, uint16 dlgNum) {
 	// TODO: In Willy Beamish, if the inventory button is visible here then
 	// it should be hidden and a flag set to re-enabled it once the dialog
@@ -1091,6 +1111,13 @@ bool SDSScene::checkDialogActive() {
 			}
 
 			if (dlg._nextDialogDlgNum) {
+				// Jake's 100, 105 and 108 all lead to 101 and 102. Remember
+				// the last lead-in in the flags already saved by version 4.
+				if (_num == 65 && dlg._nextDialogDlgNum == 101 && DgdsEngine::getInstance()->getGameId() == GID_DRAGON) {
+					for (Dialog &other : _dialogs)
+						other.clearFlag(kDlgFlagJakePath);
+					dlg.setFlag(kDlgFlagJakePath);
+				}
 				dlg.setFlag(kDlgFlagHiFinished);
 				showDialog(dlg._nextDialogFileNum, dlg._nextDialogDlgNum);
 			} else {
