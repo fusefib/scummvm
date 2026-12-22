@@ -29,6 +29,7 @@
 #include "graphics/surface.h"
 
 #include "dgds/includes.h"
+#include "dgds/dragon_speech.h"
 #include "dgds/font.h"
 #include "dgds/globals.h"
 #include "dgds/menu.h"
@@ -319,6 +320,10 @@ void Menu::onTick() {
 }
 
 void Menu::drawMenu(MenuId menu, bool clearScreen /* = true*/) {
+	DragonSpeech *speech = DgdsEngine::getInstance()->getDragonSpeech();
+	if (speech && !menuShown())
+		speech->pause(true);
+
 	bool firstDraw = (_curMenu != menu);
 	_curMenu = menu;
 
@@ -362,6 +367,10 @@ void Menu::drawMenu(MenuId menu, bool clearScreen /* = true*/) {
 }
 
 void Menu::hideMenu() {
+	DragonSpeech *speech = DgdsEngine::getInstance()->getDragonSpeech();
+	if (speech && menuShown())
+		speech->pause(false);
+
 	_curMenu = kMenuNone;
 	if (_vcrHelpMode) {
 		_vcrHelpMode = false;

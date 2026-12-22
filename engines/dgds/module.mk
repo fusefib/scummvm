@@ -9,6 +9,7 @@ MODULE_OBJS := \
 	dgds_rect.o \
 	dialog.o \
 	dragon_native.o \
+	dragon_speech.o \
 	drawing.o \
 	font.o \
 	game_palettes.o \

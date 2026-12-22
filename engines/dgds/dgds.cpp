@@ -45,6 +45,7 @@
 #include "dgds/scene.h"
 #include "dgds/detection_tables.h"
 #include "dgds/dgds.h"
+#include "dgds/dragon_speech.h"
 #include "dgds/font.h"
 #include "dgds/globals.h"
 #include "dgds/image.h"
@@ -212,6 +213,8 @@ bool DgdsEngine::changeScene(int sceneNum) {
 
 	_scene->unload();
 	_backgroundFile.clear();
+	if (_dragonSpeech)
+		_dragonSpeech->stop();
 	_soundPlayer->stopAllSfx();
 
 	_gdsScene->runChangeSceneOps();
@@ -368,9 +371,11 @@ void DgdsEngine::init(bool restarting) {
 	_menu = new Menu();
 	_adsInterp = new ADSInterpreter(this);
 	_inventory = new Inventory();
-	if (getGameId() == GID_DRAGON)
+	if (getGameId() == GID_DRAGON) {
 		_dragonArcade = new DragonArcade();
-	else if (getGameId() == GID_HOC) {
+		if (getPlatform() == Common::kPlatformDOS && getGameLang() == Common::EN_ANY && !isEGA())
+			_dragonSpeech.reset(DragonSpeech::create(_mixer));
+	} else if (getGameId() == GID_HOC) {
 		_shellGame = new ShellGame();
 		_hocIntro = new HocIntro();
 		_chinaTank = new ChinaTank();
@@ -890,6 +895,9 @@ void DgdsEngine::disableKeymapper() {
 }
 
 Common::Error DgdsEngine::loadGameStream(Common::SeekableReadStream *stream) {
+	if (_dragonSpeech)
+		_dragonSpeech->stop();
+
 	//
 	// First check if it's an original game save file
 	//

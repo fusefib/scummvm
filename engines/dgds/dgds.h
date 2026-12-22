@@ -25,6 +25,7 @@
 #include "common/error.h"
 #include "common/events.h"
 #include "common/platform.h"
+#include "common/ptr.h"
 #include "common/random.h"
 #include "common/serializer.h"
 
@@ -57,6 +58,7 @@ class ADSInterpreter;
 class Globals;
 class ShellGame;
 class DragonArcade;
+class DragonSpeech;
 class HocIntro;
 class ChinaTank;
 class ChinaTrain;
@@ -148,6 +150,7 @@ private:
 
 	// Dragon only
 	DragonArcade *_dragonArcade;
+	Common::ScopedPtr<DragonSpeech> _dragonSpeech;
 
 	// HoC only
 	ShellGame *_shellGame;
@@ -213,6 +216,7 @@ public:
 	const SDSScene *getScene() const { return _scene; }
 	SDSScene *getScene() { return _scene; }
 	GDSScene *getGDSScene() { return _gdsScene; }
+	DragonSpeech *getDragonSpeech() const { return _dragonSpeech.get(); }
 	const FontManager *getFontMan() const { return _fontManager; }
 	const Common::SharedPtr<Image> &getUICorners() { return _corners; }
 	const Common::SharedPtr<Image> &getIcons() { return _icons; }

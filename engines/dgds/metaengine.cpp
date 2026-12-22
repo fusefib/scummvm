@@ -22,6 +22,8 @@
 #include "base/plugins.h"
 
 #include "engines/advancedDetector.h"
+#include "common/config-manager.h"
+#include "common/gui_options.h"
 #include "common/system.h"
 #include "common/translation.h"
 #include "common/savefile.h"
@@ -30,7 +32,50 @@
 #include "backends/keymapper/keymapper.h"
 #include "backends/keymapper/standard-actions.h"
 
+#include "gui/ThemeEval.h"
+#include "gui/widget.h"
+#include "gui/widgets/popup.h"
+
 #include "dgds/dgds.h"
+
+namespace Dgds {
+
+class DragonOptionsWidget : public GUI::OptionsContainerWidget {
+public:
+	DragonOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &domain)
+		: OptionsContainerWidget(boss, name, "DgdsDragonOptions", domain) {
+		new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".SpeechLabel", _("Dialogue"));
+		_speech = new GUI::PopUpWidget(widgetsBoss(), _dialogLayout + ".Speech",
+				_("Under Paths, set this game's Extra Path to the folder containing the US Sega CD .SD4 files. Lines without a recording still appear as text."));
+		_speech->appendEntry(_("DOS text only"), 0);
+		_speech->appendEntry(_("Sega CD voices (Extra Path)"), 1);
+	}
+
+	void load() override {
+		_speech->setSelectedTag(ConfMan.getBool("dragon_sega_speech", _domain));
+	}
+
+	bool save() override {
+		const bool enabled = _speech->getSelectedTag() == 1;
+		if (enabled == ConfMan.getBool("dragon_sega_speech", _domain))
+			return false;
+		ConfMan.setBool("dragon_sega_speech", enabled, _domain);
+		return true;
+	}
+
+private:
+	void defineLayout(GUI::ThemeEval &layouts, const Common::String &layoutName, const Common::String &overlayedLayout) const override {
+		layouts.addDialog(layoutName, overlayedLayout)
+			.addLayout(GUI::ThemeLayout::kLayoutVertical).addPadding(0, 0, 0, 0)
+			.addWidget("SpeechLabel", "", -1, layouts.getVar("Globals.Line.Height"))
+			.addWidget("Speech", "PopUp")
+			.closeLayout().closeDialog();
+	}
+
+	GUI::PopUpWidget *_speech;
+};
+
+} // End of namespace Dgds
 
 class DgdsMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
 public:
@@ -39,6 +84,17 @@ public:
 	}
 
 	bool hasFeature(MetaEngineFeature f) const override;
+	void registerDefaultSettings(const Common::String &target) const override {
+		MetaEngine::registerDefaultSettings(target);
+		ConfMan.registerDefault("dragon_sega_speech", false);
+	}
+
+	GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &target) const override {
+		if (Common::checkGameGUIOption(GUIO_GAMEOPTIONS1, ConfMan.get("guioptions", target)))
+			return new Dgds::DragonOptionsWidget(boss, name, target);
+		return MetaEngine::buildEngineOptionsWidget(boss, name, target);
+	}
+
 	Common::Error createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const override;
 
 	Common::KeymapArray initKeymaps(const char *target) const override;

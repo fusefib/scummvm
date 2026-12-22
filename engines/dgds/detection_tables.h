@@ -39,7 +39,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformDOS,
 		ADGF_NO_FLAGS,
-		GUIO1(GUIO_NONE)
+		GUIO1(GUIO_GAMEOPTIONS1)
 	},
 
 	// Rise of the Dragon (PC)
@@ -54,7 +54,7 @@ static const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformDOS,
 		ADGF_NO_FLAGS,
-		GUIO1(GUIO_NONE)
+		GUIO1(GUIO_GAMEOPTIONS1)
 	},
 
 	// Rise of the Dragon (PC) German

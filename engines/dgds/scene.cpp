@@ -27,6 +27,7 @@
 #include "common/util.h"
 
 #include "dgds/dgds.h"
+#include "dgds/dragon_speech.h"
 #include "dgds/includes.h"
 #include "dgds/resource.h"
 #include "dgds/scene.h"
@@ -1008,6 +1009,7 @@ void SDSScene::showDialog(uint16 fileNum, uint16 dlgNum) {
 
 bool SDSScene::checkDialogActive() {
 	uint32 timeNow = DgdsEngine::getInstance()->getThisFrameMs();
+	DragonSpeech *speech = DgdsEngine::getInstance()->getDragonSpeech();
 	bool retval = false;
 
 	_sceneDialogFlags = kDlgFlagNone;
@@ -1022,12 +1024,9 @@ bool SDSScene::checkDialogActive() {
 		if (!dlg._state)
 			dlg._state.reset(new DialogState());
 
-		// FIXME: double-check this logic.
-		// Mark finished if we are manually clearing *or* the timer has expired.
-		bool finished = false;
-		if (clearDlgFlag || (dlg._state->_hideTime && timeNow >= dlg._state->_hideTime)) {
-			finished = true;
-		}
+		// Let a voice outlast the text timer, but keep manual dismissal immediate.
+		const bool expired = dlg._state->_hideTime && timeNow >= dlg._state->_hideTime;
+		bool finished = clearDlgFlag || (expired && (!speech || !speech->isPlaying(dlg._num)));
 
 		bool no_options = false;
 		if ((dlg._state->_hideTime == 0) && dlg._action.size() < 2)
@@ -1060,6 +1059,8 @@ bool SDSScene::checkDialogActive() {
 			}
 
 			DialogAction *action = dlg.pickAction(true, clearDlgFlag);
+			if (speech && (action || dlg._action.empty() || dlg._nextDialogDlgNum))
+				speech->stop(dlg._num);
 			if (action || dlg._action.empty()) {
 				dlg.setFlag(kDlgFlagHiFinished);
 				if (action) {
@@ -1179,6 +1180,10 @@ bool SDSScene::drawAndUpdateDialogs(Graphics::ManagedSurface *dst) {
 					if (dlg._state->_selectedAction)
 						dlg.draw(dst, kDlgDrawStageForeground);
 				}
+
+				DragonSpeech *speech = engine->getDragonSpeech();
+				if (speech)
+					speech->play(_num, dlg._num);
 			}
 
 			if (!dlg.hasFlag(kDlgFlagHi20)) {
