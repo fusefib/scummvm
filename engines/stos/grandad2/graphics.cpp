@@ -224,7 +224,8 @@ void Grandad2Game::captureSceneBackdrop() {
 }
 
 void Grandad2Game::renderGameScene() {
-	if (!_room.valid()) {
+	if (_fatalMode) {
+		// Leave the last frame intact. Its masks belong to the previous room.
 		drawMessageBox();
 		return;
 	}
