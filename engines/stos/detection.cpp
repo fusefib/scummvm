@@ -35,7 +35,7 @@ static const ADGameDescription gameDescriptions[] = {
 		"persee", nullptr,
 		AD_ENTRY4s(
 			"PERSEE.PRO", "758fcef6b4984211b0bba6e5c31fc755", 121202,
-			"STOS/PRES.BAS", "fec13325e8da577d97eee2394dfa4195", 94758,
+			"PRES.BAS", "fec13325e8da577d97eee2394dfa4195", 94758,
 			"PE.PAC", "e89808419e1a84df7d20318334b1f5fc", 7228,
 			"F.PRO", "080aae472c4da90acb29ff76068645e8", 2752
 		),
@@ -45,7 +45,7 @@ static const ADGameDescription gameDescriptions[] = {
 	{
 		"grandad1", nullptr,
 		AD_ENTRY2s(
-			"AUTO/GRANDAD.PRG", "5457aa9a537dc448d9568c1ec02fe670", 219839,
+			"GRANDAD.PRG", "5457aa9a537dc448d9568c1ec02fe670", 219839,
 			"TITLE.MBK", "fe5331790eda4f9e45f52bae1e6e2079", 12818
 		),
 		Common::EN_ANY, Common::kPlatformAtariST, ADGF_UNSTABLE,
@@ -54,7 +54,7 @@ static const ADGameDescription gameDescriptions[] = {
 	{
 		"grandad1", nullptr,
 		AD_ENTRY2s(
-			"AUTO/GRANDAD.PRG", "0cf3d8ebb8b8c223c57eb33d5485a588", 121942,
+			"GRANDAD.PRG", "0cf3d8ebb8b8c223c57eb33d5485a588", 121942,
 			"TITLE.MBK", "fe5331790eda4f9e45f52bae1e6e2079", 12818
 		),
 		Common::EN_ANY, Common::kPlatformAtariST, ADGF_UNSTABLE,
@@ -81,12 +81,35 @@ static const ADGameDescription gameDescriptions[] = {
 	AD_TABLE_END_MARKER
 };
 
+static const char *const directoryGlobs[] = { "AUTO", "STOS", nullptr };
+
 class StosMetaEngineDetection : public AdvancedMetaEngineDetection<ADGameDescription> {
 public:
 	StosMetaEngineDetection() : AdvancedMetaEngineDetection(gameDescriptions, stosGames) {
 		_flags |= kADFlagMatchFullPaths;
+		_directoryGlobs = directoryGlobs;
 		_maxScanDepth = 2;
 	}
+
+	ADDetectedGames detectGame(const Common::FSNode &parent, const FileMap &allFiles, Common::Language language,
+			Common::Platform platform, const Common::String &extra, uint32 skipADFlags, bool skipIncomplete) override {
+		if (!allFiles.contains("TITLE.MBK") && !allFiles.contains("PERSEE.PRO"))
+			return ADDetectedGames();
+
+		// The detector also indexes basenames. Restore root priority when both copies exist.
+		FileMap files;
+		const char *const programs[] = {"AUTO/GRANDAD.PRG", "AUTO/GRANDAD2.PRG", "STOS/PRES.BAS"};
+		for (uint i = 0; i < ARRAYSIZE(programs); ++i) {
+			const Common::Path path(programs[i]);
+			if (allFiles.contains(path))
+				files[path.getLastComponent()] = allFiles[path];
+		}
+		Common::FSList root;
+		parent.getChildren(root, Common::FSNode::kListFilesOnly);
+		composeFileHashMap(files, root, 1);
+		return AdvancedMetaEngineDetection::detectGame(parent, files, language, platform, extra, skipADFlags, skipIncomplete);
+	}
+
 	const char *getName() const override { return "stos"; }
 	const char *getEngineName() const override { return "STOS BASIC games"; }
 	const char *getOriginalCopyright() const override {

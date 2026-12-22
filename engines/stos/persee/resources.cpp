@@ -33,10 +33,11 @@ namespace Stos {
 
 namespace Persee {
 
-static bool readFile(const char *name, Common::Array<byte> &bytes, Common::String &error) {
+static bool readFile(const char *name, Common::Array<byte> &bytes, Common::String &error, const char *directory = nullptr) {
 	Common::File file;
-	if (!file.open(Common::Path(name))) {
-		error = Common::String::format("Persée: missing %s. Copy both discs and keep the STOS folder.", name);
+	const Common::Path path(name);
+	if (!file.open(path) && (!directory || !file.open(Common::Path(directory).join(path)))) {
+		error = Common::String::format("Persée: missing %s. Copy the files from both discs.", name);
 		return false;
 	}
 	const int64 length = file.size();
@@ -90,7 +91,7 @@ bool Resources::loadPrograms(Common::String &error, const Common::String &langua
 	StosProgramFile main, intro, ending;
 	Common::Array<byte> bytes;
 	if (!readFile("PERSEE.PRO", bytes, error) || !main.load(bytes, &error) ||
-	    !readFile("STOS/PRES.BAS", bytes, error) || !intro.load(bytes, &error) ||
+	    !readFile("PRES.BAS", bytes, error, "STOS") || !intro.load(bytes, &error) ||
 	    !readFile("F.PRO", bytes, error) || !ending.load(bytes, &error))
 		return false;
 	if (!readPictureLists(intro, ending, error))
@@ -137,7 +138,7 @@ bool Resources::loadSprites(const StosProgramFile &main, const StosProgramFile &
 		mapMarker.loadBank(bank, size);
 
 	Common::Array<byte> bytes;
-	if (!readFile("STOS/MOUSE.SPR", bytes, error))
+	if (!readFile("MOUSE.SPR", bytes, error, "STOS"))
 		return false;
 	if (!_lowCursors.loadBank(bytes.data(), bytes.size()) || !_lowCursors.image(2)) {
 		error = "Persée: missing picture cursor.";
@@ -155,7 +156,7 @@ bool Resources::loadFonts(const StosProgramFile &main, Common::String &error) {
 		error = "Persée: invalid custom window font in bank 5.";
 		return false;
 	}
-	if (!readFile("STOS/8X8.CR0", bytes, error))
+	if (!readFile("8X8.CR0", bytes, error, "STOS"))
 		return false;
 	if (bytes.size() < StosFont::kDataSize || !_systemFont.load(bytes.data(), StosFont::kDataSize)) {
 		error = "Persée: invalid STOS system font.";
