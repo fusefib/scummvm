@@ -36,6 +36,30 @@ MODULE_OBJS = \
 	grandad1/title.o \
 	grandad1/treasure.o \
 	grandad1/use.o \
+	grandad2/ambient.o \
+	grandad2/amos_music.o \
+	grandad2/animation.o \
+	grandad2/data.o \
+	grandad2/dialogue.o \
+	grandad2/game.o \
+	grandad2/give.o \
+	grandad2/graphics.o \
+	grandad2/input.o \
+	grandad2/interface.o \
+	grandad2/maestro.o \
+	grandad2/movement.o \
+	grandad2/objects.o \
+	grandad2/program.o \
+	grandad2/recovery.o \
+	grandad2/resources.o \
+	grandad2/rooms.o \
+	grandad2/save.o \
+	grandad2/state.o \
+	grandad2/terminal.o \
+	grandad2/text.o \
+	grandad2/title.o \
+	grandad2/treasure.o \
+	grandad2/use.o \
 	persee/adventure.o \
 	persee/game.o \
 	persee/options.o \

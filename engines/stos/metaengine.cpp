@@ -25,6 +25,7 @@
 
 #include "stos/stos.h"
 #include "stos/grandad1/game.h"
+#include "stos/grandad2/game.h"
 #include "stos/persee/game.h"
 #include "stos/persee/input.h"
 #include "stos/persee/options.h"
@@ -101,6 +102,8 @@ public:
 			game = new Stos::Persee::PerseeGame(fromSave, syst->getMixer());
 		else if (!strcmp(desc->gameId, "grandad1"))
 			game = new Stos::Grandad1::Grandad1Game(fromSave, syst->getMixer());
+		else if (!strcmp(desc->gameId, "grandad2"))
+			game = new Stos::Grandad2::Grandad2Game(fromSave, syst->getMixer());
 		else
 			return Common::kUnsupportedGameidError;
 

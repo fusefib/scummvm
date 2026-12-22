@@ -25,6 +25,7 @@
 
 static const PlainGameDescriptor stosGames[] = {
 	{"grandad1", "Grandad - Quest for the Holey Vest"},
+	{"grandad2", "Grandad 2 - In Search of Sandwiches"},
 	{"persee", "Persée et Andromède"},
 	{nullptr, nullptr}
 };
@@ -58,6 +59,24 @@ static const ADGameDescription gameDescriptions[] = {
 		),
 		Common::EN_ANY, Common::kPlatformAtariST, ADGF_UNSTABLE,
 		GUIO2(GUIO_NOSPEECH, GUIO_GAMEOPTIONS2)
+	},
+	{
+		"grandad2", nullptr,
+		AD_ENTRY2s(
+			"GRANDAD2.PRG", "a49bb63e1553eb7e248df323afe774c3", 197093,
+			"TITLE.MBK", "bbd1393ab4a42d630e1cc38c03830bf8", 14098
+		),
+		Common::EN_ANY, Common::kPlatformAtariST, ADGF_UNSTABLE,
+		GUIO1(GUIO_NOSPEECH)
+	},
+	{
+		"grandad2", nullptr,
+		AD_ENTRY2s(
+			"GRANDAD2.PRG", "3f74d27d22ce466685b7d2f198573572", 202059,
+			"TITLE.MBK", "bbd1393ab4a42d630e1cc38c03830bf8", 14098
+		),
+		Common::EN_ANY, Common::kPlatformAtariST, ADGF_UNSTABLE,
+		GUIO1(GUIO_NOSPEECH)
 	},
 	AD_TABLE_END_MARKER
 };
