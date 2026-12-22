@@ -429,7 +429,8 @@ void Scene::setDragItemOp(const Common::Array<uint16> &args) {
 }
 
 void Scene::segmentStateOps(const Common::Array<uint16> &args) {
-	ADSInterpreter *interp = DgdsEngine::getInstance()->adsInterpreter();
+	DgdsEngine *engine = DgdsEngine::getInstance();
+	ADSInterpreter *interp = engine->adsInterpreter();
 
 	for (uint i = 0; i < args.size(); i += 2) {
 		uint16 subop = args[i];
@@ -454,6 +455,11 @@ void Scene::segmentStateOps(const Common::Array<uint16> &args) {
 			interp->segmentOrState(arg, 3);
 			break;
 		case 10:
+			// Zero selects the current ADS. Dragon needs both BFALL segments.
+			if (arg == 0 && engine->getGameId() == GID_DRAGON) {
+				interp->startAllSegments();
+				break;
+			}
 			warning("TODO: Apply segment state 4 to all loaded ADS texts");
 			interp->segmentOrState(arg, 4);
 			break;

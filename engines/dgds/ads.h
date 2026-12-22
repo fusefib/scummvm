@@ -71,6 +71,7 @@ public:
 	int numArgs(uint16 opcode) const;
 	void segmentOrState(int16 seg, uint16 val);
 	void segmentSetState(int16 seg, uint16 val);
+	void startAllSegments();
 
 	void setHitTTMOp0110(bool val = true); // TODO: better name for this global?
 	bool getHitTTMOp0110() const { return _adsData->_hitTTMOp0110; }

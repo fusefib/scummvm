@@ -355,6 +355,15 @@ void ADSInterpreter::segmentSetState(int16 seg, uint16 val) {
 	}
 }
 
+void ADSInterpreter::startAllSegments() {
+	if (!_adsData)
+		return;
+
+	// Dragon looks up segment numbers 1 through the segment count.
+	for (int seg = 1; seg <= _adsData->_maxSegments; ++seg)
+		segmentOrState(seg, 4);
+}
+
 void ADSInterpreter::findEndOrInitOp() {
 	Common::SeekableReadStream *scr = _adsData->scr;
 	int32 startoff = scr->pos();
