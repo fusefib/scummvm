@@ -79,10 +79,8 @@ void Grandad1Game::initializeRoom() {
 
 bool Grandad1Game::enterRoom(bool newGame) {
 	if (!loadRoomAssets(_state.currentRoom)) {
-		if (newGame) {
-			_room = StosPackedPicture();
-			_roomMask = StosPackedPicture();
-		}
+		_room = StosPackedPicture();
+		_roomMask = StosPackedPicture();
 		_fatalMode = true;
 		_message = newGame ? "The first Grandad room could not be loaded." : "A Grandad room resource is missing.";
 		return false;
