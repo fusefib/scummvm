@@ -30,9 +30,9 @@ namespace Stos {
 
 class StosPresenter {
 public:
-	explicit StosPresenter(OSystem *system);
-	uint scaleX(uint nativeWidth) const { return nativeWidth == 320 ? 2 : 1; }
-	uint scaleY() const { return 2; }
+	explicit StosPresenter(OSystem *system, bool fixedCanvas = true);
+	uint scaleX(uint nativeWidth) const { return nativeWidth == 320 ? scaleY() : 1; }
+	uint scaleY() const { return _canvas.empty() ? 1 : 2; }
 	Common::Point nativeToHost(Common::Point point, uint nativeWidth) const;
 	Common::Point hostToNative(Common::Point point, uint nativeWidth) const;
 

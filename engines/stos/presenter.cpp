@@ -27,10 +27,11 @@
 
 namespace Stos {
 
-StosPresenter::StosPresenter(OSystem *system)
+StosPresenter::StosPresenter(OSystem *system, bool fixedCanvas)
 	: _system(system), _frame(nullptr), _paletteDirty(true) {
 	memset(_palette, 0, sizeof(_palette));
-	_canvas.create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
+	if (fixedCanvas)
+		_canvas.create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
 }
 
 Common::Point StosPresenter::nativeToHost(Common::Point point, uint width) const {
@@ -81,9 +82,12 @@ void StosPresenter::flush() {
 		_paletteDirty = false;
 	}
 	if (frame && frame->getPixels() && frame->format.bytesPerPixel == 1 &&
-	    (frame->w == 320 || frame->w == 640) && frame->h == 200) {
-		expandFrame(*frame, _canvas);
-		_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, _canvas.w, _canvas.h);
+	    (frame->w == 320 || (frame->w == 640 && !_canvas.empty())) && frame->h == 200) {
+		if (!_canvas.empty()) {
+			expandFrame(*frame, _canvas);
+			frame = &_canvas.rawSurface();
+		}
+		_system->copyRectToScreen(frame->getPixels(), frame->pitch, 0, 0, frame->w, frame->h);
 	}
 	// The backend may still need to update overlays on idle frames.
 	_system->updateScreen();

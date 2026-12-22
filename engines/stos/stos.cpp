@@ -33,7 +33,7 @@
 namespace Stos {
 
 StosEngine::StosEngine(OSystem *syst)
-	: Engine(syst), _presenter(syst), _frameLimiter(syst, 50, false) {
+	: Engine(syst), _presenter(syst, true), _frameLimiter(syst, 50, false) {
 }
 
 StosEngine::~StosEngine() {
