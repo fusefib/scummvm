@@ -214,12 +214,18 @@ void Dialog::drawType2(Graphics::ManagedSurface *dst, DialogDrawStage stage) {
 	}
 
 	if (stage == kDlgDrawStageBackground) {
-		if (engine->getGameId() == GID_DRAGON)
+		if (engine->getGameId() == GID_DRAGON) {
+			// These are Blade's replies. Correct only the heading, since the
+			// three action offsets include the original speaker's name.
+			if (_num == 366 && engine->getScene()->getNum() == 20 && engine->getGameLang() == Common::EN_ANY &&
+					title == "THE JAKE" && _action.size() == 3)
+				title = "BLADE";
 			drawType2BackgroundDragon(dst, title);
-		else if (engine->getGameId() == GID_HOC)
+		} else if (engine->getGameId() == GID_HOC) {
 			drawType2BackgroundChina(dst, title);
-		else
+		} else {
 			drawType2BackgroundBeamish(dst, title);
+		}
 
 	} else if (stage == kDlgDrawFindSelectionPointXY) {
 		drawFindSelectionXY();

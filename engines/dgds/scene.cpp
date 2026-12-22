@@ -548,6 +548,21 @@ bool SDSScene::load(const Common::String &filename, ResourceManager *resourceMan
 
 	delete sceneFile;
 
+	const DgdsEngine *engine = DgdsEngine::getInstance();
+	if (result && (_num == 8 || _num == 100) && engine->getGameId() == GID_DRAGON &&
+			engine->getGameLang() == Common::EN_ANY) {
+		for (Dialog &dlg : _dialogs) {
+			if (_num == 8 && dlg._num == 108 && dlg._str.contains("Chadra Vincenzi")) {
+				Common::replace(dlg._str, "Chadra Vincenzi", "Chandra Vincenzi");
+				// The corrected name wraps to a fourth line. Use the Amiga box height.
+				if (dlg._rect.height == 41)
+					dlg._rect.height = 47;
+			} else if (_num == 100 && dlg._num == 683) {
+				Common::replace(dlg._str, " somthing ", " something ");
+			}
+		}
+	}
+
 	return result;
 }
 
