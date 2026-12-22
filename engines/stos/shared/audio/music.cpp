@@ -32,12 +32,6 @@
 
 namespace Stos {
 
-static void writeRegisters(YM2149::YM2149 &chip, const StosMusicSequence &sequence) {
-	const byte *registers = sequence.registers();
-	for (uint i = 0; i <= 12; ++i)
-		chip.writeReg(i, registers[i]);
-}
-
 #ifndef ATARI
 class StosMusicStream : public Audio::YM2149Emu {
 public:
@@ -59,6 +53,18 @@ public:
 		_position = _remaining = 0;
 		_fraction = 0;
 		reset();
+	}
+
+	void playPsgPreset() {
+		Common::StackLock lock(_mutex);
+		_sequence.playPsgPreset();
+		_sequence.writeRegisters(*this);
+	}
+
+	void setEnvelope(byte shape, uint16 period) {
+		Common::StackLock lock(_mutex);
+		_sequence.setEnvelope(shape, period);
+		_sequence.writeRegisters(*this);
 	}
 
 	bool setTempo(uint tempo) {
@@ -85,7 +91,7 @@ public:
 				_sequence.tick();
 				if (!_sequence.valid())
 					break;
-				writeRegisters(*this, _sequence);
+				_sequence.writeRegisters(*this);
 				_fraction += _rate;
 				_remaining = _fraction / 50;
 				_fraction %= 50;
@@ -172,6 +178,42 @@ void StosMusicPlayer::stop() {
 	applySuspension();
 }
 
+bool StosMusicPlayer::prepareOutput() {
+	_state = kPlaying;
+	if (!_mixer)
+		return false;
+#ifdef ATARI
+	if (!_chip) {
+		_chip.reset(YM2149::Config::create());
+		if (!_chip || !_chip->init()) {
+			_chip.reset();
+			return false;
+		}
+	}
+	_chip->stop();
+#else
+	if (!_stream) {
+		_stream.reset(new StosMusicStream(_sequence, _mixer->getOutputRate()));
+		if (!_stream->valid()) {
+			_stream.reset();
+			return false;
+		}
+	}
+#endif
+	return true;
+}
+
+void StosMusicPlayer::startOutput() {
+#ifndef ATARI
+	if (!_mixer->isSoundHandleActive(_handle)) {
+		_mixer->playStream(Audio::Mixer::kMusicSoundType, &_handle, _stream->stream(),
+		                  -1, Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
+		_outputPaused = false;
+	}
+#endif
+	applySuspension();
+}
+
 void StosMusicPlayer::play() {
 	startScore(nullptr);
 }
@@ -183,18 +225,9 @@ void StosMusicPlayer::playTune(const Common::Array<byte> &bank, uint tune) {
 }
 
 void StosMusicPlayer::startScore(StosMusicSequence *next) {
-	_state = kPlaying;
-	if (!_mixer)
+	if (!prepareOutput())
 		return;
 #ifdef ATARI
-	if (!_chip) {
-		_chip.reset(YM2149::Config::create());
-		if (!_chip || !_chip->init()) {
-			_chip.reset();
-			return;
-		}
-	}
-	_chip->stop();
 	if (next)
 		_sequence = Common::move(*next);
 	else
@@ -202,21 +235,31 @@ void StosMusicPlayer::startScore(StosMusicSequence *next) {
 	if (!_paused)
 		_chip->reset();
 #else
-	if (!_stream) {
-		_stream.reset(new StosMusicStream(_sequence, _mixer->getOutputRate()));
-		if (!_stream->valid()) {
-			_stream.reset();
-			return;
-		}
-	}
 	_stream->restart(next);
-	if (!_mixer->isSoundHandleActive(_handle)) {
-		_mixer->playStream(Audio::Mixer::kMusicSoundType, &_handle, _stream->stream(),
-		                  -1, Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
-		_outputPaused = false;
-	}
 #endif
-	applySuspension();
+	startOutput();
+}
+
+void StosMusicPlayer::playPsgPreset() {
+	if (!prepareOutput())
+		return;
+#ifdef ATARI
+	_sequence.playPsgPreset();
+#else
+	_stream->playPsgPreset();
+#endif
+	startOutput();
+}
+
+void StosMusicPlayer::setEnvelope(byte shape, uint16 period) {
+	if (!prepareOutput())
+		return;
+#ifdef ATARI
+	_sequence.setEnvelope(shape, period);
+#else
+	_stream->setEnvelope(shape, period);
+#endif
+	startOutput();
 }
 
 void StosMusicPlayer::pause(bool paused) {
@@ -246,7 +289,7 @@ void StosMusicPlayer::tickNative() {
 		return;
 	_sequence.tick();
 	if (_sequence.valid()) {
-		writeRegisters(*_chip, _sequence);
+		_sequence.writeRegisters(*_chip);
 	} else {
 		for (int channel = 8; channel <= 10; ++channel)
 			_chip->writeReg(channel, 0);
@@ -264,7 +307,7 @@ void StosMusicPlayer::applySuspension() {
 		for (int channel = 8; channel <= 10; ++channel)
 			_chip->writeReg(channel, 0);
 	} else if (_sequence.valid()) {
-		writeRegisters(*_chip, _sequence);
+		_sequence.writeRegisters(*_chip);
 		_chip->start(new Common::Functor0Mem<void, StosMusicPlayer>(this, &StosMusicPlayer::tickNative), 50);
 	}
 #else

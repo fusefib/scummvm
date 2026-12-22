@@ -50,6 +50,8 @@ public:
 	void play();
 	// Tune numbers start at one.
 	void playTune(const Common::Array<byte> &bank, uint tune);
+	void playPsgPreset();
+	void setEnvelope(byte shape, uint16 period);
 	void stop();
 	// Host pause is independent of the game's MUSIC FREEZE.
 	void pause(bool paused);
@@ -65,6 +67,8 @@ private:
 	StosMusicSequence _sequence;
 	Playback _state;
 	bool _paused;
+	bool prepareOutput();
+	void startOutput();
 	void startScore(StosMusicSequence *next);
 	void closeOutput();
 	void applySuspension();

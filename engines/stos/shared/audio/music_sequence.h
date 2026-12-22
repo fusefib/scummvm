@@ -26,6 +26,10 @@
 #include "common/scummsys.h"
 #include "common/span.h"
 
+namespace YM2149 {
+class YM2149;
+}
+
 namespace Stos {
 
 // Each tick advances one VBL. Envelopes can outlast their notes.
@@ -37,6 +41,9 @@ public:
 	// Transpose applies to the next note and leaves the current envelope alone.
 	bool setTempo(uint tempo);
 	bool setTranspose(int semitones);
+	void playPsgPreset();
+	void setEnvelope(byte shape, uint16 period);
+	void writeRegisters(YM2149::YM2149 &chip);
 	void tick();
 	bool valid() const { return _valid; }
 	bool notesEnded() const;
@@ -50,7 +57,6 @@ private:
 		uint16 repeatTarget;
 		uint16 repeats;
 		byte volume;
-		byte envelopeVolume;
 		bool noiseOnly;
 		bool envelope;
 		bool tremolo;
@@ -68,7 +74,12 @@ private:
 	Common::Array<byte> _tune;
 	Voice _voices[3];
 	Effect _effects[7];
+	// The score keeps advancing while a PSG sound borrows all three voices.
+	byte _score[11];
 	byte _output[14];
+	byte _presetTicks;
+	bool _restoreVoices;
+	bool _envelopePending;
 	uint16 _tempo;
 	uint16 _tempoAccumulator;
 	int _transpose;
@@ -77,6 +88,8 @@ private:
 	bool readWord(Voice &voice, uint16 &value);
 	void nextNote(uint channel);
 	void startNote(uint channel, byte duration, byte note);
+	void setPeriod(uint index, uint16 period);
+	void setNoise(byte period);
 	void setPitch(uint channel, byte note);
 	void controlVoice(uint channel, byte command, byte value);
 	void startEffect(uint channel, byte command, int16 offset);

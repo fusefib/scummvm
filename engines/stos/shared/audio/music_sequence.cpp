@@ -23,6 +23,7 @@
 
 #include "stos/shared/bounds.h"
 
+#include "audio/ym2149.h"
 #include "common/endian.h"
 #include "common/util.h"
 
@@ -30,6 +31,7 @@ namespace Stos {
 
 StosMusicSequence::StosMusicSequence()
 	: _tempo(0), _tempoAccumulator(0), _transpose(0), _valid(false) {
+	_output[7] = 0;
 	restart();
 }
 
@@ -66,8 +68,14 @@ bool StosMusicSequence::load(Common::Span<const byte> bank, uint tune) {
 void StosMusicSequence::restart() {
 	memset(_voices, 0, sizeof(_voices));
 	memset(_effects, 0, sizeof(_effects));
+	memset(_score, 0, sizeof(_score));
+	_score[7] = 0x38;
+	const byte portBits = _output[7] & 0xc0;
 	memset(_output, 0, sizeof(_output));
-	_output[7] = 0x38;
+	_output[7] = _score[7] | portBits;
+	_presetTicks = 0;
+	_restoreVoices = false;
+	_envelopePending = false;
 	_tempoAccumulator = 0;
 	_valid = !_tune.empty();
 	if (!_valid)
@@ -96,6 +104,33 @@ bool StosMusicSequence::setTranspose(int semitones) {
 		return false;
 	_transpose = semitones;
 	return true;
+}
+
+void StosMusicSequence::playPsgPreset() {
+	static const byte kPreset[] = {47, 0, 47, 0, 47, 0, 0, 0xf8, 16, 0, 0, 0, 20, 9};
+	memcpy(_output, kPreset, sizeof(kPreset));
+	_presetTicks = 50;
+	_envelopePending = true;
+	if (_tune.empty())
+		_valid = true;
+}
+
+void StosMusicSequence::setEnvelope(byte shape, uint16 period) {
+	WRITE_LE_UINT16(&_output[11], period);
+	_output[13] = shape & 15;
+	_envelopePending = true;
+	if (_tune.empty())
+		_valid = true;
+}
+
+void StosMusicSequence::writeRegisters(YM2149::YM2149 &chip) {
+	for (uint i = 0; i <= 12; ++i)
+		chip.writeReg(i, _output[i]);
+	// Even a repeated write to register 13 restarts the hardware envelope.
+	if (_envelopePending) {
+		chip.writeReg(13, _output[13]);
+		_envelopePending = false;
+	}
 }
 
 bool StosMusicSequence::readWord(Voice &voice, uint16 &value) {
@@ -152,14 +187,26 @@ void StosMusicSequence::startNote(uint channel, byte duration, byte note) {
 	Voice &voice = _voices[channel];
 	voice.ticks = kDurations[duration];
 	if (voice.noiseOnly)
-		_output[6] = note & 31;
+		setNoise(note & 31);
 	else
 		setPitch(channel, note);
 
 	if (voice.envelope) {
-		voice.envelopeVolume = 0;
+		_score[8 + channel] = 0;
 		loadEffect(channel * 2 + 1, 0);
 	}
+}
+
+void StosMusicSequence::setPeriod(uint index, uint16 period) {
+	WRITE_LE_UINT16(&_score[index], period);
+	if (!_presetTicks)
+		WRITE_LE_UINT16(&_output[index], period);
+}
+
+void StosMusicSequence::setNoise(byte period) {
+	_score[6] = period;
+	if (!_presetTicks)
+		_output[6] = period;
 }
 
 void StosMusicSequence::setPitch(uint channel, byte note) {
@@ -177,8 +224,7 @@ void StosMusicSequence::setPitch(uint channel, byte note) {
 	const uint shiftedNote = pitched > 0 && pitched < int(ARRAYSIZE(kPeriods)) ? pitched : 0;
 	const uint16 period = kPeriods[shiftedNote];
 	const uint index = channel * 2;
-	_output[index] = period & 0xff;
-	_output[index + 1] = period >> 8;
+	setPeriod(index, period);
 
 	if (_voices[channel].tremolo) {
 		// MUSICLIB scales a pitch effect by a quarter of the preceding semitone interval.
@@ -194,20 +240,20 @@ void StosMusicSequence::controlVoice(uint channel, byte command, byte value) {
 	switch (command) {
 	case 0xa0:
 		voice.noiseOnly = false;
-		_output[7] &= ~(1 << channel);
-		_output[7] |= 8 << channel;
+		_score[7] &= ~(1 << channel);
+		_score[7] |= 8 << channel;
 		break;
 	case 0xa1:
 		voice.noiseOnly = true;
-		_output[7] |= 1 << channel;
-		_output[7] &= ~(8 << channel);
+		_score[7] |= 1 << channel;
+		_score[7] &= ~(8 << channel);
 		break;
 	case 0xa2:
-		_output[7] |= 8 << channel;
+		_score[7] |= 8 << channel;
 		break;
 	case 0xa3:
-		_output[7] &= ~(8 << channel);
-		_output[6] = value & 63;
+		_score[7] &= ~(8 << channel);
+		setNoise(value & 63);
 		break;
 	case 0xa4:
 		// Native STOP NTREMULO indexes beyond the seven effects on channels B/C.
@@ -231,6 +277,8 @@ void StosMusicSequence::controlVoice(uint channel, byte command, byte value) {
 		_valid = false;
 		return;
 	}
+	if (!_presetTicks)
+		_output[7] = _score[7] | (_output[7] & 0xc0);
 }
 
 void StosMusicSequence::startEffect(uint channel, byte command, int16 offset) {
@@ -281,18 +329,18 @@ void StosMusicSequence::tickEffect(uint index) {
 		return;
 	effect.accumulator += 100;
 	if (index == 6) {
-		const int16 noise = _output[6] + effect.delta;
-		_output[6] = CLIP<int>(noise, 0, 31);
+		// Global noise modulation runs even during the PSG preset.
+		const int16 noise = _score[6] + effect.delta;
+		_output[6] = _score[6] = CLIP<int>(noise, 0, 31);
 	} else if (index & 1) {
 		const uint channel = index / 2;
 		Voice &voice = _voices[channel];
-		const int16 volume = voice.envelopeVolume + effect.delta;
-		voice.envelopeVolume = volume < 0 ? 0 : MIN<byte>(volume, voice.volume);
-		_output[8 + channel] = voice.envelopeVolume;
+		const int16 volume = _score[8 + channel] + effect.delta;
+		_score[8 + channel] = volume < 0 ? 0 : MIN<byte>(volume, voice.volume);
+		if (!_presetTicks)
+			_output[8 + channel] = _score[8 + channel];
 	} else {
-		const uint16 period = (_output[index] | (_output[index + 1] << 8)) - effect.delta;
-		_output[index] = period & 0xff;
-		_output[index + 1] = period >> 8;
+		setPeriod(index, READ_LE_UINT16(&_score[index]) - effect.delta);
 	}
 	if (--effect.count)
 		return;
@@ -311,8 +359,10 @@ void StosMusicSequence::tickEffect(uint index) {
 }
 
 void StosMusicSequence::tick() {
-	if (!_valid)
+	if (!_valid || _tune.empty())
 		return;
+	if (_presetTicks)
+		--_presetTicks;
 	// MUSICLIB uses subtraction/borrow, with an initially zero accumulator.
 	// The first note and its first envelope step therefore occur on VBL one.
 	if (_tempo) {
@@ -320,6 +370,14 @@ void StosMusicSequence::tick() {
 		_tempoAccumulator -= _tempo;
 		if (advance) {
 			_tempoAccumulator += 100;
+			// Only a tempo step restores the voices. The shared noise
+			// period and the PSG's I/O port bits survive the handover.
+			if (_restoreVoices && !_presetTicks) {
+				memcpy(_output, _score, 6);
+				_output[7] = _score[7] | (_output[7] & 0xc0);
+				memcpy(_output + 8, _score + 8, 3);
+			}
+			_restoreVoices = _presetTicks != 0;
 			for (int channel = 2; channel >= 0 && _valid; --channel) {
 				Voice &voice = _voices[channel];
 				if (voice.ticks && --voice.ticks == 0)
@@ -336,7 +394,7 @@ bool StosMusicSequence::notesEnded() const {
 }
 
 bool StosMusicSequence::silent() const {
-	if (!notesEnded())
+	if (_presetTicks || !notesEnded())
 		return false;
 	for (uint i = 0; i < 3; ++i) {
 		if (_output[8 + i] || _effects[i * 2 + 1].speed)
