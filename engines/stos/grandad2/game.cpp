@@ -155,10 +155,8 @@ void Grandad2Game::acceptHostChoice() {
 		else
 			g_engine->loadGameDialog();
 	}
-	// A successful load has already installed the new room.
-	clearMovementInput();
-	_heldConfirmButtons = 0;
-	_awaitConfirmRelease = true;
+	// The chooser may consume the button release.
+	_awaitConfirmRelease = _heldConfirmButtons != 0;
 	_sceneDirty = true;
 }
 
