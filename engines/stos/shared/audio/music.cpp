@@ -50,9 +50,12 @@ public:
 	Audio::AudioStream *stream() { return this; }
 	bool valid() const { return _valid; }
 
-	void restart() {
+	void restart(StosMusicSequence *next) {
 		Common::StackLock lock(_mutex);
-		_sequence.restart();
+		if (next)
+			_sequence = Common::move(*next);
+		else
+			_sequence.restart();
 		_position = _remaining = 0;
 		_fraction = 0;
 		reset();
@@ -128,15 +131,19 @@ StosMusicPlayer::~StosMusicPlayer() {
 	closeOutput();
 }
 
-bool StosMusicPlayer::loadBank(const byte *data, uint32 size) {
+static bool readTune(StosMusicSequence &score, const byte *data, uint32 size, uint tune) {
 	if (!data || size < 392 || READ_BE_UINT32(data) != 0x13490157)
 		return false;
 	const uint32 length = READ_BE_UINT32(data + 132);
 	if (length < 388 || length > size - 4)
 		return false;
 
+	return score.load(Common::Span<const byte>(data, length + 4), tune);
+}
+
+bool StosMusicPlayer::loadBank(const byte *data, uint32 size) {
 	StosMusicSequence next;
-	if (!next.load(Common::Span<const byte>(data, length + 4), 1))
+	if (!readTune(next, data, size, 1))
 		return false;
 
 	closeOutput();
@@ -166,6 +173,16 @@ void StosMusicPlayer::stop() {
 }
 
 void StosMusicPlayer::play() {
+	startScore(nullptr);
+}
+
+void StosMusicPlayer::playTune(const Common::Array<byte> &bank, uint tune) {
+	StosMusicSequence next;
+	if (readTune(next, bank.data(), bank.size(), tune))
+		startScore(&next);
+}
+
+void StosMusicPlayer::startScore(StosMusicSequence *next) {
 	_state = kPlaying;
 	if (!_mixer)
 		return;
@@ -178,7 +195,10 @@ void StosMusicPlayer::play() {
 		}
 	}
 	_chip->stop();
-	_sequence.restart();
+	if (next)
+		_sequence = Common::move(*next);
+	else
+		_sequence.restart();
 	if (!_paused)
 		_chip->reset();
 #else
@@ -189,7 +209,7 @@ void StosMusicPlayer::play() {
 			return;
 		}
 	}
-	_stream->restart();
+	_stream->restart(next);
 	if (!_mixer->isSoundHandleActive(_handle)) {
 		_mixer->playStream(Audio::Mixer::kMusicSoundType, &_handle, _stream->stream(),
 		                  -1, Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);

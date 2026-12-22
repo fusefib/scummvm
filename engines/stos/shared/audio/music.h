@@ -48,6 +48,8 @@ public:
 	// A rejected bank leaves playback unchanged.
 	bool loadBank(const byte *data, uint32 size);
 	void play();
+	// Tune numbers start at one.
+	void playTune(const Common::Array<byte> &bank, uint tune);
 	void stop();
 	// Host pause is independent of the game's MUSIC FREEZE.
 	void pause(bool paused);
@@ -63,6 +65,7 @@ private:
 	StosMusicSequence _sequence;
 	Playback _state;
 	bool _paused;
+	void startScore(StosMusicSequence *next);
 	void closeOutput();
 	void applySuspension();
 
