@@ -20,6 +20,7 @@
  */
 
 #include "stos/grandad1/game.h"
+#include "stos/grandad1/maze_data.h"
 
 #include "common/util.h"
 
@@ -320,6 +321,54 @@ void Grandad1Game::look() {
 
 	_state.addRoomItem(object->item);
 	say(object->text);
+}
+
+void Grandad1Game::takeItem(byte item) {
+	_state.removeRoomItem(item);
+	_state.inventory.add(item);
+	_state.selectedItem = kItemNone;
+	if (item == kItemHoleyVest) {
+		_state.score += 50;
+		_state.gameComplete = _state.inventory.contains(kItemHoleyVest);
+	} else {
+		_state.score += 5;
+	}
+	_music.playTune(_musicBank, 1);
+}
+
+void Grandad1Game::get() {
+	const int room = _state.currentRoom;
+	const int target = _state.targetCode;
+	const int item = _state.selectedItem;
+	if (!_state.hasRoomItem(item))
+		return say(kTextGetCloser);
+
+	if (room == kRoomMaze && target == 4) {
+		// Once discovered, the contents can be taken in the dark.
+		const Barrel *barrel = findBarrel(_state.mazeX, _state.mazeY);
+		if (barrel && item == barrel->item)
+			return takeItem(item);
+	}
+
+	if (room == kRoomBedroomCupboard && target == 5 && item == kItemBlackKey) {
+		_state.replaceHotspotCode(5, 7);
+		return takeItem(item);
+	}
+
+	// Grandad can reach the spanner from the adjacent shirt too.
+	if (room == kRoomSwitchCupboard && (target == 4 || target == 5) && item == kItemPlugSpanner) {
+		_state.replaceHotspotCode(5, 4);
+		return takeItem(item);
+	}
+
+	const RoomObject *object = findObject(room, target);
+	if (!object || object->item != item)
+		return say(kTextGetCloser);
+	if (item == kItemBrokenFuse)
+		return electricShock();
+
+	_state.replaceHotspotCode(target, item == kItemMagazines ? 6 : 1);
+	takeItem(item);
 }
 
 } // namespace Grandad1
