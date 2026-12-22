@@ -14,6 +14,7 @@ MODULE_OBJS = \
 	shared/graphics/packed_picture.o \
 	shared/graphics/sprite_bank.o \
 	shared/graphics/text_window.o \
+	shared/grandad/panels.o \
 	grandad1/data.o \
 	grandad1/dialogue.o \
 	grandad1/game.o \

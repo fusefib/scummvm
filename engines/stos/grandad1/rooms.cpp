@@ -98,8 +98,8 @@ void Grandad1Game::presentLiftDeparture(int fromRoom) {
 		return;
 	beginRoomFrame();
 	if (fromRoom == kRoomLanding) {
-		bar(192, 46, 227, 113, 14);
-		bar(209, 46, 209, 113, 13);
+		_ui.bar(192, 46, 227, 113, 14);
+		_ui.bar(209, 46, 209, 113, 13);
 		drawMaskPatch(70, 10, 150, 170, 40, 10);
 	}
 	_presenter->submit(_screen.rawSurface());

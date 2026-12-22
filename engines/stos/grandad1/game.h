@@ -27,6 +27,7 @@
 #include "stos/shared/graphics/font.h"
 #include "stos/shared/graphics/packed_picture.h"
 #include "stos/shared/graphics/sprite_bank.h"
+#include "stos/shared/grandad/panels.h"
 #include "stos/grandad1/state.h"
 #include "stos/grandad1/text.h"
 
@@ -75,6 +76,7 @@ private:
 	StosPackedPicture _title, _titleMask;
 	StosPackedPicture _room, _roomMask;
 	Graphics::ManagedSurface _screen;
+	Grandad::Panels _ui;
 	Common::Array<byte> _musicBank;
 	StosMusicPlayer _music;
 
@@ -148,9 +150,6 @@ private:
 	void drawGameMessage();
 	void drawInventory();
 	void drawNarrative();
-	void cellText(const Common::String &text, int x, int y, byte ink = 14, int columns = 40);
-	void window(int x1, int y1, int x2, int y2);
-	void bar(int x1, int y1, int x2, int y2, byte color);
 
 	void resetHeldInput();
 	uint16 updateHeldInput(Common::Event &event);

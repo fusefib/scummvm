@@ -29,7 +29,7 @@ namespace Grandad1 {
 
 Grandad1Game::Grandad1Game(bool launchFromSave, Audio::Mixer *mixer)
 	: _presenter(nullptr), _launchFromSave(launchFromSave),
-	  _screen(320, 200, Graphics::PixelFormat::createFormatCLUT8()), _music(mixer),
+	  _screen(320, 200, Graphics::PixelFormat::createFormatCLUT8()), _ui(_screen, _font), _music(mixer),
 	  _titlePhase(kTitleWaitInput), _titleFrame(0), _titleHoldTicks(0), _titleMode(false),
 	  _titlePresented(false), _paused(false), _sceneDirty(false) {
 	resetTransientUi();
