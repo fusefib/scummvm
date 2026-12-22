@@ -22,18 +22,17 @@
 #ifndef STOS_GRANDAD1_DATA_H
 #define STOS_GRANDAD1_DATA_H
 
-#include "common/scummsys.h"
+#include "stos/shared/grandad/input.h"
 
 namespace Stos {
 
 namespace Grandad1 {
 
-enum Direction {
-	kDirRight,
-	kDirLeft,
-	kDirUp,
-	kDirDown
-};
+using Grandad::Direction;
+using Grandad::kDirDown;
+using Grandad::kDirUp;
+using Grandad::kDirLeft;
+using Grandad::kDirRight;
 
 enum Verb {
 	kVerbLook = 0,

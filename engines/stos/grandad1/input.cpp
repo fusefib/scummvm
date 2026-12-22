@@ -31,39 +31,6 @@ namespace Stos {
 
 namespace Grandad1 {
 
-enum Stick {
-	kStickUp    = 1,
-	kStickDown  = 2,
-	kStickLeft  = 4,
-	kStickRight = 8
-};
-
-static uint16 keypadBit(Common::KeyCode key) {
-	// Keep diagonals independent of separately held cardinal keys.
-	if (key < Common::KEYCODE_KP1 || key > Common::KEYCODE_KP9 || key == Common::KEYCODE_KP5)
-		return 0;
-	return 1 << (key - Common::KEYCODE_KP1);
-}
-
-static byte directions(uint16 keys) {
-	byte stick = 0;
-	if (keys & ((1 << 0) | (1 << 3) | (1 << 6)))
-		stick |= kStickLeft;
-	if (keys & ((1 << 2) | (1 << 5) | (1 << 8)))
-		stick |= kStickRight;
-	if (keys & ((1 << 6) | (1 << 7) | (1 << 8)))
-		stick |= kStickUp;
-	if (keys & ((1 << 0) | (1 << 1) | (1 << 2)))
-		stick |= kStickDown;
-
-	// Resolve opposite directions only after combining all held inputs.
-	if ((stick & kStickLeft) && (stick & kStickRight))
-		stick &= ~(kStickLeft | kStickRight);
-	if ((stick & kStickUp) && (stick & kStickDown))
-		stick &= ~(kStickUp | kStickDown);
-	return stick;
-}
-
 static bool isConfirmKey(Common::KeyCode key) {
 	return key == Common::KEYCODE_RETURN || key == Common::KEYCODE_KP_ENTER || key == Common::KEYCODE_SPACE;
 }
@@ -122,7 +89,7 @@ void Grandad1Game::pause(bool paused) {
 uint16 Grandad1Game::updateHeldInput(Common::Event &event) {
 	const bool keyDown = event.type == Common::EVENT_KEYDOWN;
 	const bool keyUp = event.type == Common::EVENT_KEYUP;
-	uint16 direction = keyDown || keyUp ? keypadBit(event.kbd.keycode) : 0;
+	uint16 direction = keyDown || keyUp ? Grandad::keypadBit(event.kbd.keycode) : 0;
 	if (keyUp)
 		_directionKeys &= ~direction;
 	if ((keyDown && !direction) || event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_JOYBUTTON_DOWN)
@@ -214,11 +181,11 @@ void Grandad1Game::handleEvent(const Common::Event &input) {
 }
 
 void Grandad1Game::moveFromKeypad() {
-	const byte stick = directions(_directionKeys);
-	const int y = (stick & kStickDown) ? 1 : (stick & kStickUp) ? -1 : 0;
-	if (stick & kStickRight)
+	const byte stick = Grandad::directions(_directionKeys);
+	const int y = (stick & Grandad::kStickDown) ? 1 : (stick & Grandad::kStickUp) ? -1 : 0;
+	if (stick & Grandad::kStickRight)
 		move(kDirRight, y);
-	else if (stick & kStickLeft)
+	else if (stick & Grandad::kStickLeft)
 		move(kDirLeft, y);
 	else if (y)
 		move(y > 0 ? kDirDown : kDirUp);

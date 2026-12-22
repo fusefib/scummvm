@@ -27,16 +27,6 @@ namespace Stos {
 
 namespace Grandad1 {
 
-static int frameFor(Direction direction, int gridY) {
-	switch (direction) {
-	case kDirDown:  return gridY + 1;
-	case kDirUp:    return gridY + 10;
-	case kDirRight: return gridY + 19;
-	case kDirLeft:  return gridY + 28;
-	}
-	return 1;
-}
-
 struct RoomExit {
 	byte room, trigger, destination;
 	int8 entryX, entryY;
