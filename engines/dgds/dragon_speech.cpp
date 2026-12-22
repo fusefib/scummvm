@@ -62,6 +62,13 @@ static const SpeechClip kAlternateTakes[] = {
 	{ 104, 75, "RE6301D.SD4", 65536, 0 },
 };
 
+// Blade's lab report questions, in DOS choice order.
+static const SpeechClip kLabReportReplies[] = {
+	{ 48, 152, "RE3610.SD4", 0, 0 },
+	{ 48, 152, "RF3610.SD4", 0, 0 },
+	{ 48, 152, "RG3610.SD4", 0, 0 }
+};
+
 static bool beforeDialog(const SpeechClip &a, const SpeechClip &b) {
 	return a.scene < b.scene || (a.scene == b.scene && a.id < b.id);
 }
@@ -166,12 +173,21 @@ static bool useAlternateTake(uint16 scene, uint16 dialog) {
 	}
 }
 
-bool DragonSpeech::play(uint16 scene, uint16 dialog) {
-	const SpeechClip key = { scene, dialog, "", 0, 0 };
-	const bool alternate = useAlternateTake(scene, dialog);
-	const SpeechClip *begin = alternate ? kAlternateTakes : kSpeechClips;
-	const SpeechClip *end = begin + (alternate ? ARRAYSIZE(kAlternateTakes) : ARRAYSIZE(kSpeechClips));
-	const SpeechClip *clip = Common::lowerBound(begin, end, key, beforeDialog);
+bool DragonSpeech::play(uint16 scene, uint16 dialog, int action) {
+	const SpeechClip *clip;
+	const SpeechClip *end;
+	if (action < 0) {
+		const SpeechClip key = { scene, dialog, "", 0, 0 };
+		const bool alternate = useAlternateTake(scene, dialog);
+		const SpeechClip *begin = alternate ? kAlternateTakes : kSpeechClips;
+		end = begin + (alternate ? ARRAYSIZE(kAlternateTakes) : ARRAYSIZE(kSpeechClips));
+		clip = Common::lowerBound(begin, end, key, beforeDialog);
+	} else {
+		if ((uint)action >= ARRAYSIZE(kLabReportReplies))
+			return false;
+		clip = &kLabReportReplies[action];
+		end = clip + 1;
+	}
 	if (clip == end || clip->scene != scene || clip->id != dialog || !isAudible())
 		return false;
 

@@ -32,7 +32,7 @@ public:
 	static DragonSpeech *create(Audio::Mixer *mixer);
 	~DragonSpeech();
 
-	bool play(uint16 scene, uint16 dialog);
+	bool play(uint16 scene, uint16 dialog, int action = -1);
 	bool isPlaying(uint16 dialog) const;
 	void stop(int dialog = -1);
 	void pause(bool paused);

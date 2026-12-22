@@ -597,6 +597,7 @@ void SDSScene::unload() {
 	_objInteractions1.clear();
 	_objInteractions2.clear();
 	_dialogs.clear();
+	_spokenChoice.reset();
 	_triggers.clear();
 	_talkData.clear();
 	_dynamicRects.clear();
@@ -1037,6 +1038,13 @@ bool SDSScene::checkDialogActive() {
 	bool clearDlgFlag = _shouldClearDlg; // ((g_gameStateFlag_41f6 | UINT_39e5_41f8) & 6) != 0); ??
 	_shouldClearDlg = false;
 
+	if (_spokenChoice && (clearDlgFlag || !speech || !speech->isPlaying(_spokenChoice->_num))) {
+		if (speech)
+			speech->stop(_spokenChoice->_num);
+		_spokenChoice.reset();
+		clearDlgFlag = false;
+	}
+
 	for (auto &dlg : _dialogs) {
 		if (!dlg.hasFlag(kDlgFlagVisible))
 			continue;
@@ -1107,6 +1115,14 @@ bool SDSScene::checkDialogActive() {
 						_dlgWithFlagLo8IsClosing = false;
 						return true;
 					}
+
+					// The lab choices open Karyn's answer immediately, so a save
+					// already contains the result. Keep the highlight for playback.
+					if (speech && clearDlgFlag && dlg._action.size() > 1 && speech->play(_num, dlg._num, action->num)) {
+						_spokenChoice.reset(new Dialog(dlg));
+						_spokenChoice->_state->_selectedAction = &_spokenChoice->_action[action->num];
+						dlg.clear();
+					}
 				}
 			}
 
@@ -1167,6 +1183,10 @@ bool SDSScene::checkForClearedDialogs() {
 bool SDSScene::drawAndUpdateDialogs(Graphics::ManagedSurface *dst) {
 	bool retval = false;
 	const DgdsEngine *engine = DgdsEngine::getInstance();
+	if (_spokenChoice) {
+		_spokenChoice->draw(dst, kDlgDrawStageBackground);
+		_spokenChoice->draw(dst, kDlgDrawStageForeground);
+	}
 	for (auto &dlg : _dialogs) {
 		if (dlg.hasFlag(kDlgFlagVisible) && !dlg.hasFlag(kDlgFlagLo4) &&
 				!dlg.hasFlag(kDlgFlagHi20) && !dlg.hasFlag(kDlgFlagHi40)) {
@@ -1184,6 +1204,9 @@ bool SDSScene::drawAndUpdateDialogs(Graphics::ManagedSurface *dst) {
 				}
 			}
 		} else if (!dlg.hasFlag(kDlgFlagOpening)) {
+			// Start the answer's text timer and voice together after Blade finishes.
+			if (_spokenChoice && dlg.hasFlag(kDlgFlagHi20))
+				continue;
 			dlg.draw(dst, kDlgDrawStageBackground);
 			// HACK: always draw foreground here too..??? The original doesn't but we never
 			// seem to end up calling the foreground draw function..

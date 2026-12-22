@@ -23,6 +23,7 @@
 #define DGDS_SCENE_H
 
 #include "common/array.h"
+#include "common/ptr.h"
 #include "common/serializer.h"
 
 #include "dgds/dialog.h"
@@ -377,6 +378,7 @@ private:
 	// Dialogs must be in List, not Array - they can be dynamically added
 	// from another dialog, so pointers need to stay valid while adding more.
 	Common::List<Dialog> _dialogs;
+	Common::ScopedPtr<Dialog> _spokenChoice;
 
 	Common::Array<SceneTrigger> _triggers;
 	Conversation _conversation;
