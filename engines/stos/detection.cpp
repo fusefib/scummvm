@@ -1,0 +1,60 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "base/plugins.h"
+#include "engines/advancedDetector.h"
+#include "engines/metaengine.h"
+
+static const PlainGameDescriptor stosGames[] = {
+	{"persee", "Persée et Andromède"},
+	{nullptr, nullptr}
+};
+
+static const ADGameDescription gameDescriptions[] = {
+	{
+		"persee", nullptr,
+		// Install both discs in one directory and keep the STOS subdirectory.
+		AD_ENTRY4s(
+			"PERSEE.PRO", "758fcef6b4984211b0bba6e5c31fc755", 121202,
+			"STOS/PRES.BAS", "fec13325e8da577d97eee2394dfa4195", 94758,
+			"PE.PAC", "e89808419e1a84df7d20318334b1f5fc", 7228,
+			"F.PRO", "080aae472c4da90acb29ff76068645e8", 2752
+		),
+		Common::FR_FRA, Common::kPlatformAtariST, ADGF_UNSTABLE,
+		GUIO1(GUIO_NOSPEECH)
+	},
+	AD_TABLE_END_MARKER
+};
+
+class StosMetaEngineDetection : public AdvancedMetaEngineDetection<ADGameDescription> {
+public:
+	StosMetaEngineDetection() : AdvancedMetaEngineDetection(gameDescriptions, stosGames) {
+		_flags |= kADFlagMatchFullPaths;
+		_maxScanDepth = 2;
+	}
+	const char *getName() const override { return "stos"; }
+	const char *getEngineName() const override { return "STOS BASIC games"; }
+	const char *getOriginalCopyright() const override {
+		return "Various STOS BASIC game authors";
+	}
+};
+
+REGISTER_PLUGIN_STATIC(STOS_DETECTION, PLUGIN_TYPE_ENGINE_DETECTION, StosMetaEngineDetection);
