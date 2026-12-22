@@ -38,10 +38,15 @@ public:
 	GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss,
 	                                                    const Common::String &name,
 	                                                    const Common::String &target) const override {
-		return Stos::Persee::createOptions(boss, name, target);
+		if (getGameId(target.c_str()) == "persee")
+			return Stos::Persee::createOptions(boss, name, target);
+		return MetaEngine::buildEngineOptionsWidget(boss, name, target);
 	}
 
 	Common::KeymapArray initKeymaps(const char *target) const override {
+		if (getGameId(target) != "persee")
+			return MetaEngine::initKeymaps(target);
+
 		// Space and period belong to the command editor.
 		Common::Keymap *map = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "persee", _("Persée et Andromède"));
 		map->setPartialMatchAllowed(false);
@@ -69,7 +74,7 @@ public:
 
 	Common::Error createInstance(OSystem *syst, Engine **engine,
 	                             const ADGameDescription *desc) const override {
-		*engine = new Stos::StosEngine(syst);
+		*engine = new Stos::StosEngine(syst, desc->gameId);
 		return Common::kNoError;
 	}
 };

@@ -22,12 +22,10 @@
 #ifndef STOS_PERSEE_GAME_H
 #define STOS_PERSEE_GAME_H
 
-#include "common/error.h"
-#include "common/events.h"
 #include "common/ptr.h"
 #include "common/rect.h"
-#include "common/serializer.h"
 
+#include "stos/game.h"
 #include "stos/shared/audio/music.h"
 #include "stos/shared/graphics/cursor.h"
 
@@ -37,27 +35,25 @@
 
 namespace Stos {
 
-class StosPresenter;
-
 namespace Persee {
 
 class Renderer;
 
-class PerseeGame {
+class PerseeGame : public StosGame {
 public:
 	PerseeGame(bool launchFromSave, Audio::Mixer *mixer);
-	~PerseeGame();
+	~PerseeGame() override;
 
-	bool overridesQuitDialog() const { return _phase == kStopped; }
-	Common::Error initialize(StosPresenter &presenter);
-	void handleEvent(const Common::Event &event);
-	void tick();
-	void render();
-	void pause(bool paused);
-	bool saveState(Common::Serializer &ser);
-	bool canSaveState() const;
-	bool canLoadState() const;
-	bool loadState(Common::SeekableReadStream &stream);
+	bool overridesQuitDialog() const override { return _phase == kStopped; }
+	Common::Error initialize(StosPresenter &presenter) override;
+	void handleEvent(const Common::Event &event) override;
+	void tick() override;
+	void render() override;
+	void pause(bool paused) override;
+	bool saveState(Common::Serializer &ser) override;
+	bool canSaveState() const override;
+	bool canLoadState() const override;
+	bool loadState(Common::SeekableReadStream &stream) override;
 
 private:
 	enum Phase {

@@ -20,6 +20,7 @@
  */
 
 #include "stos/stos.h"
+#include "stos/game.h"
 #include "stos/persee/game.h"
 #include "stos/saveload.h"
 
@@ -32,8 +33,11 @@
 
 namespace Stos {
 
-StosEngine::StosEngine(OSystem *syst)
-	: Engine(syst), _presenter(syst, true), _frameLimiter(syst, 50, false) {
+StosEngine::StosEngine(OSystem *syst, const char *gameId)
+	: Engine(syst), _saveSlot(ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1),
+	  _presenter(syst, !strcmp(gameId, "persee")), _frameLimiter(syst, 50, false) {
+	if (!strcmp(gameId, "persee"))
+		_game.reset(new Persee::PerseeGame(_saveSlot >= 0, _mixer));
 }
 
 StosEngine::~StosEngine() {
@@ -82,16 +86,17 @@ Common::Error StosEngine::loadGameStream(Common::SeekableReadStream *stream) {
 }
 
 Common::Error StosEngine::run() {
-	const int saveSlot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
-	_game.reset(new Persee::PerseeGame(saveSlot >= 0, _mixer));
-	initGraphics(640, 400);
+	if (!_game)
+		return Common::kUnsupportedGameidError;
+	const uint scale = _presenter.scaleY();
+	initGraphics(320 * scale, 200 * scale);
 	_frameLimiter.initialize();
 
 	Common::Error err = _game->initialize(_presenter);
 	if (err.getCode() != Common::kNoError)
 		return err;
-	if (saveSlot >= 0) {
-		err = loadGameState(saveSlot);
+	if (_saveSlot >= 0) {
+		err = loadGameState(_saveSlot);
 		if (err.getCode() != Common::kNoError)
 			return err;
 	}

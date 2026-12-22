@@ -29,13 +29,11 @@
 
 namespace Stos {
 
-namespace Persee {
-class PerseeGame;
-}
+class StosGame;
 
 class StosEngine : public Engine {
 public:
-	explicit StosEngine(OSystem *syst);
+	StosEngine(OSystem *syst, const char *gameId);
 	~StosEngine() override;
 	Common::Error run() override;
 	bool hasFeature(EngineFeature f) const override;
@@ -48,8 +46,9 @@ protected:
 	void pauseEngineIntern(bool pause) override;
 
 private:
+	const int _saveSlot;
 	StosPresenter _presenter;
-	Common::ScopedPtr<Persee::PerseeGame> _game;
+	Common::ScopedPtr<StosGame> _game;
 	Graphics::FrameLimiter _frameLimiter;
 };
 
