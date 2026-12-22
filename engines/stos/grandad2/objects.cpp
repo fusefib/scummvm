@@ -293,6 +293,46 @@ void Grandad2Game::look() {
 	say(kTextNothingHappens);
 }
 
+bool Grandad2Game::usesGetSelector() const {
+	return findObject(_state.currentRoom) != nullptr;
+}
+
+void Grandad2Game::takeItem(byte replacement, int points) {
+	const int item = _state.selectedItem;
+	_state.replaceHotspotCode(_state.targetCode, replacement);
+	_state.inventory.add(item);
+	_state.removeRoomItem(item);
+	_state.selectedItem = kItemNone;
+	_state.score += points;
+	_samples.play(kG2SfxPloing);
+}
+
+void Grandad2Game::get() {
+	const int room = _state.currentRoom;
+	const int item = _state.selectedItem;
+	const int target = _state.targetCode;
+	if (!usesGetSelector() || !_state.hasRoomItem(item))
+		return say(kTextNothingToGet);
+
+	// The mug is revealed by talking to the reader, not by LOOK.
+	if (room == kRoomParkEntrance && item == kItemMug && target == 2) {
+		if (_animation.phase >= 10)
+			return say(kTextThief);
+		return takeItem(3);
+	}
+
+	const RoomObject *object = findObject(room, target);
+	if (!object || object->item != item)
+		return say(kTextMoveCloser);
+	if (item == kItemGum)
+		return say(kTextGumWet);
+	if (item == kItemGoldPlate)
+		return say(room == kRoomGiftShop ? kTextPlateOnTable : kTextPlateOnDisplay);
+	if (item == kItemSandwiches)
+		return takeSandwiches(object->afterPickup);
+	takeItem(object->afterPickup);
+}
+
 } // namespace Grandad2
 
 } // namespace Stos

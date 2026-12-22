@@ -91,6 +91,19 @@ bool Grandad2Game::treasureTrail() {
 	return true;
 }
 
+void Grandad2Game::takeSandwiches(byte replacement) {
+	captureSceneBackdrop();
+	takeItem(replacement, 15);
+
+	// The pickup sound continues over the final panel.
+	clearMovementInput();
+	_endingMode = true;
+	_panel = kWalking;
+	_awaitConfirmRelease = false;
+	_message.clear();
+	_sceneDirty = true;
+}
+
 } // namespace Grandad2
 
 } // namespace Stos
