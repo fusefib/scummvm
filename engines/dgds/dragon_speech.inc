@@ -678,7 +678,11 @@
 	{ 32, 55, "RD5212A.SD4", 0, 0 },
 	{ 32, 56, "RE5212A.SD4", 0, 0 },
 	{ 32, 57, "RF5212A.SD4", 0, 0 },
-	{ 32, 58, "RG5212A.SD4", 0, 0 },
+	// Blade means Lorain's boss, but the recording says "my boss".
+	// "Your" from "your body" fits the same interval and leads into the same 'b' sound.
+	{ 32, 58, "RG5212A.SD4", 0, 48929 },
+	{ 32, 58, "RD8301.SD4", 9850, 4096 },
+	{ 32, 58, "RG5212A.SD4", 53025, 0 },
 	{ 32, 59, "RH5212A.SD4", 0, 0 },
 	{ 32, 60, "RD5212B.SD4", 0, 0 },
 	{ 32, 62, "RD5216A.SD4", 0, 0 },
