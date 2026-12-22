@@ -1211,6 +1211,13 @@ bool SDSScene::drawAndUpdateDialogs(Graphics::ManagedSurface *dst) {
 			if (_spokenChoice && dlg.hasFlag(kDlgFlagHi20))
 				continue;
 			dlg.draw(dst, kDlgDrawStageBackground);
+			if (dlg.hasFlag(kDlgFlagHi20)) {
+				// Keep the caption through redraws even if the voice ends before the text timer.
+				DragonSpeech *speech = engine->getDragonSpeech();
+				dlg._state->_speechText = nullptr;
+				if (speech && speech->play(_num, dlg._num) && dlg._action.size() < 2)
+					dlg._state->_speechText = DragonSpeech::getCaption(_num, dlg._num, dlg._str);
+			}
 			// HACK: always draw foreground here too..??? The original doesn't but we never
 			// seem to end up calling the foreground draw function..
 			dlg.draw(dst, kDlgDrawFindSelectionPointXY);
@@ -1233,10 +1240,6 @@ bool SDSScene::drawAndUpdateDialogs(Graphics::ManagedSurface *dst) {
 					if (dlg._state->_selectedAction)
 						dlg.draw(dst, kDlgDrawStageForeground);
 				}
-
-				DragonSpeech *speech = engine->getDragonSpeech();
-				if (speech)
-					speech->play(_num, dlg._num);
 			}
 
 			if (!dlg.hasFlag(kDlgFlagHi20)) {

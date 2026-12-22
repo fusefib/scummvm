@@ -84,7 +84,7 @@ struct DialogAction {
 class DialogState {
 public:
 	DialogState() : _hideTime(0), _lastMouseX(0), _lastMouseY(0), _charWidth(0),
-			_charHeight(0), _strMouseLoc(0), _selectedAction(nullptr) {}
+			_charHeight(0), _strMouseLoc(0), _selectedAction(nullptr), _speechText(nullptr) {}
 	uint _hideTime;
 	DgdsRect _loc;
 	int _lastMouseX;
@@ -93,6 +93,7 @@ public:
 	uint16 _charHeight;
 	int _strMouseLoc;
 	struct DialogAction *_selectedAction;
+	const char *_speechText;
 
 	Common::String dump(const Common::String &indent) const;
 	Common::Error syncState(Common::Serializer &s);

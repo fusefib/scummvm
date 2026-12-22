@@ -226,6 +226,8 @@ void Dialog::drawType2(Graphics::ManagedSurface *dst, DialogDrawStage stage) {
 	} else if (stage == kDlgDrawFindSelectionTxtOffset) {
 		drawFindSelectionTxtOffset();
 	} else {
+		if (_state->_speechText)
+			txt = _state->_speechText;
 		drawForeground(dst, _fontColor, txt);
 	}
 }

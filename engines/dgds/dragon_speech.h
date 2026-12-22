@@ -35,6 +35,7 @@ public:
 	~DragonSpeech();
 
 	bool play(uint16 scene, uint16 dialog, int action = -1);
+	static const char *getCaption(uint16 scene, uint16 dialog, const Common::String &text);
 	void onSequenceStart(uint16 scene, uint16 sequence);
 	void update(uint16 scene);
 	bool isPlaying(uint16 dialog) const;

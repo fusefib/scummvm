@@ -50,6 +50,25 @@ static const SpeechClip kSpeechClips[] = {
 #include "dgds/dragon_speech.inc"
 };
 
+struct SpeechCaption {
+	uint16 scene;
+	uint16 id;
+	const char *dosText;
+	const char *speechText;
+};
+
+// Match the complete DOS string, including the speaker. Only the body changes.
+static const SpeechCaption kSpeechCaptions[] = {
+	{ 41, 112, "BUM:\rWoe!  Woe and DOOOM!",
+		"Misery!\rGrief and DOOM!" },
+	{ 41, 113, "BUM:\rDoom! Doom and woe!\xff",
+		"Doom!  We're all dead!" },
+	{ 44, 27, "JENNI:\rDown in flames again!",
+		"Crash & burn again!" },
+	{ 79, 37, "JONNY QWONG:\rAARRRRGGGHHH!!! NO!  WAI...",
+		"NO!  WAIT!  AARRRRGGGHHH!!!" },
+};
+
 // DOS merges these branches into the same bubbles. Keep the Sega takes paired.
 static const SpeechClip kAlternateTakes[] = {
 	{ 16, 43, "RE1210.SD4", 0, 0 },
@@ -230,6 +249,15 @@ bool DragonSpeech::play(uint16 scene, uint16 dialog, int action) {
 		return false;
 	_dialog = dialog;
 	return true;
+}
+
+const char *DragonSpeech::getCaption(uint16 scene, uint16 dialog, const Common::String &text) {
+	for (uint i = 0; i < ARRAYSIZE(kSpeechCaptions); ++i) {
+		const SpeechCaption &caption = kSpeechCaptions[i];
+		if (caption.scene == scene && caption.id == dialog && text == caption.dosText)
+			return caption.speechText;
+	}
+	return nullptr;
 }
 
 void DragonSpeech::playCue(const SpeechClip &clip, Audio::Mixer::SoundType type) {
