@@ -22,6 +22,7 @@
 #include "stos/grandad1/game.h"
 
 #include "common/util.h"
+#include "stos/shared/grandad/hotspots.h"
 
 namespace Stos {
 
@@ -198,32 +199,6 @@ struct ReachableCells {
 	bool codes[256];
 };
 
-static void findReachableCells(const State &state, ReachableCells &reachable) {
-	const int startX = state.cursorGridX;
-	const int startY = state.cursorGridY;
-	if (!state.hotspotAt(startX, startY))
-		return;
-
-	// Mark cells on insertion so the queue holds each position at most once.
-	bool visited[kGridWidth][kGridHeight] = {};
-	visited[startX][startY] = true;
-	reachable.cells[reachable.count++] = Common::Point(startX, startY);
-	const int dx[] = {-1, 1, 0, 0};
-	const int dy[] = {0, 0, -1, 1};
-	for (uint head = 0; head < reachable.count; ++head) {
-		const Common::Point &p = reachable.cells[head];
-		reachable.codes[state.hotspotAt(p.x, p.y)] = true;
-		for (uint d = 0; d < ARRAYSIZE(dx); ++d) {
-			const int x = p.x + dx[d];
-			const int y = p.y + dy[d];
-			if (!state.hotspotAt(x, y) || visited[x][y])
-				continue;
-			visited[x][y] = true;
-			reachable.cells[reachable.count++] = Common::Point(x, y);
-		}
-	}
-}
-
 static Common::Point exitPosition(const State &state, const ReachableCells &reachable, int code) {
 	for (uint i = 0; i < ARRAYSIZE(kRoomDoors); ++i) {
 		const RoomDoorPosition &door = kRoomDoors[i];
@@ -250,7 +225,10 @@ void Grandad1Game::getHotspotPositions(Common::Array<Graphics::HotspotInfo> &hot
 		return;
 
 	ReachableCells reachable = {};
-	findReachableCells(_state, reachable);
+	reachable.count = Grandad::reachableCells(_state.currentHotspotGrid, _state.cursorGridX, _state.cursorGridY, reachable.cells);
+	for (uint i = 0; i < reachable.count; ++i)
+		reachable.codes[_state.hotspotAt(reachable.cells[i].x, reachable.cells[i].y)] = true;
+
 	for (uint i = 0; i < ARRAYSIZE(kRoomLabels); ++i) {
 		const RoomHotspotLabel &label = kRoomLabels[i];
 		if (!showLabel(_state, label))

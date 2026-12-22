@@ -33,7 +33,7 @@ Grandad2Game::Grandad2Game(bool launchFromSave, Audio::Mixer *mixer)
 	  _screen(320, 200, Graphics::PixelFormat::createFormatCLUT8()),
 	  _back(320, 200, Graphics::PixelFormat::createFormatCLUT8()), _ui(_screen, _font),
 	  _music(mixer), _samples(mixer), _ambientRandom("grandad2-ambient"), _titleMode(true), _paused(false),
-	  _hasFocus(true), _refreshAfterMessage(false),
+	  _hasFocus(true), _showActiveTarget(false), _annotationDirty(false), _refreshAfterMessage(false),
 	  _spriteX(0), _spriteY(0), _spriteFrame(1), _spriteDepth(0) {
 	resetTransientUi();
 }

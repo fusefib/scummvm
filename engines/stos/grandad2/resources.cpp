@@ -24,6 +24,7 @@
 #include "stos/shared/grandad/resources.h"
 #include "stos/presenter.h"
 
+#include "common/config-manager.h"
 #include "common/textconsole.h"
 
 namespace Stos {
@@ -46,6 +47,7 @@ Common::Error Grandad2Game::initialize(StosPresenter &presenter) {
 		return Common::Error(Common::kReadingFailed, "Cannot read Grandad 2's program data.");
 	if (!_samples.load(Common::Path("SOUND.MBK")))
 		warning("Grandad 2: Cannot load SOUND.MBK");
+	_showActiveTarget = ConfMan.getBool("grandad_active_target");
 
 	if (!_launchFromSave) {
 		if (!Grandad::loadPicture("TITLE.MBK", _title))

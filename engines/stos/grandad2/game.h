@@ -61,6 +61,7 @@ public:
 	void tick() override;
 	void render() override;
 	void pause(bool paused) override;
+	void getHotspotPositions(Common::Array<Graphics::HotspotInfo> &hotspots) const override;
 	bool canSaveState() const override;
 	bool canLoadState() const override;
 	bool saveState(Common::Serializer &serializer) override;
@@ -94,7 +95,7 @@ private:
 
 	bool _titleMode, _fatalMode, _endingMode;
 	bool _paused, _hasFocus;
-	bool _sceneDirty, _refreshAfterMessage;
+	bool _sceneDirty, _showActiveTarget, _annotationDirty, _refreshAfterMessage;
 	bool _keepArrivalFrame;
 	byte _animationVbl;
 	int _spriteX, _spriteY, _spriteFrame, _spriteDepth;
@@ -195,6 +196,8 @@ private:
 	void drawForegroundLayer(bool second);
 	void copyMaskPatch(int sx1, int sy1, int sx2, int sy2, int dx, int dy, bool transparentZero);
 	bool foregroundChanged(int previousPhase) const;
+	bool annotationsVisible() const;
+	const char *activeTargetName() const;
 	void drawStatusAndMenus();
 	void drawInventory();
 	void drawAuthoredMessage();

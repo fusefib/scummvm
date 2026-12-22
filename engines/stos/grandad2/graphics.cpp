@@ -228,7 +228,7 @@ void Grandad2Game::renderGameScene() {
 		drawMessageBox();
 		return;
 	}
-	_refreshAfterMessage = !_message.empty();
+	_refreshAfterMessage = !_message.empty() || (_showActiveTarget && _awaitConfirmRelease);
 	if (hasBlockingMessage() || _endingMode) {
 		_screen.blitFrom(_back);
 		if (_endingMode)
@@ -242,11 +242,12 @@ void Grandad2Game::renderGameScene() {
 }
 
 void Grandad2Game::render() {
-	if (_titleMode || !_sceneDirty)
+	// A settings-only redraw must not delay the next movement poll.
+	if (_titleMode || (!_sceneDirty && !_annotationDirty))
 		return;
 	renderGameScene();
 	_presenter->submit(_screen.rawSurface());
-	_sceneDirty = false;
+	_sceneDirty = _annotationDirty = false;
 }
 
 } // namespace Grandad2

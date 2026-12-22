@@ -62,7 +62,7 @@ public:
 		const Common::String gameId = getGameId(target);
 		if (gameId != "persee") {
 			Common::KeymapArray maps = MetaEngine::initKeymaps(target);
-			if (gameId == "grandad1")
+			if (gameId == "grandad1" || gameId == "grandad2")
 				maps[0]->addAction(createHotspotAction());
 			return maps;
 		}

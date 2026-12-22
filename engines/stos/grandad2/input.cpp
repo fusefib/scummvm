@@ -21,6 +21,7 @@
 
 #include "stos/grandad2/game.h"
 
+#include "common/config-manager.h"
 #include "common/util.h"
 
 namespace Stos {
@@ -54,6 +55,11 @@ void Grandad2Game::interruptInput() {
 
 void Grandad2Game::pause(bool paused) {
 	_paused = paused;
+	_annotationDirty |= _showActiveTarget;
+	if (!paused) {
+		_showActiveTarget = ConfMan.getBool("grandad_active_target");
+		_annotationDirty |= _showActiveTarget;
+	}
 	interruptInput();
 }
 
@@ -62,6 +68,7 @@ bool Grandad2Game::handleInterruption(const Common::Event &event) {
 	case Common::EVENT_FOCUS_GAINED:
 	case Common::EVENT_FOCUS_LOST:
 		_hasFocus = event.type == Common::EVENT_FOCUS_GAINED;
+		_annotationDirty |= _showActiveTarget;
 		if (!_hasFocus)
 			interruptInput();
 		return true;

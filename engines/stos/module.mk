@@ -44,6 +44,7 @@ MODULE_OBJS = \
 	grandad2/game.o \
 	grandad2/give.o \
 	grandad2/graphics.o \
+	grandad2/hotspots.o \
 	grandad2/input.o \
 	grandad2/interface.o \
 	grandad2/maestro.o \

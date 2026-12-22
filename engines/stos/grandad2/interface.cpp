@@ -136,6 +136,11 @@ void Grandad2Game::drawMessageBox() const {
 }
 
 void Grandad2Game::drawStatusAndMenus() {
+	if (_showActiveTarget && annotationsVisible()) {
+		const char *name = activeTargetName();
+		if (name)
+			_ui.cellText(name, 0, 21);
+	}
 	_ui.cellText(_text.score(_state.score), 0, 22, 14, 16);
 
 	switch (_panel) {
