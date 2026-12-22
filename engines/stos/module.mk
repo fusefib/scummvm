@@ -13,6 +13,25 @@ MODULE_OBJS = \
 	shared/graphics/packed_picture.o \
 	shared/graphics/sprite_bank.o \
 	shared/graphics/text_window.o \
+	grandad1/data.o \
+	grandad1/dialogue.o \
+	grandad1/game.o \
+	grandad1/graphics.o \
+	grandad1/input.o \
+	grandad1/interface.o \
+	grandad1/maze.o \
+	grandad1/maze_data.o \
+	grandad1/movement.o \
+	grandad1/objects.o \
+	grandad1/program.o \
+	grandad1/resources.o \
+	grandad1/rooms.o \
+	grandad1/save.o \
+	grandad1/state.o \
+	grandad1/text.o \
+	grandad1/title.o \
+	grandad1/treasure.o \
+	grandad1/use.o \
 	persee/adventure.o \
 	persee/game.o \
 	persee/options.o \

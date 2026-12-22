@@ -21,6 +21,7 @@
 
 #include "stos/stos.h"
 #include "stos/game.h"
+#include "stos/grandad1/game.h"
 #include "stos/persee/game.h"
 #include "stos/saveload.h"
 
@@ -38,6 +39,8 @@ StosEngine::StosEngine(OSystem *syst, const char *gameId)
 	  _presenter(syst, !strcmp(gameId, "persee")), _frameLimiter(syst, 50, false) {
 	if (!strcmp(gameId, "persee"))
 		_game.reset(new Persee::PerseeGame(_saveSlot >= 0, _mixer));
+	else if (!strcmp(gameId, "grandad1"))
+		_game.reset(new Grandad1::Grandad1Game(_saveSlot >= 0, _mixer));
 }
 
 StosEngine::~StosEngine() {

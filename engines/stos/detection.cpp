@@ -24,6 +24,7 @@
 #include "engines/metaengine.h"
 
 static const PlainGameDescriptor stosGames[] = {
+	{"grandad1", "Grandad - Quest for the Holey Vest"},
 	{"persee", "Persée et Andromède"},
 	{nullptr, nullptr}
 };
@@ -38,6 +39,24 @@ static const ADGameDescription gameDescriptions[] = {
 			"F.PRO", "080aae472c4da90acb29ff76068645e8", 2752
 		),
 		Common::FR_FRA, Common::kPlatformAtariST, ADGF_UNSTABLE,
+		GUIO1(GUIO_NOSPEECH)
+	},
+	{
+		"grandad1", nullptr,
+		AD_ENTRY2s(
+			"AUTO/GRANDAD.PRG", "5457aa9a537dc448d9568c1ec02fe670", 219839,
+			"TITLE.MBK", "fe5331790eda4f9e45f52bae1e6e2079", 12818
+		),
+		Common::EN_ANY, Common::kPlatformAtariST, ADGF_UNSTABLE,
+		GUIO1(GUIO_NOSPEECH)
+	},
+	{
+		"grandad1", nullptr,
+		AD_ENTRY2s(
+			"AUTO/GRANDAD.PRG", "0cf3d8ebb8b8c223c57eb33d5485a588", 121942,
+			"TITLE.MBK", "fe5331790eda4f9e45f52bae1e6e2079", 12818
+		),
+		Common::EN_ANY, Common::kPlatformAtariST, ADGF_UNSTABLE,
 		GUIO1(GUIO_NOSPEECH)
 	},
 	AD_TABLE_END_MARKER
