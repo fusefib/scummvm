@@ -22,7 +22,7 @@
 #ifndef STOS_GRANDAD1_STATE_H
 #define STOS_GRANDAD1_STATE_H
 
-#include "common/algorithm.h"
+#include "stos/shared/grandad/inventory.h"
 #include "stos/grandad1/data.h"
 
 namespace Common {
@@ -35,40 +35,12 @@ namespace Stos {
 
 namespace Grandad1 {
 
-struct Inventory {
-	enum { kSlots = 21 };
-	byte slots[kSlots];
-
-	bool contains(byte item) const {
-		return item && Common::find(slots, slots + kSlots, item) != slots + kSlots;
-	}
-
-	void sort() {
-		Common::sort(slots, slots + kSlots);
-	}
-
-	void add(byte item) {
-		if (!item || contains(item))
-			return;
-		slots[0] = item;
-		sort();
-	}
-
-	void remove(byte item) {
-		byte *slot = Common::find(slots, slots + kSlots, item);
-		if (slot == slots + kSlots)
-			return;
-		*slot = 0;
-		sort();
-	}
-};
-
 struct State {
 	typedef byte RoomItems[6];
 
 	byte currentHotspotGrid[kGridWidth][kGridHeight];
 	RoomItems currentRoomItems;
-	Inventory inventory;
+	Grandad::Inventory inventory;
 	byte roomInitialized[kRoomCount];
 	byte roomHotspotGrid[kRoomCount][kGridWidth][kGridHeight];
 	RoomItems roomItems[kRoomCount];
