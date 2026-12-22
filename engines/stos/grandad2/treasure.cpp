@@ -20,6 +20,7 @@
  */
 
 #include "stos/grandad2/game.h"
+#include "stos/grandad2/audio_ids.h"
 
 #include "common/util.h"
 
@@ -89,6 +90,14 @@ bool Grandad2Game::treasureTrail() {
 	_state.inventory.add(kItemGoldKey);
 	_state.score += 10;
 	return true;
+}
+
+void Grandad2Game::openTreasureChest() {
+	say(kTextUnlockChest);
+	_state.inventory.remove(kItemGoldKey);
+	_state.replaceHotspotCode(5, 6);
+	_state.score += 10;
+	_samples.play(kG2SfxSqueakDoor);
 }
 
 void Grandad2Game::takeSandwiches(byte replacement) {
