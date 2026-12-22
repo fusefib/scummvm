@@ -971,6 +971,13 @@ bool ADSInterpreter::run() {
 				seq->_executed = true;
 				seq->_lastFrame = seq->_currentFrame;
 				result = true;
+
+				// Dragon's "Meanwhile" card relied on loading the next scene
+				// to stay visible. Hold the title frame for at least a second.
+				if (_adsData->_hitTTMOp0110 && curframe == 1 && _vm->getGameId() == GID_DRAGON &&
+						_adsData->_filename.equalsIgnoreCase("MEAN.ADS"))
+					_adsData->_scriptDelay = MAX<int32>(_adsData->_scriptDelay, 1000);
+
 				if (_adsData->_scriptDelay != -1 && seq->_timeInterval != _adsData->_scriptDelay) {
 					uint32 now = DgdsEngine::getInstance()->getThisFrameMs();
 					seq->_timeNext = now + _adsData->_scriptDelay;
