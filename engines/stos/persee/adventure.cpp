@@ -180,10 +180,10 @@ void PerseeGame::navigate(uint direction) {
 		_pictureMoved = true;
 		enterPictureScene(scene->exits[direction]);
 	} else {
+		// Declining Quit in this event batch may still need a clean scene.
 		_renderer->startFlash(Renderer::kBlockedFlash);
 		_phase = kBlockedWait;
 		_delay = 20;
-		_dirty = false;
 	}
 }
 
