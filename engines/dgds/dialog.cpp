@@ -242,18 +242,59 @@ static uint _countPrintedLines(const Common::Array<Common::String> &lines) {
 	return nprinted + 1;
 }
 
+static bool isDosDragon() {
+	const DgdsEngine *engine = DgdsEngine::getInstance();
+	return engine->getGameId() == GID_DRAGON && engine->getPlatform() == Common::kPlatformDOS;
+}
+
+static const int kMaxThoughtRadius = 40;
+
+static void drawThoughtCircle(Graphics::ManagedSurface *dst, int x, int y, int radius, byte fgcol, byte bgcol, bool dosDragon) {
+	assert(radius > 0 && radius <= kMaxThoughtRadius);
+	const int xr = radius * 5 / 4;
+	if (!dosDragon) {
+		Drawing::filledCircle(x, y, xr, radius, dst, fgcol, bgcol);
+		return;
+	}
+
+	// Dragon scales each scanline's inset by 5/4 for non-square DOS pixels.
+	int halfWidth[kMaxThoughtRadius + 1];
+	int error = 3 - 2 * radius;
+	for (int dx = 0, dy = radius; dx <= dy; ++dx) {
+		halfWidth[dy] = xr - (radius - dx) * 5 / 4;
+		halfWidth[dx] = xr - (radius - dy) * 5 / 4;
+		if (error < 0) {
+			error += 4 * dx + 6;
+		} else {
+			error += 4 * (dx - dy) + 10;
+			--dy;
+		}
+	}
+
+	// Overlap consecutive rows of the outline by one pixel at each end.
+	for (int dy = -radius; dy <= radius; ++dy) {
+		const int row = ABS(dy);
+		const int outer = halfWidth[row];
+		const int inner = row < radius ? halfWidth[row + 1] - 1 : 0;
+		if (outer > 0)
+			dst->hLine(x - outer, y + dy, x + outer - 1, fgcol);
+		if (inner > 0)
+			dst->hLine(x - inner, y + dy, x + inner - 1, bgcol);
+	}
+}
+
 // Comic thought box made up of circles with 2 circles going up to it.
-// Draw circles with 5/4 more pixels in x because the pixels are not square.
 void Dialog::drawType3(Graphics::ManagedSurface *dst, DialogDrawStage stage) {
 	if (!_state)
 		return;
 
 	if (stage == kDlgDrawStageBackground) {
+		const bool dosDragon = isDosDragon();
 		uint16 xradius = 9999;
-		uint16 yradius = 40;
+		uint16 yradius = kMaxThoughtRadius;
 		const int16 usabley = _rect.height - 31;
 		const int16 usablex = _rect.width - 30;
-		for (uint16 testyradius = 40; testyradius != 0; testyradius--) {
+		for (uint16 testyradius = kMaxThoughtRadius; testyradius != 0; testyradius--) {
 			int16 testxradius = (testyradius * 5) / 4;
 			if ((usablex / testxradius > 2) && (usabley / testyradius > 2)) {
 				testxradius = usablex % testxradius + usabley % testyradius;
@@ -285,40 +326,39 @@ void Dialog::drawType3(Graphics::ManagedSurface *dst, DialogDrawStage stage) {
 		}
 
 		for (int i = 1; i < circlesDown; i++) {
-			Drawing::filledCircle(x, y, xradius, yradius, dst, fgcol, bgcol);
+			drawThoughtCircle(dst, x, y, yradius, fgcol, bgcol, dosDragon);
 			y += yradius;
 		}
 		for (int i = 1; i < circlesAcross; i++) {
-			Drawing::filledCircle(x, y, xradius, yradius, dst, fgcol, bgcol);
+			drawThoughtCircle(dst, x, y, yradius, fgcol, bgcol, dosDragon);
 			x += xradius;
 		}
 		for (int i = 1; i < circlesDown; i++) {
-			Drawing::filledCircle(x, y, xradius, yradius, dst, fgcol, bgcol);
+			drawThoughtCircle(dst, x, y, yradius, fgcol, bgcol, dosDragon);
 			y -= yradius;
 		}
 		for (int i = 1; i < circlesAcross; i++) {
-			Drawing::filledCircle(x, y, xradius, yradius, dst, fgcol, bgcol);
+			drawThoughtCircle(dst, x, y, yradius, fgcol, bgcol, dosDragon);
 			x -= xradius;
 		}
 
 		uint16 smallCircleX;
 		if (isbig) {
-			Drawing::filledCircle((x - xradius) - 5, y + circlesDown * yradius + 5, 10, 8, dst, fgcol, bgcol);
+			drawThoughtCircle(dst, x - xradius - 5, y + circlesDown * yradius + 5, 8, fgcol, bgcol, dosDragon);
 			smallCircleX = (x - xradius) - 20;
 		} else {
-			Drawing::filledCircle(x + circlesAcross * xradius + 5, y + circlesDown * yradius + 5, 10, 8, dst, fgcol, bgcol);
+			drawThoughtCircle(dst, x + circlesAcross * xradius + 5, y + circlesDown * yradius + 5, 8, fgcol, bgcol, dosDragon);
 			smallCircleX = x + circlesAcross * xradius + 20;
 		}
 
-		Drawing::filledCircle(smallCircleX, y + circlesDown * yradius + 25, 5, 4, dst, fgcol, bgcol);
+		drawThoughtCircle(dst, smallCircleX, y + circlesDown * yradius + 25, 4, fgcol, bgcol, dosDragon);
 
+		const int right = x + (circlesAcross - 1) * xradius + (dosDragon ? 0 : 1);
 		int16 yoff = (yradius * 27) / 32;
-		dst->fillRect(Common::Rect(x, y - yoff,
-					x + (circlesAcross - 1) * xradius + 1,
+		dst->fillRect(Common::Rect(x, y - yoff, right,
 					y + (circlesDown - 1) * yradius + yoff + 1), bgcol);
 		int16 xoff = (xradius * 27) / 32;
-		dst->fillRect(Common::Rect(x - xoff, y,
-					x + (circlesAcross - 1) * xradius + xoff + 1,
+		dst->fillRect(Common::Rect(x - xoff, y, right + xoff,
 					y + (circlesDown - 1) * yradius + 1), bgcol);
 
 		int16 textRectX = x - xradius / 2;
@@ -561,7 +601,8 @@ void Dialog::drawForeground(Graphics::ManagedSurface *dst, uint16 fontcol, const
 	font->wordWrapText(txt, _state->_loc.width, lines, 0, Graphics::kWordWrapOnExplicitNewLines | Graphics::kWordWrapAllowTrailingWhitespace);
 	uint numPrintedLines = _countPrintedLines(lines);
 
-	int ystart = _state->_loc.y + (_state->_loc.height - (int)numPrintedLines * h) / 2;
+	const int textHeight = (int)numPrintedLines * h;
+	int ystart = _state->_loc.y + (_state->_loc.height - textHeight) / 2;
 
 	int x = _state->_loc.x;
 
@@ -583,7 +624,13 @@ void Dialog::drawForeground(Graphics::ManagedSurface *dst, uint16 fontcol, const
 		// each line left-aligned, but overall block is still centered
 		for (const auto &line : lines)
 			maxlen = MAX(maxlen, _stringWidthIgnoringTrainingSpace(font, line));
-		x += (_state->_loc.width - maxlen) / 2;
+		if (_frameType == kDlgFrameThought && isDosDragon()) {
+			// Match the original rounding used for selection coordinates above.
+			x += (_state->_loc.width - maxlen - 1) / 2;
+			ystart = _state->_loc.y + 1 + (_state->_loc.height - textHeight - 1) / 2;
+		} else {
+			x += (_state->_loc.width - maxlen) / 2;
+		}
 		align = Graphics::kTextAlignLeft;
 		xwidth = maxlen;
 	} else {
