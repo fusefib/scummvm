@@ -5,6 +5,7 @@ MODULE_OBJS = \
 	saveload.o \
 	stos.o \
 	presenter.o \
+	shared/resources/compiled.o \
 	shared/resources/program_file.o \
 	shared/audio/music.o \
 	shared/audio/music_sequence.o \

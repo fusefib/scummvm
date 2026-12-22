@@ -20,8 +20,8 @@
  */
 
 #include "stos/grandad1/text.h"
+#include "stos/shared/resources/compiled.h"
 
-#include "common/endian.h"
 #include "common/util.h"
 
 namespace Stos {
@@ -360,29 +360,16 @@ static const ProgramText kProgramText[] = {
 	{kTextYouReply, 0x4619e, 1},
 };
 
-static bool readString(const Common::Array<byte> &image, uint32 &pos, Common::String &text) {
-	if (pos > image.size() || image.size() - pos < 2)
-		return false;
-	const uint length = READ_BE_UINT16(image.data() + pos);
-	pos += 2;
-	const uint paddedLength = (length + 1) & ~1U;
-	if (!length || paddedLength > image.size() - pos || memchr(image.data() + pos, 0, length))
-		return false;
-	text = Common::String((const char *)image.data() + pos, length);
-	pos += paddedLength;
-	return true;
-}
-
 bool GameText::load(const Common::Array<byte> &image) {
 	uint32 pos = 0x45788;
 	for (int item = kItemDustyKey; item < kItemCount; ++item) {
-		if (!readString(image, pos, _itemNames[item]))
+		if (!readStosString(image, pos, _itemNames[item]))
 			return false;
 	}
 
 	pos = 0x45964;
 	for (int verb = 0; verb < ARRAYSIZE(_verbNames); ++verb) {
-		if (!readString(image, pos, _verbNames[verb]))
+		if (!readStosString(image, pos, _verbNames[verb]))
 			return false;
 	}
 
@@ -394,7 +381,7 @@ bool GameText::load(const Common::Array<byte> &image) {
 		const ProgramText &entry = kProgramText[i];
 		pos = entry.offset;
 		Common::String &text = _messages[entry.id];
-		if (!readString(image, pos, text))
+		if (!readStosString(image, pos, text))
 			return false;
 
 		// Restore the two overwritten rows in the shorter executable.
@@ -409,7 +396,7 @@ bool GameText::load(const Common::Array<byte> &image) {
 		}
 		for (int line = 1; line < entry.printLines; ++line) {
 			Common::String next;
-			if (!readString(image, pos, next))
+			if (!readStosString(image, pos, next))
 				return false;
 			text += '\n';
 			text += next;

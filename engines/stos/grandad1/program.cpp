@@ -21,6 +21,8 @@
 
 #include "stos/grandad1/program.h"
 
+#include "stos/shared/resources/compiled.h"
+
 #include "common/endian.h"
 
 namespace Stos {
@@ -266,43 +268,6 @@ static bool unpackPackFire(const byte *data, uint32 size, uint32 expandedSize, C
 
 	Decoder decoder(data, packedSize, expandedSize);
 	return decoder.decode(out);
-}
-
-static bool unpackProgramLayer(const byte *src, uint32 size, uint32 streamEnd,
-                               uint32 expandedSize, Common::Array<byte> &out) {
-	uint32 pos = 0x26;
-	if (streamEnd > size || pos >= streamEnd)
-		return false;
-
-	Common::Array<byte> decoded;
-	decoded.reserve(expandedSize);
-	while (pos < streamEnd) {
-		const byte token = src[pos++];
-		if (!token) {
-			if (pos != streamEnd || decoded.size() != expandedSize)
-				return false;
-			out.swap(decoded);
-			return true;
-		}
-
-		if (token < 0x80) {
-			if (token > streamEnd - pos || token > expandedSize - decoded.size())
-				return false;
-			for (uint i = 0; i < token; ++i)
-				decoded.push_back(src[pos++]);
-		} else {
-			if (pos == streamEnd)
-				return false;
-			const uint count = (token & 0x1f) + 3;
-			const uint distance = 2048 - (((token & 0xe0) << 3) | src[pos++]);
-			if (distance > decoded.size() || count > expandedSize - decoded.size())
-				return false;
-			// Copy forward so a match can repeat its own prefix.
-			for (uint i = 0; i < count; ++i)
-				decoded.push_back(decoded[decoded.size() - distance]);
-		}
-	}
-	return false;
 }
 
 bool unpackProgram(const Common::Array<byte> &packed, Common::Array<byte> &image) {
