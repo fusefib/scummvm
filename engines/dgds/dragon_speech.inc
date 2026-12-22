@@ -708,7 +708,13 @@
 	{ 32, 111, "RD5219.SD4", 0, 0 },
 	{ 33, 115, "RD8107.SD4", 0, 0 },
 	{ 33, 120, "RD8108.SD4", 0, 0 },
-	{ 34, 96, "RD8109.SD4", 0, 0 },
+	// RD8109 cuts off after "far". Borrow "far end" from the altar description.
+	// Repeat the vowel and 'n' in "end" to slow it down, then take the final 'd' from "dead".
+	{ 34, 96, "RD8109.SD4", 0, 54015 },
+	{ 34, 96, "RD8119.SD4", 41549, 6469 },
+	{ 34, 96, "RD8119.SD4", 47549, 1615 },
+	{ 34, 96, "RD8119.SD4", 48827, 783 },
+	{ 34, 96, "RF7101.SD4", 76051, 8096 },
 	{ 35, 51, "RD8114.SD4", 0, 0 },
 	{ 35, 53, "RD5801.SD4", 0, 0 },
 	{ 35, 54, "RE5801.SD4", 0, 0 },
