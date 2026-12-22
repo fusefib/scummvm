@@ -27,6 +27,7 @@
 #include "dgds/ttm.h"
 #include "dgds/ads.h"
 #include "dgds/dgds.h"
+#include "dgds/dragon_speech.h"
 #include "dgds/game_palettes.h"
 #include "dgds/includes.h"
 #include "dgds/image.h"
@@ -786,9 +787,14 @@ void TTMInterpreter::handleOperation(TTMEnviro &env, TTMSeq &seq, uint16 op, byt
 		// In the original this sets a global that seems to be never used?
 		break;
 	case 0x1100: // SET_SCENE:  i:int   [1..n]
-	case 0x1110: // SET_SCENE:  i:int   [1..n]
 		// DESCRIPTION IN TTM TAGS. num only used as GOTO target.
 		break;
+	case 0x1110: { // Start of a sequence
+		DragonSpeech *speech = _vm->getDragonSpeech();
+		if (speech && !seq._executed && seq._enviro == 1)
+			speech->onSequenceStart(_vm->getScene()->getNum(), ivals[0]);
+		break;
+	}
 	case 0x1120: // SET GETPUT NUM
 		seq._currentGetPutId = ivals[0];
 		break;

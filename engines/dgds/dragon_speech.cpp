@@ -71,6 +71,28 @@ static const SpeechClip kLabReportReplies[] = {
 
 static const SpeechClip kToastClink = { 76, 4, "GURASU.SD4", 0, 0 };
 
+// These displays use TTM sequence IDs. An empty name clears the current prompt.
+static const SpeechClip kMachinePrompts[] = {
+	// Blade's videophone
+	{ 8, 40, "", 0, 0 },
+	{ 8, 52, "", 0, 0 },
+	{ 8, 59, "RD6401.SD4", 0, 0 },
+	{ 8, 84, "RD6405.SD4", 0, 0 },
+	// Chen's videophone
+	{ 58, 9, "", 0, 0 },
+	{ 58, 14, "", 0, 0 },
+	{ 58, 59, "RD6401.SD4", 0, 0 },
+	{ 58, 84, "RD6405.SD4", 0, 0 },
+	{ 58, 107, "", 0, 0 },
+	// Security panel
+	{ 83, 30, "RE6405.SD4", 0, 0 },
+	{ 83, 32, "RD6404.SD4", 0, 0 },
+	{ 83, 33, "RD6406.SD4", 0, 0 },
+	{ 83, 36, "", 0, 0 },
+	{ 83, 38, "RD6407.SD4", 0, 0 },
+	{ 83, 40, "RE6407.SD4", 0, 0 }
+};
+
 static bool beforeDialog(const SpeechClip &a, const SpeechClip &b) {
 	return a.scene < b.scene || (a.scene == b.scene && a.id < b.id);
 }
@@ -218,6 +240,17 @@ void DragonSpeech::playCue(const SpeechClip &clip, Audio::Mixer::SoundType type)
 	cue->finish();
 	_mixer->playStream(type, &_handle, cue.release(), -1, Audio::Mixer::kMaxChannelVolume,
 			0, DisposeAfterUse::YES, type == Audio::Mixer::kSpeechSoundType);
+}
+
+void DragonSpeech::onSequenceStart(uint16 scene, uint16 sequence) {
+	for (uint i = 0; i < ARRAYSIZE(kMachinePrompts); ++i) {
+		const SpeechClip &prompt = kMachinePrompts[i];
+		if (prompt.scene == scene && prompt.id == sequence) {
+			if (_dialog < 0 || !_mixer->isSoundHandleActive(_handle))
+				playCue(prompt, Audio::Mixer::kSpeechSoundType);
+			return;
+		}
+	}
 }
 
 void DragonSpeech::update(uint16 scene) {
