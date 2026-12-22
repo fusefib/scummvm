@@ -28,6 +28,8 @@ namespace Stos {
 
 namespace Persee {
 
+class Translation;
+
 enum PictureId {
 	kNoPicture = -2, kKeepPicture,
 	kPictureA, kPictureB1, kPictureC, kPictureCL, kPictureD, kPictureF, kPictureGR,
@@ -124,10 +126,11 @@ struct Scene {
 
 class Program {
 public:
-	Program() : _answer(0) {
+	Program() : _languageCode("fr"), _answer(0) {
 		memset(_scenePictures, 0, sizeof(_scenePictures));
 	}
-	bool load(const StosProgramFile &source, Common::String *error = nullptr);
+	bool load(const StosProgramFile &source, Common::String *error = nullptr,
+	          const Translation *translation = nullptr, Common::String *intro = nullptr);
 	const Scene *scene(int32 id) const;
 	bool usesPicture(PictureId picture) const {
 		return picture >= 0 && picture < kPictureCount && _scenePictures[picture];
@@ -135,13 +138,19 @@ public:
 	Common::String word(Phrase phrase, uint index = 0) const {
 		return index < _phrases[phrase].size() ? _phrases[phrase][index] : Common::String();
 	}
+	const Common::String &languageCode() const { return _languageCode; }
+	bool usesGermanInput() const { return languageCode() == "de"; }
+	Common::String comparisonKey(const Common::String &text) const;
 	byte affirmativeKey() const { return _answer; }
 	const Common::Array<Common::String> &filters() const { return _filters; }
 	const Common::Array<Common::String> &vocabulary() const { return _phrases[kVocabulary]; }
 
 private:
 	void splitPhrase(Phrase source, uint first, Phrase target);
-	bool readData(const StosProgramFile &source, Common::String *error);
+	void normalizeGermanCommands();
+	bool readData(const StosProgramFile &source, Common::String *error,
+	              const Translation *translation, Common::String *intro);
+	Common::String _languageCode;
 	byte _answer;
 	bool _scenePictures[kPictureCount];
 	Common::Array<Scene> _scenes;

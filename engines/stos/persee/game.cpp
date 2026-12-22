@@ -31,6 +31,8 @@
 #include "engines/engine.h"
 
 #include "stos/persee/input.h"
+#include "stos/persee/options.h"
+#include "stos/persee/translation.h"
 #include "stos/persee/pacing.h"
 #include "stos/presenter.h"
 #include "stos/persee/renderer.h"
@@ -116,7 +118,7 @@ PerseeGame::~PerseeGame() {
 
 Common::Error PerseeGame::initialize(StosPresenter &presenter) {
 	Common::String error;
-	if (!_resources.load(error))
+	if (!_resources.load(error, selectedTextLanguage()))
 		return Common::Error(Common::kReadingFailed, error);
 
 	_presenter = &presenter;
@@ -515,8 +517,11 @@ void PerseeGame::editCommand(const Common::KeyState &key) {
 	}
 	default: break;
 	}
-	if (key.ascii >= 32 && key.ascii <= 122 && _input.size() < 4096) {
-		const byte glyph = static_cast<byte>(key.ascii);
+	byte glyph = 0;
+	const bool ascii = key.ascii >= 32 && key.ascii <= 122;
+	if ((ascii || (_resources.program().usesGermanInput() && textGlyph(key.ascii, glyph))) && _input.size() < 4096) {
+		if (ascii)
+			glyph = static_cast<byte>(key.ascii);
 		_input += static_cast<char>(glyph);
 		_renderer->window().setInk(3);
 		_renderer->window().put(glyph);

@@ -52,18 +52,26 @@ bool Parser::hasAffirmative(const Common::String &word, Phrase phrase, uint coun
 }
 
 Common::String Parser::submittedText(const Common::String &input) const {
+	// Repeat keeps the uppercase font glyphs, including German umlauts.
 	Common::String submitted;
+	const bool german = _program.usesGermanInput();
 	for (uint i = 0; i < input.size(); ++i) {
 		byte c = static_cast<byte>(input[i]);
 		if (c >= 'a' && c <= 'z')
 			c -= 'a' - 'A';
+		else if (german && c == 0x84)
+			c = 0x8e;
+		else if (german && c == 0x94)
+			c = 0x99;
+		else if (german && c == 0x81)
+			c = 0x9a;
 		submitted += static_cast<char>(c);
 	}
 	return submitted;
 }
 
 Common::String Parser::filterWords(const Common::String &submitted) const {
-	Common::String value = " " + submitted;
+	Common::String value = " " + _program.comparisonKey(submitted);
 	const Common::Array<Common::String> &filters = _program.filters();
 	for (uint i = 0; i < filters.size(); ++i) {
 		const Common::String &filter = filters[i];
@@ -119,7 +127,7 @@ ParsedCommand Parser::parse(const Common::String &input) const {
 	command.normalized = filterWords(command.submitted);
 	parseDirection(command);
 
-	// Movement uses a separate set of verbs after direction expansion.
+	// A translation can change travel verbs independently of direction names.
 	if (command.normalized.empty())
 		return command;
 	for (int slot = 0; slot < 4; ++slot) {

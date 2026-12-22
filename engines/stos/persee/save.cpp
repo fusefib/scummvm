@@ -208,7 +208,7 @@ bool PerseeGame::saveState(Common::Serializer &ser) {
 		return false;
 	SaveCandidate candidate;
 	candidate.state = _state;
-	candidate.textLanguage = "fr";
+	candidate.textLanguage = _resources.program().languageCode();
 	candidate.cells = _renderer->window().cells();
 	candidate.column = _renderer->window().cursorColumn();
 	candidate.row = _renderer->window().cursorRow();
@@ -234,7 +234,8 @@ bool PerseeGame::loadState(Common::SeekableReadStream &stream) {
 	if (!selectMusic(_resources.mainMusic))
 		return false;
 
-	if (candidate.textLanguage != "fr")
+	// Preserve the transcript but clear Repeat when languages change.
+	if (candidate.textLanguage != _resources.program().languageCode())
 		candidate.state.lastCommand.clear();
 
 	_renderer->stopFlash();

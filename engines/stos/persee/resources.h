@@ -36,7 +36,7 @@ namespace Persee {
 
 class Resources : Common::NonCopyable {
 public:
-	bool load(Common::String &error);
+	bool load(Common::String &error, const Common::String &language = Common::String());
 	const Program &program() const { return _program; }
 	const Common::String &introNarration() const { return _introNarration; }
 	const StosPackedPicture &picture(PictureId id) const { return _pictures[id]; }
@@ -61,7 +61,7 @@ private:
 	StosSpriteBank _mainSprites, _lowCursors;
 	Common::Array<PictureId> _endingPictures;
 
-	bool loadPrograms(Common::String &error);
+	bool loadPrograms(Common::String &error, const Common::String &language);
 	bool loadEmbedded(const StosProgramFile &source, uint bank, StosPackedPicture &picture, Common::String &error);
 	bool loadSprites(const StosProgramFile &main, const StosProgramFile &intro, Common::String &error);
 	bool loadFonts(const StosProgramFile &main, Common::String &error);

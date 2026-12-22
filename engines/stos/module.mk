@@ -15,6 +15,7 @@ MODULE_OBJS = \
 	shared/graphics/text_window.o \
 	persee/adventure.o \
 	persee/game.o \
+	persee/options.o \
 	persee/parser.o \
 	persee/program.o \
 	persee/renderer.o \
@@ -22,6 +23,7 @@ MODULE_OBJS = \
 	persee/save.o \
 	persee/sequences.o \
 	persee/state.o \
+	persee/translation.o \
 	persee/views.o
 
 ifeq ($(ENABLE_STOS), DYNAMIC_PLUGIN)

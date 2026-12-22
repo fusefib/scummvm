@@ -566,7 +566,7 @@ bool PerseeGame::localReply(const Common::String &word, const Scene &scene) {
 
 	for (uint i = 0; i < scene.replies.size(); ++i) {
 		const Reply &reply = scene.replies[i];
-		if (!word.contains(reply.pattern))
+		if (!word.contains(_resources.program().comparisonKey(reply.pattern)))
 			continue;
 
 		if (reply.pattern == _resources.program().word(kAthenaLimit, 0)) {

@@ -20,8 +20,10 @@
  */
 
 #include "stos/persee/program.h"
+#include "stos/persee/translation.h"
 
 #include "common/algorithm.h"
+#include "common/hashmap.h"
 
 namespace Stos {
 
@@ -68,11 +70,11 @@ bool startsScene(const Line &line) {
 	return type == "D" || type == "+" || type == "*";
 }
 
-// A scene may span several DATA lines.
+// A scene may span several DATA lines. Translation ordinals restart on each line.
 class DataRecord {
 public:
-	DataRecord(const Line *first, const Line *end)
-		: _line(first), _end(end), _pos(0), _ordinal(0) {}
+	DataRecord(const Line *first, const Line *end, Translation::Reader &text)
+		: _line(first), _end(end), _text(text), _pos(0), _ordinal(0) {}
 
 	bool atEnd() const { return _line == _end; }
 
@@ -84,10 +86,20 @@ public:
 		return value >= 0 && value <= maximum;
 	}
 
-	bool string(Common::String &word) {
+	enum Role { kFixed, kDescription, kReply, kFilter };
+
+	bool string(Common::String &word, Role role = kFixed, uint length = 0) {
 		if (atEnd() || _line->fields[_pos] != Line::kString)
 			return false;
-		word = _line->strings[_ordinal++];
+		word = _line->strings[_ordinal];
+		if (role == kFilter && word.size() != length)
+			return false;
+		// A single space binds Return and cannot be translated.
+		if (role != kFixed && !(role == kReply && word == " ") &&
+		    _text.replace(_line->number, _ordinal, word) && role == kReply &&
+		    word.findFirstNotOf(' ') == Common::String::npos)
+			return false;
+		++_ordinal;
 		advance();
 		return true;
 	}
@@ -103,6 +115,7 @@ private:
 	}
 
 	const Line *_line, *_end;
+	Translation::Reader &_text;
 	uint _pos, _ordinal;
 };
 
@@ -122,7 +135,7 @@ bool readChoices(DataRecord &record, Scene &scene, Common::String *error) {
 	scene.replies.reserve(count);
 	for (int32 i = 0; i < count; ++i) {
 		Reply reply;
-		if (!record.string(reply.pattern) || reply.pattern.empty() || reply.pattern.size() > 256 ||
+		if (!record.string(reply.pattern, DataRecord::kReply) || reply.pattern.empty() || reply.pattern.size() > 256 ||
 		    !record.integer(reply.destination, 65535))
 			return invalidData(error, "Invalid scene reply", scene.id);
 		scene.replies.push_back(Common::move(reply));
@@ -140,7 +153,7 @@ bool readScene(DataRecord &record, Scene &scene, Common::String *error) {
 	scene.type = static_cast<Scene::Type>(type[0]);
 	scene.text.resize(count);
 	for (int32 i = 0; i < count; ++i) {
-		if (!record.string(scene.text[i]))
+		if (!record.string(scene.text[i], DataRecord::kDescription))
 			return invalidData(error, "Invalid scene description", scene.id);
 	}
 	if (scene.type == Scene::kLocation && !readChoices(record, scene, error))
@@ -159,21 +172,28 @@ bool validVocabulary(const Line &line) {
 	return true;
 }
 
-bool readFilters(DataRecord &record, Common::Array<Common::String> &filters) {
+bool readFilters(DataRecord &record, Common::Array<Common::String> &filters, uint &count) {
 	while (!record.atEnd()) {
 		int32 length;
 		if (!record.integer(length, 65535) || !length)
 			return false;
 		Common::String word;
-		if (!record.string(word) || word.size() != static_cast<uint>(length) || word.findFirstNotOf(' ') == Common::String::npos)
+		if (!record.string(word, DataRecord::kFilter, length))
+			return false;
+		++count;
+		if (word.empty())
+			continue; // An explicit blank removes this French filter.
+		if (word.findFirstNotOf(' ') == Common::String::npos)
 			return false;
 		filters.push_back(Common::move(word));
 	}
 	return true;
 }
 
+typedef Common::HashMap<uint16, Common::Array<Common::String> > LookText;
+
 // LOOK has its own descriptions, line breaks and three-space column gaps.
-void loadDescription(const StosProgramFile &source, Scene &scene) {
+void loadDescription(const LookText &text, Scene &scene) {
 	static const struct {
 		uint16 first, last, line;
 	} descriptions[] = {
@@ -209,8 +229,12 @@ void loadDescription(const StosProgramFile &source, Scene &scene) {
 		{7200, 7200, 9300}
 	};
 	const uint16 id = scene.id;
-	if (id >= 100 && id <= 590)
-		scene.description = source.literal(9010, 0) + "\n";
+	if (id >= 100 && id <= 590) {
+		const Common::Array<Common::String> &forest = text.getValOrDefault(9010);
+		if (!forest.empty())
+			scene.description = forest.front();
+		scene.description += '\n';
+	}
 
 	for (uint i = 0; i < ARRAYSIZE(descriptions); ++i) {
 		if (id < descriptions[i].first || id > descriptions[i].last)
@@ -219,14 +243,13 @@ void loadDescription(const StosProgramFile &source, Scene &scene) {
 		const uint16 line = descriptions[i].line;
 		if (line == 9015)
 			scene.description += '\n';
-		const Line *group = source.line(line);
-		const uint available = group ? group->strings.size() : 0;
+		const Common::Array<Common::String> &group = text.getValOrDefault(line);
 		// Line 9019 holds two descriptions, each two lines long.
 		const uint first = line == 9019 && id != 45 ? 2 : 0;
-		const uint count = line == 9019 || line == 9288 ? 2 : available;
+		const uint count = line == 9019 || line == 9288 ? 2 : group.size();
 		for (uint j = 0; j < count; ++j) {
-			if (first + j < available)
-				scene.description += group->strings[first + j];
+			if (first + j < group.size())
+				scene.description += group[first + j];
 			if (!j && (line == 9008 || line == 9014))
 				scene.description += "   ";
 			else
@@ -236,43 +259,66 @@ void loadDescription(const StosProgramFile &source, Scene &scene) {
 	}
 }
 
+// Roles are text (t), command (c), answer (a) or fixed (-).
 struct PhraseSource {
 	uint16 number;
 	Phrase phrase;
+	const char *roles;
 };
 
 static const PhraseSource kPhrases[] = {
-	{8000, kVocabulary}, {9500, kPrompt}, {10010, kShortcuts},
-	{10020, kMissingExit}, {20007, kVictoryText}, {20030, kWildFlowers},
-	{20032, kGoatHere}, {22000, kGo}, {22001, kNorth},
-	{22002, kSouth}, {22004, kEast}, {22006, kWest},
-	{22009, kNorthEast}, {22010, kNorthWest}, {22020, kSouthWest},
-	{22030, kSouthEast}, {23020, kResumeSong}, {23030, kSilence},
-	{23040, kNoExits}, {23050, kScoreText}, {23060, kPeople},
-	{23070, kInventory}, {40001, kSpring}, {40003, kGuard},
-	{40004, kVisitHouse}, {40006, kClimbPath}, {40007, kLever},
-	{40008, kFly}, {40009, kRidePegasus}, {40010, kBreakDoor},
-	{40011, kWait}, {40012, kEat}, {40013, kTakeFlowers},
-	{40014, kSeeFlowers}, {40015, kSeeWoman}, {40016, kSeeGirl},
-	{40017, kTakeGoat}, {40018, kSeeApple}, {40030, kTravelNorth},
-	{40040, kTravelSouth}, {40050, kTravelEast}, {40060, kTravelWest},
-	{40065, kAskDirection}, {40067, kRestart}, {40070, kFollowGirl},
-	{40080, kGreet}, {40100, kExitSeparator}, {40110, kExitNE},
-	{40115, kExitSW}, {40120, kExitSE}, {40125, kExitNW},
-	{40200, kZeus}, {40210, kExamine}, {40220, kCallAthena},
-	{40300, kTryAgain}, {57500, kGirlTrap}, {57510, kLeaveTrap},
-	{58000, kTakeMirror}, {58015, kLookAt}, {59000, kDropMirror},
-	{59010, kThrow}, {60024, kQuitPrompt}, {60031, kDeathPrompt},
-	{60120, kAthenaLimit}, {60130, kAthenaVisit},
+	{8000, kVocabulary, "ttttcccc"}, {9500, kPrompt, "--"}, {10010, kShortcuts, "cccc-"},
+	{10020, kMissingExit, "---"}, {20007, kVictoryText, "-t"}, {20030, kWildFlowers, "t"},
+	{20032, kGoatHere, "t"}, {22000, kGo, "cc"}, {22001, kNorth, "cct"},
+	{22002, kSouth, "cct"}, {22004, kEast, "cct"}, {22006, kWest, "cct"},
+	{22009, kNorthEast, "ccct"}, {22010, kNorthWest, "ccct"}, {22020, kSouthWest, "ccct"},
+	{22030, kSouthEast, "ccct"}, {23020, kResumeSong, "c"}, {23030, kSilence, "c"},
+	{23040, kNoExits, "t"}, {23050, kScoreText, "tt"}, {23060, kPeople, "cc"},
+	{23070, kInventory, "cc"}, {40001, kSpring, "cccctc"}, {40003, kGuard, "cctt"},
+	{40004, kVisitHouse, "ccccccc"}, {40006, kClimbPath, "cccc"}, {40007, kLever, "ccc"},
+	{40008, kFly, "cccc"}, {40009, kRidePegasus, "c"}, {40010, kBreakDoor, "ccc"},
+	{40011, kWait, "ct"}, {40012, kEat, "ct"}, {40013, kTakeFlowers, "cct"},
+	{40014, kSeeFlowers, "cct"}, {40015, kSeeWoman, "cccccct"}, {40016, kSeeGirl, "cctt"},
+	{40017, kTakeGoat, "ccct"}, {40018, kSeeApple, "cct"}, {40030, kTravelNorth, "cct-"},
+	{40040, kTravelSouth, "cct-"}, {40050, kTravelEast, "cct-"}, {40060, kTravelWest, "cct-"},
+	{40065, kAskDirection, "ccc-t-"}, {40067, kRestart, "cc-ta"}, {40070, kFollowGirl, "ccc"},
+	{40080, kGreet, "ccct"}, {40100, kExitSeparator, "---"}, {40110, kExitNE, "t"},
+	{40115, kExitSW, "t"}, {40120, kExitSE, "t"}, {40125, kExitNW, "t"},
+	{40200, kZeus, "cccccccttt"}, {40210, kExamine, "ccc----"}, {40220, kCallAthena, "ct--"},
+	{40300, kTryAgain, "taa"}, {57500, kGirlTrap, "tttttt"}, {57510, kLeaveTrap, "-t"},
+	{58000, kTakeMirror, "c"}, {58015, kLookAt, "cccc"}, {59000, kDropMirror, "ct"},
+	{59010, kThrow, "c"}, {60024, kQuitPrompt, "-ta--"}, {60031, kDeathPrompt, "--tta-"},
+	{60120, kAthenaLimit, "ct"}, {60130, kAthenaVisit, "c"},
 };
+
+bool translateLine(uint16 number, Common::Array<Common::String> &strings, const char *roles, Translation::Reader &text) {
+	for (uint i = 0; i < strings.size(); ++i) {
+		if (roles && !*roles)
+			break;
+		const char role = roles ? *roles++ : 't';
+		Common::String &word = strings[i];
+		if (!text.replace(number, i, word))
+			continue;
+		if (role == '-' || (role == 'c' && word.findFirstNotOf(' ') == Common::String::npos))
+			return false;
+		// The quit prompt has a fixed 17-cell window.
+		if (number == 60024 && role == 't' && word.size() > 17)
+			return false;
+	}
+	return true;
+}
 
 } // namespace
 
-bool Program::load(const StosProgramFile &source, Common::String *error) {
+bool Program::load(const StosProgramFile &source, Common::String *error,
+                   const Translation *translation, Common::String *intro) {
 	Program candidate;
-	if (!candidate.readData(source, error))
+	if (!candidate.readData(source, error, translation, intro))
 		return false;
+	if (candidate.usesGermanInput())
+		candidate.normalizeGermanCommands();
 
+	// Unrelated commands share source lines. Split them after translation.
 	candidate.splitPhrase(kSpring, 5, kSacrificeGoat);
 	candidate.splitPhrase(kFly, 3, kFlyAfterRefusal);
 	candidate.splitPhrase(kFly, 2, kFlyAfterTrade);
@@ -289,8 +335,13 @@ void Program::splitPhrase(Phrase source, uint first, Phrase target) {
 		_phrases[target].push_back(words.remove_at(first));
 }
 
-bool Program::readData(const StosProgramFile &source, Common::String *error) {
-	uint phrase = 0;
+bool Program::readData(const StosProgramFile &source, Common::String *error,
+                       const Translation *translation, Common::String *intro) {
+	Translation::Reader text(translation);
+	if (translation)
+		_languageCode = translation->languageCode();
+	LookText look;
+	uint filterCount = 0, phrase = 0;
 	const Common::Array<Line> &lines = source.lines();
 	for (uint i = 0; i < lines.size(); ) {
 		const Line *first = &lines[i++];
@@ -298,10 +349,13 @@ bool Program::readData(const StosProgramFile &source, Common::String *error) {
 		while (phrase < ARRAYSIZE(kPhrases) && kPhrases[phrase].number < number)
 			++phrase;
 		const PhraseSource *entry = phrase < ARRAYSIZE(kPhrases) && kPhrases[phrase].number == number ? &kPhrases[phrase] : nullptr;
-		if (entry) {
-			if (entry->phrase == kVocabulary && !validVocabulary(*first))
+		if (entry || (number >= 9000 && number < 9500)) {
+			Common::Array<Common::String> &strings = entry ? _phrases[entry->phrase] : look[number];
+			strings = first->strings;
+			if (number == text.line() && !translateLine(number, strings, entry ? entry->roles : nullptr, text))
+				return invalidData(error, "Invalid translation", number);
+			if (entry && entry->phrase == kVocabulary && !validVocabulary(*first))
 				return invalidData(error, "Invalid command vocabulary", number);
-			_phrases[entry->phrase] = first->strings;
 			continue;
 		}
 		if (first->fields.empty())
@@ -312,7 +366,7 @@ bool Program::readData(const StosProgramFile &source, Common::String *error) {
 				return invalidData(error, "Missing scene header", number);
 			while (i < lines.size() && lines[i].number < 8000 && !startsScene(lines[i]))
 				++i;
-			DataRecord record(first, lines.begin() + i);
+			DataRecord record(first, lines.begin() + i, text);
 			Scene scene;
 			scene.id = number;
 			if (!readScene(record, scene, error))
@@ -321,13 +375,13 @@ bool Program::readData(const StosProgramFile &source, Common::String *error) {
 				_scenePictures[scene.picture] = true;
 			_scenes.push_back(Common::move(scene));
 		} else if (number >= 21000 && number <= 21020) {
-			DataRecord record(first, first + 1);
-			if (!readFilters(record, _filters))
+			DataRecord record(first, first + 1, text);
+			if (!readFilters(record, _filters, filterCount))
 				return invalidData(error, "Invalid normalization filter", number);
 		}
 	}
 
-	if (_phrases[kVocabulary].empty() || _filters.size() != 20)
+	if (_phrases[kVocabulary].empty() || filterCount != 20)
 		return invalidData(error, "Missing parser tables", 8000);
 
 	const Common::String answer = word(kQuitPrompt, 2);
@@ -343,13 +397,69 @@ bool Program::readData(const StosProgramFile &source, Common::String *error) {
 
 	for (uint i = 0; i < _scenes.size(); ++i) {
 		if (_scenes[i].type == Scene::kLocation)
-			loadDescription(source, _scenes[i]);
+			loadDescription(look, _scenes[i]);
 	}
 
 	const Scene *ending = scene(kSeriphosVictory);
 	if (!scene(kForest) || !ending || ending->type != Scene::kVictory)
 		return invalidData(error, "Missing entry or ending scene", 0);
+
+	Common::String narration;
+	const bool translated = text.replace(110, 0, narration, kIntroText);
+	if (!text.atEnd())
+		return invalidData(error, "Unrecognized translation entry", text.line());
+	if (translated && intro)
+		*intro = Common::move(narration);
 	return true;
+}
+
+void Program::normalizeGermanCommands() {
+	for (uint i = 0; i < _filters.size(); ++i)
+		_filters[i] = comparisonKey(_filters[i]);
+
+	for (uint i = 0; i < ARRAYSIZE(kPhrases); ++i) {
+		const PhraseSource &entry = kPhrases[i];
+		// Preserve shortcut echoes and the literal Athena reply tests.
+		if (entry.phrase == kShortcuts || entry.phrase == kAthenaLimit || entry.phrase == kAthenaVisit)
+			continue;
+
+		Common::Array<Common::String> &strings = _phrases[entry.phrase];
+		for (uint j = 0; j < strings.size() && entry.roles[j]; ++j) {
+			if (entry.roles[j] == 'c')
+				strings[j] = comparisonKey(strings[j]);
+		}
+	}
+}
+
+Common::String Program::comparisonKey(const Common::String &text) const {
+	if (!usesGermanInput())
+		return text;
+
+	// Accept AE, OE and UE for German umlauts.
+	Common::String result;
+	for (uint i = 0; i < text.size(); ++i) {
+		switch (static_cast<byte>(text[i])) {
+		case 0x84:
+		case 0x8e:
+			result += "AE";
+			break;
+		case 0x94:
+		case 0x99:
+			result += "OE";
+			break;
+		case 0x81:
+		case 0x9a:
+			result += "UE";
+			break;
+		case 0x9e:
+			result += "SS";
+			break;
+		default:
+			result += text[i];
+			break;
+		}
+	}
+	return result;
 }
 
 static bool beforeScene(const Scene &scene, int32 id) {

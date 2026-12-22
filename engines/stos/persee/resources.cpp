@@ -21,8 +21,13 @@
 
 #include "stos/persee/resources.h"
 
+#include "common/config-manager.h"
 #include "common/file.h"
+#include "common/fs.h"
 #include "common/path.h"
+#include "common/textconsole.h"
+
+#include "stos/persee/translation.h"
 
 namespace Stos {
 
@@ -64,8 +69,8 @@ static void keepBank(const StosProgramFile &source, uint id, Common::Array<byte>
 		bank = Common::Array<byte>(data, size);
 }
 
-bool Resources::load(Common::String &error) {
-	if (!loadPrograms(error))
+bool Resources::load(Common::String &error, const Common::String &language) {
+	if (!loadPrograms(error, language))
 		return false;
 
 	Common::Array<byte> bytes;
@@ -81,7 +86,7 @@ bool Resources::load(Common::String &error) {
 	return true;
 }
 
-bool Resources::loadPrograms(Common::String &error) {
+bool Resources::loadPrograms(Common::String &error, const Common::String &language) {
 	StosProgramFile main, intro, ending;
 	Common::Array<byte> bytes;
 	if (!readFile("PERSEE.PRO", bytes, error) || !main.load(bytes, &error) ||
@@ -91,7 +96,17 @@ bool Resources::loadPrograms(Common::String &error) {
 	if (!readPictureLists(intro, ending, error))
 		return false;
 
-	if (!_program.load(main, &error))
+	bool translated = false;
+	if (!language.empty()) {
+		// Ignore extra paths, as in the launcher.
+		Common::File file;
+		Translation text;
+		translated = file.open(Common::FSNode(ConfMan.getPath("path")).getChild("persee.dat")) &&
+		             text.load(file, language) && _program.load(main, nullptr, &text, &_introNarration);
+		if (!translated)
+			warning("Persée: cannot load '%s', using French", language.c_str());
+	}
+	if (!translated && !_program.load(main, &error))
 		return false;
 
 	keepBank(main, 3, mainMusic);
