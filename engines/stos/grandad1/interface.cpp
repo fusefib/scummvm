@@ -99,6 +99,11 @@ void Grandad1Game::drawStatusAndMenus() {
 	const Common::String score = Common::String::format("% ld", static_cast<long>(_state.score));
 	cellText(_text.get(kTextScorePrefix) + score + _text.get(kTextScoreSuffix), 0, 22, 14);
 
+	if (_showActiveTarget) {
+		const char *target = activeTargetName();
+		if (target)
+			cellText(target, 0, 21, 15, 31);
+	}
 	if (_panel == kMenu) {
 		const int left = _state.cursorGridX <= 10 ? 23 : 5;
 		window(left * 8, 32, left * 8 + 88, 96);

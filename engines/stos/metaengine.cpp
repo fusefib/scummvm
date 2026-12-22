@@ -31,9 +31,19 @@
 #include "backends/keymapper/keymap.h"
 #include "common/translation.h"
 
+static const ADExtraGuiOptionsMap optionsList[] = {
+	{GUIO_GAMEOPTIONS2, {
+		_s("Show active hotspot"),
+		_s("Show the interaction target at Grandad's position above the score"),
+		"grandad_active_target", false, 0, 0
+	}},
+	AD_EXTRA_GUI_OPTIONS_TERMINATOR
+};
+
 class StosMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
 public:
 	const char *getName() const override { return "stos"; }
+	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override { return optionsList; }
 
 	GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss,
 	                                                    const Common::String &name,
@@ -44,8 +54,13 @@ public:
 	}
 
 	Common::KeymapArray initKeymaps(const char *target) const override {
-		if (getGameId(target) != "persee")
-			return MetaEngine::initKeymaps(target);
+		const Common::String gameId = getGameId(target);
+		if (gameId != "persee") {
+			Common::KeymapArray maps = MetaEngine::initKeymaps(target);
+			if (gameId == "grandad1")
+				maps[0]->addAction(createHotspotAction());
+			return maps;
+		}
 
 		// Space and period belong to the command editor.
 		Common::Keymap *map = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "persee", _("Persée et Andromède"));

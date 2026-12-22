@@ -60,6 +60,11 @@ bool StosEngine::hasFeature(EngineFeature f) const {
 	       f == kSupportsReturnToLauncher;
 }
 
+void StosEngine::getHotspotPositions(Common::Array<Graphics::HotspotInfo> &hotspots) {
+	if (_game)
+		_game->getHotspotPositions(hotspots);
+}
+
 bool StosEngine::canSaveGameStateCurrently(Common::U32String *msg) {
 	return _game && _game->canSaveState();
 }

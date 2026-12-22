@@ -48,7 +48,7 @@ static const ADGameDescription gameDescriptions[] = {
 			"TITLE.MBK", "fe5331790eda4f9e45f52bae1e6e2079", 12818
 		),
 		Common::EN_ANY, Common::kPlatformAtariST, ADGF_UNSTABLE,
-		GUIO1(GUIO_NOSPEECH)
+		GUIO2(GUIO_NOSPEECH, GUIO_GAMEOPTIONS2)
 	},
 	{
 		"grandad1", nullptr,
@@ -57,7 +57,7 @@ static const ADGameDescription gameDescriptions[] = {
 			"TITLE.MBK", "fe5331790eda4f9e45f52bae1e6e2079", 12818
 		),
 		Common::EN_ANY, Common::kPlatformAtariST, ADGF_UNSTABLE,
-		GUIO1(GUIO_NOSPEECH)
+		GUIO2(GUIO_NOSPEECH, GUIO_GAMEOPTIONS2)
 	},
 	AD_TABLE_END_MARKER
 };

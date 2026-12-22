@@ -54,6 +54,7 @@ public:
 	void tick() override;
 	void render() override;
 	void pause(bool paused) override;
+	void getHotspotPositions(Common::Array<Graphics::HotspotInfo> &hotspots) const override;
 	bool canSaveState() const override;
 	bool canLoadState() const override { return _presenter != nullptr; }
 	bool saveState(Common::Serializer &serializer) override;
@@ -81,6 +82,7 @@ private:
 	int _titleFrame;
 	int _titleHoldTicks;
 	bool _titleMode;
+	bool _showActiveTarget;
 	bool _titlePresented;
 	bool _titleSpacePending;
 	bool _paused;
@@ -140,6 +142,8 @@ private:
 	void drawLiftArrival();
 	void drawLucyEnding();
 	void drawStatusAndMenus();
+	bool canShowHotspots() const;
+	const char *activeTargetName() const;
 	void drawGameUi();
 	void drawGameMessage();
 	void drawInventory();

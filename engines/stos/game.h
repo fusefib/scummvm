@@ -25,6 +25,7 @@
 #include "common/error.h"
 #include "common/events.h"
 #include "common/serializer.h"
+#include "graphics/hotspot_renderer.h"
 
 namespace Stos {
 
@@ -38,6 +39,7 @@ public:
 	virtual void tick() = 0;
 	virtual void render() = 0;
 	virtual void pause(bool paused) = 0;
+	virtual void getHotspotPositions(Common::Array<Graphics::HotspotInfo> &hotspots) const {}
 	virtual bool overridesQuitDialog() const { return false; }
 
 	virtual bool canSaveState() const = 0;

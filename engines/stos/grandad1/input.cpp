@@ -24,6 +24,7 @@
 #include "stos/presenter.h"
 
 #include "common/algorithm.h"
+#include "common/config-manager.h"
 #include "common/util.h"
 
 namespace Stos {
@@ -111,6 +112,11 @@ void Grandad1Game::pause(bool paused) {
 	_music.pause(paused);
 	_paused = paused;
 	resetHeldInput();
+	if (!paused) {
+		const bool showTarget = ConfMan.getBool("grandad_active_target");
+		_sceneDirty |= _showActiveTarget != showTarget;
+		_showActiveTarget = showTarget;
+	}
 }
 
 uint16 Grandad1Game::updateHeldInput(Common::Event &event) {

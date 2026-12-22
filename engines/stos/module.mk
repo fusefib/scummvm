@@ -17,6 +17,7 @@ MODULE_OBJS = \
 	grandad1/dialogue.o \
 	grandad1/game.o \
 	grandad1/graphics.o \
+	grandad1/hotspots.o \
 	grandad1/input.o \
 	grandad1/interface.o \
 	grandad1/maze.o \

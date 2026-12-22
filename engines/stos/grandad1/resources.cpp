@@ -22,6 +22,7 @@
 #include "stos/grandad1/game.h"
 #include "stos/grandad1/program.h"
 
+#include "common/config-manager.h"
 #include "common/file.h"
 #include "common/util.h"
 
@@ -66,6 +67,7 @@ Common::Error Grandad1Game::initialize(StosPresenter &presenter) {
 		return Common::Error(Common::kReadingFailed, "Cannot read Grandad's program data.");
 	if (!loadPicture("TITLE.MBK", _title) || !loadPicture("TITLEMSK.MBK", _titleMask))
 		return Common::Error(Common::kReadingFailed, "Cannot load Grandad's title pictures.");
+	_showActiveTarget = ConfMan.getBool("grandad_active_target");
 	_presenter = &presenter;
 	if (!_launchFromSave)
 		beginTitle();

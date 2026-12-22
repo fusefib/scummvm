@@ -37,6 +37,8 @@ public:
 	~StosEngine() override;
 	Common::Error run() override;
 	bool hasFeature(EngineFeature f) const override;
+	void getHotspotPositions(Common::Array<Graphics::HotspotInfo> &hotspots) override;
+	HotspotKeyMode hotspotsKeyMode() const override { return kHotspotKeyModeHold; }
 	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave = false) override;
 	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
