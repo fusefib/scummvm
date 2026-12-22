@@ -63,9 +63,6 @@ class HocIntro;
 class ChinaTank;
 class ChinaTrain;
 
-// This is not actually MS per frame - it's MS per timer tick that is used for delays.
-const float MS_PER_FRAME = 16.6667f;
-
 enum DgdsGameId {
 	GID_DRAGON,
 	GID_HOC,
@@ -269,6 +266,8 @@ public:
 	ChinaTrain *getChinaTrain() { return _chinaTrain; }
 	ChinaTank *getChinaTank() { return _chinaTank; }
 	DragonArcade *getDragonArcade() { return _dragonArcade; }
+	int getTicksPerFrame() const;
+	float getScriptTickMillis() const;
 	uint32 getThisFrameMs() const { return _thisFrameMs; }
 	void updateThisFrameMillis();
 

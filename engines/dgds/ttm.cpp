@@ -758,9 +758,7 @@ void TTMInterpreter::handleOperation(TTMEnviro &env, TTMSeq &seq, uint16 op, byt
 	case 0x0ff0: // REFRESH:	void
 		break;
 	case 0x1020: { // SET DELAY:	    i:int   [0..n]
-		// TODO: Probably should do this accounting (as well as timeCut and dialogs)
-		// 		 in game frames, not millis.
-		int delayMillis = (int)round(ivals[0] * MS_PER_FRAME);
+		const int delayMillis = (int)round(ivals[0] * _vm->getScriptTickMillis());
 		_vm->adsInterpreter()->setScriptDelay(delayMillis);
 		break;
 	}
@@ -818,8 +816,9 @@ void TTMInterpreter::handleOperation(TTMEnviro &env, TTMSeq &seq, uint16 op, byt
 	case 0x2020: { // SET RANDOM SLEEP: min,max: int (eg, 60,300)
 		if (seq._executed) // this is a one-shot op.
 			break;
-		uint sleep = _vm->getRandom().getRandomNumberRng(ivals[0], ivals[1]);
-		_vm->adsInterpreter()->setScriptDelay((int)(sleep * MS_PER_FRAME));
+		const uint sleep = _vm->getRandom().getRandomNumberRng(ivals[0], ivals[1]);
+		const int delayMillis = (int)(sleep * _vm->getScriptTickMillis());
+		_vm->adsInterpreter()->setScriptDelay(delayMillis);
 		break;
 	}
 	case 0x2030: { // SET SCROLL mode,val: int

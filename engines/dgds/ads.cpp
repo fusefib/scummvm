@@ -136,15 +136,27 @@ bool ADSInterpreter::load(const Common::String &filename) {
 	return true;
 }
 
+uint32 ADSInterpreter::nextFrameTime(uint32 now, int16 interval) const {
+	// Dragon's random waits reach 3000 ticks (about 51 seconds). Use all
+	// 16 bits of the saved interval so long waits don't run backwards.
+	if (_vm->getGameId() == GID_DRAGON)
+		return now + (uint16)interval;
+	return now + interval;
+}
+
 bool ADSInterpreter::updateSeqTimeAndFrame(const TTMEnviro *env, Common::SharedPtr<TTMSeq> seq) {
 	if (seq->_timeInterval != 0) {
-		uint32 now = DgdsEngine::getInstance()->getThisFrameMs();
+		uint32 now = _vm->getThisFrameMs();
 		if (now < seq->_timeNext) {
 			debug(10, "env %d seq %d (%s) not advancing from frame %d (now %d timeNext %d interval %d)", seq->_enviro,
 					seq->_seqNum, env->_tags.getValOrDefault(seq->_seqNum).c_str(), seq->_currentFrame, now, seq->_timeNext, seq->_timeInterval);
 			return false;
 		}
-		seq->_timeNext = now + seq->_timeInterval;
+		// Carry overruns shorter than two Dragon ticks (up to 33 ms),
+		// but don't try to catch up after a long pause.
+		if (_vm->getGameId() == GID_DRAGON && now - seq->_timeNext < 34)
+			now = seq->_timeNext;
+		seq->_timeNext = nextFrameTime(now, seq->_timeInterval);
 	}
 
 	seq->_executed = false;
@@ -673,8 +685,9 @@ bool ADSInterpreter::handleOperation(uint16 code, Common::SeekableReadStream *sc
 		if (runCount == 0) {
 			seq->_runFlag = kRunTypeKeepGoing;
 		} else if (runCount < 0) {
-			// Negative run count sets the cut time
-			seq->_timeCut = DgdsEngine::getInstance()->getThisFrameMs() + (-runCount * MS_PER_FRAME);
+			// Convert the duration before adding it to the integer play clock.
+			const uint32 duration = (uint32)(-(int32)runCount * _vm->getScriptTickMillis());
+			seq->_timeCut = _vm->getThisFrameMs() + duration;
 			seq->_runFlag = kRunTypeTimeLimited;
 		} else {
 			seq->_runFlag = kRunTypeMulti;
@@ -988,9 +1001,8 @@ bool ADSInterpreter::run() {
 					_adsData->_scriptDelay = MAX<int32>(_adsData->_scriptDelay, 1000);
 
 				if (_adsData->_scriptDelay != -1 && seq->_timeInterval != _adsData->_scriptDelay) {
-					uint32 now = DgdsEngine::getInstance()->getThisFrameMs();
-					seq->_timeNext = now + _adsData->_scriptDelay;
 					seq->_timeInterval = _adsData->_scriptDelay;
+					seq->_timeNext = nextFrameTime(_vm->getThisFrameMs(), seq->_timeInterval);
 				}
 
 				if (!_adsData->_hitTTMOp0110) {

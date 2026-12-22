@@ -97,6 +97,7 @@ protected:
 	bool runUntilBranchOpOrEnd();
 	void findUsedSequencesForSegment(int segno);
 	void findEndOrInitOp();
+	uint32 nextFrameTime(uint32 now, int16 interval) const;
 	bool updateSeqTimeAndFrame(const TTMEnviro *env, Common::SharedPtr<TTMSeq> seq);
 	int getArrIndexOfSegNum(uint16 segnum);
 

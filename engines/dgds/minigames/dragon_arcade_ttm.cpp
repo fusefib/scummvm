@@ -131,7 +131,7 @@ int16 DragonArcadeTTM::handleOperation(TTMEnviro &env, int16 page, uint16 op, by
 		_shapes[_currentTTMNum].reset();
 		break;
 	case 0x1021: // SET DELAY
-		engine->adsInterpreter()->setScriptDelay((int)(ivals[0] * MS_PER_FRAME));
+		engine->adsInterpreter()->setScriptDelay((int)(ivals[0] * engine->getScriptTickMillis()));
 		break;
 	case 0x1031: // SET BRUSH
 		//debug(1, "Set brush %d for slot %d", ivals[0], _currentTTMNum);

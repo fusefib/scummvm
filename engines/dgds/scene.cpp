@@ -40,13 +40,10 @@
 namespace Dgds {
 
 
-//
-// The number of frames between mouse down and the action changing:
-//           short     long
-// L button: use   ->  pick up
-// R button: look  ->  target
-//
-static const int MOUSE_DOWN_TIMEOUT = 3;
+// Preserve the hold times in 60 Hz ticks. Right-click calls mouseUpdate
+// immediately, so it switches from look to target one 15 Hz frame earlier.
+static const int MOUSE_TARGET_TIMEOUT = 12;
+static const int MOUSE_PICKUP_TIMEOUT = 16;
 
 Common::String HotArea::dump(const Common::String &indent) const {
 	Common::String str = Common::String::format("%sHotArea<%s num %d cursor %d cursor2 %d interactionRectNum %d",
@@ -1291,15 +1288,11 @@ void SDSScene::mouseUpdate(const Common::Point &pt) {
 	GameItem *activeItem = engine->getGDSScene()->getActiveItem();
 
 	if (_lbuttonDown || _rbuttonDown) {
-		_mouseDownCounter++;
-		if (_mouseDownCounter > MOUSE_DOWN_TIMEOUT) {
-			if (_lbuttonDown && !_rbuttonDown)
-				doPickUp(_mouseDownArea);
-			if (activeItem && _rbuttonDown) {
-				// Start target mode
-				cursorNum = activeItem->_altCursor;
-			}
-		}
+		_mouseDownCounter += engine->getTicksPerFrame();
+		if (_lbuttonDown && !_rbuttonDown && _mouseDownCounter >= MOUSE_PICKUP_TIMEOUT)
+			doPickUp(_mouseDownArea);
+		if (activeItem && _rbuttonDown && _mouseDownCounter > MOUSE_TARGET_TIMEOUT)
+			cursorNum = activeItem->_altCursor;
 	} else {
 		_mouseDownArea = nullptr;
 		_mouseDownCounter = 0;
@@ -1610,7 +1603,7 @@ void SDSScene::mouseRUp(const Common::Point &pt) {
 		mouseUpdate(pt);
 	} else {
 		// Other games do right-button action straight away.
-		bool doAction = _mouseDownCounter <= MOUSE_DOWN_TIMEOUT;
+		bool doAction = _mouseDownCounter <= MOUSE_TARGET_TIMEOUT;
 		mouseUpdate(pt);
 		if (doAction)
 			rightButtonAction(pt);

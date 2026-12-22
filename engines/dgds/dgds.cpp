@@ -622,6 +622,19 @@ void DgdsEngine::updateThisFrameMillis() {
 	_thisFrameMs = getTotalPlayTime();
 }
 
+int DgdsEngine::getTicksPerFrame() const {
+	// Dragon animations can advance every timer tick. Both arcade routes
+	// run in scene 98, where the original waits four ticks per update.
+	return getGameId() == GID_DRAGON && _scene->getNum() != 98 ? 1 : 4;
+}
+
+float DgdsEngine::getScriptTickMillis() const {
+	// DOS Dragon sets the PIT divisor to 5041 and advances the script
+	// timer every fourth interrupt, about 59.17 Hz (16.9 ms per tick).
+	// Use the DOS rate for all versions of Dragon.
+	return _gameId == GID_DRAGON ? 16.9f : 16.6667f;
+}
+
 Common::Error DgdsEngine::run() {
 	syncSoundSettings();
 	_isLoading = true;
@@ -636,7 +649,7 @@ Common::Error DgdsEngine::run() {
 	_isLoading = false;
 
 	uint32 startMillis = g_system->getMillis();
-	uint32 frameCount = 0;
+	uint32 frameTicks = 0;
 
 	while (!shouldQuit()) {
 		updateThisFrameMillis();
@@ -677,7 +690,7 @@ Common::Error DgdsEngine::run() {
 			_menu->onTick();
 			_clock.update(false);
 		} else {
-			debug(10, "****  Starting frame %d time %d ****", frameCount, _thisFrameMs);
+			debug(10, "****  Starting tick %u time %u ****", frameTicks, _thisFrameMs);
 
 			bool clearedDlg = _scene->checkForClearedDialogs();
 
@@ -815,7 +828,7 @@ Common::Error DgdsEngine::run() {
 		g_system->updateScreen();
 
 		//
-		// Limit frame rate to 15 FPS
+		// Keep other games at 15 FPS.
 		//
 		// Most game events are based on timed delays using eg TTM op 0x1020,
 		// but some game events are based on frames - eg the chef turning
@@ -824,20 +837,18 @@ Common::Error DgdsEngine::run() {
 		// impossible to complete the needed actions (timed on ms) before the
 		// chef moves (timed on frames).
 		//
-		static const int framesPerSecond = 15;
-
-		frameCount++;
+		frameTicks += getTicksPerFrame();
 
 		uint32 thisFrameEndMillis = g_system->getMillis();
 		uint32 elapsedMillis = thisFrameEndMillis - startMillis;
-		const uint32 targetMillis = (frameCount * 1000 / framesPerSecond);
+		const uint32 targetMillis = (uint64)frameTicks * 1000 / 60;
 		if (targetMillis > elapsedMillis) {
 			//
 			// Too fast, delay.
 			//
 			// Pump messages and update the screen - moves will be accumulated and the
 			// last one will be processed in the next frame.  This way the mouse moves
-			// at 60+ FPS even though the game is only 15 FPS.
+			// at 60+ FPS even when the game runs at 15 FPS.
 			//
 			while (targetMillis > elapsedMillis) {
 				if (_lastMouseEvent == Common::EVENT_INVALID || _lastMouseEvent == Common::EVENT_MOUSEMOVE)
@@ -849,7 +860,7 @@ Common::Error DgdsEngine::run() {
 		} else if (targetMillis < elapsedMillis) {
 			// too slow.. adjust expectations? :)
 			startMillis = thisFrameEndMillis;
-			frameCount = 0;
+			frameTicks = 0;
 		}
 
 	}
