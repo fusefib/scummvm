@@ -598,7 +598,23 @@ void Dialog::drawForeground(Graphics::ManagedSurface *dst, uint16 fontcol, const
 	Common::StringArray lines;
 	const DgdsFont *font = getDlgTextFont();
 	const int h = font->getFontHeight();
-	font->wordWrapText(txt, _state->_loc.width, lines, 0, Graphics::kWordWrapOnExplicitNewLines | Graphics::kWordWrapAllowTrailingWhitespace);
+	int wrapWidth = _state->_loc.width;
+	if (_frameType == kDlgFrameBorder && _action.empty() && hasFlag(kDlgFlagLeftJust) && isDosDragon()) {
+		// DOS keeps words like "shipping" in the crate description intact even
+		// when they extend into the padding. wordWrapText breaks on equality.
+		int wordWidth = 0;
+		for (uint i = 0; i < txt.size(); ++i) {
+			if (Common::isSpace((byte)txt[i]))
+				wordWidth = 0;
+			else
+				wordWidth += font->getCharWidth((byte)txt[i]);
+			wrapWidth = MAX(wrapWidth, wordWidth + 1);
+		}
+		// Keep splitting longer words that would cross the frame.
+		if (wrapWidth > _state->_loc.width + 8)
+			wrapWidth = _state->_loc.width;
+	}
+	font->wordWrapText(txt, wrapWidth, lines, 0, Graphics::kWordWrapOnExplicitNewLines | Graphics::kWordWrapAllowTrailingWhitespace);
 	uint numPrintedLines = _countPrintedLines(lines);
 
 	const int textHeight = (int)numPrintedLines * h;
@@ -628,7 +644,7 @@ void Dialog::drawForeground(Graphics::ManagedSurface *dst, uint16 fontcol, const
 			// Match the original rounding used for selection coordinates above.
 			x += (_state->_loc.width - maxlen - 1) / 2;
 			ystart = _state->_loc.y + 1 + (_state->_loc.height - textHeight - 1) / 2;
-		} else {
+		} else if (wrapWidth == _state->_loc.width) {
 			x += (_state->_loc.width - maxlen) / 2;
 		}
 		align = Graphics::kTextAlignLeft;
