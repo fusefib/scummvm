@@ -25,6 +25,7 @@
 
 #include "stos/stos.h"
 #include "stos/persee/input.h"
+#include "stos/persee/options.h"
 
 #include "backends/keymapper/action.h"
 #include "backends/keymapper/keymap.h"
@@ -33,6 +34,12 @@
 class StosMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
 public:
 	const char *getName() const override { return "stos"; }
+
+	GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss,
+	                                                    const Common::String &name,
+	                                                    const Common::String &target) const override {
+		return Stos::Persee::createOptions(boss, name, target);
+	}
 
 	Common::KeymapArray initKeymaps(const char *target) const override {
 		// Space and period belong to the command editor.

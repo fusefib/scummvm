@@ -24,11 +24,19 @@
 
 #include "common/str.h"
 
+namespace GUI {
+class GuiObject;
+class OptionsContainerWidget;
+}
+
 namespace Stos {
 
 namespace Persee {
 
-Common::String selectedTextLanguage();
+Common::String selectedTextLanguage(const Common::String &target = Common::String());
+
+GUI::OptionsContainerWidget *createOptions(GUI::GuiObject *boss,
+	const Common::String &name, const Common::String &target);
 
 } // namespace Persee
 

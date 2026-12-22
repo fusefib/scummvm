@@ -22,10 +22,10 @@
 #ifndef STOS_PERSEE_TRANSLATION_H
 #define STOS_PERSEE_TRANSLATION_H
 
-#include "common/array.h"
-#include "common/str.h"
+#include "common/str-array.h"
 
 namespace Common {
+class FSNode;
 class SeekableReadStream;
 }
 
@@ -44,6 +44,7 @@ class Translation {
 public:
 	Translation() : _languageCode("fr") {}
 
+	static Common::StringArray languages(const Common::FSNode &directory);
 	bool load(Common::SeekableReadStream &stream, const Common::String &code);
 	const Common::String &languageCode() const { return _languageCode; }
 

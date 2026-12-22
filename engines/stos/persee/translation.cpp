@@ -22,6 +22,8 @@
 #include "stos/persee/translation.h"
 
 #include "common/endian.h"
+#include "common/file.h"
+#include "common/fs.h"
 #include "common/stream.h"
 #include "common/util.h"
 
@@ -97,6 +99,18 @@ static bool readDirectory(Common::SeekableReadStream &stream, Common::Array<Sect
 		next += section.size;
 	}
 	return next == size && !stream.err();
+}
+
+Common::StringArray Translation::languages(const Common::FSNode &directory) {
+	Common::StringArray result;
+	Common::Array<Section> sections;
+	Common::File file;
+	const Common::FSNode node = directory.getChild("persee.dat");
+	if (!node.isReadable() || node.isDirectory() || !file.open(node) || !readDirectory(file, sections))
+		return result;
+	for (uint i = 0; i < sections.size(); ++i)
+		result.push_back(sections[i].code);
+	return result;
 }
 
 bool Translation::load(Common::SeekableReadStream &stream, const Common::String &code) {
