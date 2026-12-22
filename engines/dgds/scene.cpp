@@ -1045,6 +1045,9 @@ bool SDSScene::checkDialogActive() {
 		clearDlgFlag = false;
 	}
 
+	if (speech && !clearDlgFlag)
+		speech->update(_num);
+
 	for (auto &dlg : _dialogs) {
 		if (!dlg.hasFlag(kDlgFlagVisible))
 			continue;

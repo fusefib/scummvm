@@ -69,6 +69,8 @@ static const SpeechClip kLabReportReplies[] = {
 	{ 48, 152, "RG3610.SD4", 0, 0 }
 };
 
+static const SpeechClip kToastClink = { 76, 4, "GURASU.SD4", 0, 0 };
+
 static bool beforeDialog(const SpeechClip &a, const SpeechClip &b) {
 	return a.scene < b.scene || (a.scene == b.scene && a.id < b.id);
 }
@@ -147,9 +149,8 @@ static bool queueClip(Common::ScopedPtr<Audio::QueuingAudioStream> &speech, cons
 	return true;
 }
 
-bool DragonSpeech::isAudible() const {
-	return _mixer->isReady() && !_mixer->isSoundTypeMuted(Audio::Mixer::kSpeechSoundType) &&
-			_mixer->getVolumeForSoundType(Audio::Mixer::kSpeechSoundType) > 0;
+bool DragonSpeech::isAudible(Audio::Mixer::SoundType type) const {
+	return _mixer->isReady() && !_mixer->isSoundTypeMuted(type) && _mixer->getVolumeForSoundType(type) > 0;
 }
 
 static bool useAlternateTake(uint16 scene, uint16 dialog) {
@@ -188,7 +189,7 @@ bool DragonSpeech::play(uint16 scene, uint16 dialog, int action) {
 		clip = &kLabReportReplies[action];
 		end = clip + 1;
 	}
-	if (clip == end || clip->scene != scene || clip->id != dialog || !isAudible())
+	if (clip == end || clip->scene != scene || clip->id != dialog || !isAudible(Audio::Mixer::kSpeechSoundType))
 		return false;
 
 	Common::ScopedPtr<Audio::QueuingAudioStream> speech;
@@ -209,8 +210,24 @@ bool DragonSpeech::play(uint16 scene, uint16 dialog, int action) {
 	return true;
 }
 
+void DragonSpeech::playCue(const SpeechClip &clip, Audio::Mixer::SoundType type) {
+	stop();
+	Common::ScopedPtr<Audio::QueuingAudioStream> cue;
+	if (!clip.filename[0] || !isAudible(type) || !queueClip(cue, _directory, clip))
+		return;
+	cue->finish();
+	_mixer->playStream(type, &_handle, cue.release(), -1, Audio::Mixer::kMaxChannelVolume,
+			0, DisposeAfterUse::YES, type == Audio::Mixer::kSpeechSoundType);
+}
+
+void DragonSpeech::update(uint16 scene) {
+	// The glasses clink after Karyn's reply, independently of the text timer.
+	if (scene == kToastClink.scene && _dialog == kToastClink.id && !_mixer->isSoundHandleActive(_handle))
+		playCue(kToastClink, Audio::Mixer::kSFXSoundType);
+}
+
 bool DragonSpeech::isPlaying(uint16 dialog) const {
-	return _dialog == dialog && isAudible() && _mixer->isSoundHandleActive(_handle);
+	return _dialog == dialog && isAudible(Audio::Mixer::kSpeechSoundType) && _mixer->isSoundHandleActive(_handle);
 }
 
 void DragonSpeech::stop(int dialog) {

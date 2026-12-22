@@ -27,19 +27,23 @@
 
 namespace Dgds {
 
+struct SpeechClip;
+
 class DragonSpeech {
 public:
 	static DragonSpeech *create(Audio::Mixer *mixer);
 	~DragonSpeech();
 
 	bool play(uint16 scene, uint16 dialog, int action = -1);
+	void update(uint16 scene);
 	bool isPlaying(uint16 dialog) const;
 	void stop(int dialog = -1);
 	void pause(bool paused);
 
 private:
 	DragonSpeech(Audio::Mixer *mixer, const Common::FSNode &directory);
-	bool isAudible() const;
+	bool isAudible(Audio::Mixer::SoundType type) const;
+	void playCue(const SpeechClip &clip, Audio::Mixer::SoundType type);
 
 	Audio::Mixer *_mixer;
 	Common::FSDirectory _directory;
