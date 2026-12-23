@@ -297,6 +297,8 @@ void Stage::unload(uint16 scene) {
 		if (s->scene == scene) {
 			if (s == _pointerActor)
 				stopPointer();
+			if (s == _scan.sprite)
+				_scan = Scan();
 			if (_hover == s->id)
 				_hover = 0;
 			hide(s);
@@ -310,7 +312,7 @@ void Stage::unload(uint16 scene) {
 			s->extension = 0;
 		}
 	}
-	if (!_scene && _animations.empty())
+	if (!_scene && _animations.empty() && !_scan.sprite)
 		_running = false;
 }
 
@@ -446,6 +448,34 @@ void Stage::advanceDissolves() {
 	}
 }
 
+void Stage::advanceScan() {
+	if (!_scan.sprite)
+		return;
+
+	// Congo RKSTAGE 2:8c50 samples the mouse once per sweep. The view and
+	// the source crop have different top edges, so retain both origins.
+	const Common::Rect &view = _scan.image.crop;
+	const int w = view.width(), h = view.height();
+	if (!_scan.row) {
+		const Common::Rect &input = _scan.input;
+		_scan.offset.x = CLIP(_mouse.x - input.left - (w + 1) / 2, 0, input.width() - w);
+		_scan.offset.y = CLIP(_mouse.y - input.top - (h + 1) / 2, 0, input.height() - h);
+	}
+
+	// Each tick replaces ten rows and draws a white line over the next
+	// row (2:9fe6, 2:a2b9). Other bands retain the preceding sweep.
+	const int end = MIN(_scan.row + 10, h);
+	byte *dst = &_scan.image.pixels[_scan.row * w];
+	for (int y = _scan.row; y < end; ++y) {
+		for (int x = 0; x < w; ++x)
+			*dst++ = _scan.sprite->pixel(view.left + _scan.offset.x + x, view.top + _scan.offset.y + y);
+	}
+	if (end < h)
+		memset(dst, 255, w);
+	_scan.row = end == h ? 0 : end;
+	_dirty = true;
+}
+
 uint32 Stage::standin(const Common::String &port, const Common::String &command, const Cue &cue) {
 	Sprite *s = find(kStandin, cue.get("StaI", cue.get("ResI")));
 	if (!s)
@@ -471,6 +501,20 @@ uint32 Stage::standin(const Common::String &port, const Common::String &command,
 		}
 		if (command == "hide")
 			s->hidden.push_back(key);
+	} else if (command == "scan" && _engine.isCongo()) {
+		const Common::Rect input = readRect(_srf.info(s->id, "Input"));
+		if (!_scan.sprite && !s->viewport.isEmpty() && input.width() >= s->viewport.width() &&
+		    input.height() >= s->viewport.height() && Common::Rect(_width, _height).contains(s->viewport) &&
+		    selectStandin(s)) {
+			_scan.sprite = s;
+			_scan.input = input;
+			_scan.image.crop = s->viewport;
+			_scan.image.pixels.resize(s->viewport.width() * s->viewport.height(), 0);
+			startTimer();
+		}
+	} else if (command == "stop" && _engine.isCongo()) {
+		if (_scan.sprite == s)
+			_scan = Scan();
 	} else if (command == "hide") {
 		hide(s);
 	} else if (command == "show") {
@@ -643,7 +687,8 @@ void Stage::paint() {
 		// RKSTAGE 7:373a samples position variables again for drawing.
 		// Hits still use the origin retained by the last stand-in refresh.
 		const Common::Point pos = s.kind == kStandin ? standinPosition(s) : s.pos;
-		Common::Rect bounds = s.image->crop;
+		const Image &image = &s == _scan.sprite ? _scan.image : *s.image;
+		Common::Rect bounds = image.crop;
 		bounds.translate(pos.x, pos.y);
 		Common::Rect clip = bounds;
 		clip.clip(Common::Rect(_scroll, 0, _scroll + _width, _height));
@@ -652,7 +697,7 @@ void Stage::paint() {
 		if (clip.isEmpty())
 			continue;
 		for (int y = clip.top; y < clip.bottom; ++y) {
-			const byte *src = &s.image->pixels[(y - bounds.top) * bounds.width()];
+			const byte *src = &image.pixels[(y - bounds.top) * bounds.width()];
 			byte *dst = &_screen[y * _width + clip.left - _scroll];
 			for (int x = clip.left; x < clip.right; ++x, ++dst) {
 				byte color = src[s.mirrored ? bounds.right - x - 1 : x - bounds.left];
@@ -705,6 +750,7 @@ void Stage::refresh() {
 		return;
 	advanceActors();
 	advanceDissolves();
+	advanceScan();
 	if (_scroll != _pan) {
 		_scroll += CLIP(_pan - _scroll, -32, 32);
 		_dirty = true;

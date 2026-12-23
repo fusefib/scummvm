@@ -105,12 +105,22 @@ private:
 		uint next;
 	};
 
+	struct Scan {
+		Scan() : sprite(nullptr), row(0) {}
+		Sprite *sprite;
+		Common::Rect input;
+		Common::Point offset;
+		Image image;
+		int row;
+	};
+
 	SlickRockEngine &_engine;
 	Srf &_srf;
 	Sprite *_pointerActor;
 	Common::Array<Sprite *> _sprites, _visible;
 	Common::Array<Animation> _animations;
 	Common::Array<Dissolve> _dissolves;
+	Scan _scan;
 	Common::HashMap<uint16, Frames> _preloaded;
 	Common::Array<Region> _regions;
 	Common::Array<byte> _screen;
@@ -137,6 +147,7 @@ private:
 	uint32 standin(const Common::String &port, const Common::String &command, const Cue &cue);
 	uint32 dissolve(Sprite *s, uint16 id, const Cue &cue);
 	void advanceDissolves();
+	void advanceScan();
 	uint randomIndex(uint limit);
 	void startTimer();
 	void selectCursor(uint16 id);
