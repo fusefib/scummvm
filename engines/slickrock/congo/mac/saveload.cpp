@@ -57,6 +57,13 @@ void Game::checkpoint(const State *saved) {
 	// JackDies returns the carried item to its existing slot instead.
 	if (saved) {
 		_state = *saved;
+		// RestoreInventItems puts each saved item in the first free slot.
+		uint next = 0;
+		for (uint i = 0; i < ARRAYSIZE(saved->slots); ++i) {
+			_state.slots[i] = 0;
+			if (saved->slots[i])
+				_state.slots[next++] = saved->slots[i];
+		}
 		_helpMinute = now();
 		// Apply the departure rules to the saved location before moving
 		// to its marker. The current window belongs to the discarded game.
