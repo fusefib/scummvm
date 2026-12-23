@@ -150,9 +150,7 @@ void Game::endMessage(Message msg) {
 		break;
 	case kCaseExpired:
 		transmit(18);
-		_state.give(kStone);
-		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
-		checkpoint();
+		die(kStone);
 		break;
 	case kCaseLight:
 		if (_case.verified || _case.sample)
@@ -205,17 +203,8 @@ void Game::endMessage(Message msg) {
 		_soundEnd = kEscapeDeath;
 		break;
 	case kEscapeDeath:
-		// 57 West returns the stone before ShowPointer puts the
-		// carried item back into the first free inventory slot.
-		if (_held)
-			_state.remove(_held);
-		_state.give(kStone);
-		if (_held)
-			_state.give(_held);
-		_held = 0;
 		_sound.silence(Sound::kTarget);
-		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
-		checkpoint();
+		die(kStone);
 		break;
 	case kRescue:
 		transmit(19);

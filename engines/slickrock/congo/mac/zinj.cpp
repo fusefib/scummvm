@@ -275,8 +275,7 @@ void Game::gasPuff() {
 		return;
 	if (_gasStep == ARRAYSIZE(voices)) {
 		movie("ZINJ", "Z06NDETH.SMK", kAllowSkip, 0, 14, 640, 340);
-		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
-		checkpoint();
+		die();
 		return;
 	}
 	_room.playOnce(20651);
@@ -324,8 +323,7 @@ void Game::gunMessage(Message msg) {
 		const Common::String fire((const char *)info + 26, 14);
 		movie("SMKSPRIT", fire.c_str(), kPlayThrough, x, y);
 		unloadGun(info);
-		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
-		checkpoint();
+		die();
 	}
 }
 
@@ -368,7 +366,7 @@ void Game::door(int id) {
 		if (_state.has(2047) && _state.has(2051))
 			_state.set(5039);
 		movie("SMKSPRIT", _state.has(2047) && _state.has(2051) ? "Z29DART.SMK" : "Z29N2A00.SMK", kPlayThrough);
-		checkpoint();
+		die();
 		return;
 	}
 	_state.remove(_held);

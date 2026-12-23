@@ -201,6 +201,7 @@ private:
 	void drawGadget();
 	void useGadget();
 	void controlPanel();
+	void die(int restore = 0);
 	void checkpoint(const State *saved = nullptr);
 	void refresh(bool moved);
 	bool pollModal(Common::Event &event);

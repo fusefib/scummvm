@@ -342,8 +342,7 @@ void Game::tunnel(int tube) {
 	} else if (target == 50 && exit == 2) {
 		go(kHall, 24, kWest);
 	} else {
-		movie("MINES", "PDEATH.SMK", kPlayThrough, 0, 12, 640, 344);
-		checkpoint();
+		die();
 	}
 }
 
@@ -403,8 +402,7 @@ void Game::guardAttack() {
 			mineSprite(0x50fa, 5);
 		mineSprite(0x50fa, 8);
 	}
-	movie("MINES", "PDEATH.SMK", kPlayThrough, 0, 12, 640, 344);
-	checkpoint();
+	die();
 }
 
 void Game::tickGong() {
@@ -494,10 +492,10 @@ void Game::mineTrap(int id) {
 		movie("MINES", Common::String::format("KM%d%d.SMK", room, room == 30 ? 27 : room + 1), kPlayThrough);
 		go(kHall, room == 30 ? 27 : room + 1, kWest);
 	} else {
-		movie("MINES", Common::String::format("KM%dD%d.SMK", room, choice), kPlayThrough, 0, 12, 640, 344);
+		movie("MINES", Common::String::format("KM%dD%d.SMK", room, choice), kPlayThrough);
 		movie("MINES", "PDEATH.SMK", kPlayThrough, 0, 12, 640, 344);
 		_state.traps[room - 28] = 0;
-		checkpoint();
+		die();
 	}
 }
 
@@ -916,8 +914,7 @@ void Game::mineMessage(Message msg) {
 			mineSprite(0x4b68, 2);
 		else if (_view != 3115)
 			mineSprite(0x6b6c);
-		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
-		checkpoint();
+		die();
 		break;
 	case kBallStopped:
 		ballStopped();

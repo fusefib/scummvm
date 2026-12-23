@@ -52,6 +52,20 @@ Common::Error Game::loadGameStream(Common::SeekableReadStream *stream) {
 	return Common::kNoError;
 }
 
+void Game::die(int restore) {
+	// JackDies plays the skull even after a room-specific death clip.
+	// The analyzer and helicopter restore the stone before ShowPointer
+	// returns the carried item to the first free slot.
+	movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+	if (_held)
+		_state.remove(_held);
+	if (restore)
+		_state.give(restore);
+	if (_held)
+		_state.give(_held);
+	checkpoint();
+}
+
 void Game::checkpoint(const State *saved) {
 	// CODE 1, GoBackToMarkerRoom. A load replaces the inventory.
 	// JackDies keeps the current inventory, including empty slots.

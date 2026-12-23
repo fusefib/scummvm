@@ -287,7 +287,7 @@ void Game::forward() {
 		if (room == 100) {
 			movie("MINES", clip.c_str(), kPlayThrough, 0, 28, 640, 340);
 			movie("MINES", "KMZDIE1.SMK", kPlayThrough, 0, 12, 640, 344);
-			checkpoint();
+			die();
 			return;
 		}
 		if (room == 101) {
