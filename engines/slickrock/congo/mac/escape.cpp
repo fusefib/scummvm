@@ -163,8 +163,10 @@ void Game::endMessage(Message msg) {
 		if (!_case.sample)
 			break;
 		movie("ENDGAME", _case.sample == kStone ? "ROCKCLOS.SMK" : "DIAMCLS.SMK", kPlayThrough);
-		if (_case.sample == kDiamond)
+		if (_case.sample == kDiamond) {
+			_room.show(5816, true);
 			transmit(16);
+		}
 		go(kEnd, 8, kWest);
 		break;
 	case kChopper:

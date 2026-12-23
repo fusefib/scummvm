@@ -191,6 +191,7 @@ private:
 	void contact();
 	void updateHelp();
 	void repeatCall();
+	void showCallFrame(uint32 duration);
 	void transmit(int number);
 	void pdaMovie(int number);
 	void addPhoto(int image);

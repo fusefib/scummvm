@@ -72,6 +72,7 @@ bool Game::endgame(int id) {
 	const int room = _state.place.room;
 	if (_view == 5603 && id == -1 && !_held) {
 		movie("ENDGAME", "EZOOM1.SMK", kPlayThrough, 0, 12, 640, 344);
+		_room.show(5630, true);
 		transmit(15);
 		movie("ENDGAME", "EZOOM2.SMK", kPlayThrough, 0, 12, 640, 344);
 		movie("ENDGAME", "CASEOPEN.SMK", kPlayThrough);

@@ -655,6 +655,7 @@ bool Game::mines(int id) {
 			_state.set(5055);
 			mineSprite(0x4684);
 			mineSprite(0x4684, 1);
+			_room.show(3, true);
 			movie("MINES", "KM33TRM.SMK", kPlayThrough);
 			transmit(13);
 			movie("MINES", "KM3334.SMK", kPlayThrough, 0, 12, 640, 344);

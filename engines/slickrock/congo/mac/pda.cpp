@@ -23,6 +23,7 @@
 
 #include "common/endian.h"
 #include "common/system.h"
+#include "graphics/cursorman.h"
 
 namespace SlickRock {
 namespace CongoMac {
@@ -44,6 +45,17 @@ void Game::pdaMovie(int number) {
 	}
 }
 
+void Game::showCallFrame(uint32 duration) {
+	_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, 640, 480);
+	_system->updateScreen();
+	const uint32 start = now();
+	Common::Event event;
+	while (!shouldQuit() && now() - start < duration) {
+		if (!pollModal(event))
+			_system->delayMillis(5);
+	}
+}
+
 void Game::transmit(int number) {
 	Screen pda;
 	if (!pda.add(_res, 4300))
@@ -51,17 +63,33 @@ void Game::transmit(int number) {
 	// A transmission may also be started from the open PDA. Keep the
 	// chip animation on that screen until the entire call finishes.
 	const bool wasBusy = _busy;
-	if (!wasBusy)
-		stopSprite();
 	_busy = true;
 	const int old = _palette;
-	palette(4300);
 	_sound.play(10236);
+	if (!wasBusy) {
+		// PDATransmissions flashes the tool panel before opening the
+		// workstation. Calls placed from the PDA skip this sequence.
+		stopSprite();
+		CursorMan.showMouse(false);
+		_sound.setPaused(true);
+		draw();
+		Screen alert;
+		alert.add(_res, 4630);
+		Item *flash = alert.find(3);
+		if (flash) {
+			flash->show(true);
+			for (uint i = 0; i < flash->steps.size() && !shouldQuit(); ++i) {
+				flash->frame = i;
+				alert.draw(_canvas);
+				showCallFrame(flash->period);
+			}
+		}
+	}
+	palette(4300);
 	pda.show(4331, true, _state.has(5021) ? 2 : _state.has(5017) ? 1 : 0);
 	pda.draw(_canvas);
 	drawInventory();
-	_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, 640, 480);
-	_system->updateScreen();
+	showCallFrame(wasBusy ? 0 : 300);
 	_state.transmission = number;
 	_state.lastHint = 0;
 	_state.set(5125 + number);
@@ -93,6 +121,8 @@ void Game::transmit(int number) {
 		break;
 	}
 	_busy = wasBusy;
+	if (!wasBusy)
+		_sound.setPaused(false);
 	palette(old);
 	_dirty = true;
 }
