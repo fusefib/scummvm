@@ -61,10 +61,16 @@ Sound::Sound(SlickRockEngine &engine) : _engine(engine), _mixer(*g_system->getMi
 }
 
 Sound::~Sound() {
+	clear();
+}
+
+void Sound::clear() {
 	for (uint i = 0; i < _samples.size(); ++i) {
 		if (_samples[i].state == Sample::kPlaying)
 			_mixer.stopHandle(_samples[i].handle);
 	}
+	_samples.clear();
+	_waves.clear();
 }
 
 void Sound::load(uint16 id, uint16 scene) {

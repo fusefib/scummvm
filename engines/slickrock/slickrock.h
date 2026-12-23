@@ -51,6 +51,8 @@ namespace SlickRock {
 
 bool readModuleData(const char *fileName, uint segment, uint offset, byte *dst, uint length);
 
+class CongoSave;
+
 class SlickRockEngine : public Engine {
 public:
 	SlickRockEngine(OSystem *system, bool congo);
@@ -71,6 +73,10 @@ public:
 	bool updateMovie(bool sprite);
 	void nudgeMouse() { _mousePending = true; }
 	const Common::Rect &movieWindow() const { return _window; }
+	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
+	bool canSaveAutosaveCurrently() override { return false; }
+	Common::Error loadGameState(int slot) override;
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave) override;
 	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
 	uint32 send(Cue &cue);
@@ -100,6 +106,7 @@ private:
 	uint _depth;
 	bool _changing, _mousePending;
 	PauseToken _panelPause;
+	Common::SharedPtr<CongoSave> _restore;
 	Common::Error _failure;
 
 	Video::VideoDecoder *_movie;
@@ -119,10 +126,12 @@ private:
 	void leave(uint index);
 	uint32 play(const Common::String &command, const Cue &cue);
 	uint32 desk(const Common::String &command, const Cue &cue);
+	bool syncCongo(Common::Serializer &s);
+	void restoreCongo();
 	uint32 movie(const Common::String &command, const Cue &cue, bool sprite);
 	bool drawMovie(const Graphics::Surface &frame);
 	void closeMovie();
-	void setMovieValue(const char *name, int value);
+	void setValue(const char *name, int value);
 	void showMovieRegion(bool show);
 };
 

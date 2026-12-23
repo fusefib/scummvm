@@ -35,12 +35,6 @@ bool SlickRockEngine::windowActive() const {
 	return _movie && !_spriteMovie && _movie->isPlaying();
 }
 
-void SlickRockEngine::setMovieValue(const char *name, int value) {
-	Cue set("$state.variable", "set");
-	set.text += Common::String::format("\tVarI\t%s\tValL\t%d", name, value);
-	send(set);
-}
-
 void SlickRockEngine::showMovieRegion(bool show) {
 	Cue region("$stage.mouseregion", show ? "show" : "hide");
 	region.text += "\tResI\tSuspendUser";
@@ -63,8 +57,8 @@ void SlickRockEngine::closeMovie() {
 	_movie = nullptr;
 	_scaledFrame.clear();
 	if (notify) {
-		setMovieValue("SegueIndex", _spriteMovie ? -1 : _branch.segueIndex());
-		setMovieValue("SmkPlay", 0);
+		setValue("SegueIndex", _spriteMovie ? -1 : _branch.segueIndex());
+		setValue("SmkPlay", 0);
 		if (!_spriteMovie)
 			showMovieRegion(false);
 	}
@@ -101,12 +95,13 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 		}
 	}
 	if (_congo && command == "panel") {
-		// Use ScummVM's menu in place of CTRLPANL.DLL. Resume through
-		// the same script path as Escape in the Windows control panel.
+		// GVARS releases a held sprite on return, but discards it on load.
 		openMainMenuDialog();
-		setMovieValue("Gpanelbutton", 1);
+		setValue("Gpanelbutton", _restore ? 2 : 1);
 		Cue exitPanel("panel", "exit");
 		send(exitPanel);
+		if (_restore && _panelPause.isActive())
+			_panelPause.clear();
 		return 0;
 	}
 	if (_congo && command == "angle") {
@@ -116,7 +111,7 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 		int angle = 0;
 		if (sscanf(cue.get("Rect").c_str(), "%d %d %d %d", &x, &y, &tx, &ty) == 4 && (x != tx || y != ty))
 			angle = (int)(atan2((double)ty - y, (double)tx - x) * 57.2957795 + 0.5);
-		setMovieValue("Gangle", angle);
+		setValue("Gangle", angle);
 		return 0;
 	}
 	if (command != "open") {
@@ -225,7 +220,7 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 	_movieId = id;
 	_movie = decoder.release();
 	if (_congo) {
-		setMovieValue("SmkPlay", sprite ? 1 : 2);
+		setValue("SmkPlay", sprite ? 1 : 2);
 		if (!sprite)
 			showMovieRegion(true);
 	}
@@ -318,8 +313,8 @@ bool SlickRockEngine::updateMovie(bool sprite) {
 		// Sprite completion detaches animation. The caller transfers the
 		// last pose to a stand-in before explicitly closing the decoder.
 		_movie->stop();
-		setMovieValue("SegueIndex", -1);
-		setMovieValue("SmkPlay", 0);
+		setValue("SegueIndex", -1);
+		setValue("SmkPlay", 0);
 	} else {
 		closeMovie();
 	}

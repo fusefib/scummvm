@@ -35,7 +35,9 @@ static const ADExtraGuiOptionsMap optionsList[] = {
 class SlickRockMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
 public:
 	const char *getName() const override { return "slickrock"; }
-	bool hasFeature(MetaEngineFeature) const override { return false; }
+	bool hasFeature(MetaEngineFeature feature) const override {
+		return feature != kSupportsLoadingDuringStartup && MetaEngine::hasFeature(feature);
+	}
 	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override { return optionsList; }
 
 	Common::Error createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const override {

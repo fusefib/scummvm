@@ -27,6 +27,7 @@
 #include "common/events.h"
 #include "common/file.h"
 #include "common/fs.h"
+#include "common/serializer.h"
 #include "common/system.h"
 #include "common/textconsole.h"
 #include "engines/util.h"
@@ -69,7 +70,8 @@ SlickRockEngine::~SlickRockEngine() {
 }
 
 bool SlickRockEngine::hasFeature(EngineFeature feature) const {
-	return feature == kSupportsReturnToLauncher;
+	return feature == kSupportsReturnToLauncher ||
+		   (_congo && (feature == kSupportsLoadingDuringRuntime || feature == kSupportsSavingDuringRuntime));
 }
 
 uint32 SlickRockEngine::now() const {
@@ -113,7 +115,7 @@ Common::Error SlickRockEngine::run() {
 		// A mouse cue can stop a wave before its completion is delivered.
 		const bool suspendStage = _congo && _movie && !_spriteMovie;
 		bool busy = false;
-		if (!_panelPause.isActive()) {
+		if (!_panelPause.isActive() && (!_restore || _posts.empty())) {
 			busy = poll() || _state.tick(now()) || (!suspendStage && _stage.tick(now())) ||
 				   _sound.tick() || (_congo && _midi.tick()) || updateMovie(false);
 		}
@@ -168,6 +170,12 @@ bool SlickRockEngine::poll() {
 		break;
 	}
 	return true;
+}
+
+void SlickRockEngine::setValue(const char *name, int value) {
+	Cue set("$state.variable", "set");
+	set.text += Common::String::format("\tVarI\t%s\tValL\t%d", name, value);
+	send(set);
 }
 
 uint32 SlickRockEngine::send(Cue &cue) {
@@ -232,6 +240,12 @@ uint32 SlickRockEngine::dispatch(const Cue &cue) {
 	}
 	if (!_congo && port == "$director")
 		return desk(command, cue);
+	if (_congo && port == "$director" && command == "restore") {
+		if (!_restore)
+			return 0x12;
+		restoreCongo();
+		return 0;
+	}
 	if (_congo && port == "$director" && command == "pause") {
 		if (!_panelPause.isActive())
 			_panelPause = pauseEngine();
@@ -259,6 +273,35 @@ uint32 SlickRockEngine::dispatch(const Cue &cue) {
 	}
 	--_depth;
 	return 0;
+}
+
+Common::Error SlickRockEngine::saveGameStream(Common::WriteStream *stream, bool isAutosave) {
+	if (isAutosave)
+		return Common::kWritingFailed;
+	Common::Serializer s(nullptr, stream);
+	if (_congo)
+		return canSaveGameStateCurrently() && syncCongo(s) ? Common::kNoError : Common::kWritingFailed;
+	if (_scenes.size() < 2 || _srf.name(_scenes[1].id) != "SaveRestore")
+		return Common::kWritingFailed;
+	stream->writeUint32BE(MKTAG('H', 'Y', 'P', 'M'));
+	s.syncVersion(1);
+	stream->writeDoubleLE(_balloon.gas());
+	return _state.syncDesk(s) ? Common::kNoError : Common::kWritingFailed;
+}
+
+Common::Error SlickRockEngine::loadGameStream(Common::SeekableReadStream *stream) {
+	Common::Serializer s(stream, nullptr);
+	if (_congo)
+		return canLoadGameStateCurrently() && syncCongo(s) ? Common::kNoError : Common::kReadingFailed;
+	if (_scenes.size() < 2 || _srf.name(_scenes[1].id) != "SaveRestore")
+		return Common::kReadingFailed;
+	if (stream->readUint32BE() != MKTAG('H', 'Y', 'P', 'M') || !s.syncVersion(1) || s.getVersion() != 1)
+		return Common::kReadingFailed;
+	const double gas = stream->readDoubleLE();
+	if (!(gas >= 0 && gas <= 2) || !_state.syncDesk(s))
+		return Common::kReadingFailed;
+	_balloon.setGas(gas);
+	return Common::kNoError;
 }
 
 } // End of namespace SlickRock

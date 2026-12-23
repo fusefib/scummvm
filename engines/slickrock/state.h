@@ -48,6 +48,8 @@ public:
 	Common::String fetch(const Common::String &name) const;
 
 private:
+	friend class CongoSave;
+
 	struct Value {
 		Value() : number(0) {}
 		int32 number;

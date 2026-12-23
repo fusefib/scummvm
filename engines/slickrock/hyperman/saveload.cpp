@@ -100,27 +100,4 @@ bool State::syncDesk(Common::Serializer &s) {
 	return true;
 }
 
-Common::Error SlickRockEngine::saveGameStream(Common::WriteStream *stream, bool isAutosave) {
-	if (_congo || isAutosave || _scenes.size() < 2 || _srf.name(_scenes[1].id) != "SaveRestore")
-		return Common::kWritingFailed;
-	Common::Serializer s(nullptr, stream);
-	stream->writeUint32BE(MKTAG('H', 'Y', 'P', 'M'));
-	s.syncVersion(1);
-	stream->writeDoubleLE(_balloon.gas());
-	return _state.syncDesk(s) ? Common::kNoError : Common::kWritingFailed;
-}
-
-Common::Error SlickRockEngine::loadGameStream(Common::SeekableReadStream *stream) {
-	if (_congo || _scenes.size() < 2 || _srf.name(_scenes[1].id) != "SaveRestore")
-		return Common::kReadingFailed;
-	Common::Serializer s(stream, nullptr);
-	if (stream->readUint32BE() != MKTAG('H', 'Y', 'P', 'M') || !s.syncVersion(1) || s.getVersion() != 1)
-		return Common::kReadingFailed;
-	const double gas = stream->readDoubleLE();
-	if (!(gas >= 0 && gas <= 2) || !_state.syncDesk(s))
-		return Common::kReadingFailed;
-	_balloon.setGas(gas);
-	return Common::kNoError;
-}
-
 } // End of namespace SlickRock

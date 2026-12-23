@@ -47,6 +47,8 @@ public:
 	void draw();
 
 private:
+	friend class CongoSave;
+
 	struct Item {
 		Common::String name;
 		int tile, slot, previous;

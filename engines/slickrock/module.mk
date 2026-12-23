@@ -10,6 +10,7 @@ MODULE_OBJS = \
 	hyperman/mine.o \
 	movie.o \
 	congo/palette.o \
+	congo/saveload.o \
 	hyperman/saveload.o \
 	scene.o \
 	script.o \
