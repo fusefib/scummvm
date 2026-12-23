@@ -197,7 +197,7 @@ void Game::loadRoom() {
 			transmit(12);
 		break;
 	case kEnd:
-		palette(p.room <= 5 ? 5000 : 5600);
+		palette(p.room <= 4 ? 5000 : 5600);
 		loadEnd();
 		if (_view == 5503 && !_state.has(5139))
 			transmit(14);
