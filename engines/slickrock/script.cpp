@@ -55,7 +55,7 @@ int32 Cue::number(const Common::String &key, int32 fallback) const {
 	return value.empty() ? fallback : atoi(value.c_str());
 }
 
-static Common::String variable(const State &state, const Common::String &arg, size_t &pos, uint depth) {
+static Common::String variable(const State &state, const Common::String &arg, size_t &pos) {
 	Common::String name;
 	if (pos < arg.size() && arg[pos] == '(') {
 		const size_t end = arg.find(')', ++pos);
@@ -70,22 +70,14 @@ static Common::String variable(const State &state, const Common::String &arg, si
 		name = arg.substr(start, pos - start);
 	}
 
-	if (depth < 16 && pos + 1 < arg.size() && arg[pos] == '[') {
-		++pos;
-		Common::String index;
-		if (arg[pos] == '$') {
-			++pos;
-			index = variable(state, arg, pos, depth + 1);
-		} else {
-			const size_t start = pos;
-			while (pos < arg.size() && arg[pos] != ']')
-				++pos;
-			index = arg.substr(start, pos - start);
-		}
-		if (pos >= arg.size() || arg[pos] != ']')
+	// Both Congo editions use a single numeric or scalar subscript.
+	// State::lookup already resolves it for array reads and writes.
+	if (pos < arg.size() && arg[pos] == '[') {
+		const size_t end = arg.find(']', pos);
+		if (end == Common::String::npos)
 			return Common::String();
-		++pos;
-		name += Common::String::format("[%d]", (int16)atoi(index.c_str()));
+		name += arg.substr(pos, end + 1 - pos);
+		pos = end + 1;
 	}
 	return state.fetch(name);
 }
@@ -106,7 +98,7 @@ void Cue::expand(const State &state) {
 			for (size_t i = 0; i < arg.size();) {
 				const char ch = arg[i++];
 				if (ch == '$')
-					replacement += variable(state, arg, i, 0);
+					replacement += variable(state, arg, i);
 				else
 					replacement += ch;
 			}
@@ -257,7 +249,7 @@ uint Script::execute(SlickRockEngine &engine, uint line) const {
 			if (count < 0)
 				break;
 			line += MIN<uint>(count, _lines.size() - line);
-		} else if (tag == "send" || tag == "post" || (tag == "out" && !engine.isCongo())) {
+		} else if (tag == "send" || tag == "post") {
 			cue.ret = pending;
 			pending.reset();
 			if (tag == "send")

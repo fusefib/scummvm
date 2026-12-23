@@ -210,7 +210,7 @@ State::Variable *State::lookup(const Common::String &name) const {
 		const Common::String sub = name.substr(open + 1, name.find(']', open + 1) - open - 1);
 		if (sub.hasPrefix("$")) {
 			const Variable *ref = findSlot(_variables, sub.substr(1));
-			v->index = ref ? (int16)ref->current.number : 0;
+			v->index = ref ? (int16)ref->mapped() : 0;
 		} else {
 			v->index = (int16)atoi(sub.c_str());
 		}
@@ -241,7 +241,7 @@ Common::String State::fetch(const Common::String &name) const {
 		return Common::String();
 	if (v->isString)
 		return v->current.text;
-	return Common::String::format("%d", _engine.isCongo() ? v->mapped() : v->current.number);
+	return Common::String::format("%d", v->mapped());
 }
 
 void State::Variable::store() {
@@ -311,11 +311,6 @@ uint32 State::handle(const Common::String &port, const Common::String &command, 
 	}
 
 	if (v->isString) {
-		if (command == "+" || command == "-") {
-			// Both operators append to the scalar, leaving the array intact.
-			v->current.text += cue.get("ValZ");
-			return 0;
-		}
 		if (command != "set")
 			return 0x10;
 		v->current.text = cue.get("ValZ");
@@ -328,13 +323,13 @@ uint32 State::handle(const Common::String &port, const Common::String &command, 
 		randomize(*v);
 	} else if (step || command == "+" || command == "-") {
 		v->step(command == "dec" || command == "-" ? 0U - operand : operand);
-	} else if (_engine.isCongo() && (command == "*" || command == "/" || command == "%")) {
+	} else if (_engine.isCongo() && (command == "*" || command == "%")) {
 		if (command == "*")
 			n *= (uint32)operand;
 		else if (!operand || (n == (-2147483647 - 1) && operand == -1))
 			return 0x10;
 		else
-			n = command == "/" ? n / operand : n % operand;
+			n %= operand;
 		n = MIN(v->maximum, MAX(v->minimum, n));
 	} else {
 		return 0x10;
