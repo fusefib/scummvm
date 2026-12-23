@@ -56,7 +56,18 @@ void Stage::stopPointer() {
 
 bool Stage::loadFrames(Sprite *actor, uint16 score, Frames &frames) {
 	// Directory order is lexical (0, 1, 10, ...). Resolve decimal indices.
-	const int count = _srf.number(score, _engine.isCongo() ? "FrameCount" : "cFrames");
+	int count = _srf.number(score, "cFrames");
+	if (_engine.isCongo()) {
+		// Congo grows the score as it registers numbered frames. The
+		// English scanner advertises eight but registers only four.
+		count = 0;
+		for (uint16 id = _srf.first(score); id; id = _srf.next(id)) {
+			const int index = atoi(_srf.name(id).c_str());
+			if (index < 0 || index >= 32767)
+				return false;
+			count = MAX(count, index + 1);
+		}
+	}
 	if (count <= 0 || count > 32767)
 		return false;
 	for (int i = 0; i < count; ++i) {
