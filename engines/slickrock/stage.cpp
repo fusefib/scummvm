@@ -258,6 +258,9 @@ void Stage::load(uint16 id, uint16 scene) {
 			s->pos = point(_srf.info(id, "Origin"), s->z);
 			if (_srf.number(id, "Visible"))
 				selectStandin(s);
+		} else if (_srf.number(id, "Visible", 1)) {
+			// Hyperman registers the stand-in before selecting its image.
+			show(s, s->z);
 		}
 	} else if (type == ".mouseregion") {
 		Region region;
@@ -359,8 +362,15 @@ bool Stage::selectStandin(Sprite *s) {
 		s->selected = id;
 		loadPalette(s->id);
 	}
-	s->pos = standinPosition(*s);
-	show(s, s->z);
+	// A refresh at the same position must not undo a hide. The Terrarium
+	// refreshes the hidden card while retaining the selected animal.
+	const Common::Point pos = standinPosition(*s);
+	if (_engine.isCongo() || pos != s->pos) {
+		s->pos = pos;
+		show(s, s->z);
+	} else {
+		_dirty = true;
+	}
 	return true;
 }
 
