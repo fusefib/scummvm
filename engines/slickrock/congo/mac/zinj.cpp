@@ -292,8 +292,8 @@ bool Game::zinj(int id) {
 		} else if (id == 20503) {
 			_state.set(2013, false);
 		} else if (id == 20504 && !_held) {
-			_state.set(2017);
-			_sound.play(10587);
+			_state.set(5036, false);
+			_sound.play(10586, Sound::kVoice);
 		}
 		break;
 	case 2053:

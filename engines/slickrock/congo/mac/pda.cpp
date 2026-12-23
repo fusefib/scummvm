@@ -51,7 +51,7 @@ void Game::transmit(int number) {
 	const int old = _palette;
 	palette(4300);
 	_sound.play(10236);
-	pda.show(4331, true, _state.has(5017) ? 1 : 0);
+	pda.show(4331, true, _state.has(5021) ? 2 : _state.has(5017) ? 1 : 0);
 	pda.draw(_canvas);
 	drawInventory();
 	_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, 640, 480);
@@ -70,6 +70,11 @@ void Game::transmit(int number) {
 		_state.set(5013);
 		_state.set(5036);
 		_sound.play(_state.has(5017) ? 10504 : 10505, Sound::kVoice);
+		if (_state.has(5017)) {
+			movie("SMKSPRIT", "CHIPFIZZ.SMK", 510, 130);
+			_state.set(5021);
+			_sound.play(10506, Sound::kVoice);
+		}
 		break;
 	case 13:
 		_state.set(5013, false);
@@ -137,12 +142,12 @@ void Game::analyze(int index) {
 		break;
 	case 31134:
 		image = 31135;
-		_state.set(5014);
+		_state.set(5016);
 		_sound.play(10569, Sound::kVoice);
 		break;
 	case 31212:
 		image = 31213;
-		_state.set(5014);
+		_state.set(5016);
 		_sound.play(10577, Sound::kVoice);
 		break;
 	default:
@@ -152,20 +157,33 @@ void Game::analyze(int index) {
 }
 
 void Game::contact() {
-	if (!_state.has(5017)) {
+	if (!_state.has(5017) || _state.has(5021)) {
 		_sound.play(10508, Sound::kVoice);
 		return;
 	}
 	if (_state.place.area == kJungle && _state.has(5027) && !_state.has(5130)) {
 		_state.set(5027, false);
 		transmit(5);
-	} else if (_state.place.area == kZinj && !_state.has(5132) && !_state.has(2017)) {
+	} else if (_state.place.area == kZinj && _state.has(5132) && !_state.has(2017) &&
+			!_state.has(5036) && _state.recording != 10584) {
+		// SelectTrac records the authorization from one of three calls.
+		// It has to be played back at camp to release the magazines.
 		int number = 9;
 		while (number < 11 && _state.has(5125 + number))
 			++number;
 		transmit(number);
+		_state.recording = 10584;
 	} else {
-		_sound.play(10584, Sound::kVoice);
+		pdaMovie(1);
+		if (_state.has(5036) || _state.has(5019) || _state.place.area == kEnd) {
+			movie("PDA", "GHNOHST.SMK", 32, 72);
+		} else {
+			int hint;
+			do {
+				hint = _random.getRandomNumber(13);
+			} while (hint == 9);
+			movie("PDA", Common::String::format("GHMOV%02d.SMK", 20 + hint), 32, 72);
+		}
 	}
 }
 
@@ -176,19 +194,43 @@ void Game::playRecording() {
 		return;
 	}
 	_sound.play(sound);
-	if (_view == 2141 && sound >= 10304 && sound <= 10312) {
+	if (_view == 2051 && sound == 10584 && !_state.has(2017)) {
+		_state.set(2017);
+		loadZinj();
+	} else if (_view == 2141 && sound >= 10304 && sound <= 10312) {
 		_state.set(2025);
 		_room.show(2144, false);
 	} else if (_state.place.area == kHall && _state.place.room == 46 && sound == 10700 && !_state.has(5044)) {
+		_state.set(5019);
 		_state.set(5043);
 		go(kHall, 46, kWest);
+	}
+}
+
+static const char *itemHelp(int id) {
+	switch (id) {
+	case kRaft: return "HRAFT.SMK";
+	case kCamera: return "HDIGCAM.SMK";
+	case kChip: return "HCOMCHIP.SMK";
+	case kMic: return "HAUDSCAN.SMK";
+	case kRemote: return "HREMOTE.SMK";
+	case kBeacon: return "HBEACON.SMK";
+	case kVisualizer: return "HRADSCAN.SMK";
+	case kID: return "HID.SMK";
+	case kLaser:
+	case kLaserChip:
+	case kLaserDiamond:
+	case kLaserReady:
+		return "HLASER.SMK";
+	default:
+		return nullptr;
 	}
 }
 
 void Game::openPda() {
 	if (_state.has(5008) || _state.has(5020))
 		return;
-	Screen pda, files, map;
+	Screen pda, files, map, help;
 	if (!pda.add(_res, 4300))
 		return;
 	const int old = _palette;
@@ -203,13 +245,14 @@ void Game::openPda() {
 	int picture = -1;
 	int page = 0;
 	int file = 0;
+	bool helping = false;
 	bool changed = true;
 	_busy = true;
 	_sound.play(10236);
 	while (!shouldQuit() && !_pending) {
 		if (changed) {
 			palette(mode == 4311 ? 4349 : mode == 4317 ? 4370 : mode == 4334 ? 4400 : 4300);
-			pda.show(4331, true, _state.has(5017) ? 1 : 0);
+			pda.show(4331, true, _state.has(5021) ? 2 : _state.has(5017) ? 1 : 0);
 			pda.draw(_canvas);
 			drawInventory();
 			if (mode == 4311) {
@@ -241,6 +284,28 @@ void Game::openPda() {
 			continue;
 		const Common::Point pt = event.mouse;
 		changed = true;
+		Item *toggle = pda.find(4344);
+		if (down && toggle && toggle->hit(pt)) {
+			if (!help.find(1))
+				help.add(_res, 4401);
+			helping = !helping;
+			cursor(helping ? 4247 : 500);
+			continue;
+		}
+		if (helping) {
+			const int slot = inventoryAt(pt);
+			if (slot >= 0) {
+				const char *clip = itemHelp(_state.slots[slot]);
+				if (clip)
+					movie("PDA", clip, 32, 72);
+				cursor(4247);
+			} else {
+				Item *region = help.hit(pt);
+				if (region && region->id >= 1 && region->id <= 18)
+					_sound.play(10517 + region->id, Sound::kVoice);
+			}
+			continue;
+		}
 		if (pt.y >= 368) {
 			Item *button = _bar.hit(pt);
 			if (button && button->id == 4605)
@@ -261,12 +326,20 @@ void Game::openPda() {
 		if (id == 4311 || id == 4317 || id == 4330 || id == 4334 || id == 4336) {
 			mode = id;
 			file = 0;
-		} else if (id == 4312 || id == 4313) {
+		} else if (id == 4312) {
 			mode = 4311;
-			if (id == 4312 && _state.has(5014))
-				_state.set(5014, false);
-			else if (id == 4313 && (layer == 2 || layer == 3))
-				layer = 5 - layer;
+			if (_state.has(5016))
+				_state.set(5014, !_state.has(5014));
+			else
+				_sound.play(10581, Sound::kVoice);
+		} else if (id == 4313) {
+			mode = 4311;
+			layer = mapLayer(_state.place);
+			const uint32 offset = READ_BE_UINT32(_res.data(0xcf50 + layer * 4));
+			if (offset && offset < 0x10000) {
+				const Common::String clip((const char *)_res.data(offset), 12);
+				movie("PDA", clip.c_str(), 32, 72);
+			}
 		} else if (id == 4314 || id == 4315) {
 			mode = 4311;
 			layer = _state.has(5035) && layer != 1 ? 1 : mapLayer(_state.place);
@@ -276,10 +349,15 @@ void Game::openPda() {
 		} else if (id == 4328) {
 			analyze(picture);
 		} else if (id == 4331) {
-			if (_held == kChip) {
+			if (_held == kChip && !_state.has(5017)) {
 				_state.remove(kChip);
 				_state.set(5017);
+				_state.set(5021, false);
 				_held = 0;
+			} else if (!_held && _state.has(5017) && _state.has(5021)) {
+				_state.set(5017, false);
+				_state.set(5021, false);
+				_sound.play(10469, Sound::kVoice);
 			} else if (!_held && _state.has(5017) && _state.give(kChip)) {
 				_state.set(5017, false);
 				_held = kChip;
@@ -306,6 +384,7 @@ void Game::openPda() {
 		_deadline += now() - start;
 	_busy = false;
 	palette(old);
+	cursor(_held ? _held + 50 : 500);
 	_dirty = true;
 }
 
