@@ -130,12 +130,31 @@ uint32 Script::key(const Common::String &port, const Common::String &command) {
 	return hash | ((sum & 255) << 16) | (((port.size() + command.size()) % 255) << 24);
 }
 
-Script::Script(uint16 scene, uint32 serial, Common::SeekableReadStream &stream) : _scene(scene), _serial(serial) {
+// WORKAROUND: Repair only the affected Windows script rows. Cue keys and
+// command names are otherwise case and whitespace sensitive.
+static void fixHypermanCue(Common::String &line) {
+	if (line == "Tag \tfotest\tPort\t$state.variable\tCueI\t==\tVarI\tActivityID\tValL\t2") {
+		// The mine and Emma also reach StateID 40. Only the Terminiter
+		// mission should unlock the Terrarium instructions and Boxing.
+		line.erase(line.find("fotest"), 2);
+	} else if (line == "Tag \treturn\tport\tTime Out\tCueI\t2" || line == "Tag \tin\tport\tTime Out\tCueI\t2") {
+		// Both halves of the Balloon callback must agree to restart the timer.
+		line.setChar('P', line.find("port"));
+	} else if (line == "Tag \tsend\tPort\t$state.variable\tCueI\tset   \tVarI\tCountCatapultFailures\tValL\t0") {
+		line.erase(line.find("   "), 3);
+	} else if (line == "Tag \tsend\tPort\t$stage\tCuei\tenable refresh") {
+		line.setChar('I', line.find("Cuei") + 3);
+	}
+}
+
+Script::Script(uint16 scene, uint32 serial, Common::SeekableReadStream &stream, bool congo) : _scene(scene), _serial(serial) {
 	while (!stream.eos() && !stream.err()) {
 		Cue row;
 		row.text = stream.readLine();
 		if (row.text.empty() || row.text[0] == '#')
 			continue;
+		if (!congo)
+			fixHypermanCue(row.text);
 		if (row.get("Tag ") == "in") {
 			const Common::String port = row.get("Port");
 			const Common::String command = row.get("CueI");
@@ -205,7 +224,6 @@ uint Script::execute(SlickRockEngine &engine, uint line) const {
 			else
 				engine.post(cue);
 		}
-		// Unknown tags (including Terrarium's "fotest") fall through.
 	}
 	return line;
 }

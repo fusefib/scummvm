@@ -71,7 +71,7 @@ void SlickRockEngine::enter(uint16 id, const Common::String &group) {
 			_failure = Common::Error(Common::kReadingFailed, _srf.name(id));
 			return;
 		}
-		Common::SharedPtr<Script> loaded(new Script(id, ++_serial, *stream));
+		Common::SharedPtr<Script> loaded(new Script(id, ++_serial, *stream, _congo));
 		_scenes[slot].script = loaded;
 		loaded->onLoad(*this);
 	}

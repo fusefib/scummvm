@@ -51,7 +51,7 @@ struct Cue {
 
 class Script {
 public:
-	Script(uint16 scene, uint32 serial, Common::SeekableReadStream &stream);
+	Script(uint16 scene, uint32 serial, Common::SeekableReadStream &stream, bool congo);
 	void onLoad(SlickRockEngine &engine) const;
 	void receive(SlickRockEngine &engine, uint32 key) const;
 	static uint32 key(const Common::String &port, const Common::String &command);
