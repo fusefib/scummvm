@@ -107,7 +107,7 @@ void Game::loadMines() {
 		break;
 	case 3085:
 		_room.show(6, _state.has(5075) && !_state.has(5077));
-		_room.show(3, true, _state.has(5074) ? 1 : 0);
+		_room.show(3, true, _state.has(5074) ? 0 : 1);
 		_room.show(1, _state.has(5074));
 		break;
 	case 3086:
@@ -364,10 +364,10 @@ void Game::tunnel(int tube) {
 void Game::mineGate(bool open) {
 	if (_view == 3085) {
 		_room.show(1, false);
-		_room.show(3, false);
+		_room.show(3, true, 0);
 		mineSprite(0x4f42, open ? 2 : 1);
 		_state.set(5074, open);
-		_room.show(3, true, open ? 1 : 0);
+		_room.show(3, true, open ? 0 : 1);
 		_room.show(1, open);
 		if (open)
 			after(2000, kCloseGate);
@@ -406,11 +406,10 @@ void Game::mineGate(bool open) {
 
 void Game::guardAttack() {
 	if (_view == 3085) {
-		_room.show(5, false);
 		mineSprite(0x4f42);
 		_room.show(5, true, 1);
-		_room.show(4, false);
 		mineSprite(0x4f42, 3);
+		_room.show(4, true, 1);
 		mineSprite(0x4f42, 5);
 	} else {
 		if (!_state.has(5071))
