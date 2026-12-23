@@ -101,6 +101,10 @@ void State::load(uint16 id, uint16 scene) {
 	if (srf.number(id, "IsRandom") > 0) {
 		v.isRandom = true;
 		v.current.number = draw(v.minimum, v.maximum);
+		// WORKAROUND: A maximum CRT draw can select sample 8. The Bedroom
+		// has no clue or successful Hypersize handler beyond sample 7.
+		if (!_engine.isCongo() && name == "CorrectSampleID")
+			v.current.number = MIN(v.current.number, v.maximum);
 		_seed = (uint16)_engine.now();
 	}
 }
