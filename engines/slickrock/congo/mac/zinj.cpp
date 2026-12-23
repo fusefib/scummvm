@@ -235,7 +235,7 @@ void Game::loadZinj() {
 		_room.show(base + 4, _state.has(flag));
 		_room.show(base + 2, !_state.has(flag) && !_state.has(flag + 1));
 		if (_view == 2250)
-			_room.show(22551, _state.has(2038) && !_state.has(2005));
+			_room.show(22551, _sprite.isVideoLoaded() && !_state.has(2005));
 		break;
 	}
 	case 2252:
@@ -507,16 +507,13 @@ bool Game::zinj(int id) {
 	case 2240:
 	case 2250:
 		if (_view == 2250 && (id == 22550 || id == 22551) && !_held && !_state.has(2005)) {
-			// The larger eye rectangle covers the stone. The opposite
-			// pedestal must be weighted before the eye will open.
+			// The second click must land while the eye is moving.
 			if (!_state.has(2039) && !_state.has(2040))
 				return true;
-			if (!_state.has(2038)) {
-				movie("SMKSPRIT", "Z25N2300.SMK", kPlayThrough, 257, 103);
-				_state.set(2038);
-			} else if (_state.give(kStone6)) {
+			if (!_sprite.isVideoLoaded())
+				startSprite("Z25N2300.SMK", 257, 103);
+			else if (pickUp(kStone6))
 				_state.set(2005);
-			}
 		} else if (!_held && (id % 100 == 53 || id % 100 == 54)) {
 			const bool idol = id % 100 == 53;
 			_state.give(idol ? kIdol : kMug);
@@ -532,7 +529,6 @@ bool Game::zinj(int id) {
 		} else if (!_held && (id == 22556 || id == 22557)) {
 			_state.set(id == 22556 ? 2039 : 2040, false);
 			_state.give(id == 22556 ? kIdol : kMug);
-			_state.set(2038, false);
 		}
 		break;
 	case 2273:

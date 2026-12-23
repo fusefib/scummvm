@@ -35,6 +35,8 @@ namespace CongoMac {
 
 void Game::stopSprite() {
 	if (_sprite.isVideoLoaded()) {
+		if (_view == 2250)
+			_room.show(22551, false);
 		_spriteFrame = nullptr;
 		_sprite.close();
 		_sound.silence(Sound::kSprite);
