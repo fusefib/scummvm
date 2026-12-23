@@ -179,6 +179,7 @@ void Game::loadZinj() {
 		break;
 	}
 	case 2252:
+		_room.show(22555, !_state.has(2039) && !_state.has(2040));
 		_room.show(22556, _state.has(2039));
 		_room.show(22557, _state.has(2040));
 		break;

@@ -94,9 +94,9 @@ void Game::checkpoint(const State *saved) {
 	// JackDies returns the carried item to its existing slot instead.
 	if (saved)
 		_state = *saved;
-	_posts[0].clear();
-	_posts[1].clear();
 	_deadline = 0;
+	_chargeTime = 0;
+	_animation = nullptr;
 	stopSprite();
 	_sound.silence(Sound::kVoice);
 	_sound.silence(Sound::kEffect);

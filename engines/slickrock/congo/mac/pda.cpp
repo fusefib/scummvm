@@ -248,6 +248,8 @@ void Game::openPda() {
 	bool helping = false;
 	bool changed = true;
 	_busy = true;
+	if (_sprite.isVideoLoaded())
+		_sprite.pauseVideo(true);
 	_sound.play(10236);
 	while (!shouldQuit() && !_pending) {
 		if (changed) {
@@ -382,6 +384,8 @@ void Game::openPda() {
 	}
 	if (_deadline)
 		_deadline += now() - start;
+	if (_sprite.isVideoLoaded())
+		_sprite.pauseVideo(false);
 	_busy = false;
 	palette(old);
 	cursor(_held ? _held + 50 : 500);

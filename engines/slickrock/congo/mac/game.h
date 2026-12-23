@@ -132,6 +132,8 @@ private:
 	void animate(int id, Message finish);
 	void tickAnimation();
 	void handle(Message msg);
+	void openingMessage(Message msg);
+	void mineMessage(Message msg);
 	void enter(int view);
 	bool playing() const { return _view >= 1000 && _view < 6000; }
 	void newGame();

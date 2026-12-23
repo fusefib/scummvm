@@ -86,8 +86,9 @@ int Game::movie(const char *folder, const Common::String &file, int x, int y, in
 	if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > 640 || y + h > 480)
 		return -1;
 
-	stopSprite();
 	const bool wasBusy = _busy;
+	if (!wasBusy)
+		stopSprite();
 	_busy = true;
 	if (!strcmp(folder, "SMKSPRIT"))
 		_sound.sprite(file);

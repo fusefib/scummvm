@@ -133,73 +133,8 @@ void Game::menuClick(int id) {
 	}
 }
 
-void Game::handle(Message msg) {
+void Game::openingMessage(Message msg) {
 	switch (msg) {
-	case kLava:
-		lava();
-		break;
-	case kBats:
-		_room.show(3, true);
-		_room.show(4, true);
-		_dirty = true;
-		break;
-	case kCloseGate:
-		mineGate(false);
-		break;
-	case kShowChoice:
-	case kRateChoice:
-	case kNextChoice:
-		showClue(msg);
-		break;
-	case kGreyArrives:
-		if (_state.has(5083)) {
-			_state.set(5084);
-			movie("SMKSPRIT", "M32N2A00.SMK", 146, 210);
-			_room.show(4, true);
-			after(1700, kGreyLeaves);
-		}
-		break;
-	case kGreyLeaves:
-		_room.show(4, false);
-		_state.set(5084, false);
-		movie("SMKSPRIT", "M32N2BTT.SMK");
-		break;
-	case kBallStopped:
-		ballStopped();
-		break;
-	case kGasDeath:
-		movie("ZINJ", "Z06NDETH.SMK", 0, 28, 640, 340);
-		checkpoint();
-		break;
-	case kAmyVisit:
-		_sound.play(10488, Sound::kVoice);
-		movie("SMKSPRIT", "Z08S2A00.SMK", 167, 234);
-		movie("SMKSPRIT", "Z08S2B00.SMK", 167, 234);
-		_sound.play(10489, Sound::kVoice);
-		movie("SMKSPRIT", "Z08S2C00.SMK", 0, 234);
-		_state.set(1, false);
-		_state.set(5035, false);
-		_state.set(2);
-		loadZinj();
-		break;
-	case kDartFalls:
-		_room.show(23, true);
-		break;
-	case kBridgeDown:
-		movie("JUNGLE", "KJ17N200.SMK", 0, 28, 640, 340);
-		_state.set(1513);
-		_room.show(1, false);
-		_room.show(2, true);
-		_room.show(10, false);
-		after(20000, kBridgeExpires);
-		break;
-	case kBridgeExpires:
-		_state.set(1513, false);
-		_state.give(kIdol);
-		if (_view == 1600)
-			loadJungle();
-		_dirty = true;
-		break;
 	case kIntro:
 		enter(6001);
 		_canvas.fillRect(Common::Rect(640, 480), 255);
@@ -245,7 +180,6 @@ void Game::handle(Message msg) {
 		_pending = 6004;
 		break;
 	default:
-		endMessage(msg);
 		break;
 	}
 }

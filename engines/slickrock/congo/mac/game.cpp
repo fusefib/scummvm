@@ -147,7 +147,7 @@ Common::Error Game::run() {
 		// next pass, even when the recipient is the current room.
 		Common::Queue<Message> &messages = _posts[_posting];
 		_posting ^= 1;
-		while (!messages.empty() && !shouldQuit())
+		while (!messages.empty() && !_pending && !shouldQuit())
 			handle(messages.pop());
 		if (_dirty && !_pending)
 			draw();
@@ -173,6 +173,7 @@ void Game::cursor(int id, int frame) {
 		if (!f || f->pixels.empty())
 			return;
 		const Common::Point hot = item.origin() + f->offset;
+		CursorMan.disableCursorPalette(true);
 		CursorMan.replaceCursor(f->pixels.begin(), f->w, f->h,
 			CLIP<int>(-hot.x, 0, f->w - 1), CLIP<int>(-hot.y, 0, f->h - 1), 0);
 		_cursor = key;
@@ -181,6 +182,10 @@ void Game::cursor(int id, int frame) {
 }
 
 void Game::enter(int view) {
+	// No queued room message survives teardown, including a return
+	// to the same view after loading or restarting.
+	_posts[0].clear();
+	_posts[1].clear();
 	_pending = 0;
 	_deadline = 0;
 	_hover = 0;
@@ -253,6 +258,65 @@ void Game::input(const Common::Event &event) {
 			menuClick(id);
 		else if (id != _hover)
 			menuHover(id);
+	}
+}
+
+void Game::handle(Message msg) {
+	switch (msg) {
+	case kLava:
+		lava();
+		break;
+	case kBats:
+	case kCloseGate:
+	case kShowChoice:
+	case kRateChoice:
+	case kNextChoice:
+	case kGreyArrives:
+	case kGreyLeaves:
+	case kBallStopped:
+		mineMessage(msg);
+		break;
+	case kGasDeath:
+		movie("ZINJ", "Z06NDETH.SMK", 0, 14, 640, 344);
+		checkpoint();
+		break;
+	case kAmyVisit:
+		_sound.play(10488, Sound::kVoice);
+		movie("SMKSPRIT", "Z08S2A00.SMK", 167, 234);
+		movie("SMKSPRIT", "Z08S2B00.SMK", 167, 234);
+		_sound.play(10489, Sound::kVoice);
+		movie("SMKSPRIT", "Z08S2C00.SMK", 0, 234);
+		_state.set(1, false);
+		_state.set(5035, false);
+		_state.set(2);
+		loadZinj();
+		break;
+	case kDartFalls:
+		_room.show(23, true);
+		_room.show(24, true);
+		_dirty = true;
+		break;
+	case kBridgeDown:
+		movie("JUNGLE", "KJ17N200.SMK", 0, 12, 640, 344);
+		_state.set(1513);
+		_room.show(1, false);
+		_room.show(2, true);
+		_room.show(10, false);
+		after(20000, kBridgeExpires);
+		break;
+	case kBridgeExpires:
+		_state.set(1513, false);
+		_state.give(kIdol);
+		if (_view == 1600)
+			loadJungle();
+		_dirty = true;
+		break;
+	default:
+		if (msg <= kCreditMovie)
+			openingMessage(msg);
+		else
+			endMessage(msg);
+		break;
 	}
 }
 

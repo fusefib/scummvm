@@ -147,7 +147,7 @@ void Game::loadRoom() {
 		_sound.music("MMAZE.MID");
 		break;
 	case kHall:
-		palette(p.room < 35 || p.room == 47 ? 3050 : 3125);
+		palette(_view == 3135 && _state.has(5094) ? 3135 : p.room < 35 || p.room == 47 ? 3050 : 3125);
 		loadMines();
 		if (_view == 3118 && !_state.has(5137))
 			transmit(12);

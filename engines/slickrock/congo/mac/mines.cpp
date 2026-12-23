@@ -614,5 +614,41 @@ bool Game::mines(int id) {
 	return true;
 }
 
+void Game::mineMessage(Message msg) {
+	switch (msg) {
+	case kBats:
+		_room.show(3, true);
+		_room.show(4, true);
+		_dirty = true;
+		break;
+	case kCloseGate:
+		mineGate(false);
+		break;
+	case kShowChoice:
+	case kRateChoice:
+	case kNextChoice:
+		showClue(msg);
+		break;
+	case kGreyArrives:
+		if (_state.has(5083)) {
+			_state.set(5084);
+			movie("SMKSPRIT", "M32N2A00.SMK", 146, 210);
+			_room.show(4, true);
+			after(1700, kGreyLeaves);
+		}
+		break;
+	case kGreyLeaves:
+		_room.show(4, false);
+		_state.set(5084, false);
+		movie("SMKSPRIT", "M32N2BTT.SMK");
+		break;
+	case kBallStopped:
+		ballStopped();
+		break;
+	default:
+		break;
+	}
+}
+
 } // End of namespace CongoMac
 } // End of namespace SlickRock

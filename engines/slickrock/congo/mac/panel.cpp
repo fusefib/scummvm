@@ -113,6 +113,9 @@ void Game::controlPanel() {
 			if (id == 125 && dialog == 101)
 				quitGame();
 			if (id == 125 && dialog == 103) {
+				_posts[0].clear();
+				_posts[1].clear();
+				_deadline = 0;
 				post(kNewGame);
 				done = true;
 			}
