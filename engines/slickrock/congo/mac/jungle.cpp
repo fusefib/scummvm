@@ -69,8 +69,8 @@ void Game::loadJungle() {
 		_room.show(2, _state.has(1513));
 		_room.show(10, false);
 		_room.show(11, !_state.has(1513));
-		if (_state.has(1513))
-			after(20000, kBridgeExpires);
+		if (_state.has(1513) && !_deadline)
+			after(20000, kBridgeWarning);
 		break;
 	case 1601:
 		_room.show(1630, !_state.has(1512));
@@ -108,7 +108,17 @@ void Game::river(int beach) {
 	}
 }
 
+void Game::spearTrap() {
+	movie("SMKSPRIT", "JSPEAR2.SMK", kPlayThrough);
+	movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+	_state.set(1513, false);
+	_state.give(kIdol);
+	go(kJungle, 3, kSouth);
+}
+
 bool Game::jungle(int id) {
+	if (_view == 1400 && _sprite.isVideoLoaded())
+		return true;
 	if (id == -2 || id == -3)
 		return false;
 	switch (_view) {
@@ -164,19 +174,18 @@ bool Game::jungle(int id) {
 	case 1400:
 		if (id == 31 || id == 32) {
 			if (_held == kPoisonGun) {
-				changeItem(kPoisonGun, kBlowgun);
+				_state.remove(kPoisonGun);
 				_state.set(1511);
 				loadJungle();
+				startSprite("KJ15DETH.SMK", 146, 55, "JUNGLE");
 			} else if (_held == kLoadedGun) {
 				changeItem(kLoadedGun, kBlowgun);
 				_state.set(1510);
+				_sound.play(10063);
 				_sound.play(10458, Sound::kVoice);
 				animate(25, kDartFalls);
 			} else if (_held == kDart) {
 				_sound.play(10457, Sound::kVoice);
-			} else {
-				movie("JUNGLE", "KJ15DETH.SMK", kAllowSkip, 146, 55);
-				checkpoint();
 			}
 		} else if (id == 23 && _state.has(1510)) {
 			_state.give(kDart);
@@ -190,6 +199,7 @@ bool Game::jungle(int id) {
 				go(kJungle, 6, kEast);
 			} else {
 				movie("JUNGLE", "KJ15N200.SMK", kAllowSkip, 0, 12, 640, 344);
+				movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
 				go(kJungle, 3, kSouth);
 			}
 		}
@@ -231,16 +241,19 @@ bool Game::jungle(int id) {
 					movie("JUNGLE", "KJ18Z01.SMK", kAllowSkip, 0, 14, 640, 340);
 				go(kZinj, 1, kNorth);
 			} else {
+				if (!_state.has(1514)) {
+					_state.set(1514);
+					_sound.play(10463, Sound::kVoice);
+				}
 				movie("JUNGLE", "KJBFALL.SMK", kPlayThrough, 0, 28, 640, 340);
-				checkpoint();
+				_sound.play(10422, Sound::kVoice);
 			}
 		}
 		return true;
 	case 1602:
 		if (id == -1) {
-			if (_state.has(1509)) {
-				movie("SMKSPRIT", "JSPEAR2.SMK", kPlayThrough);
-				checkpoint();
+			if (_state.has(1513)) {
+				spearTrap();
 			} else {
 				if (_transitions)
 					movie("JUNGLE", "KJ1711.SMK", kAllowSkip);

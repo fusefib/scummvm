@@ -81,7 +81,8 @@ private:
 
 	enum Message {
 		kNone, kIntro, kMenu, kMenuIdle, kShowButton, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
-		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
+		kBridgeWarning, kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath,
+		kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
 		kLava, kBats, kCloseGate, kGuardReturns, kGreyArrives, kGreyLeaves,
 		kShowChoice, kRateChoice, kNextChoice,
 		kBeachSprite, kBeachPause, kCaseWarning, kCaseExpired, kCloseCase, kCaseLight,
@@ -123,6 +124,7 @@ private:
 	void loadJungle();
 	bool jungle(int id);
 	void river(int beach);
+	void spearTrap();
 	void changeItem(int oldItem, int newItem);
 	void loadZinj();
 	void moveAmy(int from, int to);

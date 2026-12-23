@@ -195,8 +195,10 @@ void Game::enter(int view) {
 	_posts[0].clear();
 	_posts[1].clear();
 	_pending = 0;
-	// Amy's distraction in M22S continues while turning to M22N.
-	if (_alarm != kGuardReturns || view < 3074 || view > 3077)
+	// Turning in place cannot reset the guard or the bridge trap.
+	const bool guard = _alarm == kGuardReturns && view >= 3074 && view <= 3077;
+	const bool bridge = (_alarm == kBridgeWarning || _alarm == kBridgeExpires) && view >= 1600 && view <= 1603;
+	if (!guard && !bridge)
 		_deadline = 0;
 	_hover = 0;
 	_soundEnd = kNone;
@@ -204,10 +206,6 @@ void Game::enter(int view) {
 	stopSprite();
 	_sound.silence(Sound::kTarget);
 	_room.clear();
-	if (_view == 1600 && view != 1600 && view < 2000 && _state.has(1513)) {
-		_state.set(1513, false);
-		_state.give(kIdol);
-	}
 	_view = view;
 	_room.add(_res, view);
 	if (playing())
@@ -323,14 +321,14 @@ void Game::handle(Message msg) {
 		_room.show(1, false);
 		_room.show(2, true);
 		_room.show(10, false);
-		after(20000, kBridgeExpires);
+		after(20000, kBridgeWarning);
+		break;
+	case kBridgeWarning:
+		_sound.play(10069);
+		after(10000, kBridgeExpires);
 		break;
 	case kBridgeExpires:
-		_state.set(1513, false);
-		_state.give(kIdol);
-		if (_view == 1600)
-			loadJungle();
-		_dirty = true;
+		spearTrap();
 		break;
 	default:
 		if (msg <= kCreditMovie)
