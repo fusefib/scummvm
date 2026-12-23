@@ -41,7 +41,9 @@ int Game::inventoryAt(Common::Point pos) {
 
 // Turning away from an inflated raft returns it to its original slot.
 bool Game::raftDeployed() {
-	const Item *raft = _state.place.area == kJungle ? _room.find(24, Item::kHotRect) : nullptr;
+	if (_state.place.area != kJungle && _view != 5403 && _view != 5601)
+		return false;
+	const Item *raft = _room.find(24, Item::kHotRect);
 	return raft && (raft->flags & Item::kVisible);
 }
 

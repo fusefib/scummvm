@@ -156,12 +156,14 @@ void Game::loadMines() {
 		_room.show(4, _state.has(5055) && !_state.has(5091));
 		break;
 	case 3126:
+		_room.show(3, !_state.has(5092));
 		_room.show(4, _state.has(5092));
 		break;
 	case 3130:
 		_room.show(0, true, _state.has(5093) ? 1 : 0);
 		_room.show(1, _state.has(5093));
-		_room.show(3, _state.has(5093));
+		_room.show(2, !_state.has(5093));
+		_room.show(3, false);
 		break;
 	case 3136:
 		_room.show(3, !_state.has(5101));
@@ -180,6 +182,7 @@ void Game::loadMines() {
 		_room.show(4, !_state.has(5100));
 		break;
 	case 3147:
+		_room.show(3, !_state.has(5103));
 		_room.show(4, _state.has(5103));
 		break;
 	case 3154:
@@ -680,32 +683,31 @@ bool Game::mines(int id) {
 		if (id == 3 && _held == kRaft) {
 			_state.set(5092);
 			_state.remove(kRaft);
-		} else if (id == 4 && _state.has(5092)) {
+			_sound.play(10241);
+		} else if (id == 4 && !_held && _state.has(5092)) {
 			go(kHall, 36, kNorth);
 		}
 		break;
 	case 3128:
-		if (_state.has(5092)) {
-			_state.set(5092, false);
+	case 3134:
+	case 3148: {
+		// The raft stays in the water until Jack leaves the landing on foot.
+		const int flag = _view == 3128 ? 5092 : _view == 3134 ? 5101 : 5103;
+		if (id == 1 && _state.has(flag)) {
+			_state.set(flag, false);
 			_state.give(kRaft);
 		}
 		return false;
+	}
 	case 3130:
 		if (id == 2 && _held == kKey) {
 			_state.set(5093);
 			_state.remove(kKey);
 			mineSprite(0x450e);
 		} else if (id == 1 && _state.has(5093)) {
-			_state.give(kRaft);
 			return false;
 		}
 		break;
-	case 3134:
-		if (_state.has(5101)) {
-			_state.set(5101, false);
-			_state.give(kRaft);
-		}
-		return false;
 	case 3135:
 		if (id == 3 && _held == kLighter) {
 			_state.set(5094);
@@ -719,9 +721,7 @@ bool Game::mines(int id) {
 		if (id == 3 && _held == kRaft) {
 			_state.remove(kRaft);
 			_state.set(flag);
-		} else if (id == 4 && _state.has(flag)) {
-			_state.give(kRaft);
-			_state.set(flag, false);
+		} else if (id == 4 && !_held && _state.has(flag)) {
 			if (_view == 3147)
 				go(kHall, 42, kNorth);
 			else
