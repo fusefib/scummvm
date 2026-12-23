@@ -138,6 +138,11 @@ void Game::handle(Message msg) {
 	case kLava:
 		lava();
 		break;
+	case kBats:
+		_room.show(3, true);
+		_room.show(4, true);
+		_dirty = true;
+		break;
 	case kBallStopped:
 		ballStopped();
 		break;

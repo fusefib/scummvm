@@ -32,7 +32,8 @@
 namespace SlickRock {
 namespace CongoMac {
 
-Game::Game(OSystem *system) : Engine(system), _sound(_res, _mixer), _random("Congo"), _held(0), _transitions(true), _view(0), _pending(0),
+Game::Game(OSystem *system) : Engine(system), _sound(_res, _mixer), _random("Congo"), _visImage(0),
+		_held(0), _transitions(true), _view(0), _pending(0),
 		_palette(-1), _cursor(-1), _dirty(true), _busy(false), _pauseStart(0), _pausedTime(0),
 		_hover(0), _clacker(0), _sample(0), _chargeTime(0), _posting(0), _alarm(kNone), _deadline(0), _animation(nullptr),
 		_frameTime(0), _interval(0), _finish(kNone), _spriteFrame(nullptr), _spriteEnd(kNone) {
@@ -212,11 +213,16 @@ void Game::draw() {
 	if (playing())
 		drawInventory();
 	if (_spriteFrame && _spriteFrame->format.bytesPerPixel == 1) {
-		Common::Rect area(_spriteFrame->w, _spriteFrame->h);
-		area.clip(640 - _spritePos.x, 480 - _spritePos.y);
-		if (!area.isEmpty())
-			_canvas.copyRectToSurfaceWithKey(*_spriteFrame, _spritePos.x, _spritePos.y, area, 0);
+		Common::Rect area(640, 480);
+		area.translate(-_spritePos.x, -_spritePos.y);
+		area.clip(_spriteFrame->w, _spriteFrame->h);
+		if (!area.isEmpty()) {
+			_canvas.copyRectToSurfaceWithKey(*_spriteFrame, _spritePos.x + area.left,
+				_spritePos.y + area.top, area, 0);
+		}
 	}
+	if (playing() && (_held == kCamera || _held == kMic || _held == kVisualizer))
+		drawGadget();
 	_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, 640, 480);
 	_system->updateScreen();
 	_dirty = false;

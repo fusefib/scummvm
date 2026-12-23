@@ -134,6 +134,7 @@ void Game::playInput(const Common::Event &event) {
 	if (!down && event.type != Common::EVENT_MOUSEMOVE && event.type != Common::EVENT_LBUTTONUP)
 		return;
 	const Common::Point pt = event.mouse;
+	_mouse = pt;
 	if (_view == 3163) {
 		if (down)
 			rollBall(pt);
@@ -183,7 +184,11 @@ void Game::playInput(const Common::Event &event) {
 		if (_held == kLaserReady && id >= 5710 && id <= 5712)
 			_sound.play(10034 + id - 5710, Sound::kTarget, true);
 	}
-	if (pt.y < 368 && (down || (event.type == Common::EVENT_LBUTTONUP && _held)))
+	if (_held == kCamera || _held == kMic || _held == kVisualizer) {
+		if (pt.y >= 28 && pt.y < 368 && (down || event.type == Common::EVENT_LBUTTONUP))
+			useGadget();
+		_dirty = true;
+	} else if (pt.y < 368 && (down || (event.type == Common::EVENT_LBUTTONUP && _held)))
 		action(id);
 	if (_held)
 		cursor(_held + 50, id ? 1 : 0);

@@ -25,8 +25,10 @@ namespace SlickRock {
 namespace CongoMac {
 
 void Game::drawLaser() {
-	if (!_tool.find(5900))
+	if (!_tool.find(5900)) {
+		_tool.clear();
 		_tool.add(_res, 5900);
+	}
 	const bool chip = _held == kLaserChip || _held == kLaserReady;
 	const bool diamond = _held == kLaserDiamond || _held == kLaserReady;
 	_tool.show(5900, true);

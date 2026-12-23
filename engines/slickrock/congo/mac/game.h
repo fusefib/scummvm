@@ -87,6 +87,9 @@ private:
 	Screen _room;
 	Screen _bar;
 	Screen _tool;
+	Item _visor;
+	int _visImage;
+	Common::Point _mouse;
 	State _state;
 	Item _icons[45];
 	int _held;
@@ -105,7 +108,7 @@ private:
 	enum Message {
 		kNone, kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
 		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kBallStopped,
-		kLava, kCaseWarning, kCaseExpired, kCloseCase, kRejectStone,
+		kLava, kBats, kCaseWarning, kCaseExpired, kCloseCase, kRejectStone,
 		kChopper, kChopperNear, kChopperFar, kEscapeDeath, kRescue, kAmyRuns, kFinish
 	};
 	Common::Queue<Message> _posts[2];
@@ -176,6 +179,11 @@ private:
 	void transmit(int number);
 	void pdaMovie(int number);
 	void addPhoto(int image);
+	int cameraImage(Common::Point pos) const;
+	int visualizerImage() const;
+	int microphone();
+	void drawGadget();
+	void useGadget();
 	void controlPanel();
 	void checkpoint(const State *saved = nullptr);
 	void input(const Common::Event &event);

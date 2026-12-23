@@ -143,7 +143,11 @@ void Game::loadMines() {
 		setupBalls();
 		break;
 	case 3171:
-		_room.show(3, _state.has(5108));
+		_room.show(1, _state.has(5044));
+		if (!_state.has(5109)) {
+			_state.set(5109);
+			startSprite("M46N2A00.SMK", 182, 86);
+		}
 		break;
 	case 3173:
 		if (_state.has(5043)) {
@@ -243,7 +247,7 @@ bool Game::mines(int id) {
 		break;
 	case 3056:
 		if (id == 2 && !_held) {
-			movie("SMKSPRIT", "M17S2000.SMK");
+			movie("SMKSPRIT", "M17S2000.SMK", 228, 95);
 			_room.show(3, false);
 			_room.show(1, true);
 			return true;
@@ -355,7 +359,7 @@ bool Game::mines(int id) {
 	case 3122:
 		if (id == 3 && !_held) {
 			_state.set(5060);
-			movie("SMKSPRIT", "M34E2000.SMK");
+			movie("SMKSPRIT", "M34E2000.SMK", 221, 90);
 		}
 		break;
 	case 3123:
@@ -395,7 +399,7 @@ bool Game::mines(int id) {
 		if (id == 2 && _held == kKey) {
 			_state.set(5093);
 			_state.remove(kKey);
-			movie("SMKSPRIT", "M36N2000.SMK");
+			movie("SMKSPRIT", "M36N2000.SMK", 216, 44);
 		} else if (id == 1 && _state.has(5093)) {
 			_state.give(kRaft);
 			return false;
@@ -412,7 +416,7 @@ bool Game::mines(int id) {
 		if (id == 3 && _held == kLighter) {
 			_state.set(5094);
 			_sound.play(10159);
-			movie("SMKSPRIT", "M38E2000.SMK");
+			movie("SMKSPRIT", "M38E2000.SMK", 205, 228);
 		}
 		break;
 	case 3136:
@@ -438,6 +442,14 @@ bool Game::mines(int id) {
 			movie("MINES", "KM38W200.SMK");
 		}
 		break;
+	case 3145:
+		if (!_held && (id == 4 || id == 5) && !_sprite.isVideoLoaded()) {
+			const bool first = id == 5;
+			_room.show(first ? 3 : 4, false);
+			startSprite(first ? "M38N2000.SMK" : "M39W2100.SMK", first ? -11 : 37,
+				first ? 38 : 48, "SMKSPRIT", kBats);
+		}
+		break;
 	case 3154:
 		if (id == 2 && !_state.has(5105)) {
 			if (_state.has(5106)) {
@@ -459,12 +471,11 @@ bool Game::mines(int id) {
 			return false;
 		break;
 	case 3171:
-		if (!_state.has(5044)) {
-			_state.set(5043);
-			go(kHall, 46, kWest);
-			return true;
-		}
-		return false;
+		return !_state.has(5044);
+	case 3173:
+		if (id == 2 && !_state.has(5044))
+			_sound.play(10467, Sound::kVoice);
+		return true;
 	case 3175:
 		if (id == 5 || id == 6)
 			tunnel(id);

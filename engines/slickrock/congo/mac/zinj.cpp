@@ -150,6 +150,9 @@ void Game::loadZinj() {
 		_room.show(21252, !_state.has(2023));
 		_room.show(21253, _state.has(2023));
 		break;
+	case 2141:
+		_room.show(2144, !_state.has(2025));
+		break;
 	case 2192:
 		_room.show(21951, _state.has(2028));
 		_room.show(21952, _state.has(2028));
@@ -316,6 +319,12 @@ bool Game::zinj(int id) {
 			_state.set(2023, !_state.has(2023));
 		}
 		break;
+	case 2141:
+		if (_state.has(2025))
+			return false;
+		startSprite("Z14E2A00.SMK", 107, 179);
+		_sound.play(10268);
+		return true;
 	case 2160:
 		if (id == 21650 && _held == kBeacon) {
 			changeItem(kBeacon, kSap);
