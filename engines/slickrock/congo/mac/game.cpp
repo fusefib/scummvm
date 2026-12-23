@@ -197,6 +197,8 @@ void Game::enter(int view) {
 void Game::draw() {
 	_canvas.fillRect(Common::Rect(640, 480), 255);
 	_room.draw(_canvas);
+	if (_view == 3163)
+		drawBalls();
 	if (playing())
 		drawInventory();
 	if (_spriteFrame && _spriteFrame->format.bytesPerPixel == 1) {

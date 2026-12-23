@@ -93,10 +93,12 @@ private:
 	uint32 _pauseStart, _pausedTime;
 	int _hover;
 	uint32 _clacker;
+	byte _balls[9];
+	int _rolling, _from, _to;
 
 	enum Message {
 		kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
-		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit
+		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kBallStopped
 	};
 	Common::Queue<Message> _posts[2];
 	int _posting;
@@ -139,6 +141,10 @@ private:
 	void tunnel(int tube);
 	void mineSwitch(int id);
 	void mineTrap(int id);
+	void setupBalls();
+	void drawBalls();
+	void rollBall(Common::Point pos);
+	void ballStopped();
 	void drawInventory();
 	void playInput(const Common::Event &event);
 	void inventoryClick(int slot);

@@ -139,6 +139,9 @@ void Game::loadMines() {
 		_room.show(1, _state.has(5107));
 		_room.show(2, _state.has(5107));
 		break;
+	case 3163:
+		setupBalls();
+		break;
 	case 3171:
 		_room.show(3, _state.has(5108));
 		break;
@@ -444,6 +447,15 @@ bool Game::mines(int id) {
 				_sound.play(10158);
 			}
 		}
+		break;
+	case 3159:
+		if (id == 3 && _held == kGreyHand) {
+			if (_state.has(5094))
+				go(kHall, 44, kNorth);
+			else
+				checkpoint();
+		} else if (id == 1 && _state.has(5107))
+			return false;
 		break;
 	case 3171:
 		if (!_state.has(5044)) {

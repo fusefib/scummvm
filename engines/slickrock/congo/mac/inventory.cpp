@@ -113,6 +113,11 @@ void Game::playInput(const Common::Event &event) {
 	if (!down && event.type != Common::EVENT_MOUSEMOVE && event.type != Common::EVENT_LBUTTONUP)
 		return;
 	const Common::Point pt = event.mouse;
+	if (_view == 3163) {
+		if (down)
+			rollBall(pt);
+		return;
+	}
 	int id = 0;
 	if (pt.y >= 368) {
 		Item *item = _bar.hit(pt);

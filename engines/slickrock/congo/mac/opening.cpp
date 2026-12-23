@@ -135,6 +135,9 @@ void Game::menuClick(int id) {
 
 void Game::handle(Message msg) {
 	switch (msg) {
+	case kBallStopped:
+		ballStopped();
+		break;
 	case kGasDeath:
 		movie("ZINJ", "Z06NDETH.SMK", 0, 28, 640, 340);
 		checkpoint();
