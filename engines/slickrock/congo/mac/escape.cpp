@@ -141,6 +141,12 @@ void Game::shoot(int id) {
 
 void Game::endMessage(Message msg) {
 	switch (msg) {
+	case kBeachSprite:
+		startSprite("M52E2000.SMK", 131, 240, "ENDGAME", kBeachPause);
+		break;
+	case kBeachPause:
+		after(3000, kBeachSprite);
+		break;
 	case kCaseWarning:
 		transmit(17);
 		_sound.music("ENDGAME2.MID");

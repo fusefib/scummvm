@@ -84,7 +84,7 @@ private:
 		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
 		kLava, kBats, kCloseGate, kGuardReturns, kGreyArrives, kGreyLeaves,
 		kShowChoice, kRateChoice, kNextChoice,
-		kCaseWarning, kCaseExpired, kCloseCase, kCaseLight,
+		kBeachSprite, kBeachPause, kCaseWarning, kCaseExpired, kCloseCase, kCaseLight,
 		kChopper, kChopperNear, kChopperFar, kResolveShot, kLastWords, kEscapeDeath,
 		kRescue, kAmyRuns, kAmyGone, kFinish
 	};

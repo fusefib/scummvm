@@ -43,6 +43,16 @@ void Sound::silence(Channel channel) {
 	_mixer->stopHandle(_handles[channel]);
 }
 
+void Sound::ambient(int id) {
+	if (_ambient == id && (!id || playing(kAmbient)))
+		return;
+	_ambient = id;
+	if (id)
+		play(id, kAmbient, true);
+	else
+		silence(kAmbient);
+}
+
 void Sound::play(int id, Channel channel, bool loop) {
 	silence(channel);
 	Common::ScopedPtr<Common::SeekableReadStream> data(_res.get(MKTAG('s', 'n', 'd', ' '), id));

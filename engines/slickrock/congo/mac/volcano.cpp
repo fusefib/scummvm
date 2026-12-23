@@ -38,8 +38,8 @@ void Game::loadEnd() {
 			after(2000, kLava);
 	} else {
 		_sound.music(room > 7 ? "ENDGAME3.MID" : "JBASIC.MID");
-		if (_view == 5403 || _view == 5601)
-			_sound.play(_view == 5403 ? 10073 : 10070, Sound::kAmbient, true);
+		if (_view == 5501)
+			after(2000, kBeachSprite);
 		if (_view == 5803 || _view == 5703)
 			loadCase();
 	}

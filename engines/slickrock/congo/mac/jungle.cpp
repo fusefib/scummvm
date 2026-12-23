@@ -34,7 +34,6 @@ void Game::loadJungle() {
 	case 1403:
 		_room.show(24, false);
 		_room.show(23, true);
-		_sound.play(10073, Sound::kAmbient, true);
 		break;
 	case 1102: {
 		const bool open = _state.has(1501);

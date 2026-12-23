@@ -212,8 +212,10 @@ void Game::enter(int view) {
 	_room.add(_res, view);
 	if (playing())
 		loadRoom();
-	else
+	else {
+		_sound.ambient(0);
 		palette(view);
+	}
 	if (view == 6004) {
 		for (int id = 6010; id <= 6015; ++id)
 			if (id != 6013)

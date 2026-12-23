@@ -33,13 +33,14 @@ class Resources;
 
 class Sound : private Audio::MidiPlayer {
 public:
-	Sound(Resources &res, Audio::Mixer *mixer) : _res(res), _mixer(mixer) {}
+	Sound(Resources &res, Audio::Mixer *mixer) : _res(res), _mixer(mixer), _ambient(0) {}
 	~Sound() override;
 	enum Channel { kEffect, kVoice, kSprite, kAmbient, kTarget, kChannels };
 	void play(int id, Channel channel = kEffect, bool loop = false);
 	void silence(Channel channel);
 	bool playing(Channel channel) const { return _mixer->isSoundHandleActive(_handles[channel]); }
 	void sprite(const Common::String &file);
+	void ambient(int id);
 	void music(const Common::String &name);
 	void setPaused(bool paused);
 	void sync() { syncVolume(); }
@@ -48,6 +49,7 @@ private:
 	Resources &_res;
 	Audio::Mixer *_mixer;
 	Audio::SoundHandle _handles[kChannels];
+	int _ambient;
 	Common::String _track;
 };
 

@@ -117,6 +117,26 @@ void Game::go(int area, int room, int dir) {
 	_pending = view;
 }
 
+// StartAmbientRoomSound uses different recordings when facing away
+// from the river or falls. Turning between two such views keeps the loop.
+static int waterSound(const Location &p) {
+	if (p.area == kJungle) {
+		switch (p.room) {
+		case 1:
+		case 4: return p.dir == kEast ? 10073 : 10074;
+		case 3: return p.dir == kSouth ? 10073 : 10074;
+		case 5: return p.dir == kWest ? 10073 : 10074;
+		case 7: return p.dir == kNorth ? 10070 : 10071;
+		}
+	} else if (p.area == kEnd) {
+		if (p.room == 5)
+			return p.dir == kWest ? 10073 : 10074;
+		if (p.room == 7)
+			return p.dir == kEast ? 10070 : 10071;
+	}
+	return 0;
+}
+
 void Game::loadRoom() {
 	const Location &p = _state.place;
 	if (!_bar.find(4100)) {
@@ -125,7 +145,7 @@ void Game::loadRoom() {
 		_bar.show(666, false);
 	}
 	_bar.show(4602, true, p.dir * 2);
-	_sound.silence(Sound::kAmbient);
+	_sound.ambient(waterSound(p));
 	// The mine room constructors turn rectangle 1 into a forward
 	// control, even where IWIG only marks the rectangle visible.
 	if (p.area == kMaze || p.area == kHall) {
