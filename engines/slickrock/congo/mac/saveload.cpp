@@ -63,6 +63,7 @@ void Game::checkpoint(const State *saved) {
 		_view = viewFor(_state.place);
 	}
 	_deadline = 0;
+	_gong.expiresAt = 0;
 	_chargeTime = 0;
 	_animation = nullptr;
 	stopSprite();
@@ -89,7 +90,10 @@ void Game::checkpoint(const State *saved) {
 		room = 3;
 		break;
 	case kHall:
+		_state.set(5008, false);
+		_state.set(5009, false);
 		_state.set(5056, false);
+		_state.set(5060, false);
 		_state.set(5067, false);
 		_state.set(5071, false);
 		_state.set(5074, false);
@@ -100,6 +104,7 @@ void Game::checkpoint(const State *saved) {
 			_state.give(kRaft);
 		}
 		_state.set(5084, false);
+		_state.set(5086, false);
 		_state.set(5119, false);
 		_state.set(5120, false);
 		_clacker = now() + 3000;

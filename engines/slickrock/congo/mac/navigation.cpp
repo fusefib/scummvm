@@ -28,6 +28,7 @@ namespace CongoMac {
 
 void Game::newGame() {
 	memset(&_state, 0, sizeof(_state));
+	_gong.expiresAt = 0;
 	_helpMinute = now();
 	_state.set(5011);
 	_state.set(5017);
@@ -104,8 +105,8 @@ void Game::go(int area, int room, int dir) {
 		_state.set(2013, false);
 	if (_view == 3068 || _view == 3072)
 		_state.set(_view == 3068 ? 5120 : 5119, false);
-	if (_view == 3115)
-		_state.set(5084, false);
+	if (_view == 3117)
+		_state.set(5121, false);
 	if (_view == 3085)
 		_state.set(5074, false);
 	if (_view == 3075 && !_state.has(5069))

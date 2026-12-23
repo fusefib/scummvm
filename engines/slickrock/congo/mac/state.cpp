@@ -27,6 +27,29 @@
 namespace SlickRock {
 namespace CongoMac {
 
+void Gong::ring(uint32 now) {
+	if (!expiresAt)
+		expiresAt = now + 20000;
+}
+
+Gong::Result Gong::check(uint32 now, const Location &place, bool doorOpen) {
+	// Entering 35 north during the pursuit triggers the attack early.
+	const bool dock = place.room == 35 && place.dir == kNorth;
+	if (!expiresAt || (!dock && (int32)(now - expiresAt) < 0))
+		return kWaiting;
+	expiresAt = 0;
+	// CODE 6, cGreatHall message 1044. Grey follows the player
+	// between rooms. Facing north in 32 gives Jack a chance to
+	// close the door on him.
+	if (dock)
+		return kAmbush;
+	if (place.room == 32 && doorOpen)
+		return place.dir == kNorth ? kDoor : kAmbush;
+	if (place.room == 34)
+		return place.dir == kEast ? kAtGong : kAmbush;
+	return kGone;
+}
+
 void Analyzer::open(uint32 now) {
 	sample = 0;
 	verified = warned = false;

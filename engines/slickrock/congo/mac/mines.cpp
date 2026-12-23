@@ -28,6 +28,11 @@ namespace CongoMac {
 
 void Game::loadMines() {
 	const int room = _state.place.room;
+	if (room == 47 && _state.place.dir == kNorth) {
+		_gong.expiresAt = 0;
+		_state.set(5060, false);
+		_state.set(5083, false);
+	}
 	if (room >= 28 && room <= 30) {
 		if (_view == 3101)
 			_state.set(5116);
@@ -128,11 +133,12 @@ void Game::loadMines() {
 		_room.show(3, _state.has(5099), _state.has(5097) ? 1 : 0);
 		break;
 	case 3115:
+	case 3116:
 		_room.show(0, true, _state.has(5083) ? 1 : 0);
-		_room.show(1, _state.has(5083));
-		_room.show(3, _state.has(5082) && !_state.has(5085));
-		if (_state.has(5060) && _state.has(5083) && !_state.has(5082) && !_state.has(5085))
-			after(300, kGreyArrives);
+		// With the door open only the northern exit is accessible.
+		_room.show(1, _view == 3115 ? _state.has(5083) : !_state.has(5083));
+		if (_view == 3115)
+			_room.show(3, _state.has(5082) && !_state.has(5085));
 		break;
 	case 3117:
 		_room.show(3, true, _state.has(5121) ? 1 : 0);
@@ -142,6 +148,7 @@ void Game::loadMines() {
 		_room.show(4, !_state.has(5087));
 		break;
 	case 3124:
+		_room.show(1, _state.has(5083));
 		_room.show(4, !_state.has(5083));
 		break;
 	case 3125:
@@ -386,6 +393,35 @@ void Game::guardAttack() {
 	checkpoint();
 }
 
+void Game::tickGong() {
+	switch (_gong.check(now(), _state.place, _state.has(5083))) {
+	case Gong::kWaiting:
+		return;
+	case Gong::kGone:
+		_state.set(5060, false);
+		if (_state.place.room < 34 || _state.place.room == 47)
+			_state.set(5083, false);
+		if (_view == 3116)
+			loadMines();
+		return;
+	case Gong::kDoor:
+		_state.set(5084);
+		after(300, kGreyArrives);
+		break;
+	case Gong::kAtGong:
+		after(200, kGreyCharge);
+		break;
+	case Gong::kAmbush:
+		_deadline = 0;
+		_sound.play(10154);
+		_sound.play(10213, Sound::kVoice);
+		_soundEnd = kGreySwipe;
+		break;
+	}
+	_state.set(5008);
+	_state.set(5009);
+}
+
 void Game::tickClacker() {
 	if ((int32)(now() - _clacker) < 0)
 		return;
@@ -452,6 +488,11 @@ void Game::mineTrap(int id) {
 }
 
 bool Game::mines(int id) {
+	if (_state.has(5084)) {
+		if (id == 2 && !_held)
+			_state.set(5086);
+		return true;
+	}
 	if (_view == 3075 && _state.has(5067) && id < -1) {
 		guardAttack();
 		return true;
@@ -578,27 +619,16 @@ bool Game::mines(int id) {
 			return false;
 		break;
 	case 3115:
-		if (id == 2) {
+		if (id == 2 && !_held) {
 			const bool close = _state.has(5083);
-			const bool caught = close && _state.has(5084);
-			if (caught) {
-				_deadline = 0;
-				_state.set(5084, false);
-				_room.show(4, false);
-			}
-			movie("MINES", caught ? "KM32N2CT.SMK" : close ? "KM32CL.SMK" : "KM32OP.SMK", kPlayThrough, 0, 10, 640, 344);
+			movie("MINES", close ? "KM32CL.SMK" : "KM32OP.SMK", kPlayThrough, 0, 10, 640, 344);
 			_state.set(5083, !close);
-			if (caught) {
-				_state.set(5082);
-				_state.set(5060, false);
-				_sound.play(10443, Sound::kVoice);
-			}
 		} else if (id == 3 && !_held && _state.give(kGreyHand)) {
 			_state.set(5082, false);
 			_state.set(5085);
 			_sound.play(10465, Sound::kVoice);
 		} else if (id == 1)
-			return !_state.has(5083) || _state.has(5084);
+			return !_state.has(5083);
 		break;
 	case 3117:
 		if (id == 2 && !_held)
@@ -624,14 +654,21 @@ bool Game::mines(int id) {
 		break;
 	case 3122:
 		if (id == 3 && !_held) {
-			_state.set(5060);
+			if (!_state.has(5082) && !_state.has(5085)) {
+				_gong.ring(now());
+				_state.set(5060);
+			}
+			_sound.play(10155);
 			mineSprite(0x4b68);
 		}
 		break;
 	case 3124:
-		if (id == 2)
-			_state.set(5083, !_state.has(5083));
-		else if (id == 1)
+		if (id == 2 && !_held) {
+			_room.show(4, false);
+			const bool close = _state.has(5083);
+			mineSprite(0x4ab4, close ? 1 : 0);
+			_state.set(5083, !close);
+		} else if (id == 1)
 			return !_state.has(5083);
 		break;
 	case 3125:
@@ -811,17 +848,45 @@ void Game::mineMessage(Message msg) {
 		showClue(msg);
 		break;
 	case kGreyArrives:
-		if (_state.has(5083)) {
-			_state.set(5084);
-			movie("SMKSPRIT", "M32N2A00.SMK", kPlayThrough, 146, 210);
-			_room.show(4, true);
-			after(1700, kGreyLeaves);
-		}
+		mineSprite(0x4cb2, 0, kGreyAtDoor);
+		break;
+	case kGreyAtDoor:
+		_room.show(4, true);
+		_dirty = true;
+		after(1700, kGreyLeaves);
 		break;
 	case kGreyLeaves:
 		_room.show(4, false);
-		_state.set(5084, false);
-		movie("SMKSPRIT", "M32N2BTT.SMK", kPlayThrough);
+		if (_state.has(5086)) {
+			movie("MINES", "KM32N2CT.SMK", kPlayThrough, 0, 10, 640, 344);
+			_state.set(5082);
+			_state.set(5083, false);
+			_state.set(5084, false);
+			_state.set(5086, false);
+			_state.set(5060, false);
+			_state.set(5008, false);
+			_state.set(5009, false);
+			_sound.play(10443, Sound::kVoice);
+			loadMines();
+		} else {
+			mineSprite(0x4cb2, 1);
+			post(kGreyDeath);
+		}
+		break;
+	case kGreyCharge:
+		mineSprite(0x4b68, 1);
+		after(1000, kGreyDeath);
+		break;
+	case kGreySwipe:
+		after(300, kGreyDeath);
+		break;
+	case kGreyDeath:
+		if (_view == 3122)
+			mineSprite(0x4b68, 2);
+		else if (_view != 3115)
+			mineSprite(0x6b6c);
+		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+		checkpoint();
 		break;
 	case kBallStopped:
 		ballStopped();

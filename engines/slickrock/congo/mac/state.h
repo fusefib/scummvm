@@ -46,6 +46,14 @@ struct Location {
 	int16 area, room, dir;
 };
 
+struct Gong {
+	enum Result { kWaiting, kGone, kDoor, kAtGong, kAmbush };
+	uint32 expiresAt;
+
+	void ring(uint32 now);
+	Result check(uint32 now, const Location &place, bool doorOpen);
+};
+
 // The analyzer keeps the result of a diamond test when the player
 // takes the sample back. The two clocks continue independently.
 struct Analyzer {

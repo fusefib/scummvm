@@ -72,6 +72,7 @@ private:
 	byte _menuClips[3], _menuLeft;
 	byte _gasStep;
 	uint32 _clacker;
+	Gong _gong;
 	uint32 _helpMinute;
 	int _clue;
 	byte _balls[9];
@@ -84,7 +85,8 @@ private:
 		kNone, kIntro, kMenu, kMenuIdle, kShowButton, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
 		kBridgeWarning, kBridgeExpires, kBridgeDown, kDartFalls, kGasPuff,
 		kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
-		kLava, kBats, kCloseGate, kGreyArrives, kGreyLeaves,
+		kLava, kBats, kCloseGate,
+		kGreyArrives, kGreyAtDoor, kGreyLeaves, kGreyCharge, kGreySwipe, kGreyDeath,
 		kGuardReturns, kGuardPace, kGuardPoised, kGuardRest, kGuardGesture, kGuardRoar,
 		kAmyIdle, kAmyRest, kAmyReply,
 		kShowChoice, kRateChoice, kNextChoice,
@@ -147,6 +149,7 @@ private:
 	void tunnel(int tube);
 	void mineSwitch(int id);
 	void tickClacker();
+	void tickGong();
 	void mineGate(bool open);
 	void guardAttack();
 	void cageAmy();

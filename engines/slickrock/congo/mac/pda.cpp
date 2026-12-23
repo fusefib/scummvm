@@ -401,6 +401,8 @@ void Game::openPda() {
 	const uint32 elapsed = now() - start;
 	if (_deadline)
 		_deadline += elapsed;
+	if (_gong.expiresAt)
+		_gong.expiresAt += elapsed;
 	if (_view == 5803) {
 		_case.remindAt += elapsed;
 		if (_case.verified)
