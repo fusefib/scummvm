@@ -131,7 +131,6 @@ void Game::shoot(int id) {
 	_sound.silence(Sound::kTarget);
 	_sound.play(10119);
 	_soundEnd = kResolveShot;
-	_held = 0;
 	_dirty = true;
 }
 
@@ -197,6 +196,7 @@ void Game::endMessage(Message msg) {
 			movie("ENDGAME", "EBLOWUP2.SMK", kPlayThrough);
 			after(3000, kRescue);
 		}
+		_held = 0;
 		break;
 	case kLastWords:
 		_sound.play(10424, Sound::kVoice);
