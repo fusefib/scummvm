@@ -124,7 +124,9 @@ void Game::tickFlight() {
 }
 
 void Game::shoot(int id) {
-	if (_chargeTime || !_flight.shoot(id, _held))
+	// The laser's 800 ms timer changes its display. Room 57 checks
+	// only the equipped parts, even on a shot made during that delay.
+	if (!_flight.shoot(id, _held))
 		return;
 	_deadline = 0;
 	stopSprite();
