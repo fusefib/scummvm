@@ -35,7 +35,7 @@ namespace CongoMac {
 Game::Game(OSystem *system) : Engine(system), _sound(_res, _mixer), _random("Congo"), _visImage(0),
 		_held(0), _transitions(true), _view(0), _pending(0),
 		_palette(-1), _cursor(-1), _dirty(true), _busy(false), _pauseStart(0), _pausedTime(0),
-		_hover(0), _clacker(0), _helpMinute(0), _clue(0), _sample(0), _chargeTime(0), _posting(0), _alarm(kNone),
+		_hover(0), _clacker(0), _helpMinute(0), _clue(0), _case(), _chargeTime(0), _posting(0), _alarm(kNone),
 		_deadline(0), _animation(nullptr), _frameTime(0), _interval(0), _finish(kNone),
 		_spriteFrame(nullptr), _spriteEnd(kNone) {
 	memset(_colors, 0, sizeof(_colors));
@@ -80,7 +80,7 @@ void Game::animate(int id, Message finish) {
 	_animation = _room.find(id);
 	if (!_animation || _animation->steps.empty()) {
 		_animation = nullptr;
-		if (finish != kNone)
+		if (finish != kNone && finish != kLoop)
 			post(finish);
 		return;
 	}
@@ -94,20 +94,23 @@ void Game::animate(int id, Message finish) {
 void Game::tickAnimation() {
 	if (!_animation || (int32)(now() - _frameTime) < 0)
 		return;
-	if (++_animation->frame == (int)_animation->steps.size()) {
-		--_animation->frame;
-		if (_finish == kNone)
-			_animation->show(false);
-		else
-			post(_finish);
-		_animation = nullptr;
-	} else {
-		const int sound = _animation->steps[_animation->frame].sound;
-		if (sound)
-			_sound.play(sound);
-		_frameTime = now() + _interval;
-	}
 	_dirty = true;
+	if (++_animation->frame == (int)_animation->steps.size()) {
+		if (_finish != kLoop) {
+			--_animation->frame;
+			if (_finish == kNone)
+				_animation->show(false);
+			else
+				post(_finish);
+			_animation = nullptr;
+			return;
+		}
+		_animation->frame = 0;
+	}
+	const int sound = _animation->steps[_animation->frame].sound;
+	if (sound)
+		_sound.play(sound);
+	_frameTime = now() + _interval;
 }
 
 Common::Error Game::run() {
@@ -137,6 +140,8 @@ Common::Error Game::run() {
 		}
 		tickAnimation();
 		tickSprite();
+		if (_view == 5803)
+			tickCase();
 		if (_state.place.area == kHall && _state.has(5123))
 			tickClacker();
 		if (_chargeTime && (int32)(now() - _chargeTime) >= 0) {
@@ -238,7 +243,7 @@ void Game::draw() {
 }
 
 void Game::input(const Common::Event &event) {
-	if (_pending || _busy || (_animation && _finish != kNone) || (_view == 5703 && _state.has(18)))
+	if (_pending || _busy || animationBlocksInput() || (_view == 5703 && _state.has(18)))
 		return;
 	if (playing()) {
 		playInput(event);

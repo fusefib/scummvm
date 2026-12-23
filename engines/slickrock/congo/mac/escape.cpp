@@ -55,14 +55,12 @@ void Game::eject(int id) {
 
 void Game::loadCase() {
 	if (_view == 5803) {
-		_sample = 0;
-		_state.set(27, false);
 		_room.show(5810, true);
 		_room.show(5811, true);
 		_room.show(5815, true);
 		transmit(20);
 		_sound.music("ENDGAME1.MID");
-		after(60000, kCaseWarning);
+		_case.open(now());
 	} else {
 		_state.set(17, false);
 		_state.set(18, false);
@@ -70,39 +68,43 @@ void Game::loadCase() {
 	}
 }
 
+void Game::tickCase() {
+	if (_case.closes(now())) {
+		_case.verified = false;
+		post(kCloseCase);
+	} else if (_case.reminder(now())) {
+		post(_case.warned ? kCaseExpired : kCaseWarning);
+	}
+}
+
 void Game::analyzer(int id) {
 	if (id == 5810 && (_held == kDiamond || _held == kStone)) {
-		_sample = _held;
-		_state.remove(_held);
+		const int item = _held;
+		_state.remove(item);
 		_held = 0;
 		_room.show(5810, false);
-		_room.show(5815, false);
-		if (_sample == kDiamond) {
-			movie("ENDGAME", "DIAMTEST.SMK", kPlayThrough);
-			_state.set(27);
-			_room.show(5818, true);
-			after(15000, kCloseCase);
-		} else if (!_state.has(27)) {
-			movie("ENDGAME", "ROCKTEST.SMK", kPlayThrough);
-			_room.show(5817, true);
-			after(500, kRejectStone);
+		if (item == kDiamond || !_case.verified) {
+			_animation = nullptr;
+			_room.show(5817, false);
+			_room.show(5818, false);
+			movie("ENDGAME", item == kDiamond ? "DIAMTEST.SMK" : "ROCKTEST.SMK", kPlayThrough);
+			after(500, kCaseLight);
 		}
-		_room.show(_sample == kStone ? 5813 : 5814, true);
-		_room.show(_sample == kStone ? 5821 : 5822, true);
-	} else if ((id == 5821 || id == 5822) && !_held && _sample && _state.give(_sample)) {
-		_held = _sample;
-		_sample = 0;
+		_case.insert(item, now());
+		_room.show(item == kStone ? 5813 : 5814, true);
+		_room.show(item == kStone ? 5821 : 5822, true);
+	} else if ((id == 5821 || id == 5822) && !_held && _case.sample && _state.give(_case.sample)) {
+		_held = _case.sample;
+		_case.sample = 0;
 		_room.show(5810, true);
 		_room.show(5813, false);
 		_room.show(5814, false);
 		_room.show(5821, false);
 		_room.show(5822, false);
-		// Taking back the diamond leaves its test result valid until
-		// the original close timer expires. The stone can replace it.
-		if (!_state.has(27)) {
+		if (!_case.verified) {
+			_deadline = 0;
+			_animation = nullptr;
 			_room.show(5817, false);
-			_room.show(5815, true);
-			after(60000, kCaseWarning);
 		}
 	}
 	_dirty = true;
@@ -134,26 +136,26 @@ void Game::endMessage(Message msg) {
 	case kCaseWarning:
 		transmit(17);
 		_sound.music("ENDGAME2.MID");
-		after(60000, kCaseExpired);
+		_case.warned = true;
+		_case.remindAt = now() + 60000;
 		break;
 	case kCaseExpired:
 		transmit(18);
-		post(kEscapeDeath);
+		_state.give(kStone);
+		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+		checkpoint();
 		break;
-	case kRejectStone:
-		_room.show(5817, true, 1);
-		after(60000, kCaseWarning);
+	case kCaseLight:
+		if (_case.verified || _case.sample)
+			animate(_case.verified ? 5818 : 5817, kLoop);
 		break;
 	case kCloseCase:
-		_state.set(27, false);
-		if (!_sample) {
-			_room.show(5818, false);
-			_room.show(5815, true);
-			after(60000, kCaseWarning);
+		_animation = nullptr;
+		_room.show(5818, false);
+		if (!_case.sample)
 			break;
-		}
-		movie("ENDGAME", _sample == kStone ? "ROCKCLOS.SMK" : "DIAMCLS.SMK", kPlayThrough);
-		if (_sample == kDiamond) {
+		movie("ENDGAME", _case.sample == kStone ? "ROCKCLOS.SMK" : "DIAMCLS.SMK", kPlayThrough);
+		if (_case.sample == kDiamond) {
 			_state.set(24);
 			transmit(16);
 		}
@@ -183,12 +185,10 @@ void Game::endMessage(Message msg) {
 		}
 		break;
 	case kEscapeDeath:
-		if (_state.has(24) || _sample == kDiamond)
+		if (_case.sample == kDiamond)
 			_state.give(kDiamond);
 		_state.give(kStone);
 		_state.set(24, false);
-		_state.set(27, false);
-		_sample = 0;
 		_sound.silence(Sound::kTarget);
 		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
 		checkpoint();

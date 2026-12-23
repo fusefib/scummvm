@@ -396,8 +396,14 @@ void Game::openPda() {
 			file = 0;
 		}
 	}
+	const uint32 elapsed = now() - start;
 	if (_deadline)
-		_deadline += now() - start;
+		_deadline += elapsed;
+	if (_view == 5803) {
+		_case.remindAt += elapsed;
+		if (_case.verified)
+			_case.closeAt += elapsed;
+	}
 	if (_sprite.isVideoLoaded())
 		_sprite.pauseVideo(false);
 	_busy = false;

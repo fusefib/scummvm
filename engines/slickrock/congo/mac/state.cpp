@@ -27,6 +27,23 @@
 namespace SlickRock {
 namespace CongoMac {
 
+void Analyzer::open(uint32 now) {
+	sample = 0;
+	verified = warned = false;
+	remindAt = now + 60000;
+}
+
+void Analyzer::insert(int item, uint32 now) {
+	sample = item;
+	if (item == kDiamond) {
+		verified = true;
+		// CODE 7 starts the next reminder when the secure light
+		// starts blinking, half a second after the test.
+		closeAt = now + 15000;
+		remindAt = now + 500 + 60000;
+	}
+}
+
 void State::set(int flag, bool on) {
 	if ((uint)flag >= sizeof(flags) * 8)
 		return;

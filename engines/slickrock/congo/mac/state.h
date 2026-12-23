@@ -46,6 +46,19 @@ struct Location {
 	int16 area, room, dir;
 };
 
+// The analyzer keeps the result of a diamond test when the player
+// takes the sample back. The two clocks continue independently.
+struct Analyzer {
+	int sample;
+	bool verified, warned;
+	uint32 closeAt, remindAt;
+
+	void open(uint32 now);
+	void insert(int item, uint32 now);
+	bool closes(uint32 now) const { return verified && (int32)(now - closeAt) >= 0; }
+	bool reminder(uint32 now) const { return (int32)(now - remindAt) >= 0; }
+};
+
 struct State {
 	Location place;
 	uint16 amy;

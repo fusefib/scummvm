@@ -27,7 +27,7 @@ namespace SlickRock {
 namespace CongoMac {
 
 bool Game::canSaveGameStateCurrently(Common::U32String *msg) {
-	return playing() && _view != 5803 && _view != 5703 && !_pending && !_busy && !_animation &&
+	return playing() && _view != 5803 && _view != 5703 && !_pending && !_busy && !animationBlocksInput() &&
 		!_held && !gunRising() && !_state.has(5009) && !_state.has(5020);
 }
 
@@ -63,7 +63,6 @@ void Game::checkpoint(const State *saved) {
 		_view = viewFor(_state.place);
 	}
 	_deadline = 0;
-	_sample = 0;
 	_chargeTime = 0;
 	_animation = nullptr;
 	stopSprite();

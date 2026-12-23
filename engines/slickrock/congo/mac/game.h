@@ -74,15 +74,15 @@ private:
 	int _clue;
 	byte _balls[9];
 	int _rolling, _from, _to;
-	int _sample;
+	Analyzer _case;
 	uint32 _chargeTime;
 
 	enum Message {
-		kNone, kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
+		kNone, kLoop, kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
 		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
 		kLava, kBats, kCloseGate, kGuardReturns, kGreyArrives, kGreyLeaves,
 		kShowChoice, kRateChoice, kNextChoice,
-		kCaseWarning, kCaseExpired, kCloseCase, kRejectStone,
+		kCaseWarning, kCaseExpired, kCloseCase, kCaseLight,
 		kChopper, kChopperNear, kChopperFar, kEscapeDeath, kRescue, kAmyRuns, kFinish
 	};
 	Common::Queue<Message> _posts[2];
@@ -103,6 +103,7 @@ private:
 	void after(uint32 delay, Message msg);
 	void animate(int id, Message finish);
 	void tickAnimation();
+	bool animationBlocksInput() const { return _animation && _finish != kNone && _finish != kLoop; }
 	void handle(Message msg);
 	void openingMessage(Message msg);
 	void mineMessage(Message msg);
@@ -148,6 +149,7 @@ private:
 	void lava();
 	bool endgame(int id);
 	void loadCase();
+	void tickCase();
 	void analyzer(int id);
 	void shoot(int id);
 	void endMessage(Message msg);
