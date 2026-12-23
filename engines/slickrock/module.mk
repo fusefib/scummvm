@@ -3,6 +3,7 @@ MODULE := engines/slickrock
 MODULE_OBJS = \
 	actor.o \
 	metaengine.o \
+	congo/midi.o \
 	movie.o \
 	scene.o \
 	script.o \

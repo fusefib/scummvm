@@ -35,7 +35,7 @@ namespace SlickRock {
 
 SlickRockEngine::SlickRockEngine(OSystem *system, bool congo)
 	: Engine(system), _congo(congo), _pauseStart(0), _pausedTime(0),
-	  _state(*this), _stage(*this), _sound(*this), _serial(0), _depth(0),
+	  _state(*this), _stage(*this), _sound(*this), _midi(*this), _serial(0), _depth(0),
 	  _changing(false), _failure(Common::kNoError), _movie(nullptr), _movieScene(0), _spriteMovie(false) {
 }
 
@@ -59,6 +59,14 @@ void SlickRockEngine::pauseEngineIntern(bool pause) {
 		_pausedTime += _system->getMillis() - _pauseStart;
 	if (_movie)
 		_movie->pauseVideo(pause);
+	if (_congo)
+		_midi.setPaused(pause);
+}
+
+void SlickRockEngine::syncSoundSettings() {
+	Engine::syncSoundSettings();
+	if (_congo)
+		_midi.syncVolume();
 }
 
 Common::Error SlickRockEngine::run() {
@@ -67,6 +75,8 @@ Common::Error SlickRockEngine::run() {
 
 	const Common::FSNode folder(ConfMan.getPath("path"));
 	SearchMan.addSubDirectoryMatching(folder, "MOVIES", 0, _congo ? 3 : 1);
+	if (_congo)
+		SearchMan.addSubDirectoryMatching(folder, "MUSIC");
 	initGraphics(_congo ? 640 : 512, _congo ? 480 : 384);
 	CursorMan.showMouse(true);
 	enter(1, Common::String());
@@ -75,7 +85,7 @@ Common::Error SlickRockEngine::run() {
 		// The Windows loop gives the producer one turn between messages.
 		// A mouse cue can stop a wave before its completion is delivered.
 		const bool busy = poll() || _state.tick(now()) || _stage.tick(now()) ||
-		                  _sound.tick() || updateMovie();
+		                  _sound.tick() || (_congo && _midi.tick()) || updateMovie();
 		if (!_posts.empty() && !shouldQuit()) {
 			Cue cue = _posts.pop();
 			dispatch(cue);
@@ -146,6 +156,8 @@ uint32 SlickRockEngine::dispatch(Cue &cue) {
 		return _stage.handle(port, command, cue);
 	if (port == "$audio" || port == "$audio.wave")
 		return _sound.handle(port, command, cue);
+	if (_congo && port == "$audio.midi")
+		return _midi.handle(command, cue);
 	if (port == "$digvideo" || port == "$smkvideo" || port == "$smksprite")
 		return movie(command, cue, port == "$smksprite");
 	if (port == "$play")

@@ -27,6 +27,7 @@
 #include "common/queue.h"
 #include "common/rect.h"
 #include "engines/engine.h"
+#include "slickrock/congo/midi.h"
 #include "slickrock/script.h"
 #include "slickrock/sound.h"
 #include "slickrock/srf.h"
@@ -46,6 +47,7 @@ public:
 	Common::Error run() override;
 	bool hasFeature(EngineFeature feature) const override;
 	void pauseEngineIntern(bool pause) override;
+	void syncSoundSettings() override;
 
 	Srf &srf() { return _srf; }
 	bool isCongo() const { return _congo; }
@@ -69,6 +71,7 @@ private:
 	State _state;
 	Stage _stage;
 	Sound _sound;
+	Midi _midi;
 	Common::Array<Scene> _scenes;
 	Common::Queue<Cue> _posts;
 	uint32 _serial;
