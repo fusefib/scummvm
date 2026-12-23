@@ -26,6 +26,7 @@
 #include "common/system.h"
 #include "common/textconsole.h"
 #include "graphics/blit.h"
+#include "graphics/cursorman.h"
 #include "graphics/paletteman.h"
 #include "graphics/surface.h"
 #include "video/avi_decoder.h"
@@ -70,6 +71,7 @@ void SlickRockEngine::closeMovie() {
 		setValue("SmkPlay", 0);
 		if (!_spriteMovie) {
 			_branch.close();
+			CursorMan.showMouse(!_stage.pointerHidden());
 			showMovieRegion(false);
 		}
 	}
@@ -145,6 +147,15 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 					_stage.setMovieSprite(_movieId, _window.origin());
 					_spriteWait = false;
 				} else if (_congo) {
+					// SMKVIDEO 4:24c0 centers the cursor in a branching
+					// movie. The stage hand stays out of ordinary films.
+					if (_branch.interactive())
+						_system->warpMouse(_window.center().x, _window.center().y);
+					else
+						CursorMan.showMouse(false);
+					// A return cue can place the goggles and start the
+					// river movie before the next stage refresh.
+					_stage.paint();
 					Cue pause("$audio.wave", "pause");
 					send(pause);
 				}

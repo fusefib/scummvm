@@ -52,6 +52,7 @@ public:
 	Branch() : _active(-1), _cursor(-1) {}
 	~Branch();
 	bool open(const Common::Path &movie, const Common::String &overrideName);
+	bool interactive() const { return !_table.points.empty(); }
 	void close();
 	void mouse(int frame, int mouseX, int width);
 

@@ -158,7 +158,8 @@ Stage::Sprite *Stage::add(Kind kind, uint16 id, uint16 scene) {
 	Sprite *s = new Sprite(kind, id, scene);
 	s->name = kind == kBackdrop ? "backdrop" : _srf.name(id);
 	s->pointer = _srf.info(id, "Pointer");
-	s->z = _srf.number(id, "Z");
+	// RKSTAGE 2:7624 defaults stand-ins such as the river goggles to 10.
+	s->z = _srf.number(id, "Z", kind == kStandin && _engine.isCongo() ? 10 : 0);
 	_sprites.push_back(s);
 	return s;
 }
