@@ -176,10 +176,7 @@ uint32 Stage::animate(const Cue &cue, bool preload) {
 	show(actor, a.startZ);
 	loadPalette(_engine.isCongo() ? actor->id : score);
 	_animations.push_back(a);
-	if (!_running) {
-		_lastTick = _engine.now();
-		_running = true;
-	}
+	startTimer();
 	return a.ret ? 1 : 0;
 }
 
@@ -201,11 +198,9 @@ void Stage::advanceActors() {
 		const int count = a.frames.size();
 		Sprite *actor = a.actor;
 		if (a.random) {
-			// RKSTAGE has its own CRT sequence, independent of RKSTATE.
 			int next;
 			do {
-				_random = _random * 214013U + 2531011U;
-				next = count * ((_random >> 16) & 0x7fff) / 32767;
+				next = randomIndex(count);
 			} while (next == a.frame);
 			if (next == count) {
 				actor->pos += a.step;

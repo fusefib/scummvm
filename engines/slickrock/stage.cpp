@@ -274,6 +274,7 @@ void Stage::load(uint16 id, uint16 scene) {
 void Stage::unload(uint16 scene) {
 	if (scene == _scene) {
 		_animations.clear();
+		_dissolves.clear();
 		_preloaded.clear();
 		_visible.clear();
 		_running = _cleared = _dirty = false;
@@ -323,10 +324,100 @@ Common::String Stage::address(uint16 id) const {
 	return result.empty() ? "0" : result;
 }
 
+uint Stage::randomIndex(uint limit) {
+	// RKSTAGE shares a CRT sequence between dissolves and random scores.
+	_random = _random * 214013U + 2531011U;
+	return limit * ((_random >> 16) & 0x7fff) / 32767;
+}
+
+uint32 Stage::dissolve(Sprite *s, uint16 id, const Cue &cue) {
+	if (s->selected == id)
+		return 0;
+	ImagePtr target;
+	if (id) {
+		target = readImage(id);
+		if (!target || (s->image && s->image->crop != target->crop))
+			return 0xa6;
+		if (!s->image) {
+			s->image.reset(new Image());
+			s->image->crop = target->crop;
+			s->image->pixels.resize(target->pixels.size(), 0);
+		}
+		loadPalette(s->id);
+	} else if (!s->image) {
+		return 0;
+	}
+
+	s->selected = id;
+	show(s, s->z);
+	_dissolves.resize(_dissolves.size() + 1);
+	Dissolve &d = _dissolves.back();
+	d.sprite = s;
+	d.target = target;
+	d.ret = cue.ret;
+	d.next = 0;
+
+	// RKSTAGE 14:0052..02fa shuffles offsets into the original padded DIB.
+	const int pitch = (s->image->crop.width() + 3) & ~3;
+	const uint count = MIN(3193, pitch * s->image->crop.height());
+	d.order.resize(count);
+	for (uint i = 0; i < count; ++i)
+		d.order[i] = i;
+	_random = _engine.now() & 0xffff;
+	for (uint swaps = 0; swaps < count * 2; ) {
+		uint a = randomIndex(count - 1);
+		uint b = randomIndex(count - 1);
+		if (a != b) {
+			SWAP(d.order[a], d.order[b]);
+			++swaps;
+		}
+	}
+	startTimer();
+	return d.ret ? 1 : 0;
+}
+
+void Stage::advanceDissolves() {
+	for (uint i = _dissolves.size(); i > 0; --i) {
+		Dissolve &d = _dissolves[i - 1];
+		Image &image = *d.sprite->image;
+		const int w = image.crop.width(), h = image.crop.height();
+		const int pitch = (w + 3) & ~3;
+		// 19:0029 visits each chosen offset in every block before advancing
+		// to the next one. Flag 1 clears those pixels instead of copying.
+		uint end = MIN<uint>(d.next + 172, d.order.size());
+		while (d.next < end) {
+			for (int pos = d.order[d.next]; pos < pitch * h; pos += d.order.size()) {
+				int x = pos % pitch;
+				if (x >= w)
+					continue;
+				int index = (h - 1 - pos / pitch) * w + x;
+				image.pixels[index] = d.target ? d.target->pixels[index] : 0;
+			}
+			++d.next;
+		}
+		_dirty = true;
+		if (d.next == d.order.size()) {
+			if (!d.target) {
+				hide(d.sprite);
+				d.sprite->image.reset();
+			}
+			if (d.ret)
+				_engine.post(*d.ret);
+			_dissolves.remove_at(i - 1);
+		}
+	}
+}
+
 uint32 Stage::standin(const Common::String &port, const Common::String &command, const Cue &cue) {
 	Sprite *s = find(kStandin, cue.get("StaI", cue.get("ResI")));
 	if (!s)
 		return 0xa6;
+	if (command == "refresh" || command == "dissolve") {
+		for (uint i = 0; i < _dissolves.size(); ++i) {
+			if (_dissolves[i].sprite == s)
+				return 0;
+		}
+	}
 	if (port == "$stage.standin.layer") {
 		// The Microscope script queries a newly selected address before it
 		// refreshes the picture. Hidden addresses are independent of display.
@@ -351,11 +442,15 @@ uint32 Stage::standin(const Common::String &port, const Common::String &command,
 		int z = s->z;
 		s->pos = point(cue.get("OrgX"), z);
 		show(s, z);
-	} else if (command == "refresh") {
+	} else if (command == "dissolve" && (cue.number("Flag") & 1)) {
+		return dissolve(s, 0, cue);
+	} else if (command == "refresh" || command == "dissolve") {
 		const Common::String key = address(s->id);
 		for (uint16 id = _srf.first(s->id); id; id = _srf.next(id)) {
 			if (_srf.type(id) != ".standin.layer" || _srf.info(id, "address", _srf.name(id)) != key)
 				continue;
+			if (command == "dissolve")
+				return dissolve(s, id, cue);
 			if (s->selected != id) {
 				s->image = readImage(id);
 				s->selected = id;
@@ -426,7 +521,9 @@ uint32 Stage::handle(const Common::String &port, const Common::String &command, 
 	} else if (command == "clear") {
 		_cleared = true;
 		paint();
-	} else if (command == "refresh" || command == "enable refresh") {
+	} else if (command == "enable refresh") {
+		startTimer();
+	} else if (command == "refresh") {
 		_cleared = false;
 		_dirty = true;
 		if (!_running || (cue.number("Flag") & 2))
@@ -563,6 +660,7 @@ void Stage::refresh() {
 	if (_cleared)
 		return;
 	advanceActors();
+	advanceDissolves();
 	if (_scroll != _pan) {
 		_scroll += CLIP(_pan - _scroll, -32, 32);
 		_dirty = true;
@@ -571,6 +669,13 @@ void Stage::refresh() {
 		if (!_engine.isCongo())
 			mouse(_mouse, false);
 		paint();
+	}
+}
+
+void Stage::startTimer() {
+	if (!_running) {
+		_lastTick = _engine.now();
+		_running = true;
 	}
 }
 

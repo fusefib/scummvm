@@ -97,10 +97,19 @@ private:
 		bool hidden;
 	};
 
+	struct Dissolve {
+		Sprite *sprite;
+		ImagePtr target;
+		Common::SharedPtr<Cue> ret;
+		Common::Array<uint16> order;
+		uint next;
+	};
+
 	SlickRockEngine &_engine;
 	Srf &_srf;
 	Common::Array<Sprite *> _sprites, _visible;
 	Common::Array<Animation> _animations;
+	Common::Array<Dissolve> _dissolves;
 	Common::HashMap<uint16, Frames> _preloaded;
 	Common::Array<Region> _regions;
 	Common::Array<byte> _screen;
@@ -123,6 +132,10 @@ private:
 	Common::Point standinPosition(const Sprite &s) const;
 	Common::String address(uint16 id) const;
 	uint32 standin(const Common::String &port, const Common::String &command, const Cue &cue);
+	uint32 dissolve(Sprite *s, uint16 id, const Cue &cue);
+	void advanceDissolves();
+	uint randomIndex(uint limit);
+	void startTimer();
 	void selectCursor(uint16 id);
 	void refresh();
 
