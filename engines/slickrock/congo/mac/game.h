@@ -108,7 +108,8 @@ private:
 	enum Message {
 		kNone, kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
 		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kBallStopped,
-		kLava, kBats, kCaseWarning, kCaseExpired, kCloseCase, kRejectStone,
+		kLava, kBats, kCloseGate, kGreyArrives, kGreyLeaves,
+		kCaseWarning, kCaseExpired, kCloseCase, kRejectStone,
 		kChopper, kChopperNear, kChopperFar, kEscapeDeath, kRescue, kAmyRuns, kFinish
 	};
 	Common::Queue<Message> _posts[2];
@@ -152,6 +153,8 @@ private:
 	void loadMines();
 	void tunnel(int tube);
 	void mineSwitch(int id);
+	void tickClacker();
+	void mineGate(bool open);
 	void mineTrap(int id);
 	void setupBalls();
 	void drawBalls();

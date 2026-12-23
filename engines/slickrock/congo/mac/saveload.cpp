@@ -120,6 +120,16 @@ void Game::checkpoint(const State *saved) {
 		room = 3;
 		break;
 	case kHall:
+		if (_state.has(5092) || _state.has(5101) || _state.has(5103)) {
+			_state.set(5092, false);
+			_state.set(5101, false);
+			_state.set(5103, false);
+			_state.give(kRaft);
+		}
+		_state.set(5084, false);
+		_state.set(5119, false);
+		_state.set(5120, false);
+		_clacker = now() + 3000;
 		if (room >= 27 && room <= 30) {
 			room = room == 27 ? 27 : 28;
 			dir = kWest;

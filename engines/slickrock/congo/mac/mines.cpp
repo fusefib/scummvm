@@ -52,7 +52,7 @@ void Game::loadMines() {
 		break;
 	case 3059:
 		_room.show(1, _state.has(5126));
-		_room.show(3, !_state.has(5126), _state.has(5123) ? 1 : 0);
+		_room.show(3, !_state.has(5126), _state.has(5124) ? 1 : 0);
 		break;
 	case 3061:
 		_room.show(4, true, _state.has(5126) ? 1 : 0);
@@ -78,13 +78,14 @@ void Game::loadMines() {
 		_room.show(1, _state.has(5074));
 		break;
 	case 3086:
-		_room.show(4, _state.has(5076));
-		_room.show(3, _state.has(5076));
-		_room.show(5, _state.has(5076) && !_state.has(5079));
-		_room.show(6, _state.has(5076) && !_state.has(5079));
+		_room.show(2, !_state.has(5077));
+		_room.show(8, _state.has(5077));
 		break;
 	case 3090:
 		_room.show(3, !_state.has(5079));
+		_room.show(4, !_state.has(5079));
+		break;
+	case 3095:
 		_room.show(4, !_state.has(5079));
 		break;
 	case 3096:
@@ -98,10 +99,18 @@ void Game::loadMines() {
 	case 3113:
 		_room.show(3, _state.has(5099), _state.has(5097) ? 1 : 0);
 		break;
-	case 3115:
-		_room.show(1, _state.has(5083));
+	case 3115: {
+		_room.show(0, true, _state.has(5083) ? 1 : 0);
+		Item *door = _room.find(1);
+		if (door) {
+			door->flags |= Item::kClick;
+			door->show(_state.has(5083));
+		}
 		_room.show(3, _state.has(5082) && !_state.has(5085));
+		if (_state.has(5060) && _state.has(5083) && !_state.has(5082) && !_state.has(5085))
+			after(300, kGreyArrives);
 		break;
+	}
 	case 3117:
 		_room.show(3, true, _state.has(5121) ? 1 : 0);
 		break;
@@ -113,17 +122,28 @@ void Game::loadMines() {
 		_room.show(4, !_state.has(5083));
 		break;
 	case 3125:
-		_room.show(4, _state.has(5089) && !_state.has(5091));
+		_room.show(4, _state.has(5055) && !_state.has(5091));
 		break;
 	case 3126:
 		_room.show(4, _state.has(5092));
 		break;
 	case 3130:
+		_room.show(0, true, _state.has(5093) ? 1 : 0);
 		_room.show(1, _state.has(5093));
 		_room.show(3, _state.has(5093));
 		break;
 	case 3136:
+		_room.show(3, !_state.has(5101));
 		_room.show(4, _state.has(5101));
+		break;
+	case 3143:
+		_state.set(5101);
+		if (!_state.has(5102)) {
+			_state.set(5102);
+			_sound.play(_state.slot(kGlasses) >= 0 ? 10164 : 10163);
+			if (_state.slot(kGlasses) >= 0)
+				changeItem(kGlasses, kBrokenGlasses);
+		}
 		break;
 	case 3137:
 		_room.show(4, !_state.has(5100));
@@ -191,20 +211,58 @@ void Game::tunnel(int tube) {
 	}
 }
 
+void Game::mineGate(bool open) {
+	const bool west = _view == 3068;
+	const int flag = west ? 5120 : 5119;
+	if (_state.has(flag) == open)
+		return;
+	_state.set(flag, open);
+	const char *clip = west ? (open ? "M20S21LR.SMK" : "M20S21RL.SMK") :
+		(open ? "M21S20LR.SMK" : "M21S20RL.SMK");
+	movie("SMKSPRIT", clip, west ? 169 : 330, west ? 128 : 89);
+	_room.show(6, open);
+	if (open)
+		after(west ? 5000 : 4000, kCloseGate);
+	else
+		_deadline = 0;
+}
+
+void Game::tickClacker() {
+	if ((int32)(now() - _clacker) < 0)
+		return;
+	_clacker = now() + 3000;
+	const bool up = !_state.has(5124);
+	_state.set(5124, up);
+	if (_state.place.room == 18) {
+		_sound.play(up ? 10130 : 10131);
+		if (_view == 3059) {
+			_room.show(3, true, up ? 1 : 0);
+			_dirty = true;
+		}
+	}
+}
+
 void Game::mineSwitch(int id) {
 	if (_view == 3061) {
-		if (_state.has(5126))
+		if (_state.has(5126) || _held)
 			return;
 		if (id == 7) {
+			movie("SMKSPRIT", _state.has(5122) ? "M18W22LR.SMK" : "M18W22RL.SMK", 106, 155);
 			_state.set(5122, !_state.has(5122));
-		} else if (id == 8 && !_state.has(5122)) {
+		} else if (id == 8 && _state.has(5122)) {
+			movie("SMKSPRIT", _state.has(5123) ? "M18W21LR.SMK" : "M18W21RL.SMK", 199, 195);
 			_state.set(5123, !_state.has(5123));
-			_clacker = now();
-		} else if (id == 9 && _state.has(5122)) {
-			if (_state.has(5123) && (now() - _clacker) % 5000 >= 2000)
-				_state.set(5126);
-			else
-				_sound.play(10133);
+			_state.set(5124, false);
+			_clacker = now() + 500;
+		} else if (id == 9 && !_state.has(5122)) {
+			const bool engage = _state.has(5124);
+			movie("SMKSPRIT", engage ? "M18W20LR.SMK" : "M18W20SC.SMK", 282, 143);
+			_state.set(5126, engage);
+			if (engage)
+				_state.set(5123, false);
+		} else {
+			_sound.play(_state.has(5066) ? 10406 : 10407, Sound::kVoice);
+			_state.set(5066);
 		}
 	} else if (_view == 3113 && !_state.has(5099)) {
 		if (_held == kFemur) {
@@ -267,8 +325,8 @@ bool Game::mines(int id) {
 		const int flag = _view == 3068 ? 5120 : 5119;
 		if (id == 1 || id == -1)
 			return !_state.has(flag);
-		if (_held == kGreyHand)
-			_state.set(flag, !_state.has(flag));
+		if (_held == kGreyHand && id == (_view == 3068 ? 4 : 5))
+			mineGate(!_state.has(flag));
 		break;
 	}
 	case 3075:
@@ -290,22 +348,28 @@ bool Game::mines(int id) {
 		break;
 	}
 	case 3086:
-		if (id == 2 && !_state.has(5077))
+		if (id == 2 || id == 3) {
+			const bool zoom = id == 2;
+			_room.show(4, zoom);
+			_room.show(3, zoom);
+			_room.show(5, zoom && !_state.has(5076));
+			_room.show(6, zoom && !_state.has(5079));
+			_dirty = true;
+			return true;
+		} else if (id == 5 && !_held && _state.give(kPack)) {
 			_state.set(5076);
-		else if (id == 3)
-			_state.set(5076, false);
-		else if ((id == 5 || id == 6) && !_state.has(5079)) {
-			_state.set(5079);
-			_state.give(kPack);
-		} else if (_state.has(5077)) {
+			_room.show(5, false);
+			_sound.play(10412, Sound::kVoice);
+		} else if (id == 6) {
+			_sound.play(10413, Sound::kVoice);
+		} else if (id == 8 && _state.has(5077)) {
 			forward();
 			return true;
 		}
 		break;
 	case 3095:
-		if (id == 4 && !_state.has(5079)) {
+		if (id == 4 && !_held && _state.give(kRaft)) {
 			_state.set(5079);
-			_state.give(kRaft);
 		}
 		break;
 	case 3096:
@@ -323,17 +387,25 @@ bool Game::mines(int id) {
 	case 3115:
 		if (id == 2) {
 			const bool close = _state.has(5083);
-			movie("MINES", close ? "KM32CL.SMK" : "KM32OP.SMK");
+			const bool caught = close && _state.has(5084);
+			if (caught) {
+				_deadline = 0;
+				_state.set(5084, false);
+				_room.show(4, false);
+			}
+			movie("MINES", caught ? "KM32N2CT.SMK" : close ? "KM32CL.SMK" : "KM32OP.SMK", 0, 10, 640, 344);
 			_state.set(5083, !close);
-			if (close && _state.has(5060)) {
+			if (caught) {
 				_state.set(5082);
 				_state.set(5060, false);
+				_sound.play(10443, Sound::kVoice);
 			}
-		} else if (id == 3 && !_held) {
+		} else if (id == 3 && !_held && _state.give(kGreyHand)) {
+			_state.set(5082, false);
 			_state.set(5085);
-			_state.give(kGreyHand);
+			_sound.play(10465, Sound::kVoice);
 		} else if (id == 1)
-			return false;
+			return !_state.has(5083) || _state.has(5084);
 		break;
 	case 3117:
 		if (id == 2)
@@ -349,10 +421,9 @@ bool Game::mines(int id) {
 		if (id == 2 && _held == kCharge) {
 			_state.remove(kCharge);
 			_state.set(5055);
-			_state.set(5089);
 			movie("MINES", "KM33TRM.SMK");
 			transmit(13);
-			movie("MINES", "KM3334.SMK");
+			movie("MINES", "KM3334.SMK", 0, 12, 640, 344);
 			go(kHall, 34, kEast);
 		}
 		break;
@@ -362,13 +433,6 @@ bool Game::mines(int id) {
 			movie("SMKSPRIT", "M34E2000.SMK", 221, 90);
 		}
 		break;
-	case 3123:
-		if (!_state.has(5082)) {
-			_state.set(5060);
-			_sound.music("MGONG.MID");
-			return true;
-		}
-		return false;
 	case 3124:
 		if (id == 2)
 			_state.set(5083, !_state.has(5083));
@@ -406,6 +470,10 @@ bool Game::mines(int id) {
 		}
 		break;
 	case 3134:
+		if (_state.has(5101)) {
+			_state.set(5101, false);
+			_state.give(kRaft);
+		}
 		if (id == 1 || id == -1) {
 			if (_transitions)
 				movie("MINES", "KM3841A.SMK");
@@ -439,7 +507,7 @@ bool Game::mines(int id) {
 		if (id == 4 && _held == kStalagmite) {
 			changeItem(kStalagmite, kStone);
 			_state.set(5100);
-			movie("MINES", "KM38W200.SMK");
+			movie("MINES", "KM38W200.SMK", 256, 115);
 		}
 		break;
 	case 3145:

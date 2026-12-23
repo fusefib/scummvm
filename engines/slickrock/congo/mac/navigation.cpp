@@ -97,6 +97,10 @@ void Game::go(int area, int room, int dir) {
 		moveAmy(_state.place.room, room);
 	if (_view == 2051 && view != 2051)
 		_state.set(2013, false);
+	if (_view == 3068 || _view == 3072)
+		_state.set(_view == 3068 ? 5120 : 5119, false);
+	if (_view == 3115)
+		_state.set(5084, false);
 	_state.place = next;
 	_pending = view;
 }
@@ -236,7 +240,6 @@ void Game::forward() {
 			movie("MINES", "KMFR02.SMK", 0, 28, 640, 340);
 			movie("MINES", "KM1316B.SMK", 0, 28, 640, 340);
 			_state.set(5045);
-			_state.give(kRaft);
 			go(kHall, 16, kNorth);
 			return;
 		}

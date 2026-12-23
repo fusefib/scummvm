@@ -136,6 +136,8 @@ Common::Error Game::run() {
 		}
 		tickAnimation();
 		tickSprite();
+		if (_state.place.area == kHall && _state.has(5123))
+			tickClacker();
 		if (_chargeTime && (int32)(now() - _chargeTime) >= 0) {
 			_chargeTime = 0;
 			_dirty = true;

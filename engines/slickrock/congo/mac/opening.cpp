@@ -143,6 +143,22 @@ void Game::handle(Message msg) {
 		_room.show(4, true);
 		_dirty = true;
 		break;
+	case kCloseGate:
+		mineGate(false);
+		break;
+	case kGreyArrives:
+		if (_state.has(5083)) {
+			_state.set(5084);
+			movie("SMKSPRIT", "M32N2A00.SMK", 146, 210);
+			_room.show(4, true);
+			after(1700, kGreyLeaves);
+		}
+		break;
+	case kGreyLeaves:
+		_room.show(4, false);
+		_state.set(5084, false);
+		movie("SMKSPRIT", "M32N2BTT.SMK");
+		break;
 	case kBallStopped:
 		ballStopped();
 		break;
