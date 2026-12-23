@@ -175,6 +175,13 @@ uint32 SlickRockEngine::dispatch(Cue &cue) {
 	if (command.empty())
 		return 0x12;
 
+	// WORKAROUND: Microscope's scroll and slide controls have separate
+	// input locks but share ButtonTimer. Replacing a pending release
+	// leaves the other controls locked for the rest of the visit.
+	if (!_congo && command == "mouse down" && port != "On" &&
+	    _srf.name(cue.scene) == "Microscope" && (value("IsScrollInhibited") || value("IsMouseInhibited")))
+		return 0;
+
 	// An absent port is resolved against the modules' default ports.
 	// The Woods scripts use "POrt", so animate reaches the Stage here.
 	if (port.empty() && command == "animate")
