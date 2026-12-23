@@ -55,24 +55,18 @@ void Stage::stopPointer() {
 }
 
 bool Stage::loadFrames(Sprite *actor, uint16 score, Frames &frames) {
-	// Directory order is lexical (0, 1, 10, ...). Resolve decimal indices.
-	int count = _srf.number(score, "cFrames");
-	if (_engine.isCongo()) {
-		// Congo grows the score as it registers numbered frames. The
-		// English scanner advertises eight but registers only four.
-		count = 0;
-		for (uint16 id = _srf.first(score); id; id = _srf.next(id)) {
-			const int index = atoi(_srf.name(id).c_str());
-			if (index < 0 || index >= 32767)
-				return false;
-			count = MAX(count, index + 1);
-		}
-	}
-	if (count <= 0 || count > 32767)
-		return false;
-	for (int i = 0; i < count; ++i) {
-		const uint16 frame = _srf.child(score, Common::String::format("%d", i));
-		if (!frame)
+	// Directory order can be lexical (0, 1, 10, ...). Use the numbered
+	// frames. Congo's English scanner advertises eight but has four.
+	uint count = 0;
+	for (uint16 frame = _srf.first(score); frame; frame = _srf.next(frame)) {
+		if (_srf.type(frame) != ".actor.score.frame")
+			continue;
+		const uint index = atoi(_srf.name(frame).c_str());
+		if (index >= 32767)
+			return false;
+		if (index >= frames.size())
+			frames.resize(index + 1);
+		if (frames[index])
 			return false;
 
 		// Congo scores refer to actor images. Hyperman stores each image
@@ -88,9 +82,12 @@ bool Stage::loadFrames(Sprite *actor, uint16 score, Frames &frames) {
 			const Common::Point origin = point(_srf.info(frame, "Origin"), z);
 			image->crop.translate(origin.x, origin.y);
 		}
-		frames.push_back(image);
+		frames[index] = image;
+		++count;
 	}
-	return true;
+	// Do not play a score with gaps. BeacOpening contains only frame 3.
+	return count && count == frames.size() &&
+		   (_engine.isCongo() || count == (uint)_srf.number(score, "cFrames"));
 }
 
 uint32 Stage::animate(const Cue &cue, bool preload) {
