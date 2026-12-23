@@ -121,10 +121,6 @@ void Game::tickFlight() {
 			after(3000, kEscapeDeath);
 		}
 	}
-	if (_soundEnd != kNone && !_sound.playing(_soundEnd == kResolveShot ? Sound::kEffect : Sound::kVoice)) {
-		post(_soundEnd);
-		_soundEnd = kNone;
-	}
 }
 
 void Game::shoot(int id) {

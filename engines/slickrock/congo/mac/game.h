@@ -84,7 +84,9 @@ private:
 		kNone, kIntro, kMenu, kMenuIdle, kShowButton, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
 		kBridgeWarning, kBridgeExpires, kBridgeDown, kDartFalls, kGasPuff,
 		kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
-		kLava, kBats, kCloseGate, kGuardReturns, kGreyArrives, kGreyLeaves,
+		kLava, kBats, kCloseGate, kGreyArrives, kGreyLeaves,
+		kGuardReturns, kGuardPace, kGuardPoised, kGuardRest, kGuardGesture, kGuardRoar,
+		kAmyIdle, kAmyRest, kAmyReply,
 		kShowChoice, kRateChoice, kNextChoice,
 		kBeachSprite, kBeachPause, kCaseWarning, kCaseExpired, kCloseCase, kCaseLight,
 		kChopper, kChopperNear, kChopperFar, kResolveShot, kLastWords, kEscapeDeath,
@@ -147,8 +149,9 @@ private:
 	void tickClacker();
 	void mineGate(bool open);
 	void guardAttack();
+	void cageAmy();
 	void showClue(Message msg);
-	void mineSprite(int offset, int index = 0);
+	void mineSprite(int offset, int index = 0, Message end = kNone);
 	void mineTrap(int id);
 	void setupBalls();
 	void drawBalls();

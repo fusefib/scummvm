@@ -81,14 +81,23 @@ void Game::loadMines() {
 		_room.show(3, true, _state.has(5067) ? 1 : 0);
 		_room.show(2, !_state.has(5067));
 		_room.show(1, _state.has(5067));
-		if (!_state.has(5070) && !_state.has(5056) && !_state.has(5071)) {
-			_state.set(5070);
-			mineSprite(0x50fa, 4);
+		if (_state.has(5056)) {
+			after(20000, kGuardReturns);
+		} else if (_state.has(5071)) {
+			post(kGuardGesture);
+		} else {
+			if (!_state.has(5070))
+				mineSprite(0x50fa, 4);
+			after(_random.getRandomNumberRng(20, 30) * 1000, kGuardPace);
 		}
+		_state.set(5070);
 		break;
 	case 3076:
-		_room.show(3, !_state.has(5077));
 		_room.show(4, !_state.has(5077));
+		_room.show(3, false);
+		_state.set(5059, false);
+		if (!_state.has(5077))
+			cageAmy();
 		break;
 	case 3085:
 		_room.show(6, _state.has(5075) && !_state.has(5077));
@@ -237,10 +246,32 @@ void Game::hallTransition(const byte *dest) {
 }
 
 // Great Hall sprite records are a filename and a signed origin.
-void Game::mineSprite(int offset, int index) {
+void Game::mineSprite(int offset, int index, Message end) {
 	const byte *record = _res.data(offset + index * 20);
 	const Common::String name((const char *)record, 12);
-	movie("SMKSPRIT", name.c_str(), kPlayThrough, READ_BE_INT16(record + 16), READ_BE_INT16(record + 18));
+	const int x = READ_BE_INT16(record + 16);
+	const int y = READ_BE_INT16(record + 18);
+	if (end == kNone)
+		movie("SMKSPRIT", name.c_str(), kPlayThrough, x, y);
+	else
+		startSprite(name.c_str(), x, y, "SMKSPRIT", end);
+}
+
+void Game::cageAmy() {
+	// CODE 6, cM22S. A click during a fidget requests one call at
+	// the next break. Only the pack across the cage draws Grey away.
+	const bool call = _state.has(5059);
+	const int which = _random.getRandomNumber(1);
+	_state.set(5059, false);
+	_room.show(3, false);
+	mineSprite(0x502c, call ? which : which + 2, kAmyRest);
+	const bool away = _state.has(5075);
+	if (call && (away || _state.has(5069) || _state.slot(kPack) >= 0)) {
+		_sound.play(10408 + which * 2 + (away ? 1 : 0), Sound::kVoice);
+		_soundEnd = kAmyReply;
+		_state.set(5056, away);
+		_state.set(5071, !away);
+	}
 }
 
 void Game::showClue(Message msg) {
@@ -258,10 +289,8 @@ void Game::showClue(Message msg) {
 		return;
 	}
 	const int index = msg == kShowChoice ? 4 + _clue : _state.traps[room] == _clue + 1 ? 2 : 3;
-	const byte *record = _res.data(base + index * 20);
 	_room.show(2, false);
-	startSprite(Common::String((const char *)record, 12), READ_BE_INT16(record + 16),
-		READ_BE_INT16(record + 18), "SMKSPRIT", msg == kShowChoice ? kRateChoice : kNextChoice);
+	mineSprite(base, index, msg == kShowChoice ? kRateChoice : kNextChoice);
 }
 
 void Game::tunnel(int tube) {
@@ -477,6 +506,8 @@ bool Game::mines(int id) {
 		} else if (_held == kPack && id == (gate ? 3 : 5)) {
 			_state.remove(kPack);
 			_state.set(hung);
+			if (gate && !_state.has(5071))
+				after(3000, kGuardReturns);
 		} else if (!_held && gate && id == 3 && !_state.has(5067)) {
 			_room.show(3, false);
 			mineSprite(0x50fa);
@@ -488,6 +519,7 @@ bool Game::mines(int id) {
 				return true;
 			}
 			_state.set(5067);
+			_room.show(1, true);
 		} else if (!_held && !gate && !_state.has(5074)) {
 			if (id == 2)
 				mineGate(true);
@@ -496,24 +528,18 @@ bool Game::mines(int id) {
 				return true;
 			}
 		}
-		break;
+		_room.show(gate ? 4 : 6, _state.has(hung) && (gate || !_state.has(5077)));
+		return true;
 	}
 	case 3076:
-		if ((id == 3 || id == 4) && !_held) {
-			// Only the pack on the other side of the cage draws the
-			// guard away. A nearby pack makes him charge instead.
-			const int call = _random.getRandomNumber(1);
-			const bool away = _state.has(5075);
-			if (away || _state.has(5069) || _state.slot(kPack) >= 0) {
-				_sound.play(10408 + call * 2 + (away ? 1 : 0), Sound::kVoice);
-				_state.set(5056, away);
-				_state.set(5071, !away);
-				after(20000, kGuardReturns);
+		if ((id == 3 || id == 4) && !_held && !_state.has(5077)) {
+			_state.set(5059);
+			if (!_sprite.isVideoLoaded()) {
+				_deadline = 0;
+				cageAmy();
 			}
-			_room.show(3, false);
-			mineSprite(0x502c, call);
 		}
-		break;
+		return true;
 	case 3086:
 		if (id == 2 || id == 3) {
 			const bool zoom = id == 2;
@@ -743,9 +769,41 @@ void Game::mineMessage(Message msg) {
 		break;
 	case kGuardReturns:
 		_state.set(5056, false);
-		_state.set(5071, false);
-		if (_view == 3075 && _state.has(5067))
+		_state.set(5071);
+		mineSprite(0x50fa, 5);
+		if (_state.has(5067))
 			guardAttack();
+		else
+			post(kGuardPoised);
+		break;
+	case kGuardPace:
+		mineSprite(0x50fa, 4);
+		after(_random.getRandomNumberRng(20, 30) * 1000, kGuardPace);
+		break;
+	case kGuardPoised:
+	case kGuardRest:
+		_room.show(6, true);
+		_dirty = true;
+		after(3000, msg == kGuardRest && _random.getRandomNumber(9) <= 3 ? kGuardRoar : kGuardGesture);
+		break;
+	case kGuardGesture:
+	case kGuardRoar:
+		_room.show(6, false);
+		if (msg == kGuardRoar)
+			mineSprite(0x50fa, 7, kGuardPoised);
+		else
+			mineSprite(0x50fa, 6, kGuardRest);
+		break;
+	case kAmyRest:
+		_room.show(3, true);
+		_dirty = true;
+		after(400, kAmyIdle);
+		break;
+	case kAmyIdle:
+		cageAmy();
+		break;
+	case kAmyReply:
+		_sound.play(_state.has(5075) ? 10048 : 10050, Sound::kVoice);
 		break;
 	case kShowChoice:
 	case kRateChoice:

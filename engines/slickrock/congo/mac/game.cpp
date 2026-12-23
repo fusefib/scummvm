@@ -153,6 +153,10 @@ Common::Error Game::run() {
 			tickCase();
 		else if (_view == 5703)
 			tickFlight();
+		if (_soundEnd != kNone && !_sound.playing(_soundEnd == kResolveShot ? Sound::kEffect : Sound::kVoice)) {
+			post(_soundEnd);
+			_soundEnd = kNone;
+		}
 		if (_state.place.area == kHall && _state.has(5123))
 			tickClacker();
 		if (_chargeTime && (int32)(now() - _chargeTime) >= 0) {
@@ -203,10 +207,10 @@ void Game::enter(int view) {
 	_posts[0].clear();
 	_posts[1].clear();
 	_pending = 0;
-	// Turning in place cannot reset the guard or the bridge trap.
-	const bool guard = _alarm == kGuardReturns && view >= 3074 && view <= 3077;
+	// The bridge timer survives turns. The cage guard's timer belongs
+	// to the north view and starts when Jack faces the gate.
 	const bool bridge = (_alarm == kBridgeWarning || _alarm == kBridgeExpires) && view >= 1600 && view <= 1603;
-	if (!guard && !bridge)
+	if (!bridge)
 		_deadline = 0;
 	_hover = 0;
 	_soundEnd = kNone;
@@ -291,6 +295,14 @@ void Game::handle(Message msg) {
 	case kBats:
 	case kCloseGate:
 	case kGuardReturns:
+	case kGuardPace:
+	case kGuardPoised:
+	case kGuardRest:
+	case kGuardGesture:
+	case kGuardRoar:
+	case kAmyIdle:
+	case kAmyRest:
+	case kAmyReply:
 	case kShowChoice:
 	case kRateChoice:
 	case kNextChoice:
