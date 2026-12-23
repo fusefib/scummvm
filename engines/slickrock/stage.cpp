@@ -39,7 +39,8 @@
 namespace SlickRock {
 
 Stage::Stage(SlickRockEngine &engine)
-	: _engine(engine), _srf(engine.srf()), _pointerActor(nullptr), _cursor(0xffff), _scene(0), _hover(0),
+	: _engine(engine), _srf(engine.srf()), _pointerActor(nullptr), _movieSprite(kMovie, 0, 0),
+	  _cursor(0xffff), _scene(0), _hover(0),
 	  _width(engine.isCongo() ? 640 : 512), _height(engine.isCongo() ? 480 : 384),
 	  _scroll(0), _pan(0), _hideDepth(0), _running(false), _cleared(false), _dirty(false),
 	  _saved(false), _faded(false),
@@ -315,7 +316,7 @@ void Stage::unload(uint16 scene) {
 			s->extension = 0;
 		}
 	}
-	if (!_scene && _animations.empty() && !_scan.sprite)
+	if (!_engine.isCongo() && !_scene && _animations.empty())
 		_running = false;
 }
 
@@ -658,7 +659,7 @@ void Stage::mouse(Common::Point pos, bool down) {
 	pos.x += _scroll;
 	for (uint i = _visible.size(); i > 0; --i) {
 		const Sprite *s = _visible[i - 1];
-		if (!s->pixel(pos.x, pos.y))
+		if (s->kind == kMovie || !s->pixel(pos.x, pos.y))
 			continue;
 		if (!_engine.isCongo())
 			selectCursor(s->pointer.empty() ? 0 : _srf.child(1, s->pointer));
@@ -679,7 +680,7 @@ void Stage::mouse(Common::Point pos, bool down) {
 }
 
 void Stage::paint() {
-	if (_engine.isCongo() && _engine.movieActive())
+	if (_engine.isCongo() && _engine.windowActive())
 		return;
 	memset(_screen.data(), 0, _screen.size());
 	const Sprite *backdrop = find(kBackdrop, "backdrop");
@@ -721,7 +722,7 @@ void Stage::paint() {
 			}
 		}
 	}
-	if (_engine.movieActive()) {
+	if (_engine.windowActive()) {
 		// The PDA buttons remain live around the AVI child window. Leave
 		// its pixels and the decoder's dither palette in place.
 		const Common::Rect &r = _engine.movieWindow();
@@ -739,30 +740,36 @@ void Stage::paint() {
 	_dirty = false;
 }
 
-void Stage::blitSprite(const Graphics::Surface &frame, Common::Point pos) {
-	Common::Rect clip(frame.w, frame.h);
-	clip.translate(pos.x, pos.y);
-	clip.clip(_width, _height);
-	if (frame.format.bytesPerPixel != 1 || clip.isEmpty())
+void Stage::setMovieSprite(uint16 id, Common::Point pos) {
+	_movieSprite.id = id;
+	_movieSprite.pos = pos;
+	_movieSprite.image.reset();
+	if (!id) {
+		hide(&_movieSprite);
 		return;
-
-	// Preserve the background under transparent pixels between SMK frames.
-	Common::Array<byte> image;
-	image.resize(clip.width() * clip.height());
-	for (int y = clip.top; y < clip.bottom; ++y) {
-		const byte *src = (const byte *)frame.getBasePtr(clip.left - pos.x, y - pos.y);
-		const byte *bg = &_screen[y * _width + clip.left];
-		byte *dst = &image[(y - clip.top) * clip.width()];
-		for (int x = 0; x < clip.width(); ++x)
-			dst[x] = src[x] ? src[x] : bg[x];
 	}
-	g_system->copyRectToScreen(image.data(), clip.width(), clip.left, clip.top, clip.width(), clip.height());
-	g_system->updateScreen();
+	// Play inserts the sprite before actors subsequently placed at the
+	// same depth. Its last image stays in the list until Close.
+	show(&_movieSprite, _srf.number(id, "Z", 100));
+	startTimer();
+}
+
+void Stage::updateMovieSprite(const Graphics::Surface &frame) {
+	if (!_movieSprite.image)
+		_movieSprite.image.reset(new Image());
+	Image &image = *_movieSprite.image;
+	image.crop = Common::Rect(frame.w, frame.h);
+	image.pixels.resize(frame.w * frame.h);
+	for (int y = 0; y < frame.h; ++y)
+		memcpy(&image.pixels[y * frame.w], frame.getBasePtr(0, y), frame.w);
+	_dirty = true;
 }
 
 void Stage::refresh() {
 	if (_cleared)
 		return;
+	if (_movieSprite.id)
+		_engine.updateMovie(true);
 	advanceActors();
 	advanceDissolves();
 	advanceScan();

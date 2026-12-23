@@ -31,8 +31,8 @@
 
 namespace SlickRock {
 
-bool SlickRockEngine::movieActive() const {
-	return _movie && _movie->isPlaying();
+bool SlickRockEngine::windowActive() const {
+	return _movie && !_spriteMovie && _movie->isPlaying();
 }
 
 void SlickRockEngine::setMovieValue(const char *name, int value) {
@@ -57,6 +57,8 @@ void SlickRockEngine::closeMovie() {
 	_movieEnd.reset();
 	_movieId = 0;
 	const bool notify = _congo && (!_spriteMovie || _movie->isPlaying());
+	if (_spriteMovie)
+		_stage.setMovieSprite(0, Common::Point());
 	delete _movie;
 	_movie = nullptr;
 	_scaledFrame.clear();
@@ -66,7 +68,8 @@ void SlickRockEngine::closeMovie() {
 		if (!_spriteMovie)
 			showMovieRegion(false);
 	}
-	_stage.paint();
+	if (!_spriteMovie)
+		_stage.paint();
 }
 
 uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, bool sprite) {
@@ -123,7 +126,10 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 			// Next/Intro sends Play twice. Only replace the completion.
 			if (!_movie->isPlaying()) {
 				_firstFrame = _congo && !sprite ? MAX<int>(cue.number("ValL"), 1) - 1 : 0;
-				if (_congo && !sprite) {
+				if (sprite) {
+					_stage.setMovieSprite(_movieId, _window.origin());
+					_spriteWait = false;
+				} else if (_congo) {
 					Cue pause("$audio.wave", "pause");
 					send(pause);
 				}
@@ -230,7 +236,7 @@ bool SlickRockEngine::drawMovie(const Graphics::Surface &frame) {
 	if (!frame.getPixels() || frame.format.bytesPerPixel != 1 || frame.w <= 0 || frame.h <= 0)
 		return false;
 	if (_spriteMovie) {
-		_stage.blitSprite(frame, _window.origin());
+		_stage.updateMovieSprite(frame);
 		return true;
 	}
 
@@ -255,9 +261,13 @@ bool SlickRockEngine::drawMovie(const Graphics::Surface &frame) {
 	return true;
 }
 
-bool SlickRockEngine::updateMovie() {
-	if (!movieActive())
+bool SlickRockEngine::updateMovie(bool sprite) {
+	if (!_movie || _spriteMovie != sprite || !_movie->isPlaying())
 		return false;
+	if (sprite && _spriteWait) {
+		_spriteWait = false;
+		return false;
+	}
 	const bool due = _movie->needsUpdate();
 	bool terminal = false;
 	if (due) {
@@ -286,12 +296,18 @@ bool SlickRockEngine::updateMovie() {
 			}
 		} else {
 			frame = _movie->decodeNextFrame();
+			// A silent Smacker sprite starts its wait clock on the
+			// service after the first picture (SMKVIDEO 4:3508).
+			_spriteWait = sprite && !next && !_movie->getAudioTrackCount();
 		}
 		if (frame && !drawMovie(*frame)) {
 			_failure = Common::kReadingFailed;
 			return true;
 		}
 	}
+	// Sprites complete on their final picture, even with queued audio.
+	if (sprite)
+		terminal = _movie->getCurFrame() + 1 >= (int)_movie->getFrameCount();
 	if (!terminal && !_movie->endOfVideo())
 		return due;
 	if (_movieEnd) {

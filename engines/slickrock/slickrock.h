@@ -67,7 +67,8 @@ public:
 	uint32 scriptSerial() const { return _serial; }
 	uint32 now() const;
 	int32 value(const Common::String &name) const { return _state.value(name); }
-	bool movieActive() const;
+	bool windowActive() const;
+	bool updateMovie(bool sprite);
 	const Common::Rect &movieWindow() const { return _window; }
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave) override;
 	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
@@ -104,7 +105,7 @@ private:
 	Common::Rect _window;
 	Common::SharedPtr<Cue> _movieEnd;
 	uint16 _movieId;
-	bool _spriteMovie, _holdSprites;
+	bool _spriteMovie, _holdSprites, _spriteWait;
 	Common::SharedPtr<Cue> _heldSprite;
 	Common::HashMap<uint16, Common::SharedPtr<Cue>> _spriteReturns;
 	Branch _branch;
@@ -118,7 +119,6 @@ private:
 	uint32 play(const Common::String &command, const Cue &cue);
 	uint32 desk(const Common::String &command, const Cue &cue);
 	uint32 movie(const Common::String &command, const Cue &cue, bool sprite);
-	bool updateMovie();
 	bool drawMovie(const Graphics::Surface &frame);
 	void closeMovie();
 	void setMovieValue(const char *name, int value);

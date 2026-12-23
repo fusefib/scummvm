@@ -61,7 +61,7 @@ SlickRockEngine::SlickRockEngine(OSystem *system, bool congo)
 	  _state(*this), _stage(*this), _inventory(*this, _stage), _sound(*this), _midi(*this),
 	  _serial(0), _depth(0),
 	  _changing(false), _failure(Common::kNoError), _movie(nullptr), _movieId(0),
-	  _spriteMovie(false), _holdSprites(false), _firstFrame(0) {
+	  _spriteMovie(false), _holdSprites(false), _spriteWait(false), _firstFrame(0) {
 }
 
 SlickRockEngine::~SlickRockEngine() {
@@ -115,7 +115,7 @@ Common::Error SlickRockEngine::run() {
 		bool busy = false;
 		if (!_panelPause.isActive()) {
 			busy = poll() || _state.tick(now()) || (!suspendStage && _stage.tick(now())) ||
-				   _sound.tick() || (_congo && _midi.tick()) || updateMovie();
+				   _sound.tick() || (_congo && _midi.tick()) || updateMovie(false);
 		}
 		if (!_posts.empty() && !shouldQuit()) {
 			Cue cue = _posts.pop();
@@ -143,7 +143,7 @@ bool SlickRockEngine::poll() {
 			send(press);
 			break;
 		}
-		if (!movieActive() || _spriteMovie || !_window.contains(event.mouse))
+		if (!windowActive() || !_window.contains(event.mouse))
 			_stage.mouse(event.mouse, event.type != Common::EVENT_MOUSEMOVE);
 		break;
 	case Common::EVENT_KEYDOWN:

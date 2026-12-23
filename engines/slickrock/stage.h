@@ -49,7 +49,8 @@ public:
 	bool tick(uint32 now);
 	void mouse(Common::Point pos, bool down);
 	void paint();
-	void blitSprite(const Graphics::Surface &frame, Common::Point pos);
+	void setMovieSprite(uint16 id, Common::Point pos);
+	void updateMovieSprite(const Graphics::Surface &frame);
 	const byte *palette() const { return _palette; }
 
 private:
@@ -66,7 +67,8 @@ private:
 		kBackdrop,
 		kLayer,
 		kStandin,
-		kActor
+		kActor,
+		kMovie
 	};
 	struct Sprite {
 		Sprite(Kind kind, uint16 id, uint16 scene);
@@ -121,6 +123,7 @@ private:
 	SlickRockEngine &_engine;
 	Srf &_srf;
 	Sprite *_pointerActor;
+	Sprite _movieSprite;
 	Common::Array<Sprite *> _sprites, _visible;
 	Common::Array<Animation> _animations;
 	Common::Array<Dissolve> _dissolves;
