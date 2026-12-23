@@ -403,6 +403,8 @@ void Game::openPda() {
 		_case.remindAt += elapsed;
 		if (_case.verified)
 			_case.closeAt += elapsed;
+	} else if (_view == 5703) {
+		_flight.expiresAt += elapsed;
 	}
 	if (_sprite.isVideoLoaded())
 		_sprite.pauseVideo(false);

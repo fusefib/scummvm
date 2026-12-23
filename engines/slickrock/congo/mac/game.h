@@ -75,6 +75,7 @@ private:
 	byte _balls[9];
 	int _rolling, _from, _to;
 	Analyzer _case;
+	Flight _flight;
 	uint32 _chargeTime;
 
 	enum Message {
@@ -83,11 +84,13 @@ private:
 		kLava, kBats, kCloseGate, kGuardReturns, kGreyArrives, kGreyLeaves,
 		kShowChoice, kRateChoice, kNextChoice,
 		kCaseWarning, kCaseExpired, kCloseCase, kCaseLight,
-		kChopper, kChopperNear, kChopperFar, kEscapeDeath, kRescue, kAmyRuns, kFinish
+		kChopper, kChopperNear, kChopperFar, kResolveShot, kLastWords, kEscapeDeath,
+		kRescue, kAmyRuns, kAmyGone, kFinish
 	};
 	Common::Queue<Message> _posts[2];
 	int _posting;
 	Message _alarm;
+	Message _soundEnd;
 	uint32 _deadline;
 	Item *_animation;
 	uint32 _frameTime, _interval;
@@ -150,6 +153,7 @@ private:
 	bool endgame(int id);
 	void loadCase();
 	void tickCase();
+	void tickFlight();
 	void analyzer(int id);
 	void shoot(int id);
 	void endMessage(Message msg);

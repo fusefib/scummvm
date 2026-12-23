@@ -59,6 +59,17 @@ struct Analyzer {
 	bool reminder(uint32 now) const { return (int32)(now - remindAt) >= 0; }
 };
 
+struct Flight {
+	enum Outcome { kAiming, kHitHelicopter, kHitSatellite, kTooLate, kLostDiamond };
+	Outcome outcome;
+	uint32 expiresAt;
+	bool leftDiamond;
+
+	void start(int sample, uint32 now);
+	bool shoot(int target, int weapon);
+	bool expire(uint32 now);
+};
+
 struct State {
 	Location place;
 	uint16 amy;

@@ -44,6 +44,32 @@ void Analyzer::insert(int item, uint32 now) {
 	}
 }
 
+void Flight::start(int sample, uint32 now) {
+	outcome = kAiming;
+	leftDiamond = sample == kDiamond;
+	// The helicopter approach runs inside this limit (CODE 7, 57 west).
+	expiresAt = now + (leftDiamond ? 90000 : 60000);
+}
+
+bool Flight::shoot(int target, int weapon) {
+	if (outcome != kAiming)
+		return false;
+	if (target == 5713 && (weapon == kLaserDiamond || weapon == kLaserReady))
+		outcome = kHitHelicopter;
+	else if (target == 5712 && weapon == kLaserReady)
+		outcome = kHitSatellite;
+	else
+		return false;
+	return true;
+}
+
+bool Flight::expire(uint32 now) {
+	if (outcome != kAiming || (int32)(now - expiresAt) < 0)
+		return false;
+	outcome = leftDiamond ? kLostDiamond : kTooLate;
+	return true;
+}
+
 void State::set(int flag, bool on) {
 	if ((uint)flag >= sizeof(flags) * 8)
 		return;

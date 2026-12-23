@@ -38,6 +38,7 @@ public:
 	enum Channel { kEffect, kVoice, kSprite, kAmbient, kTarget, kChannels };
 	void play(int id, Channel channel = kEffect, bool loop = false);
 	void silence(Channel channel);
+	bool playing(Channel channel) const { return _mixer->isSoundHandleActive(_handles[channel]); }
 	void sprite(const Common::String &file);
 	void music(const Common::String &name);
 	void setPaused(bool paused);

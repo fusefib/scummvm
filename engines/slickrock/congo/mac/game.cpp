@@ -35,8 +35,8 @@ namespace CongoMac {
 Game::Game(OSystem *system) : Engine(system), _sound(_res, _mixer), _random("Congo"), _visImage(0),
 		_held(0), _transitions(true), _view(0), _pending(0),
 		_palette(-1), _cursor(-1), _dirty(true), _busy(false), _pauseStart(0), _pausedTime(0),
-		_hover(0), _clacker(0), _helpMinute(0), _clue(0), _case(), _chargeTime(0), _posting(0), _alarm(kNone),
-		_deadline(0), _animation(nullptr), _frameTime(0), _interval(0), _finish(kNone),
+		_hover(0), _clacker(0), _helpMinute(0), _clue(0), _case(), _flight(), _chargeTime(0), _posting(0),
+		_alarm(kNone), _soundEnd(kNone), _deadline(0), _animation(nullptr), _frameTime(0), _interval(0), _finish(kNone),
 		_spriteFrame(nullptr), _spriteEnd(kNone) {
 	memset(_colors, 0, sizeof(_colors));
 	memset(&_state, 0, sizeof(_state));
@@ -142,6 +142,8 @@ Common::Error Game::run() {
 		tickSprite();
 		if (_view == 5803)
 			tickCase();
+		else if (_view == 5703)
+			tickFlight();
 		if (_state.place.area == kHall && _state.has(5123))
 			tickClacker();
 		if (_chargeTime && (int32)(now() - _chargeTime) >= 0) {
@@ -196,6 +198,7 @@ void Game::enter(int view) {
 	if (_alarm != kGuardReturns || view < 3074 || view > 3077)
 		_deadline = 0;
 	_hover = 0;
+	_soundEnd = kNone;
 	_animation = nullptr;
 	stopSprite();
 	_sound.silence(Sound::kTarget);
@@ -243,7 +246,7 @@ void Game::draw() {
 }
 
 void Game::input(const Common::Event &event) {
-	if (_pending || _busy || animationBlocksInput() || (_view == 5703 && _state.has(18)))
+	if (_pending || _busy || animationBlocksInput() || (_view == 5703 && _flight.outcome != Flight::kAiming))
 		return;
 	if (playing()) {
 		playInput(event);

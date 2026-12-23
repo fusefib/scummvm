@@ -62,8 +62,9 @@ void Game::loadCase() {
 		_sound.music("ENDGAME1.MID");
 		_case.open(now());
 	} else {
-		_state.set(17, false);
-		_state.set(18, false);
+		if (_case.sample == kStone)
+			transmit(16);
+		_flight.start(_case.sample, now());
 		after(15000, kChopper);
 	}
 }
@@ -110,24 +111,33 @@ void Game::analyzer(int id) {
 	_dirty = true;
 }
 
-void Game::shoot(int id) {
-	if (_chargeTime)
-		return;
-	if (id == 5713 && (_held == kLaserDiamond || _held == kLaserReady)) {
-		_state.set(17);
-	} else if (id == 5712 && _held == kLaserReady) {
-		_state.set(18);
-		_state.remove(kLaserReady);
-	} else {
-		return;
+void Game::tickFlight() {
+	if (_flight.expire(now())) {
+		stopSprite();
+		_sound.silence(Sound::kTarget);
+		_sound.play(10425, Sound::kVoice);
+		if (_flight.outcome == Flight::kLostDiamond) {
+			_state.give(kDiamond);
+			_soundEnd = kEscapeDeath;
+		} else {
+			after(3000, kEscapeDeath);
+		}
 	}
-	_held = 0;
+	if (_soundEnd != kNone && !_sound.playing(_soundEnd == kResolveShot ? Sound::kEffect : Sound::kVoice)) {
+		post(_soundEnd);
+		_soundEnd = kNone;
+	}
+}
+
+void Game::shoot(int id) {
+	if (_chargeTime || !_flight.shoot(id, _held))
+		return;
+	_deadline = 0;
+	stopSprite();
 	_sound.silence(Sound::kTarget);
 	_sound.play(10119);
-	if (_state.has(18)) {
-		movie("ENDGAME", "EBLOWUP2.SMK", kPlayThrough);
-		after(3000, kRescue);
-	}
+	_soundEnd = kResolveShot;
+	_held = 0;
 	_dirty = true;
 }
 
@@ -155,10 +165,8 @@ void Game::endMessage(Message msg) {
 		if (!_case.sample)
 			break;
 		movie("ENDGAME", _case.sample == kStone ? "ROCKCLOS.SMK" : "DIAMCLS.SMK", kPlayThrough);
-		if (_case.sample == kDiamond) {
-			_state.set(24);
+		if (_case.sample == kDiamond)
 			transmit(16);
-		}
 		go(kEnd, 8, kWest);
 		break;
 	case kChopper:
@@ -174,21 +182,29 @@ void Game::endMessage(Message msg) {
 		_room.show(5713, false);
 		_room.show(5714, false);
 		_room.show(5712, true);
-		if (_state.has(17)) {
-			_room.show(5712, false);
+		startSprite("CHOPPER2.SMK", 0, 28, "ENDGAME");
+		break;
+	case kResolveShot:
+		_room.show(5713, false);
+		_room.show(5714, false);
+		_room.show(5712, false);
+		if (_flight.outcome == Flight::kHitHelicopter) {
 			movie("ENDGAME", "EBLOWUP1.SMK", kPlayThrough);
 			_sound.play(10423, Sound::kVoice);
-			after(15000, kEscapeDeath);
+			after(15000, kLastWords);
 		} else {
-			startSprite("CHOPPER2.SMK", 0, 28, "ENDGAME");
-			after(_state.has(24) ? 60000 : 90000, kEscapeDeath);
+			_state.remove(kLaserReady);
+			_sound.music("");
+			movie("ENDGAME", "EBLOWUP2.SMK", kPlayThrough);
+			after(3000, kRescue);
 		}
 		break;
+	case kLastWords:
+		_sound.play(10424, Sound::kVoice);
+		_soundEnd = kEscapeDeath;
+		break;
 	case kEscapeDeath:
-		if (_case.sample == kDiamond)
-			_state.give(kDiamond);
 		_state.give(kStone);
-		_state.set(24, false);
 		_sound.silence(Sound::kTarget);
 		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
 		checkpoint();
@@ -198,7 +214,11 @@ void Game::endMessage(Message msg) {
 		after(3000, kAmyRuns);
 		break;
 	case kAmyRuns:
-		startSprite("AMYRUN.SMK", 89, 236, "ENDGAME", kFinish);
+		startSprite("AMYRUN.SMK", 89, 236, "ENDGAME", kAmyGone);
+		after(20000, kFinish);
+		break;
+	case kAmyGone:
+		after(2000, kFinish);
 		break;
 	case kFinish:
 		_sound.music("");
