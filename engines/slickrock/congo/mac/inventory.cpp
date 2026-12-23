@@ -24,36 +24,6 @@
 namespace SlickRock {
 namespace CongoMac {
 
-void State::set(int flag, bool on) {
-	if ((uint)flag >= sizeof(flags) * 8)
-		return;
-	if (on)
-		flags[flag / 8] |= 1 << (flag & 7);
-	else
-		flags[flag / 8] &= ~(1 << (flag & 7));
-}
-
-int State::slot(int id) const {
-	for (uint i = 0; i < ARRAYSIZE(slots); ++i)
-		if (slots[i] == id)
-			return i;
-	return -1;
-}
-
-bool State::give(int id) {
-	const int freeSlot = slot(0);
-	if (id < kRaft || id > kGreyHand || slot(id) >= 0 || freeSlot < 0)
-		return false;
-	slots[freeSlot] = id;
-	return true;
-}
-
-void State::remove(int id) {
-	const int index = slot(id);
-	if (index >= 0)
-		slots[index] = 0;
-}
-
 static Common::Point slotOrigin(int slot) {
 	return Common::Point(10 + slot % 11 * 45, slot < 11 ? 384 : 430);
 }

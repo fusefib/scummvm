@@ -35,54 +35,16 @@ bool Game::canLoadGameStateCurrently(Common::U32String *msg) {
 	return (playing() || _view == 6004) && !_pending && !_busy;
 }
 
-static bool syncState(Common::Serializer &s, State &state) {
-	uint32 tag = MKTAG('C', 'N', 'G', 'M');
-	s.syncAsUint32BE(tag);
-	if (tag != MKTAG('C', 'N', 'G', 'M') || !s.syncVersion(1) || s.getVersion() != 1)
-		return false;
-	s.syncAsSint16LE(state.place.area);
-	s.syncAsSint16LE(state.place.room);
-	s.syncAsSint16LE(state.place.dir);
-	s.syncAsUint16LE(state.amy);
-	if (state.amy > 17)
-		return false;
-	s.syncAsByte(state.transmission);
-	s.syncAsByte(state.nextPhoto);
-	if (state.transmission > 20 || state.nextPhoto >= ARRAYSIZE(state.photos))
-		return false;
-	s.syncAsUint16LE(state.recording);
-	if (state.recording && (state.recording < 10000 || state.recording > 11000))
-		return false;
-	for (uint i = 0; i < ARRAYSIZE(state.photos); ++i) {
-		uint16 &image = state.photos[i];
-		s.syncAsUint16LE(image);
-		if (image && !((image >= 31101 && image <= 31149 && image != 31143) || (image >= 31200 && image <= 31215)))
-			return false;
-	}
-	s.syncBytes(state.flags, sizeof(state.flags));
-	s.syncBytes(state.traps, sizeof(state.traps));
-	for (uint i = 0; i < ARRAYSIZE(state.traps); ++i)
-		if (state.traps[i] > 3)
-			return false;
-	for (uint i = 0; i < ARRAYSIZE(state.slots); ++i) {
-		uint16 &id = state.slots[i];
-		s.syncAsUint16LE(id);
-		if (id && (id < kRaft || id > kGreyHand || state.slot(id) != (int)i))
-			return false;
-	}
-	return !s.err();
-}
-
 Common::Error Game::saveGameStream(Common::WriteStream *stream, bool isAutosave) {
 	Common::Serializer s(nullptr, stream);
-	return canSaveGameStateCurrently() && syncState(s, _state) ? Common::kNoError : Common::kWritingFailed;
+	return canSaveGameStateCurrently() && _state.sync(s) ? Common::kNoError : Common::kWritingFailed;
 }
 
 Common::Error Game::loadGameStream(Common::SeekableReadStream *stream) {
 	Common::Serializer s(stream, nullptr);
 	State saved;
 	memset(&saved, 0, sizeof(saved));
-	if (!canLoadGameStateCurrently() || !syncState(s, saved) || stream->eos() || !viewFor(saved.place))
+	if (!canLoadGameStateCurrently() || !saved.sync(s) || stream->eos() || !viewFor(saved.place))
 		return Common::kReadingFailed;
 
 	checkpoint(&saved);

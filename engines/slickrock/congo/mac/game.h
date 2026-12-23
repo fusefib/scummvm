@@ -30,41 +30,11 @@
 #include "slickrock/congo/mac/resources.h"
 #include "slickrock/congo/mac/screen.h"
 #include "slickrock/congo/mac/sound.h"
+#include "slickrock/congo/mac/state.h"
 #include "video/smk_decoder.h"
 
 namespace SlickRock {
 namespace CongoMac {
-
-enum Area { kJungle, kZinj, kMaze, kHall, kEnd };
-enum Direction { kNorth, kEast, kSouth, kWest };
-enum InventoryID {
-	kRaft = 4151, kCamera, kDart, kPoisonDart, kBlowgun, kIdol, kTwoClips, kClip, kChip,
-	kMic, kMug, kStake, kRemote, kStone1, kStone2, kStone3, kStone4, kStone5, kStone6,
-	kBentStick, kHook, kRopeStick, kBeacon, kSap, kVisualizer, kRope, kID, kFemur,
-	kPack, kGlasses, kBrokenGlasses, kLighter, kKey, kKnife, kLaser, kLaserDiamond,
-	kLaserChip, kLaserReady, kStone, kDiamond, kCharge, kLoadedGun, kPoisonGun, kStalagmite, kGreyHand
-};
-
-struct Location {
-	int16 area, room, dir;
-};
-
-struct State {
-	Location place;
-	uint16 amy;
-	uint16 photos[10];
-	uint16 recording;
-	byte transmission, nextPhoto;
-	byte traps[3];
-	uint16 slots[22];
-	byte flags[748];
-
-	bool has(int flag) const { return (uint)flag < sizeof(flags) * 8 && (flags[flag / 8] & (1 << (flag & 7))) != 0; }
-	void set(int flag, bool on = true);
-	int slot(int id) const;
-	bool give(int id);
-	void remove(int id);
-};
 
 class Game : public Engine {
 public:
