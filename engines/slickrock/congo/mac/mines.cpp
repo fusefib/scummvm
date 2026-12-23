@@ -85,6 +85,7 @@ void Game::loadMines() {
 		_room.show(1, _state.has(5074));
 		break;
 	case 3086:
+		_room.show(1, false);
 		_room.show(2, !_state.has(5077));
 		_room.show(8, _state.has(5077));
 		break;
@@ -106,18 +107,13 @@ void Game::loadMines() {
 	case 3113:
 		_room.show(3, _state.has(5099), _state.has(5097) ? 1 : 0);
 		break;
-	case 3115: {
+	case 3115:
 		_room.show(0, true, _state.has(5083) ? 1 : 0);
-		Item *door = _room.find(1);
-		if (door) {
-			door->flags |= Item::kClick;
-			door->show(_state.has(5083));
-		}
+		_room.show(1, _state.has(5083));
 		_room.show(3, _state.has(5082) && !_state.has(5085));
 		if (_state.has(5060) && _state.has(5083) && !_state.has(5082) && !_state.has(5085))
 			after(300, kGreyArrives);
 		break;
-	}
 	case 3117:
 		_room.show(3, true, _state.has(5121) ? 1 : 0);
 		break;
@@ -407,7 +403,7 @@ bool Game::mines(int id) {
 	case 3068:
 	case 3072: {
 		const int flag = _view == 3068 ? 5120 : 5119;
-		if (id == 1 || id == -1)
+		if (id == 1)
 			return !_state.has(flag);
 		if (_held == kGreyHand && id == (_view == 3068 ? 4 : 5))
 			mineGate(!_state.has(flag));
@@ -522,7 +518,7 @@ bool Game::mines(int id) {
 	case 3124:
 		if (id == 2)
 			_state.set(5083, !_state.has(5083));
-		else if (id == 1 || id == -1)
+		else if (id == 1)
 			return !_state.has(5083);
 		break;
 	case 3125:

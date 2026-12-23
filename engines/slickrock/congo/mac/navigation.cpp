@@ -115,6 +115,15 @@ void Game::loadRoom() {
 	}
 	_bar.show(4602, true, p.dir * 2);
 	_sound.silence(Sound::kAmbient);
+	// The mine room constructors turn rectangle 1 into a forward
+	// control, even where IWIG only marks the rectangle visible.
+	if (p.area == kMaze || p.area == kHall) {
+		Item *exit = _room.find(1, Item::kHotRect);
+		if (exit) {
+			exit->flags |= Item::kClick;
+			exit->cursor = 501;
+		}
+	}
 	switch (p.area) {
 	case kJungle:
 		palette(1100);

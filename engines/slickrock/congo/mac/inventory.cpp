@@ -141,6 +141,7 @@ void Game::playInput(const Common::Event &event) {
 		return;
 	}
 	int id = 0;
+	int pointer = 500;
 	if (pt.y >= 368) {
 		if (holdingLaser() && pt.x >= 507 && pt.x < 617) {
 			Item *button = _tool.hit(pt);
@@ -167,14 +168,16 @@ void Game::playInput(const Common::Event &event) {
 		}
 	} else {
 		Item *item = _room.hit(pt);
-		if (item && item->id)
+		if (item && item->id) {
 			id = item->id;
-		else if (pt.y >= 48 && pt.y < 348) {
+			if (item->cursor >= 500 && item->cursor <= 504)
+				pointer = item->cursor;
+		} else if (pt.y >= 48 && pt.y < 348) {
 			if (pt.x < 100)
 				id = -2;
 			else if (pt.x >= 540)
 				id = -3;
-			else if (_state.place.area != kJungle && _state.place.area != kEnd)
+			else if (_state.place.area == kZinj)
 				id = -1;
 		}
 	}
@@ -193,7 +196,7 @@ void Game::playInput(const Common::Event &event) {
 	if (_held)
 		cursor(_held + 50, id ? 1 : 0);
 	else
-		cursor(id == -1 ? 501 : id == -2 ? 503 : id == -3 ? 502 : 500, id > 0 ? 1 : 0);
+		cursor(id == -1 ? 501 : id == -2 ? 503 : id == -3 ? 502 : pointer, id > 0 ? 1 : 0);
 }
 
 } // End of namespace CongoMac
