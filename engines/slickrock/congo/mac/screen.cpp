@@ -160,6 +160,12 @@ bool Screen::add(Resources &res, int group) {
 		item.depth = READ_BE_INT16(record + 10);
 		item.flags = READ_BE_UINT16(record + 14);
 		item.cursor = READ_BE_INT16(record + 16);
+		// cControlPanel::MakeWindowItem places the buttons relative
+		// to the inset panel. The remaining items use screen coordinates.
+		if (group == 100 && item.id > 1000) {
+			item.pos += Common::Point(59, 107);
+			item.depth -= 10005;
+		}
 		item.frame = 0;
 		Common::List<Item>::iterator it = _items.begin();
 		while (it != _items.end() && it->depth >= item.depth)

@@ -44,7 +44,8 @@ Game::~Game() {
 }
 
 bool Game::hasFeature(EngineFeature feature) const {
-	return feature == kSupportsReturnToLauncher;
+	return feature == kSupportsReturnToLauncher || feature == kSupportsSavingDuringRuntime ||
+		feature == kSupportsLoadingDuringRuntime;
 }
 
 uint32 Game::now() const {

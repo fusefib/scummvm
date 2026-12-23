@@ -118,6 +118,9 @@ void Game::menuClick(int id) {
 	case 6010:
 		post(kNewGame);
 		break;
+	case 6011:
+		controlPanel();
+		break;
 	case 6012:
 		quitGame();
 		break;

@@ -94,7 +94,7 @@ void Game::loadRoom() {
 	switch (p.area) {
 	case kJungle:
 		palette(1100);
-		_sound.music(p.room == 4 ? "JRUIN.MID" : p.room == 7 ? "JVISTA.MID" : "JBASIC.MID");
+		_sound.music(p.room == 6 ? "JRUIN.MID" : p.room == 7 ? "JVISTA.MID" : "JBASIC.MID");
 		break;
 	case kZinj:
 		palette(p.room == 12 || p.room == 18 || p.room == 19 || p.room >= 22 ? 2001 : 2002);
@@ -155,6 +155,11 @@ void Game::forward() {
 		break;
 	case kMaze:
 		room = READ_BE_INT16(row + 6);
+		if (room == 100) {
+			movie("MINES", "KMZDIE1.SMK", 0, 28, 640, 340);
+			checkpoint();
+			return;
+		}
 		if (room == 101) {
 			movie("MINES", "KMFR02.SMK", 0, 28, 640, 340);
 			movie("MINES", "KM1316B.SMK", 0, 28, 640, 340);

@@ -86,6 +86,10 @@ void Game::inventoryClick(int slot) {
 }
 
 void Game::playInput(const Common::Event &event) {
+	if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE) {
+		controlPanel();
+		return;
+	}
 	const bool down = event.type == Common::EVENT_LBUTTONDOWN;
 	if (!down && event.type != Common::EVENT_MOUSEMOVE && event.type != Common::EVENT_LBUTTONUP)
 		return;
@@ -95,6 +99,10 @@ void Game::playInput(const Common::Event &event) {
 		Item *item = _bar.hit(pt);
 		if (item)
 			id = item->id;
+		if (down && id == 4604) {
+			controlPanel();
+			return;
+		}
 		for (uint i = 0; i < ARRAYSIZE(_state.slots); ++i) {
 			const Common::Point pos = slotOrigin(i);
 			if (!Common::Rect(39, 39).contains(pt - pos))

@@ -68,6 +68,10 @@ public:
 	bool hasFeature(EngineFeature feature) const override;
 	void pauseEngineIntern(bool pause) override;
 	void syncSoundSettings() override;
+	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
+	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave) override;
+	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
 
 private:
 	Resources _res;
@@ -111,6 +115,8 @@ private:
 	void drawInventory();
 	void playInput(const Common::Event &event);
 	void inventoryClick(int slot);
+	void controlPanel();
+	void checkpoint(const State *saved = nullptr);
 	void input(const Common::Event &event);
 	void draw();
 	void palette(int id);
