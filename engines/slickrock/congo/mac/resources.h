@@ -32,6 +32,7 @@ class Resources {
 public:
 	bool open();
 	Common::SeekableReadStream *get(uint32 type, uint16 id);
+	uint16 spriteSound(const Common::String &name);
 	const byte *data(uint offset) const { return &_data[offset]; }
 
 private:

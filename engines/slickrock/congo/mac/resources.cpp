@@ -60,6 +60,11 @@ Common::SeekableReadStream *Resources::get(uint32 type, uint16 id) {
 	return nullptr;
 }
 
+uint16 Resources::spriteSound(const Common::String &name) {
+	// Only CONGO smksprit sfx pairs samples with movie names.
+	return _files[22].getResID(MKTAG('s', 'n', 'd', ' '), name);
+}
+
 // The third block of DATA 0 in version 1.0 holds the room and movie
 // tables. Offsets in those tables are relative to the A5 data area.
 bool Resources::readTables(Common::SeekableReadStream &stream) {

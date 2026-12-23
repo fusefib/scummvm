@@ -5,6 +5,7 @@ MODULE_OBJS = \
 	hyperman/balloon.o \
 	congo/branch.o \
 	congo/inventory.o \
+	congo/mac/sound.o \
 	congo/mac/resources.o \
 	congo/mac/screen.o \
 	metaengine.o \
