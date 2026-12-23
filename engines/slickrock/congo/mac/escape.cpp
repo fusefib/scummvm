@@ -221,8 +221,7 @@ void Game::endMessage(Message msg) {
 		break;
 	case kFinish:
 		_sound.music("");
-		movie("ENDGAME", "CREDITS.SMK", kAllowSkip, 172, 0);
-		post(kMenu);
+		post(kCredits);
 		break;
 	default:
 		break;
