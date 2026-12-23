@@ -43,9 +43,8 @@ static const Pickup pickups[] = {
 	{2122, 21251, 2002, kStone3},
 	{2152, 21551, 2003, kStone4},
 	{2221, 22251, 2033, kBeacon},
-	{2231, 22301, 2036, kVisualizer},
+	{2231, 22301, 2037, kVisualizer},
 	{2240, 22451, 2004, kStone5},
-	{2250, 22551, 2005, kStone6},
 	{2273, 22750, 2041, kRope},
 	{2291, 22957, 2064, kID}
 };
@@ -161,6 +160,13 @@ void Game::loadZinj() {
 		_room.show(22251, _state.has(2032) && !_state.has(2033));
 		_room.show(22250, true, _state.has(2032) ? 1 : 0);
 		break;
+	case 2231:
+		_room.show(22303, !_state.has(2037));
+		if (!_state.has(2036)) {
+			_state.set(2036);
+			startSprite("Z23E2000.SMK", 174, 28);
+		}
+		break;
 	case 2240:
 	case 2250: {
 		const int base = _view * 10 + 50;
@@ -168,6 +174,8 @@ void Game::loadZinj() {
 		_room.show(base + 3, _state.has(flag + 1));
 		_room.show(base + 4, _state.has(flag));
 		_room.show(base + 2, !_state.has(flag) && !_state.has(flag + 1));
+		if (_view == 2250)
+			_room.show(22551, _state.has(2038) && !_state.has(2005));
 		break;
 	}
 	case 2252:
@@ -176,7 +184,7 @@ void Game::loadZinj() {
 		break;
 	case 2273:
 		_room.show(22750, _state.has(2042) && !_state.has(2041));
-		_room.show(22751, true, _state.has(2042) ? 1 : 0);
+		_room.show(22751, true, _state.has(2042) ? 3 : 0);
 		break;
 	case 2290:
 		for (int i = 0; i < 6; ++i) {
@@ -236,12 +244,14 @@ void Game::door(int id) {
 	const int index = id - 22901;
 	if (!_state.has(2047) || !_state.has(2051) ||
 			(previous[index] && !_state.has(previous[index]))) {
-		movie("SMKSPRIT", "Z29N2A00.SMK");
+		movie("SMKSPRIT", _state.has(2047) && _state.has(2051) ? "Z29DART.SMK" : "Z29N2A00.SMK");
 		checkpoint();
 		return;
 	}
 	_state.remove(_held);
 	_state.set(2058 + index);
+	static const int positions[][2] = {{267, 122}, {267, 188}, {266, 251}, {330, 126}, {330, 190}, {329, 251}};
+	movie("SMKSPRIT", Common::String::format("Z29EYE%d.SMK", index), positions[index][0], positions[index][1]);
 	for (int i = 0; i < 6; ++i)
 		if (!_state.has(2058 + i))
 			return;
@@ -253,6 +263,8 @@ void Game::door(int id) {
 bool Game::zinj(int id) {
 	if (id == -2 || id == -3)
 		return false;
+	if (_view == 2231 && id == 22303)
+		id = 22301;
 	for (uint i = 0; i < ARRAYSIZE(pickups); ++i) {
 		const Pickup &p = pickups[i];
 		if (p.view != _view || p.object != id || _held)
@@ -366,7 +378,18 @@ bool Game::zinj(int id) {
 		break;
 	case 2240:
 	case 2250:
-		if (!_held && (id % 100 == 53 || id % 100 == 54)) {
+		if (_view == 2250 && (id == 22550 || id == 22551) && !_held && !_state.has(2005)) {
+			// The larger eye rectangle covers the stone. The opposite
+			// pedestal must be weighted before the eye will open.
+			if (!_state.has(2039) && !_state.has(2040))
+				return true;
+			if (!_state.has(2038)) {
+				movie("SMKSPRIT", "Z25N2300.SMK", 257, 103);
+				_state.set(2038);
+			} else if (_state.give(kStone6)) {
+				_state.set(2005);
+			}
+		} else if (!_held && (id % 100 == 53 || id % 100 == 54)) {
 			const bool idol = id % 100 == 53;
 			_state.give(idol ? kIdol : kMug);
 			_state.set((_view == 2240 ? 2030 : 2034) + (idol ? 1 : 0), false);
@@ -375,12 +398,13 @@ bool Game::zinj(int id) {
 		}
 		break;
 	case 2252:
-		if (id == 22555 && (_held == kMug || _held == kIdol)) {
+		if (id == 22555 && !_state.has(2039) && !_state.has(2040) && (_held == kMug || _held == kIdol)) {
 			_state.set(_held == kIdol ? 2039 : 2040);
 			_state.remove(_held);
 		} else if (!_held && (id == 22556 || id == 22557)) {
 			_state.set(id == 22556 ? 2039 : 2040, false);
 			_state.give(id == 22556 ? kIdol : kMug);
+			_state.set(2038, false);
 		}
 		break;
 	case 2273:
