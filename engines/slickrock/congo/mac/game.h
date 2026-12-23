@@ -79,7 +79,7 @@ private:
 	uint32 _chargeTime;
 
 	enum Message {
-		kNone, kLoop, kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
+		kNone, kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
 		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
 		kLava, kBats, kCloseGate, kGuardReturns, kGreyArrives, kGreyLeaves,
 		kShowChoice, kRateChoice, kNextChoice,
@@ -106,7 +106,7 @@ private:
 	void after(uint32 delay, Message msg);
 	void animate(int id, Message finish);
 	void tickAnimation();
-	bool animationBlocksInput() const { return _animation && _finish != kNone && _finish != kLoop; }
+	bool animationBlocksInput() const { return _animation && _finish != kNone; }
 	void handle(Message msg);
 	void openingMessage(Message msg);
 	void mineMessage(Message msg);

@@ -80,7 +80,7 @@ void Game::animate(int id, Message finish) {
 	_animation = _room.find(id);
 	if (!_animation || _animation->steps.empty()) {
 		_animation = nullptr;
-		if (finish != kNone && finish != kLoop)
+		if (finish != kNone)
 			post(finish);
 		return;
 	}
@@ -96,16 +96,13 @@ void Game::tickAnimation() {
 		return;
 	_dirty = true;
 	if (++_animation->frame == (int)_animation->steps.size()) {
-		if (_finish != kLoop) {
-			--_animation->frame;
-			if (_finish == kNone)
-				_animation->show(false);
-			else
-				post(_finish);
-			_animation = nullptr;
-			return;
-		}
-		_animation->frame = 0;
+		--_animation->frame;
+		if (_finish == kNone)
+			_animation->show(false);
+		else
+			post(_finish);
+		_animation = nullptr;
+		return;
 	}
 	const int sound = _animation->steps[_animation->frame].sound;
 	if (sound)
@@ -138,6 +135,10 @@ Common::Error Game::run() {
 			_deadline = 0;
 			post(_alarm);
 		}
+		if (_room.cycle(now(), _sound))
+			_dirty = true;
+		if (holdingLaser() && _tool.cycle(now(), _sound))
+			_dirty = true;
 		tickAnimation();
 		tickSprite();
 		if (_view == 5803)
@@ -214,8 +215,6 @@ void Game::enter(int view) {
 	else
 		palette(view);
 	if (view == 6004) {
-		for (int id = 6020; id <= 6033; ++id)
-			_room.show(id, false);
 		_sound.music("TITLE.MID");
 		cursor(500);
 	}

@@ -34,6 +34,7 @@ namespace SlickRock {
 namespace CongoMac {
 
 class Resources;
+class Sound;
 
 struct Frame {
 	int16 w, h, pitch;
@@ -51,7 +52,8 @@ struct Item {
 	int type, id, depth, flags, cursor;
 	Common::Point pos;
 	Common::Rect rect;
-	int frame, period;
+	int frame, cycleMethod;
+	uint32 period, nextFrame;
 	struct Step {
 		Common::Point offset;
 		uint16 image, sound;
@@ -60,6 +62,7 @@ struct Item {
 	Common::Array<Step> steps;
 
 	bool load(Resources &res, int image, int sequence);
+	bool advance(uint32 now);
 	const Frame *picture() const;
 	Common::Point origin() const;
 	void show(bool visible);
@@ -71,7 +74,8 @@ public:
 	void clear() { _items.clear(); }
 	bool add(Resources &res, int group);
 	Item *find(int id, int type = 0);
-	void show(int id, bool visible, int frame = 0);
+	void show(int id, bool visible, int frame = -1);
+	bool cycle(uint32 now, Sound &sound);
 	Item *hit(Common::Point pos, int flag = Item::kClick);
 	void draw(Graphics::Surface &dest) const;
 

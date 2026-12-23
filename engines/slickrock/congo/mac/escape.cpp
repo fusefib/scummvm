@@ -85,7 +85,6 @@ void Game::analyzer(int id) {
 		_held = 0;
 		_room.show(5810, false);
 		if (item == kDiamond || !_case.verified) {
-			_animation = nullptr;
 			_room.show(5817, false);
 			_room.show(5818, false);
 			movie("ENDGAME", item == kDiamond ? "DIAMTEST.SMK" : "ROCKTEST.SMK", kPlayThrough);
@@ -104,7 +103,6 @@ void Game::analyzer(int id) {
 		_room.show(5822, false);
 		if (!_case.verified) {
 			_deadline = 0;
-			_animation = nullptr;
 			_room.show(5817, false);
 		}
 	}
@@ -157,10 +155,9 @@ void Game::endMessage(Message msg) {
 		break;
 	case kCaseLight:
 		if (_case.verified || _case.sample)
-			animate(_case.verified ? 5818 : 5817, kLoop);
+			_room.show(_case.verified ? 5818 : 5817, true);
 		break;
 	case kCloseCase:
-		_animation = nullptr;
 		_room.show(5818, false);
 		if (!_case.sample)
 			break;

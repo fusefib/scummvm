@@ -26,6 +26,7 @@
 #include "common/stream.h"
 #include "graphics/surface.h"
 #include "slickrock/congo/mac/resources.h"
+#include "slickrock/congo/mac/sound.h"
 
 namespace SlickRock {
 namespace CongoMac {
@@ -115,6 +116,26 @@ bool Item::load(Resources &res, int image, int sequence) {
 	return true;
 }
 
+bool Item::advance(uint32 now) {
+	if (!cycleMethod || !(flags & kVisible) || steps.size() < 2)
+		return false;
+	if (nextFrame) {
+		if ((int32)(now - nextFrame) < 0)
+			return false;
+		// CODE 10, cProp::DoCycle. Methods 5 and 6 turn around at
+		// the ends without playing either end frame twice.
+		if (cycleMethod == 5 && frame == (int)steps.size() - 1)
+			cycleMethod = 6;
+		else if (cycleMethod == 6 && !frame)
+			cycleMethod = 5;
+		frame += cycleMethod == 6 ? -1 : 1;
+		if (frame == (int)steps.size())
+			frame = 0;
+	}
+	nextFrame = now + period;
+	return true;
+}
+
 const Frame *Item::picture() const {
 	if (frame < 0 || (!steps.empty() && (uint)frame >= steps.size()))
 		return nullptr;
@@ -160,7 +181,15 @@ bool Screen::add(Resources &res, int group) {
 		item.depth = READ_BE_INT16(record + 10);
 		item.flags = READ_BE_UINT16(record + 14);
 		item.cursor = READ_BE_INT16(record + 16);
-		item.period = READ_BE_UINT16(record + 24);
+		item.period = READ_BE_UINT32(record + 22);
+		item.nextFrame = 0;
+		item.cycleMethod = 0;
+		if (item.type == Item::kProp && READ_BE_UINT16(record + 28)) {
+			const int method = READ_BE_UINT16(record + 20);
+			// One-shot sequences are started by their room handlers.
+			if (method == 1 || method == 5 || method == 6)
+				item.cycleMethod = method;
+		}
 		// cControlPanel::MakeWindowItem places the buttons relative
 		// to the inset panel. The remaining items use screen coordinates.
 		if (group == 100 && item.id > 1000) {
@@ -196,8 +225,26 @@ void Screen::show(int id, bool visible, int frame) {
 	Item *item = find(id);
 	if (item) {
 		item->show(visible);
-		item->frame = frame;
+		if (frame >= 0) {
+			item->frame = frame;
+			item->cycleMethod = 0;
+		} else if (!item->cycleMethod) {
+			item->frame = 0;
+		}
 	}
+}
+
+bool Screen::cycle(uint32 now, Sound &sound) {
+	bool changed = false;
+	for (Common::List<Item>::iterator it = _items.begin(); it != _items.end(); ++it) {
+		if (it->advance(now)) {
+			const int sample = it->steps[it->frame].sound;
+			if (sample)
+				sound.play(sample);
+			changed = true;
+		}
+	}
+	return changed;
 }
 
 Item *Screen::hit(Common::Point pos, int flag) {
