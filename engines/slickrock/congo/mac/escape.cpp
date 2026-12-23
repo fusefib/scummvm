@@ -196,16 +196,23 @@ void Game::endMessage(Message msg) {
 			_state.remove(kLaserReady);
 			_sound.music("");
 			movie("ENDGAME", "EBLOWUP2.SMK", kPlayThrough);
+			_held = 0;
 			after(3000, kRescue);
 		}
-		_held = 0;
 		break;
 	case kLastWords:
 		_sound.play(10424, Sound::kVoice);
 		_soundEnd = kEscapeDeath;
 		break;
 	case kEscapeDeath:
+		// 57 West returns the stone before ShowPointer puts the
+		// carried item back into the first free inventory slot.
+		if (_held)
+			_state.remove(_held);
 		_state.give(kStone);
+		if (_held)
+			_state.give(_held);
+		_held = 0;
 		_sound.silence(Sound::kTarget);
 		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
 		checkpoint();

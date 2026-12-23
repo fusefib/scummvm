@@ -54,7 +54,7 @@ Common::Error Game::loadGameStream(Common::SeekableReadStream *stream) {
 
 void Game::checkpoint(const State *saved) {
 	// CODE 1, GoBackToMarkerRoom. A load replaces the inventory.
-	// JackDies returns the carried item to its existing slot instead.
+	// JackDies keeps the current inventory, including empty slots.
 	if (saved) {
 		_state = *saved;
 		// RestoreInventItems puts each saved item in the first free slot.
