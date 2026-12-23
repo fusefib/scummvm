@@ -228,7 +228,7 @@ bool State::sync(Common::Serializer &s) {
 	s.syncAsByte(homingRoom, 3);
 	if (s.getVersion() < 3)
 		tracker = 1;
-	if (map > 4 || tracker > 3 || homingMap > 4 || homingRoom > 47)
+	if (map > 4 || tracker > 3 || homingMap > 5 || homingRoom > (homingMap == 5 ? 22 : 47))
 		return false;
 	if (zinjClues > 3 || mineClues > 4 || (lastHint && !((lastHint >= 20 && lastHint <= 55) ||
 			lastHint == 61 || lastHint == 62 || lastHint == 65 || lastHint == 66 ||

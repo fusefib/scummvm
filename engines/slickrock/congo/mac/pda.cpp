@@ -105,11 +105,17 @@ static int mapLayer(const Location &p) {
 	return p.area;
 }
 
+// The original uses table 5 for Jack in the maze but looks up homing
+// markers in table 2, where the same room numbers belong to the hall.
+static int mapTable(const Location &p) {
+	return p.area == kMaze ? 5 : mapLayer(p);
+}
+
 // The compass uses the full map coordinates. Each satellite photograph
 // shows a band of that coordinate space, spaced 1000 units apart.
 Common::Point Game::mapPosition(int signal, int *layer) const {
 	const Location &p = _state.place;
-	int area = mapLayer(p);
+	int area = mapTable(p);
 	int room = p.room;
 	switch (signal) {
 	case 1:
@@ -134,10 +140,7 @@ Common::Point Game::mapPosition(int signal, int *layer) const {
 		break;
 	}
 	if (layer)
-		*layer = area;
-	// Jack's maze rooms have a separate table on the first mine map.
-	if (!signal && p.area == kMaze)
-		area = 5;
+		*layer = area == 5 ? 2 : area;
 	const int index = (56 * area + room) * 2;
 	return Common::Point(READ_BE_UINT16(_res.data(0xdf98 + index)), READ_BE_UINT16(_res.data(0xdcf8 + index)));
 }
@@ -468,7 +471,7 @@ void Game::openPda() {
 		} else if (id == 4314) {
 			_state.set(5012, !_state.has(5012));
 			if (_state.has(5012)) {
-				_state.homingMap = mapLayer(_state.place);
+				_state.homingMap = mapTable(_state.place);
 				_state.homingRoom = _state.place.room;
 			} else if (_state.tracker == 2) {
 				nextTracker(_state);
