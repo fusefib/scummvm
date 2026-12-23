@@ -22,7 +22,9 @@
 #include "slickrock/slickrock.h"
 
 #include "common/events.h"
+#include "common/file.h"
 #include "common/system.h"
+#include "common/textconsole.h"
 #include "graphics/blit.h"
 #include "graphics/paletteman.h"
 #include "graphics/surface.h"
@@ -42,8 +44,15 @@ void SlickRockEngine::showMovieRegion(bool show) {
 }
 
 void SlickRockEngine::closeMovie() {
-	if (!_movie)
+	if (!_movie) {
+		_movieId = 0;
 		return;
+	}
+	// Stop can arrive before the first frame resumes the wave channels.
+	if (_congo && !_spriteMovie && _movie->isPlaying() && _movie->getCurFrame() < 0) {
+		Cue resume("$audio.wave", "resume");
+		send(resume);
+	}
 	// Physical Close leaves the sprite declaration's return pending
 	// until the next Play replaces it or the owning scene releases it.
 	if (_spriteMovie && _movieEnd)
@@ -117,6 +126,15 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 		return 0;
 	}
 	if (command != "open") {
+		if (!_movie && _movieId && !sprite) {
+			// The PDA's HelpMovies/stop return unlocks the pointer.
+			_movieId = 0;
+			if (command == "play" && cue.ret) {
+				post(*cue.ret);
+				return 1;
+			}
+			return 0;
+		}
 		if (!_movie || _spriteMovie != sprite)
 			return 0xa4;
 		if (command == "play") {
@@ -172,6 +190,15 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 		decoder.reset(new Video::AVIDecoder());
 	decoder->setSoundType(Audio::Mixer::kSFXSoundType);
 	const Common::Path path(file);
+	// WORKAROUND: Both discs point help entry 64 to the absent clip
+	// 63. MDEATH also opens a nonexistent movie. Allow the following
+	// Play to finish normally without hiding other media errors.
+	const bool optional = file.equalsIgnoreCase("pda/ghmov63.smk") || file.equalsIgnoreCase("mines/kmdeath1.smk");
+	if (_congo && !sprite && optional && !Common::File::exists(path)) {
+		warning("SlickRock: Missing Congo movie '%s'", file.c_str());
+		_movieId = id;
+		return 0;
+	}
 	if (!decoder->loadFile(path) || (_congo && !sprite && !_branch.open(path, cue.get("ValZ")))) {
 		_failure = Common::Error(Common::kReadingFailed, file);
 		return 0xa4;
