@@ -116,6 +116,19 @@ int BranchTable::find(int frame) const {
 	return -1;
 }
 
+// Both players use one-based jump destinations. On terminal rows
+// the index is the result for the caller, not an offset into choices.
+int BranchTable::target(const Point &point, int side) const {
+	if (!point.count)
+		return 0;
+	for (int i = 0; i < point.count; ++i) {
+		const Choice &choice = choices[point.index + i];
+		if (point.start == -1 || choice.side == side)
+			return choice.target;
+	}
+	return point.end + 1;
+}
+
 int Branch::segueIndex() const {
 	return _active < 0 ? -1 : _table.points[_active].index;
 }
@@ -145,26 +158,14 @@ int Branch::next(int frame, int mouseX, int width) {
 	if (_active < 0 || _table.points[_active].end != frame)
 		return frame;
 
-	const BranchTable::Point &point = _table.points[_active];
-	if (!point.count)
+	const int target = _table.target(_table.points[_active], mouseX <= width / 2 ? 1 : 2);
+	if (!target)
 		return -1;
 
-	// The timer polls the pointer in movie-client coordinates. A start
-	// of -1 takes the first choice unconditionally, including back jumps.
-	const int side = mouseX <= width / 2 ? 1 : 2;
-	for (int i = 0; i < point.count; ++i) {
-		const BranchTable::Choice &choice = _table.choices[point.index + i];
-		if (point.start == -1 || choice.side == side) {
-			// SMKVIDEO selects the next row with the original target,
-			// but SmackGoto converts that one-based target before decoding.
-			_active = _table.find(choice.target);
-			mouse(choice.target, mouseX, width);
-			return choice.target - 1;
-		}
-	}
-	_active = _table.find(frame + 1);
-	mouse(frame + 1, mouseX, width);
-	return frame;
+	// SMKVIDEO selects the next row before converting for SmackGoto.
+	_active = _table.find(target);
+	mouse(target, mouseX, width);
+	return target - 1;
 }
 
 } // End of namespace SlickRock

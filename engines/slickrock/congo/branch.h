@@ -45,6 +45,7 @@ struct BranchTable {
 	Common::Array<Point> points;
 	bool read(const Common::Path &path, bool optional = false);
 	int find(int frame) const;
+	int target(const Point &point, int side) const;
 };
 
 class Branch {

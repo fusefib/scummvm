@@ -169,16 +169,10 @@ int Game::movie(const char *folder, const Common::String &file, MovieMode mode, 
 				pointer = side;
 			}
 			if (point.end == frame) {
-				if (!point.count) {
+				next = jumps.target(point, side);
+				if (!next) {
 					result = point.index;
 					break;
-				}
-				for (int i = 0; i < point.count; ++i) {
-					const BranchTable::Choice &choice = jumps.choices[point.index + i];
-					if (point.start == -1 || choice.side == side) {
-						next = choice.target;
-						break;
-					}
 				}
 			}
 		}
