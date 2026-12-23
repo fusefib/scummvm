@@ -21,6 +21,7 @@
 
 #include "slickrock/congo/mac/state.h"
 
+#include "common/random.h"
 #include "common/serializer.h"
 
 namespace SlickRock {
@@ -56,10 +57,70 @@ void State::remove(int id) {
 		slots[index] = 0;
 }
 
+// CODE 2, PlayRandomHelpMovie and MinesMovies. The first draw chooses
+// whether to try a clue. If that fails the second draw is independent.
+int State::selectHint(Common::RandomSource &random) {
+	if (place.area == kEnd || (place.area == kHall && has(5019)) ||
+			(place.area == kZinj && has(5132) && !has(2017) && has(5036)))
+		return 80;
+
+	if (++helpRequests < 3) {
+		int movie;
+		do {
+			movie = random.getRandomNumberRng(20, 33);
+		} while (movie == 29);
+		return movie;
+	}
+	if (helpRequests >= 6)
+		return 80;
+
+	const int roll = random.getRandomNumberRng(1, 100);
+	if (place.area == kJungle)
+		return roll <= 10 ? random.getRandomNumberRng(50, 55) : random.getRandomNumberRng(35, 50);
+
+	if (place.area == kZinj) {
+		if (roll < 35) {
+			if (zinjClues >= 3)
+				return random.getRandomNumberRng(50, 55);
+			const int movie = random.getRandomNumberRng(64, 66);
+			// The disc has no GHMOV64. An inapplicable clue gets
+			// the same no-host reply without consuming a clue.
+			if ((movie == 65 && has(2)) || (movie == 66 && has(5039))) {
+				++zinjClues;
+				return movie;
+			}
+			return 80;
+		}
+		if (random.getRandomNumberRng(1, 100) < 75)
+			return random.getRandomNumberRng(35, 50);
+		const int movie = random.getRandomNumberRng(61, 62);
+		return movie == 61 && has(5132) ? 80 : movie;
+	}
+
+	if (roll < 30) {
+		if (mineClues >= 4)
+			return random.getRandomNumberRng(50, 55);
+		const int movie = random.getRandomNumberRng(70, 74);
+		if ((movie == 70 && (place.area == kMaze || !has(5045))) ||
+				(movie == 71 && !has(5088) && has(5111)) ||
+				(movie == 72 && has(5070) && !has(5116)) ||
+				(movie == 73 && has(5050) && !has(5085)) ||
+				(movie == 74 && has(5052) && has(5053) && !has(5044))) {
+			++mineClues;
+			return movie;
+		}
+		return 80;
+	}
+	if (random.getRandomNumberRng(1, 100) < 75)
+		return random.getRandomNumberRng(35, 50);
+	const int movie = random.getRandomNumberRng(68, 69);
+	return !has(5053) && (movie == 69) == has(5045) ? movie : 80;
+}
+
 bool State::sync(Common::Serializer &s) {
 	uint32 tag = MKTAG('C', 'N', 'G', 'M');
 	s.syncAsUint32BE(tag);
-	if (tag != MKTAG('C', 'N', 'G', 'M') || !s.syncVersion(1) || s.getVersion() != 1)
+	if (tag != MKTAG('C', 'N', 'G', 'M') || !s.syncVersion(2) || s.getVersion() < 1)
 		return false;
 	s.syncAsSint16LE(place.area);
 	s.syncAsSint16LE(place.room);
@@ -91,6 +152,14 @@ bool State::sync(Common::Serializer &s) {
 		if (id && (id < kRaft || id > kGreyHand || slot(id) != (int)i))
 			return false;
 	}
+	s.syncAsUint16LE(helpRequests, 2);
+	s.syncAsByte(zinjClues, 2);
+	s.syncAsByte(mineClues, 2);
+	s.syncAsByte(lastHint, 2);
+	if (zinjClues > 3 || mineClues > 4 || (lastHint && !((lastHint >= 20 && lastHint <= 55) ||
+			lastHint == 61 || lastHint == 62 || lastHint == 65 || lastHint == 66 ||
+			(lastHint >= 68 && lastHint <= 74) || lastHint == 80)))
+		return false;
 	return !s.err();
 }
 

@@ -28,6 +28,7 @@ namespace CongoMac {
 
 void Game::newGame() {
 	memset(&_state, 0, sizeof(_state));
+	_helpMinute = now();
 	_state.set(5011);
 	_state.set(5017);
 	_state.give(kKnife);

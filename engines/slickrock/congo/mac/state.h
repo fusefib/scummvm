@@ -25,6 +25,7 @@
 #include "common/scummsys.h"
 
 namespace Common {
+class RandomSource;
 class Serializer;
 }
 
@@ -51,6 +52,8 @@ struct State {
 	uint16 photos[10];
 	uint16 recording;
 	byte transmission, nextPhoto;
+	uint16 helpRequests;
+	byte zinjClues, mineClues, lastHint;
 	byte traps[3];
 	uint16 slots[22];
 	byte flags[748];
@@ -60,6 +63,7 @@ struct State {
 	int slot(int id) const;
 	bool give(int id);
 	void remove(int id);
+	int selectHint(Common::RandomSource &random);
 	bool sync(Common::Serializer &s);
 };
 

@@ -281,6 +281,8 @@ void Game::door(int id) {
 	const int index = id - 22901;
 	if (!_state.has(2047) || !_state.has(2051) ||
 			(previous[index] && !_state.has(previous[index]))) {
+		if (_state.has(2047) && _state.has(2051))
+			_state.set(5039);
 		movie("SMKSPRIT", _state.has(2047) && _state.has(2051) ? "Z29DART.SMK" : "Z29N2A00.SMK", kPlayThrough);
 		checkpoint();
 		return;

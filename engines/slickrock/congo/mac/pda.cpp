@@ -63,8 +63,9 @@ void Game::transmit(int number) {
 	_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, 640, 480);
 	_system->updateScreen();
 	_state.transmission = number;
+	_state.lastHint = 0;
 	_state.set(5125 + number);
-	pdaMovie(number);
+	repeatCall();
 
 	// ShowTransMovie has side effects. Replaying a recording does not.
 	switch (number) {
@@ -163,6 +164,12 @@ void Game::analyze(int index) {
 	}
 }
 
+void Game::updateHelp() {
+	const uint32 minutes = (now() - _helpMinute) / 60000;
+	_helpMinute += minutes * 60000;
+	_state.helpRequests -= MIN<uint32>(minutes, _state.helpRequests);
+}
+
 void Game::contact() {
 	if (!_state.has(5017) || _state.has(5021)) {
 		_sound.play(10508, Sound::kVoice);
@@ -173,24 +180,29 @@ void Game::contact() {
 		transmit(5);
 	} else if (_state.place.area == kZinj && _state.has(5132) && !_state.has(2017) &&
 			!_state.has(5036) && _state.recording != 10584) {
-		// SelectTrac records the authorization from one of three calls.
-		// It has to be played back at camp to release the magazines.
 		int number = 9;
 		while (number < 11 && _state.has(5125 + number))
 			++number;
 		transmit(number);
 		_state.recording = 10584;
 	} else {
+		updateHelp();
+		_state.lastHint = _state.selectHint(_random);
+		repeatCall();
+	}
+}
+
+void Game::repeatCall() {
+	const int number = _state.transmission;
+	if (_state.lastHint || number == 5 || (number >= 9 && number <= 11))
 		pdaMovie(1);
-		if (_state.has(5036) || _state.has(5019) || _state.place.area == kEnd) {
-			movie("PDA", "GHNOHST.SMK", kAllowSkip, 32, 72);
-		} else {
-			int hint;
-			do {
-				hint = _random.getRandomNumber(13);
-			} while (hint == 9);
-			movie("PDA", Common::String::format("GHMOV%02d.SMK", 20 + hint), kAllowSkip, 32, 72);
-		}
+	if (!_state.lastHint) {
+		pdaMovie(number);
+	} else {
+		const int hint = _state.lastHint;
+		palette(4800 + *_res.data(0xd19c + hint));
+		const Common::String movieName = hint == 80 ? "GHNOHST.SMK" : Common::String::format("GHMOV%02d.SMK", hint);
+		movie("PDA", movieName, kAllowSkip, 32, 72);
 	}
 }
 
@@ -370,7 +382,7 @@ void Game::openPda() {
 		} else if (id == 4332) {
 			contact();
 		} else if (id == 4333) {
-			pdaMovie(_state.transmission);
+			repeatCall();
 		} else if (id == 4337) {
 			playRecording();
 			break;

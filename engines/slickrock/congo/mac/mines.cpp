@@ -29,6 +29,8 @@ namespace CongoMac {
 void Game::loadMines() {
 	const int room = _state.place.room;
 	if (room >= 28 && room <= 30) {
+		if (_view == 3101)
+			_state.set(5116);
 		byte &way = _state.traps[room - 28];
 		if (!way)
 			way = 1 + _random.getRandomNumber(2);
@@ -167,12 +169,16 @@ void Game::loadMines() {
 		_room.show(3, !_state.has(5105));
 		break;
 	case 3159:
+		_state.set(5050);
 		_room.show(3, !_state.has(5107));
 		_room.show(1, _state.has(5107));
 		_room.show(2, _state.has(5107));
 		break;
 	case 3163:
 		setupBalls();
+		break;
+	case 3167:
+		_state.set(5053);
 		break;
 	case 3171:
 		_room.show(1, _state.has(5044));
@@ -187,6 +193,10 @@ void Game::loadMines() {
 			movie("MINES", "KM46W1.SMK", kAllowSkip, 0, 28, 640, 340);
 			_state.give(kDiamond);
 			_state.set(5044);
+		}
+		if (!_state.has(5110)) {
+			_state.set(5110);
+			_sound.play(10466, Sound::kVoice);
 		}
 		_room.show(2, !_state.has(5044));
 		break;
@@ -271,6 +281,10 @@ void Game::tunnel(int tube) {
 	const Common::String name = target == 50 ? "MTR" : Common::String::format("MTL%d", target);
 	_sound.music("TUNNEL.MID");
 	movie("BRANCH", "M47GOG.SMK", kPlayThrough);
+	if (!_state.has(5111)) {
+		_state.set(5111);
+		_sound.play(10419, Sound::kVoice);
+	}
 	const int exit = movie("BRANCH", name + ".SMK", kPlayThrough, 124, 108, 400, 200, 1, (name + ".JMP").c_str());
 	if (exit == 0) {
 		const int facing = target == 17 || target == 50 ? kWest : target == 31 ? kNorth : kEast;
@@ -688,11 +702,20 @@ bool Game::mines(int id) {
 		} else if (id == 1 && _state.has(5107))
 			return false;
 		break;
+	case 3166:
+	case 3169:
+		if (id == 20) {
+			_state.set(5052);
+			_sound.play(10468, Sound::kVoice);
+		}
+		return true;
 	case 3171:
 		return !_state.has(5044);
 	case 3173:
-		if (id == 2 && !_state.has(5044))
+		if (id == 2 && !_state.has(5044)) {
+			_state.set(5052);
 			_sound.play(10467, Sound::kVoice);
+		}
 		return true;
 	case 3175:
 		if (id == 5 || id == 6)

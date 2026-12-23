@@ -36,6 +36,7 @@ bool Game::canLoadGameStateCurrently(Common::U32String *msg) {
 }
 
 Common::Error Game::saveGameStream(Common::WriteStream *stream, bool isAutosave) {
+	updateHelp();
 	Common::Serializer s(nullptr, stream);
 	return canSaveGameStateCurrently() && _state.sync(s) ? Common::kNoError : Common::kWritingFailed;
 }
@@ -56,6 +57,7 @@ void Game::checkpoint(const State *saved) {
 	// JackDies returns the carried item to its existing slot instead.
 	if (saved) {
 		_state = *saved;
+		_helpMinute = now();
 		// Apply the departure rules to the saved location before moving
 		// to its marker. The current window belongs to the discarded game.
 		_view = viewFor(_state.place);

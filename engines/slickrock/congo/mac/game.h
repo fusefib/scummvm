@@ -70,6 +70,7 @@ private:
 	uint32 _pauseStart, _pausedTime;
 	int _hover;
 	uint32 _clacker;
+	uint32 _helpMinute;
 	int _clue;
 	byte _balls[9];
 	int _rolling, _from, _to;
@@ -162,6 +163,8 @@ private:
 	void analyze(int index);
 	void playRecording();
 	void contact();
+	void updateHelp();
+	void repeatCall();
 	void transmit(int number);
 	void pdaMovie(int number);
 	void addPhoto(int image);
