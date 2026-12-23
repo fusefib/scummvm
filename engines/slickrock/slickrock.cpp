@@ -205,10 +205,9 @@ bool SlickRockEngine::poll() {
 			_system->updateScreen();
 		break;
 	case Common::EVENT_KEYDOWN:
-		if (_congo && (event.kbd.keycode == Common::KEYCODE_ESCAPE || event.kbd.keycode == Common::KEYCODE_F1)) {
-			Cue key("KeyPress", event.kbd.keycode == Common::KEYCODE_ESCAPE ? "ESC" : "F1");
-			send(key);
-		}
+		// RKDIRECT 1:0fcc posts both keys, just like RightMouseButton.
+		if (_congo && (event.kbd.keycode == Common::KEYCODE_ESCAPE || event.kbd.keycode == Common::KEYCODE_F1))
+			post(Cue("KeyPress", event.kbd.keycode == Common::KEYCODE_ESCAPE ? "ESC" : "F1"));
 		break;
 	default:
 		break;
