@@ -35,8 +35,9 @@ namespace CongoMac {
 Game::Game(OSystem *system) : Engine(system), _sound(_res, _mixer), _random("Congo"), _visImage(0),
 		_held(0), _transitions(true), _view(0), _pending(0),
 		_palette(-1), _cursor(-1), _dirty(true), _busy(false), _pauseStart(0), _pausedTime(0),
-		_hover(0), _clacker(0), _clue(0), _sample(0), _chargeTime(0), _posting(0), _alarm(kNone), _deadline(0), _animation(nullptr),
-		_frameTime(0), _interval(0), _finish(kNone), _spriteFrame(nullptr), _spriteEnd(kNone) {
+		_hover(0), _clacker(0), _clue(0), _sample(0), _chargeTime(0), _posting(0), _alarm(kNone),
+		_deadline(0), _animation(nullptr), _frameTime(0), _interval(0), _finish(kNone),
+		_spriteFrame(nullptr), _spriteEnd(kNone) {
 	memset(_colors, 0, sizeof(_colors));
 	memset(&_state, 0, sizeof(_state));
 }

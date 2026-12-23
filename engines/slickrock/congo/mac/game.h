@@ -91,7 +91,7 @@ private:
 	int _visImage;
 	Common::Point _mouse;
 	State _state;
-	Item _icons[45];
+	Item _icons[kGreyHand - kRaft + 1];
 	int _held;
 	bool _transitions;
 	int _view, _pending, _palette, _cursor;

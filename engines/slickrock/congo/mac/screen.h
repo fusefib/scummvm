@@ -40,7 +40,7 @@ struct Frame {
 	Common::Point offset;
 	Common::Array<byte> pixels;
 
-	void draw(Graphics::Surface &dest, Common::Point pos, int height = -1) const;
+	void draw(Graphics::Surface &dest, Common::Point pos) const;
 	bool contains(Common::Point pos) const;
 };
 

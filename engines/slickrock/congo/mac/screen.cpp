@@ -42,11 +42,11 @@ bool readPalette(Resources &res, int id, byte *palette) {
 	return !stream->err() && !stream->eos();
 }
 
-void Frame::draw(Graphics::Surface &dest, Common::Point pos, int height) const {
+void Frame::draw(Graphics::Surface &dest, Common::Point pos) const {
 	if (pixels.empty())
 		return;
 	pos += offset;
-	Common::Rect area(pos.x, pos.y, pos.x + w, pos.y + (height < 0 ? h : MIN<int>(height, h)));
+	Common::Rect area(pos.x, pos.y, pos.x + w, pos.y + h);
 	area.clip(dest.w, dest.h);
 	if (!area.isEmpty()) {
 		const byte *src = pixels.begin() + (area.top - pos.y) * pitch + (area.left - pos.x);
