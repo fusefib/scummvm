@@ -42,10 +42,14 @@ void Game::stopSprite() {
 	}
 }
 
-void Game::startSprite(const Common::String &file, int x, int y) {
+void Game::startSprite(const Common::String &file, int x, int y, const char *folder, Message end) {
 	stopSprite();
-	if (!_sprite.loadFile(Common::Path("SMKSPRIT").join(file)))
+	if (!_sprite.loadFile(Common::Path(folder).join(file))) {
+		if (end != kNone)
+			post(end);
 		return;
+	}
+	_spriteEnd = end;
 	_spritePos = Common::Point(x, y);
 	_sound.sprite(file);
 	_sprite.start();
@@ -56,6 +60,8 @@ void Game::tickSprite() {
 		return;
 	if (_sprite.endOfVideo()) {
 		stopSprite();
+		if (_spriteEnd != kNone)
+			post(_spriteEnd);
 	} else if (_sprite.needsUpdate()) {
 		_spriteFrame = _sprite.decodeNextFrame();
 		_dirty = true;

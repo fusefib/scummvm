@@ -60,6 +60,8 @@ static Common::Point slotOrigin(int slot) {
 
 void Game::drawInventory() {
 	_bar.draw(_canvas);
+	if (holdingLaser())
+		drawLaser();
 	for (uint i = 0; i < ARRAYSIZE(_state.slots); ++i) {
 		const int id = _state.slots[i];
 		if (id < kRaft || id > kGreyHand || id == _held)
@@ -93,6 +95,16 @@ void Game::inventoryClick(int slot) {
 		const int dart = id == kBlowgun ? _held : id;
 		_state.remove(dart);
 		changeItem(kBlowgun, dart == kDart ? kLoadedGun : kPoisonGun);
+	} else if ((_held == kChip || id == kChip) &&
+			(_held == kLaser || id == kLaser || _held == kLaserDiamond || id == kLaserDiamond)) {
+		const int weapon = _held == kChip ? id : _held;
+		_state.remove(kChip);
+		changeItem(weapon, weapon == kLaser ? kLaserChip : kLaserReady);
+	} else if ((_held == kDiamond || id == kDiamond) &&
+			(_held == kLaser || id == kLaser || _held == kLaserChip || id == kLaserChip)) {
+		const int weapon = _held == kDiamond ? id : _held;
+		_state.remove(kDiamond);
+		changeItem(weapon, weapon == kLaser ? kLaserDiamond : kLaserReady);
 	} else {
 		const int old = _state.slot(_held);
 		if (old >= 0) {
@@ -101,6 +113,8 @@ void Game::inventoryClick(int slot) {
 		}
 		_held = 0;
 	}
+	if (_held == kLaserDiamond || _held == kLaserReady)
+		_chargeTime = now() + 800;
 	_dirty = true;
 }
 
@@ -120,6 +134,12 @@ void Game::playInput(const Common::Event &event) {
 	}
 	int id = 0;
 	if (pt.y >= 368) {
+		if (holdingLaser() && pt.x >= 507 && pt.x < 617) {
+			Item *button = _tool.hit(pt);
+			if (down && button)
+				eject(button->id);
+			return;
+		}
 		Item *item = _bar.hit(pt);
 		if (item)
 			id = item->id;
@@ -148,6 +168,12 @@ void Game::playInput(const Common::Event &event) {
 			else if (_state.place.area != kJungle && _state.place.area != kEnd)
 				id = -1;
 		}
+	}
+	if (_view == 5703 && id != _hover) {
+		_hover = id;
+		_sound.silence(Sound::kTarget);
+		if (_held == kLaserReady && id >= 5710 && id <= 5712)
+			_sound.play(10034 + id - 5710, Sound::kTarget, true);
 	}
 	if (pt.y < 368 && (down || (event.type == Common::EVENT_LBUTTONUP && _held)))
 		action(id);

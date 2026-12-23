@@ -156,6 +156,14 @@ void Game::loadRoom() {
 
 void Game::action(int id) {
 	const Location &p = _state.place;
+	if (_view == 5803) {
+		analyzer(id);
+		return;
+	}
+	if (_view == 5703) {
+		shoot(id);
+		return;
+	}
 	if ((p.area == kJungle && jungle(id)) || (p.area == kZinj && zinj(id)) ||
 			(p.area == kHall && mines(id)) || (p.area == kEnd && endgame(id))) {
 		_held = 0;

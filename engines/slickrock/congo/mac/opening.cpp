@@ -138,8 +138,6 @@ void Game::handle(Message msg) {
 	case kLava:
 		lava();
 		break;
-	case kLavaDone:
-		break;
 	case kBallStopped:
 		ballStopped();
 		break;
@@ -219,6 +217,9 @@ void Game::handle(Message msg) {
 		draw();
 		movie("BEGIN", "CREDITS.SMK", 172, 0);
 		_pending = 6004;
+		break;
+	default:
+		endMessage(msg);
 		break;
 	}
 }

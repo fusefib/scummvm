@@ -35,7 +35,7 @@ class Sound : private Audio::MidiPlayer {
 public:
 	Sound(Resources &res, Audio::Mixer *mixer) : _res(res), _mixer(mixer) {}
 	~Sound() override;
-	enum Channel { kEffect, kVoice, kSprite, kAmbient, kChannels };
+	enum Channel { kEffect, kVoice, kSprite, kAmbient, kTarget, kChannels };
 	void play(int id, Channel channel = kEffect, bool loop = false);
 	void silence(Channel channel);
 	void sprite(const Common::String &file);

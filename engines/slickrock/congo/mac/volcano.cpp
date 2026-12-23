@@ -40,6 +40,8 @@ void Game::loadEnd() {
 		_sound.music(room > 7 ? "ENDGAME3.MID" : "JBASIC.MID");
 		if (_view == 5403 || _view == 5601)
 			_sound.play(_view == 5403 ? 10073 : 10070, Sound::kAmbient, true);
+		if (_view == 5803 || _view == 5703)
+			loadCase();
 	}
 }
 
@@ -50,7 +52,7 @@ void Game::lava() {
 	int choice = row == 3 ? 0 : _random.getRandomNumber(4);
 	if (choice >= 3) {
 		const int id = READ_BE_UINT16(_res.data((choice == 3 ? 0x31d2 : 0x31cc) + row * 2));
-		animate(id, kLavaDone);
+		animate(id, kNone);
 		after(4000, kLava);
 	} else {
 		// CODE 7 uses the preceding rock if the third entry is empty.
@@ -68,6 +70,15 @@ void Game::lava() {
 
 bool Game::endgame(int id) {
 	const int room = _state.place.room;
+	if (_view == 5603 && id == -1 && !_held) {
+		movie("ENDGAME", "EZOOM1.SMK", 0, 12, 640, 344);
+		transmit(15);
+		movie("ENDGAME", "EZOOM2.SMK", 0, 12, 640, 344);
+		_sound.sprite("CASEOPEN.SMK");
+		movie("ENDGAME", "CASEOPEN.SMK");
+		go(kEnd, 9, kWest);
+		return true;
+	}
 	if (room <= 4 && id >= 5000 && id <= 5003 && !_held) {
 		// The safe rock is always hotspot 5000. The remaining hotspots
 		// index the death clips separately for each crossing.

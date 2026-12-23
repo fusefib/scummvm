@@ -85,6 +85,7 @@ private:
 	Graphics::Surface _canvas;
 	Screen _room;
 	Screen _bar;
+	Screen _tool;
 	State _state;
 	Item _icons[45];
 	int _held;
@@ -97,11 +98,14 @@ private:
 	uint32 _clacker;
 	byte _balls[9];
 	int _rolling, _from, _to;
+	int _sample;
+	uint32 _chargeTime;
 
 	enum Message {
-		kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
+		kNone, kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
 		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kBallStopped,
-		kLava, kLavaDone
+		kLava, kCaseWarning, kCaseExpired, kCloseCase, kRejectStone,
+		kChopper, kChopperNear, kChopperFar, kEscapeDeath, kRescue, kAmyRuns, kFinish
 	};
 	Common::Queue<Message> _posts[2];
 	int _posting;
@@ -114,6 +118,7 @@ private:
 	Video::SmackerDecoder _sprite;
 	Common::Point _spritePos;
 	const Graphics::Surface *_spriteFrame;
+	Message _spriteEnd;
 
 	uint32 now() const;
 	void post(Message msg) { _posts[_posting].push(msg); }
@@ -151,6 +156,13 @@ private:
 	void loadEnd();
 	void lava();
 	bool endgame(int id);
+	void loadCase();
+	void analyzer(int id);
+	void shoot(int id);
+	void endMessage(Message msg);
+	bool holdingLaser() const { return _held >= kLaser && _held <= kLaserReady; }
+	void drawLaser();
+	void eject(int id);
 	void drawInventory();
 	void playInput(const Common::Event &event);
 	void inventoryClick(int slot);
@@ -166,7 +178,7 @@ private:
 	bool firstRun();
 	void menuHover(int id);
 	void menuClick(int id);
-	void startSprite(const Common::String &file, int x, int y);
+	void startSprite(const Common::String &file, int x, int y, const char *folder = "SMKSPRIT", Message end = kNone);
 	void stopSprite();
 	void tickSprite();
 	int movie(const char *folder, const Common::String &file, int x = 0, int y = 28,

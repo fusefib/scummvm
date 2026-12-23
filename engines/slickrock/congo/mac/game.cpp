@@ -34,8 +34,8 @@ namespace CongoMac {
 
 Game::Game(OSystem *system) : Engine(system), _sound(_res, _mixer), _random("Congo"), _held(0), _transitions(true), _view(0), _pending(0),
 		_palette(-1), _cursor(-1), _dirty(true), _busy(false), _pauseStart(0), _pausedTime(0),
-		_hover(0), _clacker(0), _posting(0), _alarm(kMenu), _deadline(0), _animation(nullptr),
-		_frameTime(0), _interval(0), _finish(kMenu), _spriteFrame(nullptr) {
+		_hover(0), _clacker(0), _sample(0), _chargeTime(0), _posting(0), _alarm(kNone), _deadline(0), _animation(nullptr),
+		_frameTime(0), _interval(0), _finish(kNone), _spriteFrame(nullptr), _spriteEnd(kNone) {
 	memset(_colors, 0, sizeof(_colors));
 	memset(&_state, 0, sizeof(_state));
 }
@@ -78,7 +78,8 @@ void Game::animate(int id, Message finish) {
 	_animation = _room.find(id);
 	if (!_animation || _animation->steps.empty()) {
 		_animation = nullptr;
-		post(finish);
+		if (finish != kNone)
+			post(finish);
 		return;
 	}
 	_animation->show(true);
@@ -93,7 +94,7 @@ void Game::tickAnimation() {
 		return;
 	if (++_animation->frame == (int)_animation->steps.size()) {
 		--_animation->frame;
-		if (_finish == kLavaDone)
+		if (_finish == kNone)
 			_animation->show(false);
 		else
 			post(_finish);
@@ -134,6 +135,10 @@ Common::Error Game::run() {
 		}
 		tickAnimation();
 		tickSprite();
+		if (_chargeTime && (int32)(now() - _chargeTime) >= 0) {
+			_chargeTime = 0;
+			_dirty = true;
+		}
 
 		// CODE 8, cGame::Play. Posts made during delivery wait for the
 		// next pass, even when the recipient is the current room.
@@ -177,6 +182,7 @@ void Game::enter(int view) {
 	_hover = 0;
 	_animation = nullptr;
 	stopSprite();
+	_sound.silence(Sound::kTarget);
 	_room.clear();
 	if (_view == 1600 && view != 1600 && view < 2000 && _state.has(1513)) {
 		_state.set(1513, false);
@@ -216,7 +222,7 @@ void Game::draw() {
 }
 
 void Game::input(const Common::Event &event) {
-	if (_pending || _busy || (_animation && _finish != kLavaDone))
+	if (_pending || _busy || (_animation && _finish != kNone) || (_view == 5703 && _state.has(18)))
 		return;
 	if (playing()) {
 		playInput(event);
