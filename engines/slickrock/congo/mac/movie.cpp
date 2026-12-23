@@ -1,0 +1,155 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "slickrock/congo/mac/game.h"
+
+#include "common/ptr.h"
+#include "common/system.h"
+#include "common/textconsole.h"
+#include "graphics/blit.h"
+#include "graphics/cursorman.h"
+#include "graphics/maccursor.h"
+#include "graphics/paletteman.h"
+#include "slickrock/congo/branch.h"
+
+namespace SlickRock {
+namespace CongoMac {
+
+void Game::stopSprite() {
+	if (_sprite.isVideoLoaded()) {
+		_spriteFrame = nullptr;
+		_sprite.close();
+		_sound.silence(Sound::kSprite);
+		_dirty = true;
+	}
+}
+
+void Game::startSprite(const Common::String &file, int x, int y) {
+	stopSprite();
+	if (!_sprite.loadFile(Common::Path("SMKSPRIT").join(file)))
+		return;
+	_spritePos = Common::Point(x, y);
+	_sound.sprite(file);
+	_sprite.start();
+}
+
+void Game::tickSprite() {
+	if (!_sprite.isVideoLoaded())
+		return;
+	if (_sprite.endOfVideo()) {
+		stopSprite();
+	} else if (_sprite.needsUpdate()) {
+		_spriteFrame = _sprite.decodeNextFrame();
+		_dirty = true;
+	}
+}
+
+// PlaySmackMovie is synchronous. Smacker's frame numbers, including
+// the JMP destinations, start at one. Convert only at the decoder.
+int Game::movie(const char *folder, const Common::String &file, int x, int y, int w, int h,
+				int start, const char *table) {
+	Video::SmackerDecoder video;
+	BranchTable jumps;
+	if (!video.loadFile(Common::Path(folder).join(file)) ||
+			(table && !jumps.read(Common::Path("BRANCH").join(table)))) {
+		warning("Unable to play Congo movie %s/%s", folder, file.c_str());
+		return -1;
+	}
+	if (!w)
+		w = video.getWidth();
+	if (!h)
+		h = video.getHeight();
+	if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > 640 || y + h > 480)
+		return -1;
+
+	stopSprite();
+	_busy = true;
+	CursorMan.showMouse(false);
+	int result = -1;
+	int pointer = -1;
+	int frame = start;
+	video.start();
+	while (!shouldQuit() && !video.endOfVideo()) {
+		Common::Event event;
+		if (_eventMan->pollEvent(event) && event.type == Common::EVENT_KEYDOWN &&
+				event.kbd.keycode == Common::KEYCODE_ESCAPE && !table)
+			break;
+		if (!video.needsUpdate()) {
+			_system->delayMillis(5);
+			continue;
+		}
+		if (frame < 1 || frame > (int)video.getFrameCount())
+			break;
+		const Graphics::Surface *pic = frame == video.getCurFrame() + 2 ?
+			video.decodeNextFrame() : video.forceSeekToFrame(frame - 1);
+		if (!pic || pic->format.bytesPerPixel != 1)
+			break;
+		if (video.hasDirtyPalette())
+			_system->getPaletteManager()->setPalette(video.getPalette(), 0, 256);
+		byte *dest = (byte *)_canvas.getBasePtr(x, y);
+		Graphics::scaleBlit(dest, (const byte *)pic->getPixels(), _canvas.pitch, pic->pitch,
+							w, h, pic->w, pic->h, pic->format);
+		_system->copyRectToScreen(dest, _canvas.pitch, x, y, w, h);
+		_system->updateScreen();
+
+		const int row = jumps.find(frame);
+		int next = frame + 1;
+		if (row >= 0) {
+			const BranchTable::Point &point = jumps.points[row];
+			const int side = point.start < 0 || frame < point.start ? 0 :
+				(_eventMan->getMousePos().x <= x + w / 2 ? 1 : 2);
+			if (side != pointer) {
+				Common::ScopedPtr<Common::SeekableReadStream> data(_res.get(MKTAG('C', 'U', 'R', 'S'), side ? side + 2 : 5));
+				Graphics::MacCursor hand;
+				if (data && hand.readFromStream(*data)) {
+					CursorMan.replaceCursor(&hand);
+					CursorMan.showMouse(true);
+					_cursor = -1;
+				}
+				pointer = side;
+			}
+			if (point.end == frame) {
+				if (!point.count) {
+					result = point.index;
+					break;
+				}
+				for (int i = 0; i < point.count; ++i) {
+					const BranchTable::Choice &choice = jumps.choices[point.index + i];
+					if (point.start == -1 || choice.side == side) {
+						next = choice.target;
+						break;
+					}
+				}
+			}
+		}
+		frame = next;
+	}
+	if (!table && video.endOfVideo())
+		result = 0;
+	_busy = false;
+	palette(_palette);
+	cursor(500);
+	_dirty = true;
+	return result;
+}
+
+} // End of namespace CongoMac
+} // End of namespace SlickRock

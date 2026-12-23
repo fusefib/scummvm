@@ -185,6 +185,14 @@ Item *Screen::find(int id, int type) {
 	return nullptr;
 }
 
+void Screen::show(int id, bool visible, int frame) {
+	Item *item = find(id);
+	if (item) {
+		item->show(visible);
+		item->frame = frame;
+	}
+}
+
 Item *Screen::hit(Common::Point pos, int flag) {
 	Item *result = nullptr;
 	for (Common::List<Item>::iterator it = _items.begin(); it != _items.end(); ++it) {

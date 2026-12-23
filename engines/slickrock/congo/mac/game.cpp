@@ -1,0 +1,192 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "slickrock/congo/mac/game.h"
+
+#include "common/archive.h"
+#include "common/config-manager.h"
+#include "common/fs.h"
+#include "common/system.h"
+#include "engines/util.h"
+#include "graphics/cursorman.h"
+#include "graphics/paletteman.h"
+
+namespace SlickRock {
+namespace CongoMac {
+
+Game::Game(OSystem *system) : Engine(system), _sound(_res, _mixer), _view(0), _pending(0),
+		_palette(-1), _cursor(-1), _dirty(true), _busy(false), _pauseStart(0), _pausedTime(0),
+		_hover(0), _posting(0), _alarm(kMenu), _deadline(0), _spriteFrame(nullptr) {
+	memset(_colors, 0, sizeof(_colors));
+}
+
+Game::~Game() {
+	_canvas.free();
+}
+
+bool Game::hasFeature(EngineFeature feature) const {
+	return feature == kSupportsReturnToLauncher;
+}
+
+uint32 Game::now() const {
+	return (isPaused() ? _pauseStart : _system->getMillis()) - _pausedTime;
+}
+
+void Game::pauseEngineIntern(bool pause) {
+	Engine::pauseEngineIntern(pause);
+	if (pause)
+		_pauseStart = _system->getMillis();
+	else
+		_pausedTime += _system->getMillis() - _pauseStart;
+	if (_sprite.isVideoLoaded())
+		_sprite.pauseVideo(pause);
+	_sound.setPaused(pause);
+}
+
+void Game::syncSoundSettings() {
+	Engine::syncSoundSettings();
+	_sound.sync();
+}
+
+void Game::after(uint32 delay, Message msg) {
+	_alarm = msg;
+	_deadline = now() + delay;
+}
+
+Common::Error Game::run() {
+	if (!_res.open())
+		return Common::kNoGameDataFoundError;
+	const Common::FSNode folder(ConfMan.getPath("path"));
+	SearchMan.addSubDirectoryMatching(folder, "MOVIES", 0, 3);
+	SearchMan.addSubDirectoryMatching(folder, "MUSIC");
+	initGraphics(640, 480);
+	_canvas.create(640, 480, Graphics::PixelFormat::createFormatCLUT8());
+	cursor(500);
+	if (!firstRun())
+		return Common::kNoError;
+
+	post(kIntro);
+	while (!shouldQuit()) {
+		Common::Event event;
+		if (_eventMan->pollEvent(event))
+			input(event);
+		if (_pending)
+			enter(_pending);
+		if (_deadline && (int32)(now() - _deadline) >= 0) {
+			_deadline = 0;
+			post(_alarm);
+		}
+		tickSprite();
+
+		// CODE 8, cGame::Play. Posts made during delivery wait for the
+		// next pass, even when the recipient is the current room.
+		Common::Queue<Message> &messages = _posts[_posting];
+		_posting ^= 1;
+		while (!messages.empty() && !shouldQuit())
+			handle(messages.pop());
+		if (_dirty)
+			draw();
+		_system->delayMillis(5);
+	}
+	return Common::kNoError;
+}
+
+void Game::palette(int id) {
+	if (_palette != id && readPalette(_res, id, _colors))
+		_palette = id;
+	_system->getPaletteManager()->setPalette(_colors, 0, 256);
+}
+
+void Game::cursor(int id, int frame) {
+	const int key = id * 4 + frame;
+	if (key != _cursor) {
+		Item item;
+		if (!item.load(_res, id, id))
+			return;
+		item.frame = frame;
+		const Frame *f = item.picture();
+		if (!f || f->pixels.empty())
+			return;
+		const Common::Point hot = item.origin() + f->offset;
+		CursorMan.replaceCursor(f->pixels.begin(), f->w, f->h, -hot.x, -hot.y, 0);
+		_cursor = key;
+	}
+	CursorMan.showMouse(true);
+}
+
+void Game::enter(int view) {
+	_pending = 0;
+	_deadline = 0;
+	_hover = 0;
+	stopSprite();
+	_room.clear();
+	_view = view;
+	_room.add(_res, view);
+	palette(view);
+	if (view == 6004) {
+		for (int id = 6020; id <= 6033; ++id)
+			_room.show(id, false);
+		_sound.music("TITLE.MID");
+		cursor(500);
+	}
+	if (view == 1000)
+		palette(1100);
+	_dirty = true;
+}
+
+void Game::draw() {
+	_canvas.fillRect(Common::Rect(640, 480), 255);
+	_room.draw(_canvas);
+	if (_spriteFrame && _spriteFrame->format.bytesPerPixel == 1) {
+		Common::Rect area(_spriteFrame->w, _spriteFrame->h);
+		area.clip(640 - _spritePos.x, 480 - _spritePos.y);
+		if (!area.isEmpty())
+			_canvas.copyRectToSurfaceWithKey(*_spriteFrame, _spritePos.x, _spritePos.y, area, 0);
+	}
+	_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, 640, 480);
+	_system->updateScreen();
+	_dirty = false;
+}
+
+void Game::input(const Common::Event &event) {
+	if (_pending || _busy)
+		return;
+	if (_view == 6009) {
+		if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_KEYDOWN) {
+			_deadline = 0;
+			post(kMenu);
+		}
+		return;
+	}
+	if (_view != 6004)
+		return;
+	if (event.type == Common::EVENT_MOUSEMOVE || event.type == Common::EVENT_LBUTTONDOWN) {
+		Item *target = _room.hit(event.mouse);
+		const int id = target ? target->id : 0;
+		if (event.type == Common::EVENT_LBUTTONDOWN)
+			menuClick(id);
+		else if (id != _hover)
+			menuHover(id);
+	}
+}
+
+} // End of namespace CongoMac
+} // End of namespace SlickRock

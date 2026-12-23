@@ -25,6 +25,7 @@
 #include "common/gui_options.h"
 #include "common/translation.h"
 #include "engines/advancedDetector.h"
+#include "slickrock/congo/mac/game.h"
 
 static const ADExtraGuiOptionsMap optionsList[] = {
 	{GUIO_GAMEOPTIONS1, {_s("Walking"), _s("Show Hyperman and Emma walking between locations"), "slickrock_walking", true, 0, 0}},
@@ -41,7 +42,10 @@ public:
 	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override { return optionsList; }
 
 	Common::Error createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const override {
-		*engine = new SlickRock::SlickRockEngine(syst, !strcmp(desc->gameId, "congo"));
+		if (desc->platform == Common::kPlatformMacintosh)
+			*engine = new SlickRock::CongoMac::Game(syst);
+		else
+			*engine = new SlickRock::SlickRockEngine(syst, !strcmp(desc->gameId, "congo"));
 		return Common::kNoError;
 	}
 };

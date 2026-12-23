@@ -71,6 +71,7 @@ public:
 	void clear() { _items.clear(); }
 	bool add(Resources &res, int group);
 	Item *find(int id, int type = 0);
+	void show(int id, bool visible, int frame = 0);
 	Item *hit(Common::Point pos, int flag = Item::kClick);
 	void draw(Graphics::Surface &dest) const;
 
