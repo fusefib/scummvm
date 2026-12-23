@@ -90,6 +90,7 @@ private:
 	uint32 _serial;
 	uint _depth;
 	bool _changing;
+	PauseToken _panelPause;
 	Common::Error _failure;
 
 	Video::VideoDecoder *_movie;

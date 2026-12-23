@@ -65,6 +65,15 @@ void SlickRockEngine::closeMovie() {
 }
 
 uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, bool sprite) {
+	if (_congo && command == "panel") {
+		// Use ScummVM's menu in place of CTRLPANL.DLL. Resume through
+		// the same script path as Escape in the Windows control panel.
+		openMainMenuDialog();
+		setMovieValue("Gpanelbutton", 1);
+		Cue exitPanel("panel", "exit");
+		send(exitPanel);
+		return 0;
+	}
 	if (_congo && command == "angle") {
 		// SMKVIDEO 5:080e adds half a degree before truncation even
 		// for negative bearings. Rect contains two points, not bounds.

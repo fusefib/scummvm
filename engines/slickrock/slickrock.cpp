@@ -110,8 +110,8 @@ Common::Error SlickRockEngine::run() {
 	while (!shouldQuit() && _failure.getCode() == Common::kNoError) {
 		// The Windows loop gives the producer one turn between messages.
 		// A mouse cue can stop a wave before its completion is delivered.
-		const bool busy = poll() || _state.tick(now()) || _stage.tick(now()) ||
-		                  _sound.tick() || (_congo && _midi.tick()) || updateMovie();
+		const bool busy = !_panelPause.isActive() && (poll() || _state.tick(now()) || _stage.tick(now()) ||
+			_sound.tick() || (_congo && _midi.tick()) || updateMovie());
 		if (!_posts.empty() && !shouldQuit()) {
 			Cue cue = _posts.pop();
 			dispatch(cue);
@@ -119,6 +119,8 @@ Common::Error SlickRockEngine::run() {
 			_system->delayMillis(5);
 		}
 	}
+	if (_panelPause.isActive())
+		_panelPause.clear();
 	return _failure;
 }
 
@@ -213,6 +215,18 @@ uint32 SlickRockEngine::dispatch(Cue &cue) {
 	}
 	if (!_congo && port == "$director")
 		return desk(command, cue);
+	if (_congo && port == "$director" && command == "pause") {
+		if (!_panelPause.isActive())
+			_panelPause = pauseEngine();
+		return 0;
+	}
+	if (_congo && port == "$director" && command == "resume") {
+		if (_panelPause.isActive())
+			_panelPause.clear();
+		return 0;
+	}
+	if (_congo && port == "$panel" && command == "dismiss")
+		return 0;
 	if (port.hasPrefix("$")) {
 		warning("SlickRock: Unhandled %s / %s in %s", port.c_str(), command.c_str(), _srf.name(cue.scene).c_str());
 		return 0;
