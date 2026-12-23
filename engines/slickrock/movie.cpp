@@ -264,8 +264,13 @@ bool SlickRockEngine::drawMovie(const Graphics::Surface &frame) {
 		return true;
 	}
 
-	if (frame.format.isCLUT8() && _movie->hasDirtyPalette())
-		_system->getPaletteManager()->setPalette(_movie->getPalette(), 0, 256);
+	if (frame.format.isCLUT8() && _movie->hasDirtyPalette()) {
+		// Windows reserves black and white at the ends of Congo's
+		// palette. The Smacker transparency key would turn the cleared
+		// pixels outside the movie magenta.
+		const int first = _congo ? 1 : 0;
+		_system->getPaletteManager()->setPalette(_movie->getPalette() + 3 * first, first, 256 - 2 * first);
+	}
 	const int w = _window.width(), h = _window.height();
 	const byte *pixels = (const byte *)frame.getPixels();
 	int pitch = frame.pitch;
