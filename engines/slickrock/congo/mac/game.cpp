@@ -141,9 +141,11 @@ void Game::refresh(bool moved) {
 	}
 }
 
-bool Game::pollModal(Common::Event &event) {
+bool Game::pollModal(Common::Event &event, uint idleDelay) {
 	const bool received = _eventMan->pollEvent(event);
 	refresh(received && event.type == Common::EVENT_MOUSEMOVE);
+	if (!received && idleDelay)
+		_system->delayMillis(idleDelay);
 	return received;
 }
 
@@ -303,9 +305,13 @@ void Game::draw() {
 	}
 	if (playing() && (_held == kCamera || _held == kMic || _held == kVisualizer))
 		drawGadget();
-	_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, 640, 480);
-	_system->updateScreen();
+	present();
 	_dirty = false;
+}
+
+void Game::present() {
+	_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, _canvas.w, _canvas.h);
+	_system->updateScreen();
 }
 
 void Game::input(const Common::Event &event) {

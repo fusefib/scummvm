@@ -118,7 +118,7 @@ int Game::movie(const char *folder, const Common::String &file, MovieMode mode, 
 	video.start();
 	while (!shouldQuit() && !video.endOfVideo()) {
 		Common::Event event;
-		const bool received = pollModal(event);
+		const bool received = pollModal(event, 0);
 		if (received && event.type == Common::EVENT_KEYDOWN &&
 				event.kbd.keycode == Common::KEYCODE_ESCAPE && mode == kAllowSkip)
 			break;

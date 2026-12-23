@@ -208,9 +208,10 @@ private:
 	void die(int restore = 0);
 	void checkpoint(const State *saved = nullptr);
 	void refresh(bool moved);
-	bool pollModal(Common::Event &event);
+	bool pollModal(Common::Event &event, uint idleDelay = 10);
 	void input(const Common::Event &event);
 	void draw();
+	void present();
 	void palette(int id);
 	void applyPalette(const byte *colors);
 	void cursor(int id, int frame = 0);

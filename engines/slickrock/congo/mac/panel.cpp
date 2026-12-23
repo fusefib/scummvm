@@ -22,7 +22,6 @@
 #include "slickrock/congo/mac/game.h"
 
 #include "common/config-manager.h"
-#include "common/system.h"
 
 namespace SlickRock {
 namespace CongoMac {
@@ -69,15 +68,12 @@ void Game::controlPanel() {
 			}
 			panel.draw(_canvas);
 			overlay.draw(_canvas);
-			_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, 640, 480);
-			_system->updateScreen();
+			present();
 			changed = false;
 		}
 		Common::Event event;
-		if (!pollModal(event)) {
-			_system->delayMillis(10);
+		if (!pollModal(event))
 			continue;
-		}
 		if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE) {
 			if (!dialog)
 				break;

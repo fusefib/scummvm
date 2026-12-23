@@ -24,7 +24,6 @@
 #include "common/config-manager.h"
 #include "common/macresman.h"
 #include "common/ptr.h"
-#include "common/system.h"
 #include "graphics/cursorman.h"
 #include "graphics/font.h"
 #include "graphics/fontman.h"
@@ -67,15 +66,12 @@ bool Game::firstRun() {
 			const int y = 432 - button->getFontHeight() / 2;
 			button->drawString(&_canvas, "NO", 183, y, 75, ink, Graphics::kTextAlignCenter);
 			button->drawString(&_canvas, "YES", 374, y, 75, ink, Graphics::kTextAlignCenter);
-			_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, 640, 480);
-			_system->updateScreen();
+			present();
 			_dirty = false;
 		}
 		Common::Event event;
-		if (!pollModal(event)) {
-			_system->delayMillis(10);
+		if (!pollModal(event))
 			continue;
-		}
 		const bool key = event.type == Common::EVENT_KEYDOWN;
 		if (event.type == Common::EVENT_LBUTTONDOWN) {
 			Item *target = _room.hit(event.mouse);

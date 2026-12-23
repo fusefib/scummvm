@@ -22,7 +22,6 @@
 #include "slickrock/congo/mac/game.h"
 
 #include "common/endian.h"
-#include "common/system.h"
 #include "graphics/cursorman.h"
 
 namespace SlickRock {
@@ -46,14 +45,11 @@ void Game::pdaMovie(int number) {
 }
 
 void Game::showCallFrame(uint32 duration) {
-	_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, 640, 480);
-	_system->updateScreen();
+	present();
 	const uint32 start = now();
 	Common::Event event;
-	while (!shouldQuit() && now() - start < duration) {
-		if (!pollModal(event))
-			_system->delayMillis(5);
-	}
+	while (!shouldQuit() && now() - start < duration)
+		pollModal(event, 5);
 }
 
 void Game::transmit(int number) {
@@ -430,15 +426,12 @@ void Game::openPda() {
 				if (image.load(_res, _state.photos[picture], 0) && image.picture())
 					image.picture()->draw(_canvas, Common::Point(32, 72));
 			}
-			_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, 640, 480);
-			_system->updateScreen();
+			present();
 			changed = false;
 		}
 		Common::Event event;
-		if (!pollModal(event)) {
-			_system->delayMillis(10);
+		if (!pollModal(event))
 			continue;
-		}
 		if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
 			break;
 		const bool down = event.type == Common::EVENT_LBUTTONDOWN;
