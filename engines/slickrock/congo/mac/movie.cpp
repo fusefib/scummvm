@@ -109,11 +109,13 @@ int Game::movie(const char *folder, const Common::String &file, MovieMode mode, 
 	video.start();
 	while (!shouldQuit() && !video.endOfVideo()) {
 		Common::Event event;
-		if (_eventMan->pollEvent(event) && event.type == Common::EVENT_KEYDOWN &&
+		const bool received = pollModal(event);
+		if (received && event.type == Common::EVENT_KEYDOWN &&
 				event.kbd.keycode == Common::KEYCODE_ESCAPE && mode == kAllowSkip)
 			break;
 		if (!video.needsUpdate()) {
-			_system->delayMillis(5);
+			if (!received)
+				_system->delayMillis(5);
 			continue;
 		}
 		if (frame < 1 || frame > (int)video.getFrameCount())

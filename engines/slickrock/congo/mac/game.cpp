@@ -118,6 +118,15 @@ bool Game::cycle(Screen &screen) {
 	return changed;
 }
 
+bool Game::pollModal(Common::Event &event) {
+	if (!_eventMan->pollEvent(event))
+		return false;
+	// A room or dialog can stay on screen indefinitely between paints.
+	if (event.type == Common::EVENT_MOUSEMOVE && CursorMan.isVisible())
+		_system->updateScreen();
+	return true;
+}
+
 Common::Error Game::run() {
 	if (!_res.open())
 		return Common::kNoGameDataFoundError;
@@ -135,7 +144,8 @@ Common::Error Game::run() {
 	post(kIntro);
 	while (!shouldQuit()) {
 		Common::Event event;
-		if (_eventMan->pollEvent(event))
+		const bool received = _eventMan->pollEvent(event);
+		if (received)
 			input(event);
 		if (_pending)
 			enter(_pending);
@@ -176,7 +186,10 @@ Common::Error Game::run() {
 			handle(messages.pop());
 		if (_dirty && !_pending)
 			draw();
-		_system->delayMillis(5);
+		else if (received && event.type == Common::EVENT_MOUSEMOVE)
+			_system->updateScreen();
+		if (!received)
+			_system->delayMillis(5);
 	}
 	return Common::kNoError;
 }

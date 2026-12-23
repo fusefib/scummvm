@@ -193,6 +193,7 @@ private:
 	void useGadget();
 	void controlPanel();
 	void checkpoint(const State *saved = nullptr);
+	bool pollModal(Common::Event &event);
 	void input(const Common::Event &event);
 	void draw();
 	void palette(int id);

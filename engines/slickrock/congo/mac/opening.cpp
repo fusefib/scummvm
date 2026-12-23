@@ -64,7 +64,7 @@ bool Game::firstRun() {
 			_dirty = false;
 		}
 		Common::Event event;
-		if (!_eventMan->pollEvent(event)) {
+		if (!pollModal(event)) {
 			_system->delayMillis(10);
 			continue;
 		}
