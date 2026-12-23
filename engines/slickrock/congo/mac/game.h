@@ -53,7 +53,8 @@ struct State {
 	Location place;
 	uint16 amy;
 	uint16 photos[10];
-	byte transmission;
+	uint16 recording;
+	byte transmission, nextPhoto;
 	byte traps[3];
 	uint16 slots[22];
 	byte flags[748];
@@ -166,6 +167,12 @@ private:
 	void drawInventory();
 	void playInput(const Common::Event &event);
 	void inventoryClick(int slot);
+	int inventoryAt(Common::Point pos) const;
+	void openPda();
+	void drawMap(Screen &map, int layer);
+	void analyze(int index);
+	void playRecording();
+	void contact();
 	void transmit(int number);
 	void pdaMovie(int number);
 	void addPhoto(int image);

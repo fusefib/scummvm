@@ -87,6 +87,7 @@ int Game::movie(const char *folder, const Common::String &file, int x, int y, in
 		return -1;
 
 	stopSprite();
+	const bool wasBusy = _busy;
 	_busy = true;
 	if (!strcmp(folder, "SMKSPRIT"))
 		_sound.sprite(file);
@@ -152,7 +153,7 @@ int Game::movie(const char *folder, const Common::String &file, int x, int y, in
 	}
 	if (!table && video.endOfVideo())
 		result = 0;
-	_busy = false;
+	_busy = wasBusy;
 	palette(_palette);
 	cursor(500);
 	_dirty = true;

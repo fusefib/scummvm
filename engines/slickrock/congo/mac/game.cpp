@@ -170,7 +170,8 @@ void Game::cursor(int id, int frame) {
 		if (!f || f->pixels.empty())
 			return;
 		const Common::Point hot = item.origin() + f->offset;
-		CursorMan.replaceCursor(f->pixels.begin(), f->w, f->h, -hot.x, -hot.y, 0);
+		CursorMan.replaceCursor(f->pixels.begin(), f->w, f->h,
+			CLIP<int>(-hot.x, 0, f->w - 1), CLIP<int>(-hot.y, 0, f->h - 1), 0);
 		_cursor = key;
 	}
 	CursorMan.showMouse(true);

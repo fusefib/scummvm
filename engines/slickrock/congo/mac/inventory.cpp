@@ -58,6 +58,13 @@ static Common::Point slotOrigin(int slot) {
 	return Common::Point(10 + slot % 11 * 45, slot < 11 ? 384 : 430);
 }
 
+int Game::inventoryAt(Common::Point pos) const {
+	for (uint i = 0; i < ARRAYSIZE(_state.slots); ++i)
+		if (Common::Rect(39, 39).contains(pos - slotOrigin(i)))
+			return i;
+	return -1;
+}
+
 void Game::drawInventory() {
 	_bar.draw(_canvas);
 	if (holdingLaser())
@@ -147,14 +154,15 @@ void Game::playInput(const Common::Event &event) {
 			controlPanel();
 			return;
 		}
-		for (uint i = 0; i < ARRAYSIZE(_state.slots); ++i) {
-			const Common::Point pos = slotOrigin(i);
-			if (!Common::Rect(39, 39).contains(pt - pos))
-				continue;
+		if (down && id == 4605 && _state.has(1503)) {
+			openPda();
+			return;
+		}
+		const int i = inventoryAt(pt);
+		if (i >= 0) {
 			if (down || (event.type == Common::EVENT_LBUTTONUP && _held && _state.slots[i] != _held))
 				inventoryClick(i);
 			id = _state.slots[i];
-			break;
 		}
 	} else {
 		Item *item = _room.hit(pt);
