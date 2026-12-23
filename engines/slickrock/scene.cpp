@@ -124,6 +124,15 @@ uint32 SlickRockEngine::play(const Common::String &command, const Cue &cue) {
 	Common::String group = dismiss ? name : _srf.info(id, "Group");
 	if (group == "0")
 		group.clear();
+	if (!_congo && _changing)
+		return 0x1a;
+	uint slot = 1;
+	while (slot < _scenes.size() && (!_scenes[slot].id || _scenes[slot].group != group))
+		++slot;
+	// A repeated Congo segue posts no Seitan/Rules to balance a hide.
+	if (_congo && slot < _scenes.size() && _scenes[slot].id == id)
+		return 0;
+
 	const bool rules = _congo && id && group.empty() && !_srf.number(id, "SeitanBegone");
 	if (rules) {
 		Cue hide("$stage.pointer", "hide");
@@ -131,21 +140,15 @@ uint32 SlickRockEngine::play(const Common::String &command, const Cue &cue) {
 		send(hide);
 	}
 
-	if (_changing)
-		return 0x1a;
-	_changing = true;
-	for (uint i = 1; i < _scenes.size(); ++i) {
-		if (!_scenes[i].id || _scenes[i].group != group)
-			continue;
-		if (_congo && _scenes[i].id == id) {
-			_changing = false;
-			return 0;
-		}
-		leave(i);
-		break;
-	}
+	// Congo's loader defers posts but allows synchronous loads. M18N
+	// installs the bridge controls in the Puzzle group during onload.
+	_changing = !_congo;
+	++_depth;
+	if (slot < _scenes.size())
+		leave(slot);
 	if (id)
 		enter(id, group);
+	--_depth;
 	_changing = false;
 	if (rules)
 		post(Cue("Seitan", "Rules"));
