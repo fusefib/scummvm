@@ -282,6 +282,10 @@ void Game::handle(Message msg) {
 		movie("ZINJ", "Z06NDETH.SMK", kAllowSkip, 0, 14, 640, 344);
 		checkpoint();
 		break;
+	case kRaiseGun:
+	case kGunRaised:
+		gunMessage(msg);
+		break;
 	case kAmyVisit:
 		_sound.play(10488, Sound::kVoice);
 		movie("SMKSPRIT", "Z08S2A00.SMK", kPlayThrough, 167, 234);

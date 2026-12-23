@@ -197,10 +197,52 @@ void Game::loadZinj() {
 	const int gun = gunIndex(_view);
 	if (gun >= 0) {
 		const byte *info = _res.data(0xa83c + 58 * gun);
-		_room.show(READ_BE_UINT16(info + 2), _state.has(READ_BE_UINT16(info + 8)));
-		_room.show(READ_BE_UINT16(info + 4), _state.has(READ_BE_UINT16(info + 10)));
+		const bool loaded = _state.has(READ_BE_UINT16(info + 8));
+		_room.show(READ_BE_UINT16(info), true);
+		_room.show(READ_BE_UINT16(info + 2), loaded);
+		_room.show(READ_BE_UINT16(info + 4), loaded);
+		if (loaded && !_state.has(READ_BE_UINT16(info + 10)))
+			after(500, kRaiseGun);
 	}
 	_dirty = true;
+}
+
+void Game::unloadGun(const byte *info) {
+	_state.set(READ_BE_UINT16(info + 8), false);
+	_state.set(READ_BE_UINT16(info + 10), false);
+	if (_state.slot(kClip) >= 0)
+		changeItem(kClip, kTwoClips);
+	else
+		_state.give(kClip);
+}
+
+void Game::gunMessage(Message msg) {
+	const int index = gunIndex(_view);
+	if (index < 0)
+		return;
+	const byte *info = _res.data(0xa83c + 58 * index);
+	if (!_state.has(READ_BE_UINT16(info + 8)))
+		return;
+	const int x = READ_BE_UINT16(info + 54);
+	const int y = READ_BE_UINT16(info + 56);
+	// cMachineGunHR checks the remote only when the rise finishes.
+	// Keep the inventory and the gun's rectangle live until then.
+	if (msg == kRaiseGun) {
+		for (int i = 0; i < 3; ++i)
+			_room.show(READ_BE_UINT16(info + 2 * i), false);
+		const Common::String rise((const char *)info + 12, 14);
+		startSprite(rise.c_str(), x, y, "SMKSPRIT", kGunRaised);
+	} else if (_state.has(READ_BE_UINT16(info + 10))) {
+		const Common::String lower((const char *)info + 40, 14);
+		movie("SMKSPRIT", lower.c_str(), kPlayThrough, x, y);
+		loadZinj();
+	} else {
+		const Common::String fire((const char *)info + 26, 14);
+		movie("SMKSPRIT", fire.c_str(), kPlayThrough, x, y);
+		unloadGun(info);
+		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+		checkpoint();
+	}
 }
 
 bool Game::machineGun(int id) {
@@ -211,27 +253,21 @@ bool Game::machineGun(int id) {
 	if (id != READ_BE_UINT16(info + 6))
 		return false;
 	const int loaded = READ_BE_UINT16(info + 8);
-	const int armed = READ_BE_UINT16(info + 10);
-	const int x = READ_BE_UINT16(info + 54);
-	const int y = READ_BE_UINT16(info + 56);
+	const int safe = READ_BE_UINT16(info + 10);
 	if ((_held == kTwoClips || _held == kClip) && !_state.has(loaded)) {
 		_state.set(loaded);
 		if (_held == kTwoClips)
 			changeItem(kTwoClips, kClip);
 		else
 			_state.remove(kClip);
-	} else if (_held == kRemote && _state.has(loaded) && !_state.has(armed)) {
-		_state.set(armed);
-		movie("SMKSPRIT", Common::String((const char *)info + 12, 14).c_str(), kPlayThrough, x, y);
-	} else if (!_held && _state.has(loaded)) {
-		if (_state.has(armed))
-			movie("SMKSPRIT", Common::String((const char *)info + 40, 14).c_str(), kPlayThrough, x, y);
-		_state.set(armed, false);
-		_state.set(loaded, false);
-		if (_state.slot(kClip) >= 0)
-			changeItem(kClip, kTwoClips);
-		else
-			_state.give(kClip);
+		_room.show(READ_BE_UINT16(info + 2), true);
+		_room.show(READ_BE_UINT16(info + 4), true);
+		after(250, kRaiseGun);
+	} else if (_held == kRemote && _state.has(loaded)) {
+		_state.set(safe);
+	} else if (!_held && _state.has(safe) && !gunRising()) {
+		unloadGun(info);
+		loadZinj();
 	}
 	return true;
 }
@@ -262,6 +298,8 @@ void Game::door(int id) {
 }
 
 bool Game::zinj(int id) {
+	if (machineGun(id) || gunRising())
+		return true;
 	if (id == -2 || id == -3)
 		return false;
 	if (_view == 2231 && id == 22303)
@@ -278,10 +316,6 @@ bool Game::zinj(int id) {
 		return true;
 	}
 
-	if (machineGun(id)) {
-		loadZinj();
-		return true;
-	}
 	switch (_view) {
 	case 2051:
 		if (id == 20501 && _held == kID) {

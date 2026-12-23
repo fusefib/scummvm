@@ -108,7 +108,7 @@ private:
 
 	enum Message {
 		kNone, kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
-		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kBallStopped,
+		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
 		kLava, kBats, kCloseGate, kGuardReturns, kGreyArrives, kGreyLeaves,
 		kShowChoice, kRateChoice, kNextChoice,
 		kCaseWarning, kCaseExpired, kCloseCase, kRejectStone,
@@ -152,6 +152,11 @@ private:
 	void moveAmy(int from, int to);
 	bool zinj(int id);
 	bool machineGun(int id);
+	void gunMessage(Message msg);
+	void unloadGun(const byte *info);
+	bool gunRising() const {
+		return (_alarm == kRaiseGun && _deadline) || (_spriteEnd == kGunRaised && _sprite.isVideoLoaded());
+	}
 	void door(int id);
 	bool mines(int id);
 	void loadMines();

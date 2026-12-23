@@ -228,7 +228,7 @@ static const char *itemHelp(int id) {
 }
 
 void Game::openPda() {
-	if (_state.has(5008) || _state.has(5020))
+	if (gunRising() || _state.has(5008) || _state.has(5020))
 		return;
 	Screen pda, files, map, help;
 	if (!pda.add(_res, 4300))
