@@ -330,7 +330,7 @@ Common::Error SlickRockEngine::saveGameStream(Common::WriteStream *stream, bool 
 	if (_scenes.size() < 2 || _srf.name(_scenes[1].id) != "SaveRestore")
 		return Common::kWritingFailed;
 	stream->writeUint32BE(MKTAG('H', 'Y', 'P', 'M'));
-	s.syncVersion(1);
+	s.syncVersion(2);
 	stream->writeDoubleLE(_balloon.gas());
 	return _state.syncDesk(s) ? Common::kNoError : Common::kWritingFailed;
 }
@@ -341,7 +341,7 @@ Common::Error SlickRockEngine::loadGameStream(Common::SeekableReadStream *stream
 		return canLoadGameStateCurrently() && syncCongo(s) ? Common::kNoError : Common::kReadingFailed;
 	if (_scenes.size() < 2 || _srf.name(_scenes[1].id) != "SaveRestore")
 		return Common::kReadingFailed;
-	if (stream->readUint32BE() != MKTAG('H', 'Y', 'P', 'M') || !s.syncVersion(1) || s.getVersion() != 1)
+	if (stream->readUint32BE() != MKTAG('H', 'Y', 'P', 'M') || !s.syncVersion(2) || s.getVersion() < 1)
 		return Common::kReadingFailed;
 	const double gas = stream->readDoubleLE();
 	if (!(gas >= 0 && gas <= 2) || !_state.syncDesk(s))

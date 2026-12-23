@@ -67,6 +67,13 @@ bool State::syncDesk(Common::Serializer &s) {
 		if (!v.scene)
 			continue;
 		s.syncAsSint32LE(v.current.number);
+		if (v.reflect) {
+			// Win16 and version 1 omitted the direction of the mirrors and
+			// Terrarium controls. Old saves start as in a fresh session.
+			if (s.isLoading())
+				v.backwards = false;
+			s.syncAsByte(v.backwards, 2);
+		}
 		if (!v.order.empty()) {
 			s.syncBytes(v.order.begin(), v.order.size());
 			for (uint j = 0; j < v.order.size(); ++j)
