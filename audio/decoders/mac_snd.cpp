@@ -105,6 +105,29 @@ SeekableAudioStream *makeMacSndStream(Common::SeekableReadStream *stream,
 		return makeRawStream(dataStream, rate, Audio::FLAG_UNSIGNED);
 	}
 
+	if (encoding == 0xff) {
+		// In an ExtSoundHeader the old length field holds the channel
+		// count. Samples are interleaved, with signed big-endian words.
+		const uint32 channels = size;
+		const uint32 frames = stream->readUint32BE();
+		stream->skip(22); // AIFF rate, marker, instrument and AES data
+		const uint16 bits = stream->readUint16BE();
+		if (!rate || (channels != 1 && channels != 2) || (bits != 8 && bits != 16) ||
+				stream->err() || stream->eos())
+			return nullptr;
+
+		const uint32 stride = channels * (bits / 8);
+		const int64 start = stream->pos() + 14 + soundDataOffset;
+		const int64 end = start + (int64)frames * stride;
+		if (!frames || end > stream->size() || end > 0xffffffff)
+			return nullptr;
+
+		byte flags = bits == 16 ? FLAG_16BITS : FLAG_UNSIGNED;
+		if (channels == 2)
+			flags |= FLAG_STEREO;
+		return makeRawStream(new Common::SeekableSubReadStream(stream, start, end, disposeAfterUse), rate, flags);
+	}
+
 	if (encoding != 0xfe) {
 		warning("makeMacSndStream(): Unsupported compression %d", encoding);
 		return nullptr;
