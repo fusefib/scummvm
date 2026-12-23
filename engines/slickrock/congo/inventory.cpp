@@ -205,8 +205,8 @@ void Inventory::cursor(const char *layer) {
 }
 
 uint32 Inventory::setPointer(const Cue &cue) {
-	if (_drag)
-		return 0x1a;
+	// RKSTAGE 3:67be allows an explicit Set during a drop. The lava
+	// pool starts the hook animation before retiring the tent stake.
 	const Common::String name = cue.get("ResI");
 	const Stage::Sprite *sprite = _stage.find(Stage::kStandin, name);
 	if (sprite) {
