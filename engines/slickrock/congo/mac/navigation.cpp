@@ -95,6 +95,7 @@ void Game::loadRoom() {
 	case kJungle:
 		palette(1100);
 		_sound.music(p.room == 6 ? "JRUIN.MID" : p.room == 7 ? "JVISTA.MID" : "JBASIC.MID");
+		loadJungle();
 		break;
 	case kZinj:
 		palette(p.room == 12 || p.room == 18 || p.room == 19 || p.room >= 22 ? 2001 : 2002);
@@ -114,6 +115,11 @@ void Game::loadRoom() {
 
 void Game::action(int id) {
 	const Location &p = _state.place;
+	if (p.area == kJungle && jungle(id)) {
+		_held = 0;
+		_dirty = true;
+		return;
+	}
 	if (id == -2 || id == -3)
 		go(p.area, p.room, (p.dir + (id == -2 ? 3 : 1)) % 4);
 	else if (id == -1)
@@ -133,7 +139,8 @@ void Game::forward() {
 	case kJungle:
 	case kEnd: {
 		const int target = READ_BE_INT16(row + 2);
-		if (target <= 0)
+		// J04E is the one forward exit whose destination is room zero.
+		if (target < 0 || (!target && _view != 1101))
 			return;
 		room = target + 1;
 		dir = READ_BE_INT16(row + 4);

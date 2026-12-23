@@ -7,6 +7,7 @@ MODULE_OBJS = \
 	congo/inventory.o \
 	congo/mac/game.o \
 	congo/mac/inventory.o \
+	congo/mac/jungle.o \
 	congo/mac/movie.o \
 	congo/mac/navigation.o \
 	congo/mac/opening.o \

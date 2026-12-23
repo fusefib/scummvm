@@ -70,10 +70,22 @@ void Game::drawInventory() {
 	}
 }
 
+void Game::changeItem(int oldItem, int newItem) {
+	_state.remove(oldItem);
+	_state.give(newItem);
+	_held = 0;
+	_dirty = true;
+}
+
 void Game::inventoryClick(int slot) {
 	const int id = _state.slots[slot];
 	if (!_held) {
 		_held = id;
+	} else if ((_held == kBlowgun && (id == kDart || id == kPoisonDart)) ||
+			(id == kBlowgun && (_held == kDart || _held == kPoisonDart))) {
+		const int dart = id == kBlowgun ? _held : id;
+		_state.remove(dart);
+		changeItem(kBlowgun, dart == kDart ? kLoadedGun : kPoisonGun);
 	} else {
 		const int old = _state.slot(_held);
 		if (old >= 0) {

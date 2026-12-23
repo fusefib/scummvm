@@ -27,7 +27,7 @@ namespace SlickRock {
 namespace CongoMac {
 
 bool Game::canSaveGameStateCurrently(Common::U32String *msg) {
-	return playing() && !_pending && !_busy && !_held && !_state.has(5009) && !_state.has(5020);
+	return playing() && !_pending && !_busy && !_animation && !_held && !_state.has(5009) && !_state.has(5020);
 }
 
 bool Game::canLoadGameStateCurrently(Common::U32String *msg) {

@@ -135,6 +135,24 @@ void Game::menuClick(int id) {
 
 void Game::handle(Message msg) {
 	switch (msg) {
+	case kDartFalls:
+		_room.show(23, true);
+		break;
+	case kBridgeDown:
+		movie("JUNGLE", "KJ17N200.SMK", 0, 28, 640, 340);
+		_state.set(1513);
+		_room.show(1, false);
+		_room.show(2, true);
+		_room.show(10, false);
+		after(20000, kBridgeExpires);
+		break;
+	case kBridgeExpires:
+		_state.set(1513, false);
+		_state.give(kIdol);
+		if (_view == 1600)
+			loadJungle();
+		_dirty = true;
+		break;
 	case kIntro:
 		enter(6001);
 		_canvas.fillRect(Common::Rect(640, 480), 255);

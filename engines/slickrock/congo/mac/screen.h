@@ -51,7 +51,7 @@ struct Item {
 	int type, id, depth, flags, cursor;
 	Common::Point pos;
 	Common::Rect rect;
-	int frame;
+	int frame, period;
 	struct Step {
 		Common::Point offset;
 		uint16 image, sound;

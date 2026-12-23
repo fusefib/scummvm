@@ -89,11 +89,17 @@ private:
 	uint32 _pauseStart, _pausedTime;
 	int _hover;
 
-	enum Message { kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie };
+	enum Message {
+		kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
+		kBridgeExpires, kBridgeDown, kDartFalls
+	};
 	Common::Queue<Message> _posts[2];
 	int _posting;
 	Message _alarm;
 	uint32 _deadline;
+	Item *_animation;
+	uint32 _frameTime, _interval;
+	Message _finish;
 
 	Video::SmackerDecoder _sprite;
 	Common::Point _spritePos;
@@ -102,6 +108,8 @@ private:
 	uint32 now() const;
 	void post(Message msg) { _posts[_posting].push(msg); }
 	void after(uint32 delay, Message msg);
+	void animate(int id, Message finish);
+	void tickAnimation();
 	void handle(Message msg);
 	void enter(int view);
 	bool playing() const { return _view >= 1000 && _view < 6000; }
@@ -112,6 +120,10 @@ private:
 	void loadRoom();
 	void forward();
 	void action(int id);
+	void loadJungle();
+	bool jungle(int id);
+	void river(int beach);
+	void changeItem(int oldItem, int newItem);
 	void drawInventory();
 	void playInput(const Common::Event &event);
 	void inventoryClick(int slot);

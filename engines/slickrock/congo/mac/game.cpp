@@ -34,7 +34,8 @@ namespace CongoMac {
 
 Game::Game(OSystem *system) : Engine(system), _sound(_res, _mixer), _held(0), _transitions(true), _view(0), _pending(0),
 		_palette(-1), _cursor(-1), _dirty(true), _busy(false), _pauseStart(0), _pausedTime(0),
-		_hover(0), _posting(0), _alarm(kMenu), _deadline(0), _spriteFrame(nullptr) {
+		_hover(0), _posting(0), _alarm(kMenu), _deadline(0), _animation(nullptr),
+		_frameTime(0), _interval(0), _finish(kMenu), _spriteFrame(nullptr) {
 	memset(_colors, 0, sizeof(_colors));
 	memset(&_state, 0, sizeof(_state));
 }
@@ -73,6 +74,36 @@ void Game::after(uint32 delay, Message msg) {
 	_deadline = now() + delay;
 }
 
+void Game::animate(int id, Message finish) {
+	_animation = _room.find(id);
+	if (!_animation || _animation->steps.empty()) {
+		_animation = nullptr;
+		post(finish);
+		return;
+	}
+	_animation->show(true);
+	_animation->frame = -1;
+	_finish = finish;
+	_interval = _animation->period;
+	_frameTime = now();
+}
+
+void Game::tickAnimation() {
+	if (!_animation || (int32)(now() - _frameTime) < 0)
+		return;
+	if (++_animation->frame == (int)_animation->steps.size()) {
+		--_animation->frame;
+		_animation = nullptr;
+		post(_finish);
+	} else {
+		const int sound = _animation->steps[_animation->frame].sound;
+		if (sound)
+			_sound.play(sound);
+		_frameTime = now() + _interval;
+	}
+	_dirty = true;
+}
+
 Common::Error Game::run() {
 	if (!_res.open())
 		return Common::kNoGameDataFoundError;
@@ -98,6 +129,7 @@ Common::Error Game::run() {
 			_deadline = 0;
 			post(_alarm);
 		}
+		tickAnimation();
 		tickSprite();
 
 		// CODE 8, cGame::Play. Posts made during delivery wait for the
@@ -140,8 +172,13 @@ void Game::enter(int view) {
 	_pending = 0;
 	_deadline = 0;
 	_hover = 0;
+	_animation = nullptr;
 	stopSprite();
 	_room.clear();
+	if (_view == 1600 && view != 1600 && view < 2000 && _state.has(1513)) {
+		_state.set(1513, false);
+		_state.give(kIdol);
+	}
 	_view = view;
 	_room.add(_res, view);
 	if (playing())
@@ -174,7 +211,7 @@ void Game::draw() {
 }
 
 void Game::input(const Common::Event &event) {
-	if (_pending || _busy)
+	if (_pending || _busy || _animation)
 		return;
 	if (playing()) {
 		playInput(event);
