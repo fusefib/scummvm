@@ -84,7 +84,6 @@ private:
 		Common::Rect viewport;
 		int z;
 		bool render, mask, mirrored;
-		Common::Array<Common::String> hidden;
 	};
 
 	struct Animation {
@@ -126,6 +125,7 @@ private:
 	Sprite *_pointerActor;
 	Sprite _movieSprite;
 	Common::Array<Sprite *> _sprites, _visible;
+	Common::Array<uint16> _hiddenLayers;
 	Common::Array<Animation> _animations;
 	Common::Array<Dissolve> _dissolves;
 	Scan _scan;

@@ -21,6 +21,7 @@
 
 #include "slickrock/stage.h"
 
+#include "common/algorithm.h"
 #include "common/events.h"
 #include "common/stream.h"
 #include "common/system.h"
@@ -266,6 +267,7 @@ void Stage::unload(uint16 scene) {
 		if (!_engine.isCongo()) {
 			_animations.clear();
 			_dissolves.clear();
+			_hiddenLayers.clear();
 			_visible.clear();
 		}
 		_preloaded.clear();
@@ -482,20 +484,17 @@ uint32 Stage::standin(const Common::String &port, const Common::String &command,
 		}
 	}
 	if (port == "$stage.standin.layer") {
-		// The Microscope script queries a newly selected address before it
-		// refreshes the picture. Hidden addresses are independent of display.
-		Common::String key = cue.get("ValZ");
-		if (key.empty())
-			key = address(s->id);
-		for (uint i = 0; i < s->hidden.size(); ++i) {
-			if (s->hidden[i] == key) {
-				if (command == "show")
-					s->hidden.remove_at(i);
-				return command == "invisible?" ? 0x10000 : 0;
-			}
+		// Only the Microscope hides individual labels, once on entry.
+		// It tests the new address before refreshing the picture.
+		if (command == "hide") {
+			const uint16 id = _srf.child(s->id, cue.get("ValZ"));
+			if (id)
+				_hiddenLayers.push_back(id);
+		} else if (command == "invisible?") {
+			const uint16 id = standinLayer(s);
+			if (Common::find(_hiddenLayers.begin(), _hiddenLayers.end(), id) != _hiddenLayers.end())
+				return 0x10000;
 		}
-		if (command == "hide")
-			s->hidden.push_back(key);
 	} else if (command == "scan" && _engine.isCongo()) {
 		const Common::Rect input = readRect(_srf.info(s->id, "Input"));
 		if (!_scan.sprite && !s->viewport.isEmpty() && input.width() >= s->viewport.width() &&
