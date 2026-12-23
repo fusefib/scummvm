@@ -23,6 +23,7 @@
 #define SLICKROCK_SLICKROCK_H
 
 #include "common/array.h"
+#include "common/hashmap.h"
 #include "common/ptr.h"
 #include "common/queue.h"
 #include "common/rect.h"
@@ -102,8 +103,10 @@ private:
 	Video::VideoDecoder *_movie;
 	Common::Rect _window;
 	Common::SharedPtr<Cue> _movieEnd;
-	uint16 _movieScene;
-	bool _spriteMovie;
+	uint16 _movieId;
+	bool _spriteMovie, _holdSprites;
+	Common::SharedPtr<Cue> _heldSprite;
+	Common::HashMap<uint16, Common::SharedPtr<Cue>> _spriteReturns;
 	Branch _branch;
 	int _firstFrame;
 	Common::Array<byte> _scaledFrame;

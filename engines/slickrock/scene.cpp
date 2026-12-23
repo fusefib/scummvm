@@ -88,10 +88,17 @@ void SlickRockEngine::enter(uint16 id, const Common::String &group) {
 
 void SlickRockEngine::leave(uint index) {
 	const uint16 id = _scenes[index].id;
-	if (_movieScene == id) {
-		if (_congo && _movieEnd)
-			post(*_movieEnd);
-		closeMovie();
+	for (uint16 node = _srf.first(id); node && (_movieId || !_spriteReturns.empty()); node = _srf.next(node)) {
+		if (_movieId == node) {
+			if (_congo && _movieEnd)
+				post(*_movieEnd);
+			_movieEnd.reset();
+			closeMovie();
+		}
+		if (_spriteReturns.contains(node)) {
+			post(*_spriteReturns[node]);
+			_spriteReturns.erase(node);
+		}
 	}
 	_scenes[index].script.reset();
 	_stage.unload(id);

@@ -48,10 +48,14 @@ void SlickRockEngine::showMovieRegion(bool show) {
 }
 
 void SlickRockEngine::closeMovie() {
-	_movieEnd.reset();
-	_movieScene = 0;
 	if (!_movie)
 		return;
+	// Physical Close leaves the sprite declaration's return pending
+	// until the next Play replaces it or the owning scene releases it.
+	if (_spriteMovie && _movieEnd)
+		_spriteReturns[_movieId] = _movieEnd;
+	_movieEnd.reset();
+	_movieId = 0;
 	const bool notify = _congo && (!_spriteMovie || _movie->isPlaying());
 	delete _movie;
 	_movie = nullptr;
@@ -66,6 +70,33 @@ void SlickRockEngine::closeMovie() {
 }
 
 uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, bool sprite) {
+	// SMKVIDEO 5:10a2 holds the return cue across the PDA or panel.
+	// With no current sprite it gates the next Open and Play instead.
+	if (sprite) {
+		if (command == "hold") {
+			if (_movie && _spriteMovie) {
+				_heldSprite = _movieEnd;
+				_movieEnd.reset();
+				closeMovie();
+			} else {
+				_holdSprites = true;
+			}
+			return 0;
+		}
+		if (command == "release" || command == "discard") {
+			if (_heldSprite && command == "release")
+				post(*_heldSprite);
+			_heldSprite.reset();
+			_holdSprites = false;
+			return 0;
+		}
+		if (_holdSprites && command == "open")
+			return 0;
+		if (_holdSprites && command == "play") {
+			_heldSprite = cue.ret;
+			return cue.ret ? 1 : 0;
+		}
+	}
 	if (_congo && command == "panel") {
 		// Use ScummVM's menu in place of CTRLPANL.DLL. Resume through
 		// the same script path as Escape in the Windows control panel.
@@ -98,15 +129,17 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 				}
 				_movie->start();
 			}
+			if (sprite)
+				_spriteReturns.erase(_movieId);
 			_movieEnd = cue.ret;
 			return cue.ret ? 1 : 0;
 		}
-		if (command == "close" || command == "stop" || command == "discard") {
-			if (command == "stop" && _movieEnd)
+		if (command == "close" || command == "stop") {
+			if (command == "stop" && _movieEnd) {
 				post(*_movieEnd);
+				_movieEnd.reset();
+			}
 			closeMovie();
-		} else if (command == "hold" || command == "release") {
-			_movie->pauseVideo(command == "hold");
 		}
 		return 0;
 	}
@@ -118,7 +151,6 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 		const uint16 child = _srf.child(_scenes[i].id, name);
 		if (_srf.type(child) == (_congo ? ".smk" : "%avi")) {
 			id = child;
-			_movieScene = _scenes[i].id;
 			break;
 		}
 	}
@@ -184,6 +216,7 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 	}
 
 	_spriteMovie = sprite;
+	_movieId = id;
 	_movie = decoder.release();
 	if (_congo) {
 		setMovieValue("SmkPlay", sprite ? 1 : 2);
