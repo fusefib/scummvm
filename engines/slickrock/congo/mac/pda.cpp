@@ -93,7 +93,10 @@ void Game::transmit(int number) {
 	_state.transmission = number;
 	_state.lastHint = 0;
 	_state.set(5125 + number);
-	repeatCall();
+	if (wasBusy)
+		repeatCall();
+	else
+		pdaMovie(number);
 
 	// ShowTransMovie has side effects. Replaying a recording does not.
 	switch (number) {
@@ -295,8 +298,11 @@ void Game::contact() {
 
 void Game::repeatCall() {
 	const int number = _state.transmission;
-	if (_state.lastHint || number == 5 || (number >= 9 && number <= 11))
-		pdaMovie(1);
+	// RepeatMovie uses PlayTransMovie even for a recorded incoming
+	// call. Only the live transmission omits Jack's introduction.
+	if (!number && !_state.lastHint)
+		return;
+	pdaMovie(1);
 	if (!_state.lastHint) {
 		pdaMovie(number);
 	} else {
