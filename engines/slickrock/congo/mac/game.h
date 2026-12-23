@@ -109,6 +109,7 @@ private:
 	void after(uint32 delay, Message msg);
 	void animate(int id, Message finish);
 	void tickAnimation();
+	bool cycle(Screen &screen);
 	bool animationBlocksInput() const { return _animation && _finish != kNone; }
 	void handle(Message msg);
 	void openingMessage(Message msg);

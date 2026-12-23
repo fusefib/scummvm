@@ -34,7 +34,6 @@ namespace SlickRock {
 namespace CongoMac {
 
 class Resources;
-class Sound;
 
 struct Frame {
 	int16 w, h, pitch;
@@ -76,7 +75,7 @@ public:
 	Item *find(int id, int type = 0);
 	void show(int id, bool visible, int frame = -1);
 	void playOnce(int id);
-	bool cycle(uint32 now, Sound &sound);
+	bool cycle(uint32 now, int &sample);
 	Item *hit(Common::Point pos, int flag = Item::kClick);
 	void draw(Graphics::Surface &dest) const;
 

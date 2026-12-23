@@ -110,6 +110,14 @@ void Game::tickAnimation() {
 	_frameTime = now() + _interval;
 }
 
+bool Game::cycle(Screen &screen) {
+	int sample = 0;
+	const bool changed = screen.cycle(now(), sample);
+	if (sample)
+		_sound.play(sample);
+	return changed;
+}
+
 Common::Error Game::run() {
 	if (!_res.open())
 		return Common::kNoGameDataFoundError;
@@ -135,9 +143,9 @@ Common::Error Game::run() {
 			_deadline = 0;
 			post(_alarm);
 		}
-		if (_room.cycle(now(), _sound))
+		if (cycle(_room))
 			_dirty = true;
-		if (holdingLaser() && _tool.cycle(now(), _sound))
+		if (holdingLaser() && cycle(_tool))
 			_dirty = true;
 		tickAnimation();
 		tickSprite();

@@ -26,7 +26,6 @@
 #include "common/stream.h"
 #include "graphics/surface.h"
 #include "slickrock/congo/mac/resources.h"
-#include "slickrock/congo/mac/sound.h"
 
 namespace SlickRock {
 namespace CongoMac {
@@ -251,13 +250,13 @@ void Screen::playOnce(int id) {
 	}
 }
 
-bool Screen::cycle(uint32 now, Sound &sound) {
+bool Screen::cycle(uint32 now, int &sample) {
 	bool changed = false;
 	for (Common::List<Item>::iterator it = _items.begin(); it != _items.end(); ++it) {
 		if (it->advance(now)) {
-			const int sample = it->steps[it->frame].sound;
-			if (sample)
-				sound.play(sample);
+			// Simultaneous cues share the one effects channel.
+			if (it->steps[it->frame].sound)
+				sample = it->steps[it->frame].sound;
 			changed = true;
 		}
 	}

@@ -266,7 +266,7 @@ void Game::openPda() {
 		_sprite.pauseVideo(true);
 	_sound.play(10236);
 	while (!shouldQuit() && !_pending) {
-		if (mode == 4311 && map.cycle(now(), _sound))
+		if (mode == 4311 && cycle(map))
 			changed = true;
 		if (changed) {
 			palette(mode == 4311 ? 4349 : mode == 4317 ? 4370 : mode == 4334 ? 4400 : 4300);
