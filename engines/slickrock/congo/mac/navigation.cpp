@@ -232,19 +232,22 @@ void Game::forward() {
 		break;
 	case kMaze:
 		room = READ_BE_INT16(row + 6);
+		// cMaze::ChangeRoom plays the old view's "from" clip before
+		// the new view's "to" clip. The entrance has only one clip.
+		clip = Common::String((const char *)row + 22, 14);
 		if (room == 100) {
+			movie("MINES", clip.c_str(), kPlayThrough, 0, 28, 640, 340);
 			movie("MINES", "KMZDIE1.SMK", kPlayThrough, 0, 12, 640, 344);
 			checkpoint();
 			return;
 		}
 		if (room == 101) {
-			movie("MINES", "KMFR02.SMK", kPlayThrough, 0, 28, 640, 340);
+			movie("MINES", clip.c_str(), kPlayThrough, 0, 28, 640, 340);
 			movie("MINES", "KM1316B.SMK", kPlayThrough, 0, 28, 640, 340);
 			_state.set(5045);
 			go(kHall, 16, kNorth);
 			return;
 		}
-		clip = Common::String((const char *)row + 8, 14);
 		break;
 	case kHall:
 		room = row[4];
@@ -264,16 +267,15 @@ void Game::forward() {
 	const byte *dest = record(_state.place);
 	if (p.area == kHall)
 		clip = Common::String((const char *)dest + 6, 14);
-	if (clip.c_str()[0] && !clip.hasPrefix("KMTO  ") && !clip.hasPrefix("KMXXXX"))
+	if (clip.c_str()[0] && !clip.hasPrefix("KMXXXX"))
 		movie(folder, clip.c_str(), p.area == kZinj || p.area == kJungle ? kAllowSkip : kPlayThrough, 0, 28, 640, 340);
 	if (p.area == kZinj && p.room == 11 && room == 19)
 		movie(folder, "Z1119B.SMK", kAllowSkip);
 	if (p.area == kZinj && p.room == 19 && room == 11)
 		movie(folder, "Z1911B.SMK", kAllowSkip);
-	if (p.area == kMaze) {
-		const Common::String arrival((const char *)dest + 22, 14);
-		if (arrival.c_str()[0])
-			movie(folder, arrival.c_str(), kPlayThrough, 0, 28, 640, 340);
+	if (p.area == kMaze && !(room == 22 && dir == kSouth)) {
+		const Common::String arrival((const char *)dest + 8, 14);
+		movie(folder, arrival.c_str(), kPlayThrough, 0, 28, 640, 340);
 	}
 }
 
