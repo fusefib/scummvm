@@ -151,7 +151,7 @@ void Game::handle(Message msg) {
 		_room.show(6005, false);
 		draw();
 		movie("BEGIN", "PARAGLID.SMK", 0, 28, 640, 340);
-		_pending = 1000;
+		newGame();
 		break;
 	case kPromo:
 		_sound.music("");

@@ -1,0 +1,194 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "slickrock/congo/mac/game.h"
+
+#include "common/endian.h"
+
+namespace SlickRock {
+namespace CongoMac {
+
+void Game::newGame() {
+	memset(&_state, 0, sizeof(_state));
+	_state.set(5011);
+	_state.give(kKnife);
+	_held = 0;
+	go(kJungle, 1, kNorth);
+}
+
+// Each area has four views per room. The maze reuses pictures for
+// different locations, so an IWIG ID cannot identify a saved room.
+const byte *Game::record(const Location &place) const {
+	static const struct {
+		int first, last, offset, stride;
+	} tables[] = {
+		{ 1,  7, 0xb0f2,  8 },
+		{ 1, 29, 0x9cb0, 24 },
+		{ 1, 22, 0x6f02, 36 },
+		{16, 47, 0x611c, 20 },
+		{ 1,  9, 0x390a,  8 }
+	};
+	if ((uint)place.area >= ARRAYSIZE(tables) || (uint)place.dir >= 4)
+		return nullptr;
+	const int first = tables[place.area].first;
+	if (place.room < first || place.room > tables[place.area].last)
+		return nullptr;
+	const int index = (place.room - first) * 4 + place.dir;
+	return _res.data(tables[place.area].offset + tables[place.area].stride * index);
+}
+
+int Game::viewFor(const Location &place) const {
+	const byte *row = record(place);
+	if (!row)
+		return 0;
+	switch (place.area) {
+	case kZinj:
+	case kMaze:
+		return READ_BE_UINT16(row + 4);
+	case kHall:
+		return READ_BE_UINT16(row + 2);
+	default:
+		return READ_BE_UINT16(row);
+	}
+}
+
+void Game::go(int area, int room, int dir) {
+	Location next;
+	next.area = area;
+	next.room = room;
+	next.dir = dir;
+	const int view = viewFor(next);
+	if (!view)
+		return;
+	_state.place = next;
+	_pending = view;
+}
+
+void Game::loadRoom() {
+	const Location &p = _state.place;
+	if (!_bar.find(4100)) {
+		_bar.add(_res, 4100);
+		_bar.add(_res, 4600);
+		_bar.show(666, false);
+	}
+	_bar.show(4602, true, p.dir * 2);
+	_sound.silence(Sound::kAmbient);
+	switch (p.area) {
+	case kJungle:
+		palette(1100);
+		_sound.music(p.room == 4 ? "JRUIN.MID" : p.room == 7 ? "JVISTA.MID" : "JBASIC.MID");
+		break;
+	case kZinj:
+		palette(p.room == 12 || p.room == 18 || p.room == 19 || p.room >= 22 ? 2001 : 2002);
+		break;
+	case kMaze:
+		palette(3001);
+		break;
+	case kHall:
+		palette(p.room < 35 || p.room == 47 ? 3050 : 3125);
+		break;
+	case kEnd:
+		palette(p.room <= 5 ? 5000 : 5600);
+		break;
+	}
+	cursor(500);
+}
+
+void Game::action(int id) {
+	const Location &p = _state.place;
+	if (id == -2 || id == -3)
+		go(p.area, p.room, (p.dir + (id == -2 ? 3 : 1)) % 4);
+	else if (id == -1)
+		forward();
+}
+
+void Game::forward() {
+	const Location p = _state.place;
+	const byte *row = record(p);
+	if (!row)
+		return;
+	int room = 0;
+	int dir = p.dir;
+	Common::String clip;
+	const char *folder = "MINES";
+	switch (p.area) {
+	case kJungle:
+	case kEnd: {
+		const int target = READ_BE_INT16(row + 2);
+		if (target <= 0)
+			return;
+		room = target + 1;
+		dir = READ_BE_INT16(row + 4);
+		const int index = READ_BE_INT16(row + 6);
+		folder = p.area == kJungle ? "JUNGLE" : "VOLCANO";
+		if (index >= 0 && index < 7) {
+			const uint pos = p.area == kJungle ? 0xb1d2 + index * 4 : 0x3ad0 + index * 6;
+			const uint32 offset = READ_BE_UINT32(_res.data(pos));
+			if (offset > 0 && offset < 0x10000)
+				clip = Common::String((const char *)_res.data(offset), 13);
+		}
+		break;
+	}
+	case kZinj:
+		room = READ_BE_INT16(row + 6);
+		dir = READ_BE_INT16(row + 8);
+		folder = "ZINJ";
+		clip = Common::String((const char *)row + 10, 14);
+		break;
+	case kMaze:
+		room = READ_BE_INT16(row + 6);
+		if (room == 101) {
+			movie("MINES", "KMFR02.SMK", 0, 28, 640, 340);
+			movie("MINES", "KM1316B.SMK", 0, 28, 640, 340);
+			go(kHall, 16, kNorth);
+			return;
+		}
+		clip = Common::String((const char *)row + 8, 14);
+		break;
+	case kHall:
+		room = row[4];
+		dir = row[5];
+		if (room == 50) {
+			movie("MINES", "KM4648A.SMK", 0, 28, 640, 340);
+			go(kEnd, 1, kNorth);
+			return;
+		}
+		break;
+	}
+	if (!room)
+		return;
+	go(p.area, room, dir);
+	if (!_pending || !_transitions)
+		return;
+	const byte *dest = record(_state.place);
+	if (p.area == kHall)
+		clip = Common::String((const char *)dest + 6, 14);
+	if (clip.c_str()[0])
+		movie(folder, clip.c_str(), 0, 28, 640, 340);
+	if (p.area == kMaze) {
+		const Common::String arrival((const char *)dest + 22, 14);
+		if (arrival.c_str()[0])
+			movie(folder, arrival.c_str(), 0, 28, 640, 340);
+	}
+}
+
+} // End of namespace CongoMac
+} // End of namespace SlickRock

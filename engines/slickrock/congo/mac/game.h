@@ -34,6 +34,32 @@
 namespace SlickRock {
 namespace CongoMac {
 
+enum Area { kJungle, kZinj, kMaze, kHall, kEnd };
+enum Direction { kNorth, kEast, kSouth, kWest };
+enum InventoryID {
+	kRaft = 4151, kCamera, kDart, kPoisonDart, kBlowgun, kIdol, kTwoClips, kClip, kChip,
+	kMic, kMug, kDynamite, kRemote, kStone1, kStone2, kStone3, kStone4, kStone5, kStone6,
+	kBentStick, kHook, kRopeStick, kBeacon, kSap, kVisualizer, kRope, kID, kFemur,
+	kPack, kGlasses, kBrokenGlasses, kLighter, kKey, kKnife, kLaser, kLaserDiamond,
+	kLaserChip, kLaserReady, kStone, kDiamond, kCharge, kLoadedGun, kPoisonGun
+};
+
+struct Location {
+	int16 area, room, dir;
+};
+
+struct State {
+	Location place;
+	uint16 slots[22];
+	byte flags[748];
+
+	bool has(int flag) const { return (flags[flag / 8] & (1 << (flag & 7))) != 0; }
+	void set(int flag, bool on = true);
+	int slot(int id) const;
+	bool give(int id);
+	void remove(int id);
+};
+
 class Game : public Engine {
 public:
 	explicit Game(OSystem *system);
@@ -48,6 +74,11 @@ private:
 	Sound _sound;
 	Graphics::Surface _canvas;
 	Screen _room;
+	Screen _bar;
+	State _state;
+	Item _icons[45];
+	int _held;
+	bool _transitions;
 	int _view, _pending, _palette, _cursor;
 	byte _colors[768];
 	bool _dirty, _busy;
@@ -69,6 +100,17 @@ private:
 	void after(uint32 delay, Message msg);
 	void handle(Message msg);
 	void enter(int view);
+	bool playing() const { return _view >= 1000 && _view < 6000; }
+	void newGame();
+	const byte *record(const Location &place) const;
+	int viewFor(const Location &place) const;
+	void go(int area, int room, int dir);
+	void loadRoom();
+	void forward();
+	void action(int id);
+	void drawInventory();
+	void playInput(const Common::Event &event);
+	void inventoryClick(int slot);
 	void input(const Common::Event &event);
 	void draw();
 	void palette(int id);

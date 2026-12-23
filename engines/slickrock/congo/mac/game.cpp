@@ -32,10 +32,11 @@
 namespace SlickRock {
 namespace CongoMac {
 
-Game::Game(OSystem *system) : Engine(system), _sound(_res, _mixer), _view(0), _pending(0),
+Game::Game(OSystem *system) : Engine(system), _sound(_res, _mixer), _held(0), _transitions(true), _view(0), _pending(0),
 		_palette(-1), _cursor(-1), _dirty(true), _busy(false), _pauseStart(0), _pausedTime(0),
 		_hover(0), _posting(0), _alarm(kMenu), _deadline(0), _spriteFrame(nullptr) {
 	memset(_colors, 0, sizeof(_colors));
+	memset(&_state, 0, sizeof(_state));
 }
 
 Game::~Game() {
@@ -77,6 +78,8 @@ Common::Error Game::run() {
 	const Common::FSNode folder(ConfMan.getPath("path"));
 	SearchMan.addSubDirectoryMatching(folder, "MOVIES", 0, 3);
 	SearchMan.addSubDirectoryMatching(folder, "MUSIC");
+	if (ConfMan.hasKey("slickrock_transitions"))
+		_transitions = ConfMan.getBool("slickrock_transitions");
 	initGraphics(640, 480);
 	_canvas.create(640, 480, Graphics::PixelFormat::createFormatCLUT8());
 	cursor(500);
@@ -140,21 +143,24 @@ void Game::enter(int view) {
 	_room.clear();
 	_view = view;
 	_room.add(_res, view);
-	palette(view);
+	if (playing())
+		loadRoom();
+	else
+		palette(view);
 	if (view == 6004) {
 		for (int id = 6020; id <= 6033; ++id)
 			_room.show(id, false);
 		_sound.music("TITLE.MID");
 		cursor(500);
 	}
-	if (view == 1000)
-		palette(1100);
 	_dirty = true;
 }
 
 void Game::draw() {
 	_canvas.fillRect(Common::Rect(640, 480), 255);
 	_room.draw(_canvas);
+	if (playing())
+		drawInventory();
 	if (_spriteFrame && _spriteFrame->format.bytesPerPixel == 1) {
 		Common::Rect area(_spriteFrame->w, _spriteFrame->h);
 		area.clip(640 - _spritePos.x, 480 - _spritePos.y);
@@ -169,6 +175,10 @@ void Game::draw() {
 void Game::input(const Common::Event &event) {
 	if (_pending || _busy)
 		return;
+	if (playing()) {
+		playInput(event);
+		return;
+	}
 	if (_view == 6009) {
 		if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_KEYDOWN) {
 			_deadline = 0;
