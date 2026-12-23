@@ -309,7 +309,8 @@ void Game::forward() {
 	if (!room)
 		return;
 	go(p.area, room, dir);
-	if (!_pending || !_transitions)
+	// cMaze always plays both halves of a move, even with transitions off.
+	if (!_pending || (!_transitions && p.area != kMaze))
 		return;
 	const byte *dest = record(_state.place);
 	if (p.area == kHall) {
