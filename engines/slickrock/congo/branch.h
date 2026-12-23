@@ -24,14 +24,22 @@
 
 #include "common/array.h"
 #include "common/path.h"
+#include "common/ptr.h"
 #include "common/str.h"
+
+namespace Graphics {
+struct WinCursorGroup;
+}
 
 namespace SlickRock {
 
 class Branch {
 public:
-	Branch() : _active(-1) {}
+	Branch() : _active(-1), _cursor(-1) {}
+	~Branch();
 	bool open(const Common::Path &movie, const Common::String &overrideName);
+	void close();
+	void mouse(int frame, int mouseX, int width);
 
 	// Called before decoding. Both input and result are zero-based.
 	// A negative result ends the movie without drawing that frame.
@@ -48,7 +56,8 @@ private:
 
 	Common::Array<Choice> _choices;
 	Common::Array<Point> _points;
-	int _active;
+	Common::SharedPtr<Graphics::WinCursorGroup> _cursors[3];
+	int _active, _cursor;
 
 	void selectPoint(int frame);
 };

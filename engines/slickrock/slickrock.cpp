@@ -152,6 +152,10 @@ bool SlickRockEngine::poll() {
 	case Common::EVENT_RBUTTONDOWN:
 		if (event.type == Common::EVENT_MOUSEMOVE)
 			_mousePending = false;
+		if (_congo && windowActive() && event.type == Common::EVENT_MOUSEMOVE) {
+			_branch.mouse(_movie->getCurFrame() + 1, event.mouse.x - _window.left, _window.width());
+			break;
+		}
 		if (_congo && event.type == Common::EVENT_RBUTTONDOWN) {
 			if (!_stage.pointerHidden() && !windowActive())
 				post(Cue("RightMouseButton", "press"));

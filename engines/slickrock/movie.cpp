@@ -59,8 +59,10 @@ void SlickRockEngine::closeMovie() {
 	if (notify) {
 		setValue("SegueIndex", _spriteMovie ? -1 : _branch.segueIndex());
 		setValue("SmkPlay", 0);
-		if (!_spriteMovie)
+		if (!_spriteMovie) {
+			_branch.close();
 			showMovieRegion(false);
+		}
 	}
 	if (!_spriteMovie)
 		_stage.paint();

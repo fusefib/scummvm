@@ -22,8 +22,24 @@
 #include "slickrock/congo/branch.h"
 
 #include "common/file.h"
+#include "common/formats/winexe.h"
+#include "graphics/cursorman.h"
+#include "graphics/wincursor.h"
 
 namespace SlickRock {
+
+Branch::~Branch() {
+	close();
+}
+
+void Branch::close() {
+	if (_cursor >= 0) {
+		CursorMan.popCursor();
+		CursorMan.popCursorPalette();
+		_cursor = -1;
+	}
+	_active = -1;
+}
 
 bool Branch::open(const Common::Path &movie, const Common::String &overrideName) {
 	_choices.clear();
@@ -73,7 +89,18 @@ bool Branch::open(const Common::Path &movie, const Common::String &overrideName)
 		if (point.count < 0 || (point.count && (point.index < 0 || point.index + point.count > count)))
 			return false;
 	}
-	return !file.err() && !file.eos();
+	if (file.err() || file.eos())
+		return false;
+
+	// SMKVIDEO 4:0d21 loads the neutral, left and right cursors.
+	if (!_cursors[0]) {
+		Common::ScopedPtr<Common::WinResources> resources(Common::WinResources::createFromEXE(Common::Path("SMKDATA.DLL")));
+		if (resources) {
+			for (int i = 0; i < 3; ++i)
+				_cursors[i].reset(Graphics::WinCursorGroup::createCursorGroup(resources.get(), i ? i : 3));
+		}
+	}
+	return true;
 }
 
 void Branch::selectPoint(int frame) {
@@ -92,11 +119,28 @@ int Branch::segueIndex() const {
 	return _active < 0 ? -1 : _points[_active].index;
 }
 
+void Branch::mouse(int frame, int mouseX, int width) {
+	if (_active < 0)
+		return;
+	const int start = _points[_active].start;
+	const int side = start < 0 || frame < start ? 0 : (mouseX <= width / 2 ? 1 : 2);
+	if (side == _cursor || !_cursors[side] || _cursors[side]->cursors.empty())
+		return;
+	if (_cursor < 0) {
+		CursorMan.pushCursor(nullptr, 0, 0, 0, 0, 0);
+		CursorMan.pushCursorPalette(nullptr, 0, 0);
+		CursorMan.showMouse(true);
+	}
+	CursorMan.replaceCursor(_cursors[side]->cursors.front().cursor);
+	_cursor = side;
+}
+
 int Branch::next(int frame, int mouseX, int width) {
 	if (_points.empty())
 		return frame;
 	if (_active < 0)
 		selectPoint(frame);
+	mouse(frame, mouseX, width);
 	if (_active < 0 || _points[_active].end != frame)
 		return frame;
 
@@ -113,10 +157,12 @@ int Branch::next(int frame, int mouseX, int width) {
 			// SMKVIDEO selects the next row with the original target,
 			// but SmackGoto converts that one-based target before decoding.
 			selectPoint(choice.target);
+			mouse(choice.target, mouseX, width);
 			return choice.target - 1;
 		}
 	}
 	selectPoint(frame + 1);
+	mouse(frame + 1, mouseX, width);
 	return frame;
 }
 
