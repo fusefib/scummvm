@@ -258,10 +258,6 @@ uint32 Inventory::handle(const Common::String &port, const Common::String &comma
 			startDrag(name);
 		return 0;
 	}
-	if (command == "flush cache") {
-		flush();
-		return 0;
-	}
 	if (command == "exchange") {
 		if (_drag) {
 			flush();
@@ -280,27 +276,22 @@ uint32 Inventory::handle(const Common::String &port, const Common::String &comma
 	Item *item = find(name);
 	if (command == "is present")
 		return item && item->slot >= 0 ? 0x10000 : 0;
-	if (command == "replace" && _cached.equalsIgnoreCase(name)) {
+	if (command == "add")
+		return item && place(*item, -1) ? 0 : 0x1f;
+	if (command != "replace")
+		return 0;
+	if (_cached.equalsIgnoreCase(name)) {
 		_cached = cue.get("ValZ");
 		set("_inventory_cache", _cached);
 		return 0;
 	}
-	if (!item)
+	Item *other = find(cue.get("ValZ"));
+	if (!item || !other)
 		return 0x1f;
-	if (command == "add")
-		return place(*item, -1) ? 0 : 0x1f;
-	if (command == "replace") {
-		Item *other = find(cue.get("ValZ"));
-		if (!other)
-			return 0x1f;
-		if (item->slot < 0 || other->slot >= 0)
-			return 0x1a;
-		place(*other, item->slot);
-	} else if (command != "remove") {
-		return 0;
-	}
+	if (item->slot < 0 || other->slot >= 0)
+		return 0x1a;
+	place(*other, item->slot);
 	item->slot = -1;
-	_stage._dirty = true;
 	return 0;
 }
 
