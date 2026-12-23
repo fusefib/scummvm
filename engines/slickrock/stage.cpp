@@ -278,8 +278,15 @@ void Stage::unload(uint16 scene) {
 				stopPointer();
 			if (s == _scan.sprite)
 				_scan = Scan();
-			if (_hover == s->id)
+			if (_hover == s->id) {
+				// RKDIRECT 1:26fc lets PACURS retire the old arrow
+				// even when the mouse hasn't moved since the segue.
+				if (_srf.number(s->id, "MouseEventMask") & 0x200) {
+					Cue leave(s->name, "mouse leave");
+					_engine.send(leave);
+				}
 				_hover = 0;
+			}
 			hide(s);
 			stop(s);
 			delete s;
@@ -542,9 +549,12 @@ uint32 Stage::handle(const Common::String &port, const Common::String &command, 
 	if (port == "$stage.pointer") {
 		if (command == "set")
 			return _engine.inventory().setPointer(cue);
-		if (command == "hide")
+		if (command == "hide") {
 			++_hideDepth;
-		else if (command == "show" && _hideDepth) {
+			// RKSTAGE 3:63b7 forces a refresh only on the first hide.
+			if (_engine.isCongo() && _hideDepth == 1 && (cue.number("Flag") & 1))
+				refresh();
+		} else if (command == "show" && _hideDepth) {
 			--_hideDepth;
 			if (!_hideDepth && _engine.isCongo())
 				_engine.nudgeMouse();
