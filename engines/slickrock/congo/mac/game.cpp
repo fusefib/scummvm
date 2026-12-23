@@ -34,7 +34,7 @@ namespace CongoMac {
 
 Game::Game(OSystem *system) : Engine(system), _sound(_res, _mixer), _random("Congo"), _visImage(0),
 		_held(0), _dragging(false), _transitions(true), _view(0), _pending(0),
-		_palette(-1), _cursor(-1), _dirty(true), _busy(false), _pauseStart(0), _pausedTime(0),
+		_palette(-1), _cursor(-1), _dirty(true), _busy(false), _pauseStart(0), _pausedTime(0), _lastRefresh(0),
 		_hover(0), _clacker(0), _gong(), _helpMinute(0), _clue(0), _case(), _flight(), _chargeTime(0), _posting(0),
 		_alarm(kNone), _soundEnd(kNone), _deadline(0), _animation(nullptr), _frameTime(0), _interval(0), _finish(kNone),
 		_spriteFrame(nullptr), _spriteEnd(kNone) {
@@ -131,13 +131,20 @@ bool Game::cycle(Screen &screen) {
 	return changed;
 }
 
-bool Game::pollModal(Common::Event &event) {
-	if (!_eventMan->pollEvent(event))
-		return false;
-	// A room or dialog can stay on screen indefinitely between paints.
-	if (event.type == Common::EVENT_MOUSEMOVE && CursorMan.isVisible())
+void Game::refresh(bool moved) {
+	// OSD messages must appear and fade even on a still screen or in
+	// the paused control panel. Keep cursor movement immediate.
+	const uint32 time = _system->getMillis();
+	if ((moved && CursorMan.isVisible()) || time - _lastRefresh >= 33) {
 		_system->updateScreen();
-	return true;
+		_lastRefresh = time;
+	}
+}
+
+bool Game::pollModal(Common::Event &event) {
+	const bool received = _eventMan->pollEvent(event);
+	refresh(received && event.type == Common::EVENT_MOUSEMOVE);
+	return received;
 }
 
 Common::Error Game::run() {
@@ -200,8 +207,8 @@ Common::Error Game::run() {
 			handle(messages.pop());
 		if (_dirty && !_pending)
 			draw();
-		else if (received && event.type == Common::EVENT_MOUSEMOVE)
-			_system->updateScreen();
+		else
+			refresh(received && event.type == Common::EVENT_MOUSEMOVE);
 		if (!received)
 			_system->delayMillis(5);
 	}

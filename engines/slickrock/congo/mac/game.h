@@ -68,7 +68,7 @@ private:
 	int _view, _pending, _palette, _cursor;
 	byte _colors[768];
 	bool _dirty, _busy;
-	uint32 _pauseStart, _pausedTime;
+	uint32 _pauseStart, _pausedTime, _lastRefresh;
 	int _hover;
 	byte _choices[3], _choicesLeft;
 	byte _gasStep, _campStep;
@@ -201,6 +201,7 @@ private:
 	void useGadget();
 	void controlPanel();
 	void checkpoint(const State *saved = nullptr);
+	void refresh(bool moved);
 	bool pollModal(Common::Event &event);
 	void input(const Common::Event &event);
 	void draw();
