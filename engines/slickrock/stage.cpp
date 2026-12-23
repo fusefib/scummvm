@@ -167,30 +167,23 @@ Stage::Sprite *Stage::add(Kind kind, uint16 id, uint16 scene) {
 }
 
 void Stage::hide(Sprite *sprite) {
-	for (uint i = 0; i < _visible.size(); ++i) {
-		if (_visible[i] == sprite) {
-			_visible.remove_at(i);
-			_dirty = true;
-			break;
-		}
+	Common::Array<Sprite *>::iterator it = Common::find(_visible.begin(), _visible.end(), sprite);
+	if (it != _visible.end()) {
+		_visible.erase(it);
+		_dirty = true;
 	}
 }
 
 void Stage::show(Sprite *sprite, int z) {
 	_dirty = true;
-	uint i = 0;
-	for (; i < _visible.size(); ++i) {
-		if (_visible[i] == sprite) {
-			if (sprite->z == z)
-				return;
-			_visible.remove_at(i);
-			break;
-		}
-	}
+	if (sprite->z != z)
+		hide(sprite);
+	else if (Common::find(_visible.begin(), _visible.end(), sprite) != _visible.end())
+		return;
 	// New entries go before older ones of equal depth. Hit testing walks
 	// this same list backwards, including the invisible control masks.
 	sprite->z = z;
-	i = 0;
+	uint i = 0;
 	while (i < _visible.size() && _visible[i]->z < z)
 		++i;
 	_visible.insert_at(i, sprite);
@@ -773,8 +766,8 @@ void Stage::updateMovieSprite(const Graphics::Surface &frame) {
 	Image &image = *_movieSprite.image;
 	image.crop = Common::Rect(frame.w, frame.h);
 	image.pixels.resize(frame.w * frame.h);
-	for (int y = 0; y < frame.h; ++y)
-		memcpy(&image.pixels[y * frame.w], frame.getBasePtr(0, y), frame.w);
+	Graphics::copyBlit(image.pixels.data(), (const byte *)frame.getPixels(),
+					   frame.w, frame.pitch, frame.w, frame.h, 1);
 	_dirty = true;
 }
 

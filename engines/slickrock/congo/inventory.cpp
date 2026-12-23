@@ -24,6 +24,7 @@
 #include "common/ptr.h"
 #include "common/stream.h"
 #include "common/util.h"
+#include "graphics/blit.h"
 #include "slickrock/script.h"
 #include "slickrock/slickrock.h"
 #include "slickrock/srf.h"
@@ -151,13 +152,8 @@ bool Inventory::place(Item &item, int slot) {
 void Inventory::drawTile(int tile, int x, int y) {
 	const int across = _stride / _extent.x;
 	const int offset = tile / across * _extent.y * _stride + tile % across * _extent.x;
-	for (int row = 0; row < _extent.y; ++row) {
-		const byte *src = &_tiles[offset + row * _stride];
-		byte *dst = &_stage._screen[(y + row) * _stage._width + x];
-		for (int col = 0; col < _extent.x; ++col)
-			if (src[col])
-				dst[col] = src[col];
-	}
+	Graphics::keyBlit(&_stage._screen[y * _stage._width + x], &_tiles[offset], _stage._width,
+					  _stride, _extent.x, _extent.y, 1, 0);
 }
 
 void Inventory::draw() {
