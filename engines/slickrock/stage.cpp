@@ -804,7 +804,7 @@ bool Stage::tick(uint32 now) {
 
 	// A resize can leave part of a still scene blank. Let the backend
 	// redraw even when the script hasn't enabled stage refresh.
-	if (!_engine.isCongo() && !_engine.windowActive())
+	if (!_engine.windowActive())
 		g_system->updateScreen();
 	return _running;
 }

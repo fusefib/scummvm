@@ -187,6 +187,8 @@ bool SlickRockEngine::poll() {
 			_mousePending = false;
 		if (_congo && windowActive() && event.type == Common::EVENT_MOUSEMOVE) {
 			_branch.mouse(_movie->getCurFrame() + 1, event.mouse.x - _window.left, _window.width());
+			if (CursorMan.isVisible())
+				_system->updateScreen();
 			break;
 		}
 		if (_congo && event.type == Common::EVENT_RBUTTONDOWN) {
@@ -196,6 +198,8 @@ bool SlickRockEngine::poll() {
 		}
 		if (!windowActive() || !_window.contains(event.mouse))
 			_stage.mouse(event.mouse, event.type != Common::EVENT_MOUSEMOVE);
+		if (event.type == Common::EVENT_MOUSEMOVE && !_stage.pointerHidden())
+			_system->updateScreen();
 		break;
 	case Common::EVENT_KEYDOWN:
 		if (_congo && (event.kbd.keycode == Common::KEYCODE_ESCAPE || event.kbd.keycode == Common::KEYCODE_F1)) {
