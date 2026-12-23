@@ -130,15 +130,7 @@ void Game::menuIdle() {
 		{"SPLLIZRD.SMK", 567, 95}
 	};
 	if (!_sprite.isVideoLoaded()) {
-		// cMenuScrn draws all three sprites before reshuffling.
-		if (!_menuLeft) {
-			_menuLeft = ARRAYSIZE(clips);
-			for (int i = 0; i < _menuLeft; ++i)
-				_menuClips[i] = i;
-		}
-		const int pick = _random.getRandomNumber(_menuLeft - 1);
-		const int index = _menuClips[pick];
-		_menuClips[pick] = _menuClips[--_menuLeft];
+		const int index = nextChoice();
 		startSprite(clips[index].file, clips[index].x, clips[index].y);
 	}
 	after(1000 * _random.getRandomNumberRng(15, 30), kMenuIdle);

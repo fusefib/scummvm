@@ -71,6 +71,19 @@ void Game::syncSoundSettings() {
 	_sound.sync();
 }
 
+// The menu and Amy's clues both use cShuffleValue with three choices.
+int Game::nextChoice() {
+	if (!_choicesLeft) {
+		_choicesLeft = ARRAYSIZE(_choices);
+		for (int i = 0; i < _choicesLeft; ++i)
+			_choices[i] = i;
+	}
+	const int pick = _random.getRandomNumber(_choicesLeft - 1);
+	const int choice = _choices[pick];
+	_choices[pick] = _choices[--_choicesLeft];
+	return choice;
+}
+
 void Game::after(uint32 delay, Message msg) {
 	_alarm = msg;
 	_deadline = now() + delay;
@@ -247,7 +260,7 @@ void Game::enter(int view) {
 		for (int id = 6010; id <= 6015; ++id)
 			if (id != 6013)
 				_room.show(id, false);
-		_menuLeft = 0;
+		_choicesLeft = 0;
 		after(20000, kMenuIdle);
 		_sound.music("TITLE.MID");
 		cursor(500);

@@ -70,7 +70,7 @@ private:
 	bool _dirty, _busy;
 	uint32 _pauseStart, _pausedTime;
 	int _hover;
-	byte _menuClips[3], _menuLeft;
+	byte _choices[3], _choicesLeft;
 	byte _gasStep, _campStep;
 	uint32 _clacker;
 	Gong _gong;
@@ -110,6 +110,7 @@ private:
 	Message _spriteEnd;
 
 	uint32 now() const;
+	int nextChoice();
 	void post(Message msg) { _posts[_posting].push(msg); }
 	void after(uint32 delay, Message msg);
 	void animate(int id, Message finish);

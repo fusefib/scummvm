@@ -40,7 +40,8 @@ void Game::loadMines() {
 		if (!way)
 			way = 1 + _random.getRandomNumber(2);
 		if (_state.place.dir == kSouth) {
-			_clue = _random.getRandomNumber(2);
+			_choicesLeft = 0;
+			_clue = -1;
 			after(200, kShowChoice);
 		}
 	}
@@ -291,13 +292,20 @@ void Game::showClue(Message msg) {
 	if (msg == kNextChoice) {
 		_room.show(2, true);
 		_dirty = true;
-		_clue = (_clue + 1) % 3;
 		after(300, kShowChoice);
 		return;
 	}
-	const int index = msg == kShowChoice ? 4 + _clue : _state.traps[room] == _clue + 1 ? 2 : 3;
 	_room.show(2, false);
-	mineSprite(base, index, msg == kShowChoice ? kRateChoice : kNextChoice);
+	if (msg == kRateChoice) {
+		mineSprite(base, _state.traps[room] == _clue + 1 ? 2 : 3, kNextChoice);
+	} else if (_clue < 0 || _random.getRandomNumber(3) == 3) {
+		// cMTrapClue starts with a fidget and can repeat it between signs.
+		_clue = 0;
+		mineSprite(base, _random.getRandomNumber(1), kNextChoice);
+	} else {
+		_clue = nextChoice();
+		mineSprite(base, 4 + _clue, kRateChoice);
+	}
 }
 
 void Game::tunnel(int tube) {
