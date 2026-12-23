@@ -283,6 +283,7 @@ void Game::openPda() {
 	int page = 0;
 	int file = 0;
 	bool helping = false;
+	bool fromBar = false;
 	bool changed = true;
 	_busy = true;
 	if (_sprite.isVideoLoaded())
@@ -330,6 +331,8 @@ void Game::openPda() {
 		if (!down && !(event.type == Common::EVENT_LBUTTONUP && _held))
 			continue;
 		const Common::Point pt = event.mouse;
+		if (down)
+			fromBar = pt.y >= 368;
 		changed = true;
 		Item *toggle = pda.find(4344);
 		if (down && toggle && toggle->hit(pt)) {
@@ -369,6 +372,9 @@ void Game::openPda() {
 		if (!target)
 			continue;
 		const int id = target->id;
+		// Releasing a newly lifted chip over its socket is not a drop.
+		if (!down && (id != 4331 || !fromBar))
+			continue;
 		_sound.play(10238);
 		if (id == 4311 || id == 4317 || id == 4330 || id == 4334 || id == 4336) {
 			mode = id;
