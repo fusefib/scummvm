@@ -104,7 +104,7 @@ private:
 	Common::Array<byte> _scaledFrame;
 
 	bool poll();
-	uint32 dispatch(Cue &cue);
+	uint32 dispatch(const Cue &cue);
 	void enter(uint16 id, const Common::String &group);
 	void leave(uint index);
 	uint32 play(const Common::String &command, const Cue &cue);

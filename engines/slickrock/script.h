@@ -43,7 +43,7 @@ struct Cue {
 	int32 number(const Common::String &key, int32 fallback = 0) const;
 	void expand(const State &state);
 
-	Common::String text, result;
+	Common::String text;
 	uint16 scene;
 	uint32 target;
 	Common::SharedPtr<Cue> ret;

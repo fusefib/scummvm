@@ -266,7 +266,7 @@ void State::Variable::step(uint32 delta) {
 	}
 }
 
-uint32 State::handle(const Common::String &port, const Common::String &command, Cue &cue) {
+uint32 State::handle(const Common::String &port, const Common::String &command, const Cue &cue) {
 	if (port == "$state.timer")
 		return timer(command, cue);
 
@@ -283,12 +283,6 @@ uint32 State::handle(const Common::String &port, const Common::String &command, 
 		return 0xa5;
 
 	int32 &n = v->current.number;
-	if (command == "fetch") {
-		const int32 result = _engine.isCongo() ? v->mapped() : n;
-		cue.result = v->isString ? v->current.text : Common::String::format("%d", result);
-		return 0x80000000U | (v->isString ? 1 : result);
-	}
-
 	const bool step = command == "inc" || command == "dec";
 	const bool compare = command == "==" || command == "!=" || command == "<" ||
 			command == ">" || command == "<=" || command == ">=";
@@ -298,8 +292,9 @@ uint32 State::handle(const Common::String &port, const Common::String &command, 
 	if (compare) {
 		// Hyperman tests the shuffled byte even though FETCH reads the raw value.
 		const int32 left = v->mapped();
-		const int order = v->isString ? v->current.text.compareToIgnoreCase(cue.get("ValZ")) :
-				(left < operand ? -1 : left > operand ? 1 : 0);
+		int order = (left > operand) - (left < operand);
+		if (v->isString)
+			order = v->current.text.compareToIgnoreCase(cue.get("ValZ"));
 		const bool result = (command == "==" && !order) || (command == "!=" && order) ||
 				(command == "<" && order < 0) || (command == ">" && order > 0) ||
 				(command == "<=" && order <= 0) || (command == ">=" && order >= 0);
@@ -308,6 +303,7 @@ uint32 State::handle(const Common::String &port, const Common::String &command, 
 
 	if (v->isString) {
 		if (command == "+" || command == "-") {
+			// Both operators append to the scalar, leaving the array intact.
 			v->current.text += cue.get("ValZ");
 			return 0;
 		}

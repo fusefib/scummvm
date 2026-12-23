@@ -167,7 +167,7 @@ void SlickRockEngine::post(const Cue &cue) {
 	_posts.push(queued);
 }
 
-uint32 SlickRockEngine::dispatch(Cue &cue) {
+uint32 SlickRockEngine::dispatch(const Cue &cue) {
 	if (_depth >= 64) {
 		_failure = Common::Error(Common::kReadingFailed, "Recursive SlickRock script");
 		return 0;
