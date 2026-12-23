@@ -69,6 +69,7 @@ public:
 	int32 value(const Common::String &name) const { return _state.value(name); }
 	bool windowActive() const;
 	bool updateMovie(bool sprite);
+	void nudgeMouse() { _mousePending = true; }
 	const Common::Rect &movieWindow() const { return _window; }
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave) override;
 	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
@@ -97,7 +98,7 @@ private:
 	Common::Queue<Cue> _posts;
 	uint32 _serial;
 	uint _depth;
-	bool _changing;
+	bool _changing, _mousePending;
 	PauseToken _panelPause;
 	Common::Error _failure;
 

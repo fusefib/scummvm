@@ -48,6 +48,7 @@ public:
 	uint32 handle(const Common::String &port, const Common::String &command, const Cue &cue);
 	bool tick(uint32 now);
 	void mouse(Common::Point pos, bool down);
+	bool pointerHidden() const { return _hideDepth != 0; }
 	void paint();
 	void setMovieSprite(uint16 id, Common::Point pos);
 	void updateMovieSprite(const Graphics::Surface &frame);
@@ -68,7 +69,8 @@ private:
 		kLayer,
 		kStandin,
 		kActor,
-		kMovie
+		kMovie,
+		kRegion
 	};
 	struct Sprite {
 		Sprite(Kind kind, uint16 id, uint16 scene);
@@ -94,13 +96,6 @@ private:
 		int startZ, targetZ;
 		int frame, progress, length, throttle, delay;
 		bool reverse, random, loop, moving, curved;
-	};
-
-	struct Region {
-		Common::Rect bounds;
-		uint16 id, scene;
-		int mask, z;
-		bool hidden;
 	};
 
 	struct Dissolve {
@@ -135,7 +130,6 @@ private:
 	Common::Array<Dissolve> _dissolves;
 	Scan _scan;
 	Common::HashMap<uint16, Frames> _preloaded;
-	Common::Array<Region> _regions;
 	Common::Array<byte> _screen;
 	byte _palette[768];
 	Common::Array<PalettePage> _pages;

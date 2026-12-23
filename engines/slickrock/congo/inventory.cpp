@@ -335,8 +335,7 @@ void Inventory::drop(uint16 target, Common::Point pos) {
 		send(_srf.name(_drag), hit ? "drop hit" : "drop miss");
 	if (_drag && (_response & 0x100)) {
 		startDrag(Common::String());
-		if (!_stage._hideDepth)
-			mouse(pos, false);
+		_engine.nudgeMouse();
 	}
 }
 
@@ -349,17 +348,11 @@ bool Inventory::mouse(Common::Point pos, bool down) {
 		z = _z;
 		mask = _srf.number(_id, "MouseEventMask");
 	}
-	for (uint i = 0; i < _stage._regions.size(); ++i) {
-		const Stage::Region &r = _stage._regions[i];
-		if (!r.hidden && (r.mask & filter) && r.bounds.contains(pos) && (!target || r.z > z)) {
-			target = r.id;
-			z = r.z;
-			mask = r.mask;
-		}
-	}
 	for (uint i = _stage._visible.size(); i > 0; --i) {
 		const Stage::Sprite &s = *_stage._visible[i - 1];
-		if ((target && s.z <= z) || (s.kind != Stage::kActor && s.kind != Stage::kStandin))
+		if (target && s.z <= z)
+			break;
+		if (s.id == _drag || (s.kind != Stage::kActor && s.kind != Stage::kStandin && s.kind != Stage::kRegion))
 			continue;
 		const int events = _srf.number(s.id, "MouseEventMask");
 		if ((events & filter) && s.pixel(pos.x, pos.y)) {
@@ -387,7 +380,7 @@ bool Inventory::mouse(Common::Point pos, bool down) {
 			if (_stage._hover == target && !inventory && (mask & (_drag ? 0x400 : 0x100)))
 				send(_srf.name(target), _drag ? "drag enter" : "mouse enter");
 		}
-		return target != 0;
+		return true;
 	}
 
 	if (!target)
@@ -406,7 +399,9 @@ bool Inventory::mouse(Common::Point pos, bool down) {
 				_stage._dirty = true;
 			}
 		}
-	} else if ((mask & 0x80) && (_drag || !(mask & 2))) {
+	} else if (mask & 0x80) {
+		// With the default click mode, Drop takes precedence over
+		// MouseDown even with an empty hand (PDA help and chip).
 		drop(target, pos);
 	} else if (mask & 2) {
 		send(_srf.name(target), "mouse down");

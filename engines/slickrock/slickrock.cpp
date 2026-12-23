@@ -60,7 +60,7 @@ SlickRockEngine::SlickRockEngine(OSystem *system, bool congo)
 	: Engine(system), _congo(congo), _pauseStart(0), _pausedTime(0),
 	  _state(*this), _stage(*this), _inventory(*this, _stage), _sound(*this), _midi(*this),
 	  _serial(0), _depth(0),
-	  _changing(false), _failure(Common::kNoError), _movie(nullptr), _movieId(0),
+	  _changing(false), _mousePending(false), _failure(Common::kNoError), _movie(nullptr), _movieId(0),
 	  _spriteMovie(false), _holdSprites(false), _spriteWait(false), _firstFrame(0) {
 }
 
@@ -131,16 +131,28 @@ Common::Error SlickRockEngine::run() {
 
 bool SlickRockEngine::poll() {
 	Common::Event event;
-	if (!_eventMan->pollEvent(event))
-		return false;
+	if (!_eventMan->pollEvent(event)) {
+		// RKDIRECT 1:36da coalesces requests to recheck a stationary
+		// pointer. A region can change again before this move arrives.
+		if (!_mousePending)
+			return false;
+		event.type = Common::EVENT_MOUSEMOVE;
+		event.mouse = _eventMan->getMousePos();
+	}
 
 	switch (event.type) {
+	case Common::EVENT_LBUTTONUP:
+		if (_congo)
+			nudgeMouse();
+		break;
 	case Common::EVENT_MOUSEMOVE:
 	case Common::EVENT_LBUTTONDOWN:
 	case Common::EVENT_RBUTTONDOWN:
+		if (event.type == Common::EVENT_MOUSEMOVE)
+			_mousePending = false;
 		if (_congo && event.type == Common::EVENT_RBUTTONDOWN) {
-			Cue press("RightMouseButton", "press");
-			send(press);
+			if (!_stage.pointerHidden() && !windowActive())
+				post(Cue("RightMouseButton", "press"));
 			break;
 		}
 		if (!windowActive() || !_window.contains(event.mouse))

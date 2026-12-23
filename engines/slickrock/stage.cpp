@@ -63,6 +63,8 @@ Stage::Sprite::Sprite(Kind kind_, uint16 id_, uint16 scene_)
 }
 
 byte Stage::Sprite::pixel(int x, int y) const {
+	if (kind == kRegion)
+		return render && viewport.contains(x, y);
 	if (!image)
 		return 0;
 	const int w = image->crop.width();
@@ -245,14 +247,12 @@ void Stage::load(uint16 id, uint16 scene) {
 			show(s, s->z);
 		}
 	} else if (type == ".mouseregion") {
-		Region region;
-		region.id = id;
-		region.scene = scene;
-		region.bounds = readRect(_srf.info(id, "Rectangle"));
-		region.mask = _srf.number(id, "MouseEventMask");
-		region.z = _srf.number(id, "Z", 10);
-		region.hidden = !_srf.number(id, "Visible", 1);
-		_regions.push_back(region);
+		// RKSTAGE 3:7d22 also registers regions in the render list.
+		// Visibility changes leave their position among equal depths intact.
+		Sprite *s = add(kRegion, id, scene);
+		s->viewport = readRect(_srf.info(id, "Rectangle"));
+		s->render = _srf.number(id, "Visible", 1) != 0;
+		show(s, _srf.number(id, "Z", 10));
 	}
 }
 
@@ -270,14 +270,6 @@ void Stage::unload(uint16 scene) {
 		_preloaded.clear();
 		_cleared = _dirty = false;
 		_scroll = _pan = _scene = 0;
-	}
-	for (uint i = _regions.size(); i > 0; --i) {
-		const Region &region = _regions[i - 1];
-		if (region.scene == scene) {
-			if (region.id == _hover)
-				_hover = 0;
-			_regions.remove_at(i - 1);
-		}
 	}
 	for (uint i = _sprites.size(); i > 0; --i) {
 		Sprite *s = _sprites[i - 1];
@@ -536,16 +528,14 @@ uint32 Stage::handle(const Common::String &port, const Common::String &command, 
 	if (_engine.isCongo() && port == "$stage.palette")
 		return paletteCommand(command, cue);
 	if (port == "$stage.mouseregion") {
-		const Common::String name = cue.get("ResI");
-		for (uint i = 0; i < _regions.size(); ++i) {
-			Region &region = _regions[i];
-			if (!_srf.name(region.id).equalsIgnoreCase(name))
-				continue;
-			if (command == "show" || command == "hide")
-				region.hidden = command == "hide";
-			else if (command == "is visible")
-				return region.hidden ? 0 : 0x10000;
-			break;
+		Sprite *region = find(kRegion, cue.get("ResI"));
+		if (!region)
+			return 0;
+		if (command == "is visible")
+			return region->render ? 0x10000 : 0;
+		if ((command == "show" || command == "hide") && region->render != (command == "show")) {
+			region->render = command == "show";
+			_engine.nudgeMouse();
 		}
 		return 0;
 	}
@@ -554,8 +544,11 @@ uint32 Stage::handle(const Common::String &port, const Common::String &command, 
 			return _engine.inventory().setPointer(cue);
 		if (command == "hide")
 			++_hideDepth;
-		else if (command == "show" && _hideDepth)
+		else if (command == "show" && _hideDepth) {
 			--_hideDepth;
+			if (!_hideDepth && _engine.isCongo())
+				_engine.nudgeMouse();
+		}
 		CursorMan.showMouse(!_hideDepth);
 		g_system->updateScreen();
 		return 0;
@@ -638,7 +631,12 @@ void Stage::selectCursor(uint16 id) {
 
 void Stage::mouse(Common::Point pos, bool down) {
 	_mouse = pos;
-	if (_hideDepth || (_engine.isCongo() && _engine.inventory().mouse(pos, down)))
+	if (_hideDepth)
+		return;
+	// In Congo the director sends mask-selected events synchronously.
+	// An unhandled press falls through to the stage (2:6770), where
+	// hover-only MoveCenter regions also receive posted clicks.
+	if (_engine.isCongo() && _engine.inventory().mouse(pos, down))
 		return;
 	pos.x += _scroll;
 	for (uint i = _visible.size(); i > 0; --i) {

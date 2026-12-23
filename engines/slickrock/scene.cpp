@@ -159,6 +159,8 @@ uint32 SlickRockEngine::play(const Common::String &command, const Cue &cue) {
 	_changing = false;
 	if (rules)
 		post(Cue("Seitan", "Rules"));
+	if (_congo)
+		nudgeMouse();
 	return 0;
 }
 
