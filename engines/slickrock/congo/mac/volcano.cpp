@@ -74,7 +74,6 @@ bool Game::endgame(int id) {
 		movie("ENDGAME", "EZOOM1.SMK", kPlayThrough, 0, 12, 640, 344);
 		transmit(15);
 		movie("ENDGAME", "EZOOM2.SMK", kPlayThrough, 0, 12, 640, 344);
-		_sound.sprite("CASEOPEN.SMK");
 		movie("ENDGAME", "CASEOPEN.SMK", kPlayThrough);
 		go(kEnd, 9, kWest);
 		return true;

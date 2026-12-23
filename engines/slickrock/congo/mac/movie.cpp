@@ -51,7 +51,8 @@ void Game::startSprite(const Common::String &file, int x, int y, const char *fol
 	}
 	_spriteEnd = end;
 	_spritePos = Common::Point(x, y);
-	_sound.sprite(file);
+	if (!_sprite.getAudioTrackCount())
+		_sound.sprite(file);
 	_sprite.start();
 }
 
@@ -98,7 +99,8 @@ int Game::movie(const char *folder, const Common::String &file, MovieMode mode, 
 		Common::Rect rect(w, h);
 		rect.translate(x, y);
 		background.copyFrom(_canvas.getSubArea(rect));
-		_sound.sprite(file);
+		if (!video.getAudioTrackCount())
+			_sound.sprite(file);
 	}
 	CursorMan.showMouse(false);
 	int result = -1;
