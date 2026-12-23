@@ -194,18 +194,19 @@ void Game::playInput(const Common::Event &event) {
 			id = _state.slots[i];
 		}
 	} else {
-		Item *item = _room.hit(pt);
+		// The first lava crossing adds turn rectangles in front of
+		// the rocks. The left one overlaps the lethal rock at x = 37.
+		const bool inBand = pt.y >= 48 && pt.y < 348;
+		const bool edge = inBand && (pt.x < 100 || pt.x >= 540);
+		Item *item = _view == 5000 && edge ? nullptr : _room.hit(pt);
 		if (item && item->id) {
 			id = item->id;
 			if (item->cursor >= 500 && item->cursor <= 504)
 				pointer = item->cursor;
-		} else if (pt.y >= 48 && pt.y < 348) {
-			if (pt.x < 100)
-				id = -2;
-			else if (pt.x >= 540)
-				id = -3;
-			else if (_state.place.area == kZinj)
-				id = -1;
+		} else if (edge) {
+			id = pt.x < 100 ? -2 : -3;
+		} else if (_state.place.area == kZinj && inBand) {
+			id = -1;
 		}
 	}
 	if (_view == 5703 && id != _hover) {
