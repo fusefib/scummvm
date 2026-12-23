@@ -765,9 +765,9 @@ void Stage::updateMovieSprite(const Graphics::Surface &frame) {
 	_dirty = true;
 }
 
-void Stage::refresh() {
+bool Stage::refresh() {
 	if (_cleared)
-		return;
+		return false;
 	if (_movieSprite.id)
 		_engine.updateMovie(true);
 	advanceActors();
@@ -777,11 +777,12 @@ void Stage::refresh() {
 		_scroll += CLIP(_pan - _scroll, -32, 32);
 		_dirty = true;
 	}
-	if (_dirty) {
-		if (!_engine.isCongo())
-			mouse(_mouse, false);
-		paint();
-	}
+	if (!_dirty)
+		return false;
+	if (!_engine.isCongo())
+		mouse(_mouse, false);
+	paint();
+	return true;
 }
 
 void Stage::startTimer() {
@@ -795,11 +796,17 @@ bool Stage::tick(uint32 now) {
 	// RKSTAGE allows only one outstanding refresh message.
 	const uint period = _engine.isCongo() ? 100 : 83;
 	const uint32 elapsed = now - _lastTick;
-	if (!_running || elapsed < period)
+	if (elapsed < period)
 		return false;
 	_lastTick = now - elapsed % period;
-	refresh();
-	return true;
+	if (_running && refresh())
+		return true;
+
+	// A resize can leave part of a still scene blank. Let the backend
+	// redraw even when the script hasn't enabled stage refresh.
+	if (!_engine.isCongo() && !_engine.windowActive())
+		g_system->updateScreen();
+	return _running;
 }
 
 } // namespace SlickRock

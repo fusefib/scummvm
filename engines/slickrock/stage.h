@@ -164,7 +164,7 @@ private:
 	void selectCursor(uint16 id);
 	void showCursorImage(const Image &image, Common::Point hotspot);
 	void stopPointer();
-	void refresh();
+	bool refresh();
 
 	static Common::Rect readRect(const Common::String &text);
 	static Common::Point point(const Common::String &text, int &z);
