@@ -86,11 +86,8 @@ void State::load(uint16 id, uint16 scene) {
 	v.current.number = srf.number(id, "Value");
 	v.wrap = srf.number(id, "fWrap", srf.number(id, "IsWrap")) != 0;
 	v.reflect = srf.number(id, "IsReflexive") != 0;
-	if (!srf.info(id, "ProfileName").empty()) {
+	if (!srf.info(id, "ProfileName").empty())
 		v.option = _engine.isCongo() ? "slickrock_transitions" : "slickrock_walking";
-		if (ConfMan.hasKey(v.option))
-			v.current.number = ConfMan.getBool(v.option);
-	}
 
 	const Common::String range = srf.info(id, "Shuffle");
 	const size_t dash = range.find('-');
@@ -194,13 +191,15 @@ void State::declare(const Common::String &name, const Cue &cue) {
 }
 
 State::Variable *State::lookup(const Common::String &name) const {
-	if (!_engine.isCongo())
-		return findSlot(_variables, name);
-
-	const size_t open = name.find('[');
-	Variable *v = findSlot(_variables, name.substr(0, open));
+	const size_t open = _engine.isCongo() ? name.find('[') : Common::String::npos;
+	Variable *v = findSlot(_variables, open == Common::String::npos ? name : name.substr(0, open));
 	if (!v)
 		return nullptr;
+
+	// Walking and Transitions can change in the ScummVM menu while
+	// the root script is still loaded.
+	if (v->option)
+		v->current.number = ConfMan.getBool(v->option);
 	v->index = -1;
 	if (open != Common::String::npos) {
 		const Common::String sub = name.substr(open + 1, name.find(']', open + 1) - open - 1);
