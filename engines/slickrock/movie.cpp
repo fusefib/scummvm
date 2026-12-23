@@ -50,10 +50,8 @@ void SlickRockEngine::closeMovie() {
 		return;
 	}
 	// Stop can arrive before the first frame resumes the wave channels.
-	if (_congo && !_spriteMovie && _movie->isPlaying() && _movie->getCurFrame() < 0) {
-		Cue resume("$audio.wave", "resume");
-		send(resume);
-	}
+	if (_congo && !_spriteMovie && _movie->isPlaying() && _movie->getCurFrame() < 0)
+		_sound.pauseWaves(false);
 	// Physical Close leaves the sprite declaration's return pending
 	// until the next Play replaces it or the owning scene releases it.
 	if (_spriteMovie && _movieEnd)
@@ -156,8 +154,7 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 					// A return cue can place the goggles and start the
 					// river movie before the next stage refresh.
 					_stage.paint();
-					Cue pause("$audio.wave", "pause");
-					send(pause);
+					_sound.pauseWaves(true);
 				}
 				_movie->start();
 			}
@@ -330,10 +327,8 @@ bool SlickRockEngine::updateMovie(bool sprite) {
 				_failure = Common::kReadingFailed;
 				return true;
 			}
-			if (!next && frame) {
-				Cue resume("$audio.wave", "resume");
-				send(resume);
-			}
+			if (!next && frame)
+				_sound.pauseWaves(false);
 		} else {
 			frame = _movie->decodeNextFrame();
 			// A silent Smacker sprite starts its wait clock on the

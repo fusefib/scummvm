@@ -221,10 +221,14 @@ uint32 Sound::play(const WavePtr &wave, const Cue &cue, bool track) {
 	return cue.ret ? 1 : 0;
 }
 
-uint32 Sound::handle(const Common::String &port, const Common::String &command, const Cue &cue) {
+void Sound::pauseWaves(bool pause) {
+	for (uint i = 0; i < _samples.size(); ++i)
+		if (_samples[i].state == Sample::kPlaying)
+			_mixer.pauseHandle(_samples[i].handle, pause);
+}
+
+uint32 Sound::handle(const Common::String &command, const Cue &cue) {
 	const bool congo = _engine.isCongo();
-	if (port != "$audio.wave" && !(port == "$audio" && command == "play"))
-		return 0;
 	const Common::String name = cue.get("ResI");
 	if (command == "play" || command == "load" || (congo && command == "track")) {
 		if (name.empty())
@@ -248,8 +252,8 @@ uint32 Sound::handle(const Common::String &port, const Common::String &command, 
 			while (!_samples.empty())
 				retire(_samples.size() - 1);
 		}
-	} else if (command == "stop" || command == "pause" || command == "resume") {
-		const int channel = command == "stop" ? cue.number("Chan", -1) : -1;
+	} else if (command == "stop") {
+		const int channel = cue.number("Chan", -1);
 		for (uint i = 0; i < _samples.size(); ++i) {
 			Sample &sample = _samples[i];
 			if (sample.state != Sample::kPlaying)
@@ -258,10 +262,7 @@ uint32 Sound::handle(const Common::String &port, const Common::String &command, 
 				continue;
 			if (channel < 0 && !name.empty() && _engine.srf().name(sample.wave->id) != name)
 				continue;
-			if (command == "stop")
-				stop(i);
-			else
-				_mixer.pauseHandle(sample.handle, command == "pause");
+			stop(i);
 		}
 	}
 	return 0;
