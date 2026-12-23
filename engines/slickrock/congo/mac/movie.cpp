@@ -88,6 +88,14 @@ int Game::movie(const char *folder, const Common::String &file, MovieMode mode, 
 		h = video.getHeight();
 	const bool sprite = mode == kOverlay || !strcmp(folder, "SMKSPRIT");
 	const bool direct = !sprite && w == video.getWidth() && h == video.getHeight();
+	if (!sprite && !direct) {
+		// Mac Smacker scales the origin along with the image. EZOOM
+		// starts at 12 * 2 and ends at row 367, just above the inventory.
+		if (!video.getWidth() || !video.getHeight())
+			return -1;
+		x = x * w / video.getWidth();
+		y = y * h / video.getHeight();
+	}
 	// Both Mac death routines play the 480-line skull at the usual
 	// stage origin (0, 28). Clip the bottom without scaling the film.
 	if (direct && y + h > 480)
