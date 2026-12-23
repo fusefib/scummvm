@@ -223,6 +223,8 @@ void Game::playRecording() {
 		_state.set(5019);
 		_state.set(5043);
 		go(kHall, 46, kWest);
+		// The geode movie interrupts the sampler, then the PDA resumes.
+		enter(_pending);
 	}
 }
 
