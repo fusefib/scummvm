@@ -300,6 +300,17 @@ void Stage::unload(uint16 scene) {
 	}
 }
 
+Common::Point Stage::standinPosition(const Sprite &s) const {
+	Common::Point pos = s.pos;
+	const Common::String x = _srf.info(s.id, "Position.x");
+	const Common::String y = _srf.info(s.id, "Position.y");
+	if (!x.empty())
+		pos.x = _engine.value(x);
+	if (!y.empty())
+		pos.y = _engine.value(y);
+	return pos;
+}
+
 Common::String Stage::address(uint16 id) const {
 	Common::String result;
 	for (int i = 0; ; ++i) {
@@ -349,12 +360,7 @@ uint32 Stage::standin(const Common::String &port, const Common::String &command,
 				s->selected = id;
 				loadPalette(s->id);
 			}
-			const Common::String x = _srf.info(s->id, "Position.x");
-			const Common::String y = _srf.info(s->id, "Position.y");
-			if (!x.empty())
-				s->pos.x = _engine.value(x);
-			if (!y.empty())
-				s->pos.y = _engine.value(y);
+			s->pos = standinPosition(*s);
 			show(s, s->z);
 			break;
 		}
@@ -547,8 +553,11 @@ void Stage::paint() {
 		if (!s.render || !s.image)
 			continue;
 
+		// RKSTAGE 7:373a samples position variables again for drawing.
+		// Hits still use the origin retained by the last stand-in refresh.
+		const Common::Point pos = s.kind == kStandin ? standinPosition(s) : s.pos;
 		Common::Rect bounds = s.image->crop;
-		bounds.translate(s.pos.x, s.pos.y);
+		bounds.translate(pos.x, pos.y);
 		Common::Rect clip = bounds;
 		clip.clip(Common::Rect(_scroll, 0, _scroll + _width, _height));
 		if (!s.viewport.isEmpty())

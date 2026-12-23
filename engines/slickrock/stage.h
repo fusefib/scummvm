@@ -117,6 +117,7 @@ private:
 	void show(Sprite *sprite, int z);
 	void hide(Sprite *sprite);
 	void loadSet(uint16 id, uint16 scene);
+	Common::Point standinPosition(const Sprite &s) const;
 	Common::String address(uint16 id) const;
 	uint32 standin(const Common::String &port, const Common::String &command, const Cue &cue);
 	void selectCursor(uint16 id);
