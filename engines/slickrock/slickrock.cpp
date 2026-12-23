@@ -149,9 +149,9 @@ Common::Error SlickRockEngine::run() {
 bool SlickRockEngine::poll() {
 	Common::Event event;
 	bool received = _eventMan->pollEvent(event);
-	if (!_congo && received && event.type == Common::EVENT_MOUSEMOVE) {
-		// Hyperman only samples the position on motion. Keep the last
-		// position before a button press, including over the PDA movie.
+	if (!_congo && received && event.type == Common::EVENT_MOUSEMOVE && _posts.empty()) {
+		// WinMain gives a waiting cue a turn between motion and a click.
+		// With no cue waiting we can still combine Hyperman mouse moves.
 		// Congo sends script events when entering and leaving regions.
 		Common::Point pos;
 		do {
