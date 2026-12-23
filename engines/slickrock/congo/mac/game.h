@@ -38,7 +38,7 @@ enum Area { kJungle, kZinj, kMaze, kHall, kEnd };
 enum Direction { kNorth, kEast, kSouth, kWest };
 enum InventoryID {
 	kRaft = 4151, kCamera, kDart, kPoisonDart, kBlowgun, kIdol, kTwoClips, kClip, kChip,
-	kMic, kMug, kDynamite, kRemote, kStone1, kStone2, kStone3, kStone4, kStone5, kStone6,
+	kMic, kMug, kStake, kRemote, kStone1, kStone2, kStone3, kStone4, kStone5, kStone6,
 	kBentStick, kHook, kRopeStick, kBeacon, kSap, kVisualizer, kRope, kID, kFemur,
 	kPack, kGlasses, kBrokenGlasses, kLighter, kKey, kKnife, kLaser, kLaserDiamond,
 	kLaserChip, kLaserReady, kStone, kDiamond, kCharge, kLoadedGun, kPoisonGun
@@ -50,10 +50,11 @@ struct Location {
 
 struct State {
 	Location place;
+	uint16 amy;
 	uint16 slots[22];
 	byte flags[748];
 
-	bool has(int flag) const { return (flags[flag / 8] & (1 << (flag & 7))) != 0; }
+	bool has(int flag) const { return (uint)flag < sizeof(flags) * 8 && (flags[flag / 8] & (1 << (flag & 7))) != 0; }
 	void set(int flag, bool on = true);
 	int slot(int id) const;
 	bool give(int id);
@@ -91,7 +92,7 @@ private:
 
 	enum Message {
 		kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
-		kBridgeExpires, kBridgeDown, kDartFalls
+		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit
 	};
 	Common::Queue<Message> _posts[2];
 	int _posting;
@@ -124,6 +125,11 @@ private:
 	bool jungle(int id);
 	void river(int beach);
 	void changeItem(int oldItem, int newItem);
+	void loadZinj();
+	void moveAmy(int from, int to);
+	bool zinj(int id);
+	bool machineGun(int id);
+	void door(int id);
 	void drawInventory();
 	void playInput(const Common::Event &event);
 	void inventoryClick(int slot);

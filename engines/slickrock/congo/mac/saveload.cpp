@@ -42,6 +42,9 @@ static bool syncState(Common::Serializer &s, State &state) {
 	s.syncAsSint16LE(state.place.area);
 	s.syncAsSint16LE(state.place.room);
 	s.syncAsSint16LE(state.place.dir);
+	s.syncAsUint16LE(state.amy);
+	if (state.amy > 17)
+		return false;
 	s.syncBytes(state.flags, sizeof(state.flags));
 	for (uint i = 0; i < ARRAYSIZE(state.slots); ++i) {
 		uint16 &id = state.slots[i];

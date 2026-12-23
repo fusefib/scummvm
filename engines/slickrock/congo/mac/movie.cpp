@@ -82,6 +82,8 @@ int Game::movie(const char *folder, const Common::String &file, int x, int y, in
 
 	stopSprite();
 	_busy = true;
+	if (!strcmp(folder, "SMKSPRIT"))
+		_sound.sprite(file);
 	CursorMan.showMouse(false);
 	int result = -1;
 	int pointer = -1;

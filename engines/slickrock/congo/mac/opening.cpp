@@ -135,6 +135,21 @@ void Game::menuClick(int id) {
 
 void Game::handle(Message msg) {
 	switch (msg) {
+	case kGasDeath:
+		movie("ZINJ", "Z06NDETH.SMK", 0, 28, 640, 340);
+		checkpoint();
+		break;
+	case kAmyVisit:
+		_sound.play(10488, Sound::kVoice);
+		movie("SMKSPRIT", "Z08S2A00.SMK", 167, 234);
+		movie("SMKSPRIT", "Z08S2B00.SMK", 167, 234);
+		_sound.play(10489, Sound::kVoice);
+		movie("SMKSPRIT", "Z08S2C00.SMK", 0, 234);
+		_state.set(1, false);
+		_state.set(5035, false);
+		_state.set(2);
+		loadZinj();
+		break;
 	case kDartFalls:
 		_room.show(23, true);
 		break;

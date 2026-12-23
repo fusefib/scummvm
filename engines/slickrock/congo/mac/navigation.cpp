@@ -78,6 +78,10 @@ void Game::go(int area, int room, int dir) {
 	const int view = viewFor(next);
 	if (!view)
 		return;
+	if (area == kZinj && _state.place.area == kZinj && room != _state.place.room)
+		moveAmy(_state.place.room, room);
+	if (_view == 2051 && view != 2051)
+		_state.set(2013, false);
 	_state.place = next;
 	_pending = view;
 }
@@ -99,6 +103,7 @@ void Game::loadRoom() {
 		break;
 	case kZinj:
 		palette(p.room == 12 || p.room == 18 || p.room == 19 || p.room >= 22 ? 2001 : 2002);
+		loadZinj();
 		break;
 	case kMaze:
 		palette(3001);
@@ -115,7 +120,7 @@ void Game::loadRoom() {
 
 void Game::action(int id) {
 	const Location &p = _state.place;
-	if (p.area == kJungle && jungle(id)) {
+	if ((p.area == kJungle && jungle(id)) || (p.area == kZinj && zinj(id))) {
 		_held = 0;
 		_dirty = true;
 		return;
@@ -155,10 +160,22 @@ void Game::forward() {
 		break;
 	}
 	case kZinj:
+		if (_view == 2051 && _state.has(2013))
+			return;
 		room = READ_BE_INT16(row + 6);
 		dir = READ_BE_INT16(row + 8);
 		folder = "ZINJ";
 		clip = Common::String((const char *)row + 10, 14);
+		if (_view == 2193 && !_state.has(2043))
+			clip = "Z1918NCL.SMK";
+		if (_view == 2181 && !_state.has(2045))
+			clip = "Z1819NCL.SMK";
+		if (_view == 2273 && !_state.has(2049))
+			clip = "Z2726NCL.SMK";
+		if (_view == 2230 && !_state.has(2051))
+			clip = "Z2327NCL.SMK";
+		if (_view == 2262 && _state.has(2028))
+			clip = "Z2619R.SMK";
 		break;
 	case kMaze:
 		room = READ_BE_INT16(row + 6);
@@ -195,6 +212,10 @@ void Game::forward() {
 		clip = Common::String((const char *)dest + 6, 14);
 	if (clip.c_str()[0])
 		movie(folder, clip.c_str(), 0, 28, 640, 340);
+	if (p.area == kZinj && p.room == 11 && room == 19)
+		movie(folder, "Z1119B.SMK");
+	if (p.area == kZinj && p.room == 19 && room == 11)
+		movie(folder, "Z1911B.SMK");
 	if (p.area == kMaze) {
 		const Common::String arrival((const char *)dest + 22, 14);
 		if (arrival.c_str()[0])

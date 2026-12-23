@@ -25,6 +25,8 @@ namespace SlickRock {
 namespace CongoMac {
 
 void State::set(int flag, bool on) {
+	if ((uint)flag >= sizeof(flags) * 8)
+		return;
 	if (on)
 		flags[flag / 8] |= 1 << (flag & 7);
 	else
@@ -81,6 +83,11 @@ void Game::inventoryClick(int slot) {
 	const int id = _state.slots[slot];
 	if (!_held) {
 		_held = id;
+	} else if ((_held == kRope && (id == kBentStick || id == kStake)) ||
+			(id == kRope && (_held == kBentStick || _held == kStake))) {
+		const int stake = id == kRope ? _held : id;
+		_state.remove(stake);
+		changeItem(kRope, stake == kBentStick ? kHook : kRopeStick);
 	} else if ((_held == kBlowgun && (id == kDart || id == kPoisonDart)) ||
 			(id == kBlowgun && (_held == kDart || _held == kPoisonDart))) {
 		const int dart = id == kBlowgun ? _held : id;
