@@ -28,26 +28,38 @@ namespace SlickRock {
 static const PlainGameDescriptor games[] = {
 	{"hyperman", "The Adventures of Hyperman"},
 	{"congo", "Congo: The Movie - Descent into Zinj"},
-	{nullptr, nullptr}
+	{nullptr, nullptr},
 };
 
 static const ADGameDescription descriptions[] = {
 	{
-		"hyperman", nullptr,
+		"hyperman",
+		nullptr,
 		AD_ENTRY1s("HM0509A.SRF", "3a7e8f83d965fd58092c120bdf94e5b1", 71224404),
-		Common::EN_ANY, Common::kPlatformWindows, ADGF_UNSTABLE, GUIO2(GUIO_NOMIDI, GUIO_GAMEOPTIONS1)
+		Common::EN_ANY,
+		Common::kPlatformWindows,
+		ADGF_UNSTABLE,
+		GUIO2(GUIO_NOMIDI, GUIO_GAMEOPTIONS1),
 	},
 	{
-		"congo", nullptr,
+		"congo",
+		nullptr,
 		AD_ENTRY1s("CONGO.SRF", "a0f4c5e2c18a625bb395fe8d1bb49e6c", 130096663),
-		Common::EN_ANY, Common::kPlatformWindows, ADGF_UNSTABLE, GUIO1(GUIO_GAMEOPTIONS2)
+		Common::EN_ANY,
+		Common::kPlatformWindows,
+		ADGF_UNSTABLE,
+		GUIO1(GUIO_GAMEOPTIONS2),
 	},
 	{
-		"congo", nullptr,
+		"congo",
+		nullptr,
 		AD_ENTRY1s("CONGO.SRF", "cb57defd9efc339a95a720e5401042e8", 130037989),
-		Common::DE_DEU, Common::kPlatformWindows, ADGF_UNSTABLE, GUIO1(GUIO_GAMEOPTIONS2)
+		Common::DE_DEU,
+		Common::kPlatformWindows,
+		ADGF_UNSTABLE,
+		GUIO1(GUIO_GAMEOPTIONS2),
 	},
-	AD_TABLE_END_MARKER
+	AD_TABLE_END_MARKER,
 };
 
 } // End of namespace SlickRock

@@ -19,13 +19,13 @@
  *
  */
 
+#include "slickrock/stage.h"
 
 #include "common/util.h"
 
 #include "slickrock/script.h"
 #include "slickrock/slickrock.h"
 #include "slickrock/srf.h"
-#include "slickrock/stage.h"
 
 namespace SlickRock {
 

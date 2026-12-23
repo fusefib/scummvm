@@ -19,6 +19,7 @@
  *
  */
 
+#include "slickrock/stage.h"
 
 #include "common/stream.h"
 #include "common/system.h"
@@ -34,7 +35,6 @@
 #include "slickrock/script.h"
 #include "slickrock/slickrock.h"
 #include "slickrock/srf.h"
-#include "slickrock/stage.h"
 
 namespace SlickRock {
 
@@ -77,8 +77,8 @@ byte Stage::Sprite::pixel(int x, int y) const {
 Common::Rect Stage::readRect(const Common::String &text) {
 	int l, t, r, b;
 	if (sscanf(text.c_str(), "%d %d %d %d", &l, &t, &r, &b) != 4 ||
-	    l < -32768 || t < -32768 || r <= l || b <= t || r > 32767 || b > 32767 ||
-	    r - l > 32767 || b - t > 32767)
+		l < -32768 || t < -32768 || r <= l || b <= t || r > 32767 || b > 32767 ||
+		r - l > 32767 || b - t > 32767)
 		return Common::Rect();
 	return Common::Rect(l, t, r, b);
 }
@@ -329,7 +329,7 @@ Common::Point Stage::standinPosition(const Sprite &s) const {
 
 Common::String Stage::address(uint16 id) const {
 	Common::String result;
-	for (int i = 0; ; ++i) {
+	for (int i = 0;; ++i) {
 		Common::String name = _srf.info(id, Common::String::format("Variable.%d", i));
 		if (name.empty())
 			break;
@@ -404,7 +404,7 @@ uint32 Stage::dissolve(Sprite *s, uint16 id, const Cue &cue) {
 	for (uint i = 0; i < count; ++i)
 		d.order[i] = i;
 	_random = _engine.now() & 0xffff;
-	for (uint swaps = 0; swaps < count * 2; ) {
+	for (uint swaps = 0; swaps < count * 2;) {
 		uint a = randomIndex(count - 1);
 		uint b = randomIndex(count - 1);
 		if (a != b) {
@@ -504,8 +504,8 @@ uint32 Stage::standin(const Common::String &port, const Common::String &command,
 	} else if (command == "scan" && _engine.isCongo()) {
 		const Common::Rect input = readRect(_srf.info(s->id, "Input"));
 		if (!_scan.sprite && !s->viewport.isEmpty() && input.width() >= s->viewport.width() &&
-		    input.height() >= s->viewport.height() && Common::Rect(_width, _height).contains(s->viewport) &&
-		    selectStandin(s)) {
+			input.height() >= s->viewport.height() && Common::Rect(_width, _height).contains(s->viewport) &&
+			selectStandin(s)) {
 			_scan.sprite = s;
 			_scan.input = input;
 			_scan.image.crop = s->viewport;
@@ -618,7 +618,7 @@ void Stage::selectCursor(uint16 id) {
 	if (id) {
 		Common::ScopedPtr<Common::SeekableReadStream> in(_srf.stream(_srf.child(id, "pointer")));
 		if (in && in->size() == 326 && in->readUint16LE() == 0 &&
-		    in->readUint16LE() == 2 && in->readUint16LE() == 1) {
+			in->readUint16LE() == 2 && in->readUint16LE() == 1) {
 			in->skip(4);
 			uint16 x = in->readUint16LE();
 			uint16 y = in->readUint16LE();
@@ -627,9 +627,9 @@ void Stage::selectCursor(uint16 id) {
 			// All six supplied CURs are monochrome 32x32, with one XOR
 			// and one AND plane. Validate both before entering the reader.
 			if (offset == 22 && size == 304 && in->readUint32LE() == 40 &&
-			    in->readUint32LE() == 32 && in->readUint32LE() == 64 &&
-			    in->readUint16LE() == 1 && in->readUint16LE() == 1 &&
-			    in->seek(offset + 32) && in->readUint32LE() <= 2 && in->seek(offset))
+				in->readUint32LE() == 32 && in->readUint32LE() == 64 &&
+				in->readUint16LE() == 1 && in->readUint16LE() == 1 &&
+				in->seek(offset + 32) && in->readUint32LE() <= 2 && in->seek(offset))
 				cursor.reset(Graphics::loadWindowsCursorFromDIB(*in, x, y));
 		}
 	}

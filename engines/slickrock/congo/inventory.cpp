@@ -37,7 +37,7 @@ Inventory::Inventory(SlickRockEngine &engine, Stage &stage)
 }
 
 void Inventory::init() {
-	const char *names[] = { "_drop_name", "_drop_x", "_drop_y", "_drag_name", "_drop_in_inventory" };
+	const char *names[] = {"_drop_name", "_drop_x", "_drop_y", "_drag_name", "_drop_in_inventory"};
 	for (uint i = 0; i < ARRAYSIZE(names); ++i) {
 		Cue cue("$state.variable", "declare");
 		cue.text += Common::String::format("\tVarI\t%s\tFlag\t%d", names[i], (i == 0 || i == 3) ? 4 : 0);
@@ -58,10 +58,10 @@ bool Inventory::load(uint16 id, uint16 scene) {
 	_pitch = _extent + Stage::point(_srf.info(id, "ItemMargin"), unused);
 	_z = _srf.number(id, "Z");
 	if (_layout.x <= 0 || _layout.y <= 0 || _extent.x <= 0 || _extent.y <= 0 ||
-	    _pitch.x < _extent.x || _pitch.y < _extent.y ||
-	    !Common::Rect(_stage._width, _stage._height).contains(_bounds) || !_bounds.contains(_cells) ||
-	    (_layout.x - 1) * _pitch.x + _extent.x > _cells.width() ||
-	    (_layout.y - 1) * _pitch.y + _extent.y > _cells.height())
+		_pitch.x < _extent.x || _pitch.y < _extent.y ||
+		!Common::Rect(_stage._width, _stage._height).contains(_bounds) || !_bounds.contains(_cells) ||
+		(_layout.x - 1) * _pitch.x + _extent.x > _cells.width() ||
+		(_layout.y - 1) * _pitch.y + _extent.y > _cells.height())
 		return false;
 
 	// Both discs store the icons in layer zero of one hidden stand-in.
@@ -134,7 +134,9 @@ bool Inventory::place(Item &item, int slot) {
 		slot = item.previous;
 		if (slot < 0 || occupant(slot)) {
 			const int capacity = _layout.x * _layout.y;
-			for (slot = 0; slot < capacity && occupant(slot); ++slot) {}
+			slot = 0;
+			while (slot < capacity && occupant(slot))
+				++slot;
 			if (slot == capacity) {
 				item.slot = -1;
 				return false;

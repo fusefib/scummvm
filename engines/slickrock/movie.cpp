@@ -148,7 +148,7 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 	} else {
 		int r, b;
 		if (sscanf(cue.get("Rect").c_str(), "%d %d %d %d", &x, &y, &r, &b) != 4 ||
-		    x < 0 || y < 0 || r <= x || b <= y)
+			x < 0 || y < 0 || r <= x || b <= y)
 			return 0x12;
 		w = r - x;
 		h = b - y;
@@ -156,7 +156,7 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 			x = (x + 1) & ~3;
 	}
 	if (w <= 0 || h <= 0 || w > _system->getWidth() || h > _system->getHeight() ||
-	    (!sprite && (x < 0 || y < 0 || x > _system->getWidth() - w || y > _system->getHeight() - h)))
+		(!sprite && (x < 0 || y < 0 || x > _system->getWidth() - w || y > _system->getHeight() - h)))
 		return 0x12;
 	_window = Common::Rect(x, y, x + w, y + h);
 

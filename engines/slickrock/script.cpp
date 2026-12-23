@@ -94,7 +94,7 @@ void Cue::expand(const State &state) {
 	if (ret)
 		ret->expand(state);
 	// Expansion visits structured pairs only. A fetched value isn't rescanned.
-	for (size_t pos = 0; pos + 4 < text.size() && text[pos + 4] == '\t'; ) {
+	for (size_t pos = 0; pos + 4 < text.size() && text[pos + 4] == '\t';) {
 		const bool port = !memcmp(text.c_str() + pos, "Port", 4);
 		pos += 5;
 		size_t end = text.find('\t', pos);
@@ -103,7 +103,7 @@ void Cue::expand(const State &state) {
 		if (!port && text.find('$', pos) < end) {
 			const Common::String arg = text.substr(pos, end - pos);
 			Common::String replacement;
-			for (size_t i = 0; i < arg.size(); ) {
+			for (size_t i = 0; i < arg.size();) {
 				const char ch = arg[i++];
 				if (ch == '$')
 					replacement += variable(state, arg, i, 0);
@@ -152,7 +152,7 @@ Script::Script(uint16 scene, uint32 serial, Common::SeekableReadStream &stream) 
 
 void Script::onLoad(SlickRockEngine &engine) const {
 	Cue row;
-	for (uint i = 0; i < _lines.size(); ) {
+	for (uint i = 0; i < _lines.size();) {
 		row.text = _lines[i++];
 		if (row.get("Tag ") == "onload" && row.get("Port").empty() && row.get("CueI").empty())
 			i = execute(engine, i);

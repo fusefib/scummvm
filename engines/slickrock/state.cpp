@@ -33,8 +33,9 @@ namespace SlickRock {
 State::State(SlickRockEngine &engine) : _engine(engine), _seed((uint16)engine.now()), _lastTick(engine.now()) {
 }
 
-State::Variable::Variable() : scene(0), minimum(0), maximum(100), isRandom(false), reflect(false),
-		wrap(false), backwards(false), isString(false), option(nullptr), index(-1) {
+State::Variable::Variable()
+	: scene(0), minimum(0), maximum(100), isRandom(false), reflect(false),
+	  wrap(false), backwards(false), isString(false), option(nullptr), index(-1) {
 }
 
 State::Timer::Timer() : scene(0), interval(0), deadline(0), remaining(0), periodic(false), armed(false) {
@@ -123,7 +124,7 @@ void State::shuffle(Variable &v, int32 first, int32 last) {
 		v.order.push_back((byte)v.order.size());
 
 	// Only swaps of distinct slots count towards the target.
-	for (int left = 2 * (last - first + 1); left; ) {
+	for (int left = 2 * (last - first + 1); left;) {
 		const int a = draw(first, last);
 		const int b = draw(first, last);
 		if (a != b) {
@@ -285,7 +286,7 @@ uint32 State::handle(const Common::String &port, const Common::String &command, 
 	int32 &n = v->current.number;
 	const bool step = command == "inc" || command == "dec";
 	const bool compare = command == "==" || command == "!=" || command == "<" ||
-			command == ">" || command == "<=" || command == ">=";
+						 command == ">" || command == "<=" || command == ">=";
 	if (!step && !cue.has("ValL") && !(_engine.isCongo() && cue.has("ValZ")))
 		return compare && _engine.isCongo() ? 0x20 : 0x12;
 	const int32 operand = step ? 1 : cue.number("ValL", cue.number("ValZ"));
@@ -296,8 +297,8 @@ uint32 State::handle(const Common::String &port, const Common::String &command, 
 		if (v->isString)
 			order = v->current.text.compareToIgnoreCase(cue.get("ValZ"));
 		const bool result = (command == "==" && !order) || (command == "!=" && order) ||
-				(command == "<" && order < 0) || (command == ">" && order > 0) ||
-				(command == "<=" && order <= 0) || (command == ">=" && order >= 0);
+							(command == "<" && order < 0) || (command == ">" && order > 0) ||
+							(command == "<=" && order <= 0) || (command == ">=" && order >= 0);
 		return result ? 0x10000 : 0;
 	}
 

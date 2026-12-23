@@ -43,7 +43,7 @@ void SlickRockEngine::enter(uint16 id, const Common::String &group) {
 		if (type == "%script" || type == ".script") {
 			script = _srf.child(node, "script");
 		} else if (type == ".state.variable" || type == "%variable" ||
-		           type == ".state.timer" || type == "%state.timer") {
+				   type == ".state.timer" || type == "%state.timer") {
 			_state.load(node, id);
 		} else if (type == ".audio.wave" || type == "%wave") {
 			_sound.load(node, id);
@@ -60,7 +60,7 @@ void SlickRockEngine::enter(uint16 id, const Common::String &group) {
 				return;
 			}
 		} else if (type == ".scene.set" || type == ".actor" || type == ".standin" ||
-		           type == ".pointer" || type == ".stage" || type == ".mouseregion") {
+				   type == ".pointer" || type == ".stage" || type == ".mouseregion") {
 			_stage.load(node, id);
 		}
 	}

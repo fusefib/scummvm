@@ -59,10 +59,10 @@ struct SrfStrings {
 		const int64 end = chunkEnd(file, tag, file.size());
 		width = congo ? 4 : 2;
 		return readHeader(file, end, congo ? 0x10001 : 0x10000) &&
-		       readTable(file, MKTAG('a', 'p', 'c', 'e'), end, pieces) && !(pieces.size() % width) &&
-		       readTable(file, MKTAG('a', 's', 't', 'r'), end, text) &&
-		       readTable(file, MKTAG('a', 'l', 'n', 'k'), end, links) && !(links.size() % 2) &&
-		       file.pos() == end;
+			   readTable(file, MKTAG('a', 'p', 'c', 'e'), end, pieces) && !(pieces.size() % width) &&
+			   readTable(file, MKTAG('a', 's', 't', 'r'), end, text) &&
+			   readTable(file, MKTAG('a', 'l', 'n', 'k'), end, links) && !(links.size() % 2) &&
+			   file.pos() == end;
 	}
 
 	bool expand(uint32 index, Common::String &out, uint capacity, uint depth, uint &budget) const {
@@ -106,19 +106,19 @@ bool Srf::open(const Common::Path &file, bool congo) {
 	_nodes.clear();
 	_file.close();
 	if (file.empty() || !_file.open(file) || _file.size() > 0xffffffff ||
-	    chunkEnd(_file, MKTAG('S', 'R', 'T', 'F'), _file.size()) != _file.size())
+		chunkEnd(_file, MKTAG('S', 'R', 'T', 'F'), _file.size()) != _file.size())
 		return false;
 
 	SrfStrings infoTable, names;
 	if (!infoTable.load(_file, MKTAG('C', 'X', 'S', 'I'), congo) ||
-	    !names.load(_file, MKTAG('C', 'X', 'S', 'N'), congo))
+		!names.load(_file, MKTAG('C', 'X', 'S', 'N'), congo))
 		return false;
 
 	Common::Array<byte> index;
 	const int64 indexEnd = chunkEnd(_file, MKTAG('F', 'S', 'N', 'A'), _file.size());
 	if (!readHeader(_file, indexEnd, 0x10001) ||
-	    !readTable(_file, MKTAG('d', 'a', 't', 'a'), indexEnd, index) || _file.pos() != indexEnd ||
-	    index.size() % 16 || index.size() < 32 || index.size() / 16 > 0xffff)
+		!readTable(_file, MKTAG('d', 'a', 't', 'a'), indexEnd, index) || _file.pos() != indexEnd ||
+		index.size() % 16 || index.size() < 32 || index.size() / 16 > 0xffff)
 		return false;
 
 	const int64 end = chunkEnd(_file, MKTAG('F', 'I', 'L', 'E'), _file.size());
@@ -212,7 +212,7 @@ Common::String Srf::info(uint16 id, const Common::String &key, const Common::Str
 		const char *end = line + strcspn(line, "\r\n");
 		// The first matching key wins. Spaces on either side of '=' are significant.
 		if ((uint)(end - line) > key.size() && line[key.size()] == '=' &&
-		    !scumm_strnicmp(line, key.c_str(), key.size()))
+			!scumm_strnicmp(line, key.c_str(), key.size()))
 			return Common::String(line + key.size() + 1, end);
 		if (!*end)
 			break;

@@ -27,9 +27,9 @@
 #include "engines/advancedDetector.h"
 
 static const ADExtraGuiOptionsMap optionsList[] = {
-	{ GUIO_GAMEOPTIONS1, { _s("Walking"), _s("Show Hyperman and Emma walking between locations"), "slickrock_walking", true, 0, 0 } },
-	{ GUIO_GAMEOPTIONS2, { _s("Play transitions"), _s("Show movies between locations"), "slickrock_transitions", true, 0, 0 } },
-	AD_EXTRA_GUI_OPTIONS_TERMINATOR
+	{GUIO_GAMEOPTIONS1, {_s("Walking"), _s("Show Hyperman and Emma walking between locations"), "slickrock_walking", true, 0, 0}},
+	{GUIO_GAMEOPTIONS2, {_s("Play transitions"), _s("Show movies between locations"), "slickrock_transitions", true, 0, 0}},
+	AD_EXTRA_GUI_OPTIONS_TERMINATOR,
 };
 
 class SlickRockMetaEngine : public AdvancedMetaEngine<ADGameDescription> {

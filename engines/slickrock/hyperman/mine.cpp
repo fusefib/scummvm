@@ -45,7 +45,7 @@ bool Mine::load(SlickRockEngine &engine, uint16 id, uint16 scene) {
 	Srf &srf = engine.srf();
 	int left, top, right, bottom;
 	if (sscanf(srf.info(id, "Viewport").c_str(), "%d %d %d %d", &left, &top, &right, &bottom) != 4 ||
-	    left < 0 || top < 0 || right <= left || bottom <= top || right > 32767 || bottom > 32767)
+		left < 0 || top < 0 || right <= left || bottom <= top || right > 32767 || bottom > 32767)
 		return false;
 	_viewport = Common::Rect(left, top, right, bottom);
 	_position = srf.info(id, "Position.x");
@@ -124,7 +124,7 @@ void Mine::draw(SlickRockEngine &engine, byte *pixels, int width, int height) co
 		return;
 	Graphics::Surface cave;
 	cave.init(_viewport.width(), _viewport.height(), width, pixels + _viewport.top * width + _viewport.left,
-	          Graphics::PixelFormat::createFormatCLUT8());
+			  Graphics::PixelFormat::createFormatCLUT8());
 	const int x = (int16)engine.value(_position) - _viewport.left;
 	for (uint i = 1; i < _beam.size(); ++i) {
 		const Common::Point &from = _beam[i - 1];

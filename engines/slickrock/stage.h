@@ -19,7 +19,6 @@
  *
  */
 
-
 #ifndef SLICKROCK_STAGE_H
 #define SLICKROCK_STAGE_H
 
@@ -63,7 +62,12 @@ private:
 	typedef Common::SharedPtr<Image> ImagePtr;
 	typedef Common::Array<ImagePtr> Frames;
 
-	enum Kind { kBackdrop, kLayer, kStandin, kActor };
+	enum Kind {
+		kBackdrop,
+		kLayer,
+		kStandin,
+		kActor
+	};
 	struct Sprite {
 		Sprite(Kind kind, uint16 id, uint16 scene);
 		byte pixel(int x, int y) const;

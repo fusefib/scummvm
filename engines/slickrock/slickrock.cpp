@@ -112,8 +112,11 @@ Common::Error SlickRockEngine::run() {
 		// The Windows loop gives the producer one turn between messages.
 		// A mouse cue can stop a wave before its completion is delivered.
 		const bool suspendStage = _congo && _movie && !_spriteMovie;
-		const bool busy = !_panelPause.isActive() && (poll() || _state.tick(now()) ||
-			(!suspendStage && _stage.tick(now())) || _sound.tick() || (_congo && _midi.tick()) || updateMovie());
+		bool busy = false;
+		if (!_panelPause.isActive()) {
+			busy = poll() || _state.tick(now()) || (!suspendStage && _stage.tick(now())) ||
+				   _sound.tick() || (_congo && _midi.tick()) || updateMovie();
+		}
 		if (!_posts.empty() && !shouldQuit()) {
 			Cue cue = _posts.pop();
 			dispatch(cue);
@@ -183,7 +186,7 @@ uint32 SlickRockEngine::dispatch(const Cue &cue) {
 	// input locks but share ButtonTimer. Replacing a pending release
 	// leaves the other controls locked for the rest of the visit.
 	if (!_congo && command == "mouse down" && port != "On" &&
-	    _srf.name(cue.scene) == "Microscope" && (value("IsScrollInhibited") || value("IsMouseInhibited")))
+		_srf.name(cue.scene) == "Microscope" && (value("IsScrollInhibited") || value("IsMouseInhibited")))
 		return 0;
 
 	// An absent port is resolved against the modules' default ports.

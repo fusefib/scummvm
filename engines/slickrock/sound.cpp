@@ -45,7 +45,11 @@ struct Sound::Sample {
 	explicit Sample(const WavePtr &owner) : wave(owner), state(kQueued), radius(0), lastTrack(0) {}
 
 	WavePtr wave;
-	enum { kQueued, kPlaying, kStopped } state;
+	enum {
+		kQueued,
+		kPlaying,
+		kStopped
+	} state;
 	Audio::SoundHandle handle;
 	Common::SharedPtr<Cue> ret;
 	Common::Point origin;
@@ -232,7 +236,7 @@ uint32 Sound::handle(const Common::String &port, const Common::String &command, 
 
 	if (!congo) {
 		if ((command == "stop" || command == "flush") &&
-		    !_samples.empty() && _samples.front().state == Sample::kPlaying)
+			!_samples.empty() && _samples.front().state == Sample::kPlaying)
 			stop(0);
 		if (command == "flush") {
 			while (!_samples.empty())
