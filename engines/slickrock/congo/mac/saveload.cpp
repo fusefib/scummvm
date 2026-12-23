@@ -45,6 +45,15 @@ static bool syncState(Common::Serializer &s, State &state) {
 	s.syncAsUint16LE(state.amy);
 	if (state.amy > 17)
 		return false;
+	s.syncAsByte(state.transmission);
+	if (state.transmission > 20)
+		return false;
+	for (uint i = 0; i < ARRAYSIZE(state.photos); ++i) {
+		uint16 &image = state.photos[i];
+		s.syncAsUint16LE(image);
+		if (image && (image < 31101 || image > 31215))
+			return false;
+	}
 	s.syncBytes(state.flags, sizeof(state.flags));
 	s.syncBytes(state.traps, sizeof(state.traps));
 	for (uint i = 0; i < ARRAYSIZE(state.traps); ++i)

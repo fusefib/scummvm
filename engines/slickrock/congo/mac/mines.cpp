@@ -347,6 +347,7 @@ bool Game::mines(int id) {
 			_state.set(5055);
 			_state.set(5089);
 			movie("MINES", "KM33TRM.SMK");
+			transmit(13);
 			movie("MINES", "KM3334.SMK");
 			go(kHall, 34, kEast);
 		}

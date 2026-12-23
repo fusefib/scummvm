@@ -14,6 +14,7 @@ MODULE_OBJS = \
 	congo/mac/navigation.o \
 	congo/mac/opening.o \
 	congo/mac/panel.o \
+	congo/mac/pda.o \
 	congo/mac/resources.o \
 	congo/mac/saveload.o \
 	congo/mac/screen.o \

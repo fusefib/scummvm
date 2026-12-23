@@ -127,6 +127,8 @@ bool Game::jungle(int id) {
 			_state.set(1502);
 		} else if (id == 10005 && !_held) {
 			_state.set(1503);
+			_state.set(5027);
+			transmit(2);
 		} else if (id == 10006 && !_held) {
 			_state.give(kRaft);
 			_state.set(1504);

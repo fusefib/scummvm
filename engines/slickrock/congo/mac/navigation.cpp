@@ -115,10 +115,24 @@ void Game::loadRoom() {
 		palette(1100);
 		_sound.music(p.room == 6 ? "JRUIN.MID" : p.room == 7 ? "JVISTA.MID" : "JBASIC.MID");
 		loadJungle();
+		if (_view == 1202 && !_state.has(1507)) {
+			_state.set(1507);
+			transmit(3);
+		} else if (_view == 1301 && _state.has(1509) && !_state.has(1508)) {
+			_state.set(1508);
+			transmit(6);
+		} else if (_view == 1602 && _state.has(1506) && !_state.has(1515)) {
+			_state.set(1515);
+			transmit(4);
+		}
 		break;
 	case kZinj:
 		palette(p.room == 12 || p.room == 18 || p.room == 19 || p.room >= 22 ? 2001 : 2002);
 		loadZinj();
+		if (_view == 2290 && !_state.has(2053)) {
+			_state.set(2053);
+			transmit(7);
+		}
 		break;
 	case kMaze:
 		palette(3001);
@@ -127,10 +141,14 @@ void Game::loadRoom() {
 	case kHall:
 		palette(p.room < 35 || p.room == 47 ? 3050 : 3125);
 		loadMines();
+		if (_view == 3118 && !_state.has(5137))
+			transmit(12);
 		break;
 	case kEnd:
 		palette(p.room <= 5 ? 5000 : 5600);
 		loadEnd();
+		if (_view == 5503 && !_state.has(5139))
+			transmit(14);
 		break;
 	}
 	cursor(500);
