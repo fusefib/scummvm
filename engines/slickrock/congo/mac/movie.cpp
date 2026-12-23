@@ -87,7 +87,7 @@ int Game::movie(const char *folder, const Common::String &file, MovieMode mode, 
 	if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > 640 || y + h > 480)
 		return -1;
 
-	const bool sprite = !strcmp(folder, "SMKSPRIT");
+	const bool sprite = mode == kOverlay || !strcmp(folder, "SMKSPRIT");
 	const bool wasBusy = _busy;
 	if (!wasBusy)
 		stopSprite();
@@ -124,8 +124,12 @@ int Game::movie(const char *folder, const Common::String &file, MovieMode mode, 
 			video.decodeNextFrame() : video.forceSeekToFrame(frame - 1);
 		if (!pic || pic->format.bytesPerPixel != 1)
 			break;
-		if (!sprite && video.hasDirtyPalette())
+		if (!sprite && video.hasDirtyPalette()) {
 			_system->getPaletteManager()->setPalette(video.getPalette(), 0, 256);
+			// A seek can leave the masked corners of the lens at index 0.
+			if (table)
+				_system->getPaletteManager()->setPalette(_colors + 255 * 3, 0, 1);
+		}
 		byte *dest = (byte *)_canvas.getBasePtr(x, y);
 		if (sprite && w == pic->w && h == pic->h) {
 			_canvas.copyRectToSurface(background, x, y, Common::Rect(w, h));

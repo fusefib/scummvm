@@ -131,6 +131,7 @@ private:
 	void loadJungle();
 	bool jungle(int id);
 	void river(int beach);
+	void land(int area, int room, int dir);
 	void spearTrap();
 	void changeItem(int oldItem, int newItem);
 	void loadZinj();
@@ -208,7 +209,7 @@ private:
 	void startSprite(const Common::String &file, int x, int y, const char *folder = "SMKSPRIT", Message end = kNone);
 	void stopSprite();
 	void tickSprite();
-	enum MovieMode { kPlayThrough, kAllowSkip };
+	enum MovieMode { kPlayThrough, kAllowSkip, kOverlay };
 	int movie(const char *folder, const Common::String &file, MovieMode mode, int x = 0, int y = 28,
 			  int w = 0, int h = 0, int start = 1, const char *table = nullptr);
 };

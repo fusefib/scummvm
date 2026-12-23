@@ -78,6 +78,15 @@ void Game::loadJungle() {
 	}
 }
 
+void Game::land(int area, int room, int dir) {
+	// Take the goggles off over the new beach before its arrival call.
+	go(area, room, dir);
+	_room.clear();
+	_room.add(_res, _pending);
+	draw();
+	movie("BRANCH", "KJGOGOFF.SMK", kOverlay);
+}
+
 void Game::river(int beach) {
 	static const int start[] = {1, 351, 531, 638};
 	const byte *raft = _res.data(0xadd6 + 4 * beach);
@@ -86,9 +95,8 @@ void Game::river(int beach) {
 		return;
 	const Common::String clip((const char *)_res.data(offset), 12);
 	movie("SMKSPRIT", clip.c_str(), kPlayThrough);
-	if (!_room.find(1111))
-		_room.add(_res, 1111);
-	_room.show(1111, true);
+	_room.clear();
+	_room.add(_res, 1111);
 	draw();
 	_sound.music("RIVER.MID");
 	if (!_state.has(1505)) {
@@ -99,8 +107,7 @@ void Game::river(int beach) {
 	const int result = movie("BRANCH", "RIVER1_1.SMK", kPlayThrough, 124, 108, 400, 200, start[beach], table.c_str());
 	if (result >= 2 && result <= 4) {
 		static const int directions[] = {kSouth, kEast, kWest};
-		go(kJungle, result + 1, directions[result - 2]);
-		movie("BRANCH", "KJGOGOFF.SMK", kPlayThrough);
+		land(kJungle, result + 1, directions[result - 2]);
 	} else {
 		// The river re-enters the departure beach after the death film.
 		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);

@@ -101,12 +101,14 @@ bool Game::endgame(int id) {
 		if (id == 23 && _held == kRaft) {
 			movie("SMKSPRIT", back ? "KE01EINF.SMK" : "M52WINFL.SMK", kPlayThrough, back ? 373 : 0, 252);
 			_room.show(raft, true);
+			_held = 0;
 			_room.show(23, false);
 			_room.show(24, true);
 			return true;
 		}
 		if ((id == 24 || id == raft) && !_held) {
 			movie("SMKSPRIT", back ? "KE01ERAF.SMK" : "KM52WRAF.SMK", kPlayThrough);
+			_room.show(raft, false);
 			_room.show(5556, true);
 			draw();
 			_sound.music("RIVER.MID");
@@ -114,8 +116,7 @@ bool Game::endgame(int id) {
 				movie("BRANCH", "MRIVER2.SMK", kPlayThrough, 124, 108);
 				go(kEnd, 5, kWest);
 			} else if (movie("BRANCH", "MRIVER1.SMK", kPlayThrough, 124, 108, 400, 200, 1, "MRIVER1.JMP") == 2) {
-				movie("BRANCH", "KJGOGOFF.SMK", kPlayThrough);
-				go(kEnd, 7, kEast);
+				land(kEnd, 7, kEast);
 			} else {
 				movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
 				_pending = _view;
