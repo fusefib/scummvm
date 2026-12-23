@@ -182,12 +182,13 @@ void Game::cursor(int id, int frame) {
 }
 
 void Game::enter(int view) {
-	// No queued room message survives teardown, including a return
-	// to the same view after loading or restarting.
+	// Queued messages belong to the previous view, even on a reload.
 	_posts[0].clear();
 	_posts[1].clear();
 	_pending = 0;
-	_deadline = 0;
+	// Amy's distraction in M22S continues while turning to M22N.
+	if (_alarm != kGuardReturns || view < 3074 || view > 3077)
+		_deadline = 0;
 	_hover = 0;
 	_animation = nullptr;
 	stopSprite();
@@ -268,6 +269,7 @@ void Game::handle(Message msg) {
 		break;
 	case kBats:
 	case kCloseGate:
+	case kGuardReturns:
 	case kShowChoice:
 	case kRateChoice:
 	case kNextChoice:

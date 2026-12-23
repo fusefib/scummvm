@@ -120,6 +120,10 @@ void Game::checkpoint(const State *saved) {
 		room = 3;
 		break;
 	case kHall:
+		_state.set(5056, false);
+		_state.set(5067, false);
+		_state.set(5071, false);
+		_state.set(5074, false);
 		if (_state.has(5092) || _state.has(5101) || _state.has(5103)) {
 			_state.set(5092, false);
 			_state.set(5101, false);

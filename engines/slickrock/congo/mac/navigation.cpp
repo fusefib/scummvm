@@ -102,6 +102,13 @@ void Game::go(int area, int room, int dir) {
 		_state.set(_view == 3068 ? 5120 : 5119, false);
 	if (_view == 3115)
 		_state.set(5084, false);
+	if (_view == 3085)
+		_state.set(5074, false);
+	if (_state.place.area == kHall && _state.place.room == 22 && room != 22) {
+		_state.set(5056, false);
+		_state.set(5067, false);
+		_state.set(5071, false);
+	}
 	_state.place = next;
 	_pending = view;
 }

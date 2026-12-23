@@ -75,13 +75,22 @@ void Game::loadMines() {
 		_room.show(6, _state.has(_view == 3068 ? 5120 : 5119));
 		break;
 	case 3075:
-		_room.show(4, _state.has(5056));
-		_room.show(2, !_state.has(5070));
-		_room.show(1, _state.has(5070));
+		_room.show(4, _state.has(5069));
+		_room.show(3, true, _state.has(5067) ? 1 : 0);
+		_room.show(2, !_state.has(5067));
+		_room.show(1, _state.has(5067));
+		if (!_state.has(5070) && !_state.has(5056) && !_state.has(5071)) {
+			_state.set(5070);
+			mineSprite(0x50fa, 4);
+		}
+		break;
+	case 3076:
+		_room.show(3, !_state.has(5077));
+		_room.show(4, !_state.has(5077));
 		break;
 	case 3085:
-		_room.show(6, _state.has(5075));
-		_room.show(3, !_state.has(5074));
+		_room.show(6, _state.has(5075) && !_state.has(5077));
+		_room.show(3, true, _state.has(5074) ? 1 : 0);
 		_room.show(1, _state.has(5074));
 		break;
 	case 3086:
@@ -195,6 +204,8 @@ void Game::hallTransition(const byte *dest) {
 		second = _state.has(5126) ? "KM2018B2.SMK" : "KM2018B1.SMK";
 	else if (p.room == 20 && p.dir == kEast)
 		second = _state.has(5095) ? "KM1820B2.SMK" : "KM1820B1.SMK";
+	else if (p.room == 22 && p.dir == kWest && _state.has(5075))
+		first = "KM2422B.SMK";
 	else if (p.room == 34 && p.dir == kSouth)
 		second = _state.has(5083) ? "KM3534B1.SMK" : "KM3534B2.SMK";
 	else if (p.room == 35 && p.dir == kNorth)
@@ -273,6 +284,17 @@ void Game::tunnel(int tube) {
 }
 
 void Game::mineGate(bool open) {
+	if (_view == 3085) {
+		_room.show(1, false);
+		_room.show(3, false);
+		mineSprite(0x4f42, open ? 2 : 1);
+		_state.set(5074, open);
+		_room.show(3, true, open ? 1 : 0);
+		_room.show(1, open);
+		if (open)
+			after(2000, kCloseGate);
+		return;
+	}
 	if (_view == 3056 || _view == 3110) {
 		mineSprite(_view == 3056 ? 0x54f0 : 0x4936, open ? 0 : 1);
 		_room.show(1, open);
@@ -302,6 +324,23 @@ void Game::mineGate(bool open) {
 		after(first ? 5000 : 4000, kCloseGate);
 	else
 		_deadline = 0;
+}
+
+void Game::guardAttack() {
+	if (_view == 3085) {
+		_room.show(5, false);
+		mineSprite(0x4f42);
+		_room.show(5, true, 1);
+		_room.show(4, false);
+		mineSprite(0x4f42, 3);
+		mineSprite(0x4f42, 5);
+	} else {
+		if (!_state.has(5071))
+			mineSprite(0x50fa, 5);
+		mineSprite(0x50fa, 8);
+	}
+	movie("MINES", "PDEATH.SMK", kPlayThrough, 0, 12, 640, 344);
+	checkpoint();
 }
 
 void Game::tickClacker() {
@@ -370,6 +409,10 @@ void Game::mineTrap(int id) {
 }
 
 bool Game::mines(int id) {
+	if (_view == 3075 && _state.has(5067) && id < -1) {
+		guardAttack();
+		return true;
+	}
 	if (id < -1)
 		return false;
 	const int room = _state.place.room;
@@ -412,21 +455,51 @@ bool Game::mines(int id) {
 	case 3075:
 	case 3085: {
 		const bool gate = _view == 3075;
-		const int hung = gate ? 5056 : 5075;
-		const int open = gate ? 5070 : 5074;
+		const int hung = gate ? 5069 : 5075;
 		if (id == 1)
-			return !_state.has(open);
-		if (id == (gate ? 4 : 6) && !_held && _state.has(hung)) {
-			_state.give(kPack);
+			return false;
+		if (id == (gate ? 4 : 6) && !_held && _state.has(hung) && _state.give(kPack)) {
 			_state.set(hung, false);
-		} else if (_held == kPack && (id == 3 || id == 5)) {
+		} else if (_held == kPack && id == (gate ? 3 : 5)) {
 			_state.remove(kPack);
 			_state.set(hung);
-		} else if (!_held && id == (gate ? 3 : 2)) {
-			_state.set(open, !_state.has(open));
+		} else if (!_held && gate && id == 3 && !_state.has(5067)) {
+			_room.show(3, false);
+			mineSprite(0x50fa);
+			_room.show(3, true, 1);
+			_room.show(2, false);
+			mineSprite(0x50fa, 2);
+			if (!_state.has(5056)) {
+				guardAttack();
+				return true;
+			}
+			_state.set(5067);
+		} else if (!_held && !gate && !_state.has(5074)) {
+			if (id == 2)
+				mineGate(true);
+			else if (id == 5 && !_state.has(5075)) {
+				guardAttack();
+				return true;
+			}
 		}
 		break;
 	}
+	case 3076:
+		if ((id == 3 || id == 4) && !_held) {
+			// Only the pack on the other side of the cage draws the
+			// guard away. A nearby pack makes him charge instead.
+			const int call = _random.getRandomNumber(1);
+			const bool away = _state.has(5075);
+			if (away || _state.has(5069) || _state.slot(kPack) >= 0) {
+				_sound.play(10408 + call * 2 + (away ? 1 : 0), Sound::kVoice);
+				_state.set(5056, away);
+				_state.set(5071, !away);
+				after(20000, kGuardReturns);
+			}
+			_room.show(3, false);
+			mineSprite(0x502c, call);
+		}
+		break;
 	case 3086:
 		if (id == 2 || id == 3) {
 			const bool zoom = id == 2;
@@ -644,6 +717,12 @@ void Game::mineMessage(Message msg) {
 		break;
 	case kCloseGate:
 		mineGate(false);
+		break;
+	case kGuardReturns:
+		_state.set(5056, false);
+		_state.set(5071, false);
+		if (_view == 3075 && _state.has(5067))
+			guardAttack();
 		break;
 	case kShowChoice:
 	case kRateChoice:
