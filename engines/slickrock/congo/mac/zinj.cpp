@@ -126,11 +126,12 @@ void Game::loadZinj() {
 		_room.show(20571, false);
 		break;
 	case 2060:
-		_room.show(20650, _state.has(2020));
-		_room.show(20651, !_state.has(2020));
+		_room.show(20650, _state.has(2020), 3);
+		_room.show(20651, !_state.has(2020), 0);
 		_room.show(20600, !_state.has(2020));
+		_gasStep = 0;
 		if (!_state.has(2020))
-			after(30000, kGasDeath);
+			after(1000, kGasPuff);
 		break;
 	case 2082: {
 		const bool visit = _state.has(1) && _state.amy == 8;
@@ -205,6 +206,30 @@ void Game::loadZinj() {
 			after(500, kRaiseGun);
 	}
 	_dirty = true;
+}
+
+void Game::gasPuff() {
+	// CODE 5, cZ06N. The warnings coincide with the puffs at 1, 9,
+	// 13 and 17 seconds. The last warning leaves eight seconds.
+	static const int voices[] = {10483, 0, 10483, 10483, 10486, 0};
+	if (_state.has(2020))
+		return;
+	if (_gasStep == ARRAYSIZE(voices)) {
+		movie("ZINJ", "Z06NDETH.SMK", kAllowSkip, 0, 14, 640, 340);
+		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+		checkpoint();
+		return;
+	}
+	_room.playOnce(20651);
+	_sound.play(10262);
+	if (!_state.has(2019)) {
+		_state.set(2019);
+		_sound.play(10485, Sound::kVoice);
+	} else if (voices[_gasStep]) {
+		_sound.play(voices[_gasStep], Sound::kVoice);
+	}
+	++_gasStep;
+	after(4000, kGasPuff);
 }
 
 void Game::unloadGun(const byte *info) {
@@ -349,9 +374,12 @@ bool Game::zinj(int id) {
 			_state.remove(kRaft);
 			_state.set(2020);
 			_deadline = 0;
-		} else if (id == -1 && _state.has(2020))
-			return false;
-		break;
+			_room.show(20600, false);
+			_room.show(20651, false);
+			_room.playOnce(20650);
+			_sound.play(10263);
+		}
+		return id != -1 || !_state.has(2020);
 	case 2111:
 		if (id == 21151 && !_held) {
 			_state.set(2021);

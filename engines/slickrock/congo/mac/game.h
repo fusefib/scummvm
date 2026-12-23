@@ -70,6 +70,7 @@ private:
 	uint32 _pauseStart, _pausedTime;
 	int _hover;
 	byte _menuClips[3], _menuLeft;
+	byte _gasStep;
 	uint32 _clacker;
 	uint32 _helpMinute;
 	int _clue;
@@ -81,7 +82,7 @@ private:
 
 	enum Message {
 		kNone, kIntro, kMenu, kMenuIdle, kShowButton, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
-		kBridgeWarning, kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath,
+		kBridgeWarning, kBridgeExpires, kBridgeDown, kDartFalls, kGasPuff,
 		kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
 		kLava, kBats, kCloseGate, kGuardReturns, kGreyArrives, kGreyLeaves,
 		kShowChoice, kRateChoice, kNextChoice,
@@ -127,6 +128,7 @@ private:
 	void spearTrap();
 	void changeItem(int oldItem, int newItem);
 	void loadZinj();
+	void gasPuff();
 	void moveAmy(int from, int to);
 	bool zinj(int id);
 	bool machineGun(int id);

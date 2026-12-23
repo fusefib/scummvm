@@ -119,9 +119,16 @@ bool Item::load(Resources &res, int image, int sequence) {
 bool Item::advance(uint32 now) {
 	if (!cycleMethod || !(flags & kVisible) || steps.size() < 2)
 		return false;
+	uint32 delay = period;
 	if (nextFrame) {
 		if ((int32)(now - nextFrame) < 0)
 			return false;
+		if (period)
+			delay -= (now - nextFrame) % period;
+		if (cycleMethod == 3 && frame == (int)steps.size() - 1) {
+			cycleMethod = 0;
+			return false;
+		}
 		// CODE 10, cProp::DoCycle. Methods 5 and 6 turn around at
 		// the ends without playing either end frame twice.
 		if (cycleMethod == 5 && frame == (int)steps.size() - 1)
@@ -132,7 +139,7 @@ bool Item::advance(uint32 now) {
 		if (frame == (int)steps.size())
 			frame = 0;
 	}
-	nextFrame = now + period;
+	nextFrame = now + delay;
 	return true;
 }
 
@@ -231,6 +238,16 @@ void Screen::show(int id, bool visible, int frame) {
 		} else if (!item->cycleMethod) {
 			item->frame = 0;
 		}
+	}
+}
+
+void Screen::playOnce(int id) {
+	Item *item = find(id, Item::kProp);
+	if (item) {
+		item->show(true);
+		item->frame = 0;
+		item->nextFrame = 0;
+		item->cycleMethod = 3;
 	}
 }
 

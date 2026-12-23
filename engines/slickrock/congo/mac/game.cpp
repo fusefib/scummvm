@@ -291,9 +291,8 @@ void Game::handle(Message msg) {
 	case kBallStopped:
 		mineMessage(msg);
 		break;
-	case kGasDeath:
-		movie("ZINJ", "Z06NDETH.SMK", kAllowSkip, 0, 14, 640, 344);
-		checkpoint();
+	case kGasPuff:
+		gasPuff();
 		break;
 	case kRaiseGun:
 	case kGunRaised:

@@ -75,6 +75,7 @@ public:
 	bool add(Resources &res, int group);
 	Item *find(int id, int type = 0);
 	void show(int id, bool visible, int frame = -1);
+	void playOnce(int id);
 	bool cycle(uint32 now, Sound &sound);
 	Item *hit(Common::Point pos, int flag = Item::kClick);
 	void draw(Graphics::Surface &dest) const;
