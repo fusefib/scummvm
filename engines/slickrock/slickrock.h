@@ -27,6 +27,7 @@
 #include "common/queue.h"
 #include "common/rect.h"
 #include "engines/engine.h"
+#include "slickrock/hyperman/balloon.h"
 #include "slickrock/congo/midi.h"
 #include "slickrock/hyperman/mine.h"
 #include "slickrock/script.h"
@@ -77,6 +78,7 @@ private:
 	Sound _sound;
 	Midi _midi;
 	Mine _mine;
+	Balloon _balloon;
 	Common::Array<Scene> _scenes;
 	Common::Queue<Cue> _posts;
 	uint32 _serial;

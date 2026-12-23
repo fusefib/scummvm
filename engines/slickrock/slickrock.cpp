@@ -187,6 +187,11 @@ uint32 SlickRockEngine::dispatch(Cue &cue) {
 		return play(command, cue);
 	if (!_congo && port == "$mine")
 		return _mine.handle(*this, command);
+	if (!_congo && port == "$balloon") {
+		if (!_balloon.handle(*this, command))
+			_failure = Common::Error(Common::kReadingFailed, "RKBALOON.ROC");
+		return 0;
+	}
 	if (port == "$director" && command == "terminate") {
 		quitGame();
 		return 0;
