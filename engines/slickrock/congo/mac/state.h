@@ -87,6 +87,7 @@ struct State {
 	byte transmission, nextPhoto;
 	uint16 helpRequests;
 	byte zinjClues, mineClues, lastHint;
+	byte map, tracker, homingMap, homingRoom;
 	byte traps[3];
 	uint16 slots[22];
 	byte flags[748];

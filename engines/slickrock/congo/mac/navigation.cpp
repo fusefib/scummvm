@@ -31,6 +31,7 @@ void Game::newGame() {
 	_gong.expiresAt = 0;
 	_helpMinute = now();
 	_state.set(5011);
+	_state.tracker = 1;
 	_state.set(5017);
 	_state.give(kKnife);
 	_held = 0;

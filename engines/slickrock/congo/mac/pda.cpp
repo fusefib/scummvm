@@ -111,26 +111,47 @@ void Game::drawMap(Screen &map, int layer) {
 	const Location &p = _state.place;
 	for (int i = 4349; i <= 4363; ++i)
 		map.show(i, false);
-	for (int i = 0; i < 2; ++i) {
-		const bool amy = i == 1;
-		if (amy && (!_state.has(5035) || layer != 1))
+	Item *ring = map.find(4366);
+	if (ring)
+		ring->show(false);
+	// Jack, Amy, the player's homing signal and the expedition's laser.
+	// Targets outside the selected map have arrows at its top or bottom.
+	const bool beach = _state.has(5015);
+	const bool tagged = _state.has(5035);
+	const int beacon = tagged ? _state.amy : p.area == kZinj && _state.has(2033) ? p.room : 22;
+	const int areas[] = {mapLayer(p), beach ? 4 : 1, _state.homingMap, 3};
+	const int rooms[] = {p.room, beach ? 8 : beacon, _state.homingRoom, 33};
+	const bool active[] = {true, (_state.has(5011) && !_state.has(2)) || beach, _state.has(5012), _state.has(5013)};
+	for (int i = 0; i < 4; ++i) {
+		if (!active[i])
 			continue;
-		if (!amy && layer != mapLayer(p))
-			continue;
-		const int room = amy ? _state.amy : p.room;
-		const int index = (56 * layer + room) * 2;
-		const int x = READ_BE_UINT16(_res.data(0xdf98 + index));
-		const int y = READ_BE_UINT16(_res.data(0xdcf8 + index)) - 7928 + (layer + 1) * 1000;
-		Item *dot = map.find(amy ? 4358 : 4349 + p.dir);
-		if (dot && x && y >= 72 && y < 312) {
-			dot->pos = Common::Point(32 + x, y);
+		int id = i ? 4352 + 3 * i : 4349 + p.dir;
+		Common::Point pos;
+		if (areas[i] == layer) {
+			const int index = (56 * layer + rooms[i]) * 2;
+			pos.x = 32 + READ_BE_UINT16(_res.data(0xdf98 + index));
+			pos.y = READ_BE_UINT16(_res.data(0xdcf8 + index)) - 7928 + (layer + 1) * 1000;
+			if (pos.x == 32 || pos.y < 72 || pos.y >= 312)
+				continue;
+		} else {
+			const bool above = areas[i] > layer;
+			id = (i ? id : 4352) + (above ? 1 : 2);
+			pos = Common::Point(i ? 200 : 93, above ? 76 : 300);
+		}
+		Item *dot = map.find(id);
+		if (dot) {
+			dot->pos = pos;
 			dot->show(true);
+		}
+		if (ring && i && _state.tracker == i) {
+			ring->pos = pos - Common::Point(3, 3);
+			ring->show(true);
 		}
 	}
 	Item photo;
 	if (photo.load(_res, 4367 + layer, 0) && photo.picture())
 		photo.picture()->draw(_canvas, Common::Point(32, 72));
-	map.show(4365, _state.has(5014), layer == 3 ? 3 : 0);
+	map.show(4365, _state.has(5014) && layer < 4, layer);
 	map.draw(_canvas);
 }
 
@@ -278,7 +299,7 @@ void Game::openPda() {
 	Item *wave = pda.find(4338);
 	if (wave)
 		wave->show(false);
-	int layer = mapLayer(_state.place);
+	byte &layer = _state.map;
 	int picture = -1;
 	int page = 0;
 	int file = 0;
@@ -392,8 +413,18 @@ void Game::openPda() {
 				const Common::String clip((const char *)_res.data(offset), 12);
 				movie("PDA", clip.c_str(), kAllowSkip, 32, 72);
 			}
-		} else if (id == 4314 || id == 4315) {
-			layer = _state.has(5035) && layer != 1 ? 1 : mapLayer(_state.place);
+		} else if (id == 4314) {
+			_state.set(5012, !_state.has(5012));
+			_state.homingMap = mapLayer(_state.place);
+			_state.homingRoom = _state.place.room;
+			if (!_state.has(5012) && _state.tracker == 2)
+				_state.tracker = 1;
+		} else if (id == 4315) {
+			for (int i = 0; i < 3; ++i) {
+				_state.tracker = _state.tracker <= 1 ? 3 : _state.tracker - 1;
+				if (_state.has(5010 + _state.tracker))
+					break;
+			}
 		} else if (id >= 4318 && id <= 4327) {
 			picture = id - 4318;
 		} else if (id == 4328) {

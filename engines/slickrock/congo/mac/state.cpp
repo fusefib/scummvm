@@ -186,7 +186,7 @@ int State::selectHint(Common::RandomSource &random) {
 bool State::sync(Common::Serializer &s) {
 	uint32 tag = MKTAG('C', 'N', 'G', 'M');
 	s.syncAsUint32BE(tag);
-	if (tag != MKTAG('C', 'N', 'G', 'M') || !s.syncVersion(2) || s.getVersion() < 1)
+	if (tag != MKTAG('C', 'N', 'G', 'M') || !s.syncVersion(3) || s.getVersion() < 1)
 		return false;
 	s.syncAsSint16LE(place.area);
 	s.syncAsSint16LE(place.room);
@@ -222,6 +222,14 @@ bool State::sync(Common::Serializer &s) {
 	s.syncAsByte(zinjClues, 2);
 	s.syncAsByte(mineClues, 2);
 	s.syncAsByte(lastHint, 2);
+	s.syncAsByte(map, 3);
+	s.syncAsByte(tracker, 3);
+	s.syncAsByte(homingMap, 3);
+	s.syncAsByte(homingRoom, 3);
+	if (s.getVersion() < 3)
+		tracker = 1;
+	if (map > 4 || tracker > 3 || homingMap > 4 || homingRoom > 47)
+		return false;
 	if (zinjClues > 3 || mineClues > 4 || (lastHint && !((lastHint >= 20 && lastHint <= 55) ||
 			lastHint == 61 || lastHint == 62 || lastHint == 65 || lastHint == 66 ||
 			(lastHint >= 68 && lastHint <= 74) || lastHint == 80)))
