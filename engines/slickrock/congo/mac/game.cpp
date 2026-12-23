@@ -341,32 +341,6 @@ void Game::handle(Message msg) {
 	case kLava:
 		lava();
 		break;
-	case kBats:
-	case kDockKey:
-	case kDockOpen:
-	case kFire:
-	case kCloseGate:
-	case kGuardReturns:
-	case kGuardPace:
-	case kGuardPoised:
-	case kGuardRest:
-	case kGuardGesture:
-	case kGuardRoar:
-	case kAmyIdle:
-	case kAmyRest:
-	case kAmyReply:
-	case kShowChoice:
-	case kRateChoice:
-	case kNextChoice:
-	case kGreyArrives:
-	case kGreyAtDoor:
-	case kGreyLeaves:
-	case kGreyCharge:
-	case kGreySwipe:
-	case kGreyDeath:
-	case kBallStopped:
-		mineMessage(msg);
-		break;
 	case kGasPuff:
 		gasPuff();
 		break;
@@ -411,7 +385,9 @@ void Game::handle(Message msg) {
 	default:
 		if (msg <= kCreditMovie)
 			openingMessage(msg);
-		else
+		else if (msg >= kBallStopped && msg <= kNextChoice)
+			mineMessage(msg);
+		else if (msg >= kBeachSprite)
 			endMessage(msg);
 		break;
 	}

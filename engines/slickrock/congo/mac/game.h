@@ -82,15 +82,19 @@ private:
 	Flight _flight;
 	uint32 _chargeTime;
 
+	// Keep the opening, mines and endgame messages together for handle().
 	enum Message {
 		kNone, kIntro, kMenu, kMenuIdle, kShowButton, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
+
 		kBridgeWarning, kBridgeExpires, kBridgeDown, kDartFalls, kGasPuff,
-		kCamp, kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
-		kLava, kBats, kDockKey, kDockOpen, kFire, kCloseGate,
+		kCamp, kAmyVisit, kRaiseGun, kGunRaised, kLava,
+
+		kBallStopped, kBats, kDockKey, kDockOpen, kFire, kCloseGate,
 		kGreyArrives, kGreyAtDoor, kGreyLeaves, kGreyCharge, kGreySwipe, kGreyDeath,
 		kGuardReturns, kGuardPace, kGuardPoised, kGuardRest, kGuardGesture, kGuardRoar,
 		kAmyIdle, kAmyRest, kAmyReply,
 		kShowChoice, kRateChoice, kNextChoice,
+
 		kBeachSprite, kBeachPause, kCaseWarning, kCaseExpired, kCloseCase, kCaseLight,
 		kChopper, kChopperNear, kChopperFar, kResolveShot, kLastWords, kEscapeDeath,
 		kRescue, kAmyRuns, kAmyGone, kFinish
