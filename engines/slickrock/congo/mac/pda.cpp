@@ -85,6 +85,8 @@ void Game::transmit(int number) {
 		break;
 	case 13:
 		_state.set(5013, false);
+		if (_state.tracker == 3)
+			_state.tracker = 0;
 		break;
 	case 14:
 		_state.set(5015);
@@ -154,6 +156,7 @@ static void nextTracker(State &state) {
 			return;
 		}
 	}
+	state.tracker = 0;
 }
 
 void Game::drawMap(Screen &map, int layer) {
