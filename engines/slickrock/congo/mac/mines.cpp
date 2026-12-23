@@ -162,6 +162,7 @@ void Game::loadMines() {
 		_room.show(4, _state.has(5055) && !_state.has(5091));
 		break;
 	case 3126:
+		_room.show(0, true, _state.has(5093) ? 1 : 0);
 		_room.show(3, !_state.has(5092));
 		_room.show(4, _state.has(5092));
 		break;
@@ -175,8 +176,10 @@ void Game::loadMines() {
 		mineMessage(kFire);
 		break;
 	case 3136:
-		_room.show(3, !_state.has(5101));
-		_room.show(4, _state.has(5101));
+		// At 38 south the raft is picture 3 and the water is hotspot 4.
+		// The other two landings use the opposite numbering.
+		_room.show(3, _state.has(5101));
+		_room.show(4, !_state.has(5101));
 		break;
 	case 3143:
 		_state.set(5101);
@@ -736,21 +739,23 @@ bool Game::mines(int id) {
 			return false;
 		}
 		break;
+	case 3132:
+		if (id == 1 && !_held)
+			_state.set(5092);
+		return false;
 	case 3135:
 		if (id == 3 && _held == kLighter)
 			_state.set(5094);
 		return true;
 	case 3136:
 	case 3147: {
-		const int flag = _view == 3136 ? 5101 : 5103;
-		if (id == 3 && _held == kRaft) {
+		const bool south = _view == 3136;
+		const int flag = south ? 5101 : 5103;
+		if (id == (south ? 4 : 3) && _held == kRaft) {
 			_state.remove(kRaft);
 			_state.set(flag);
-		} else if (id == 4 && !_held && _state.has(flag)) {
-			if (_view == 3147)
-				go(kHall, 42, kNorth);
-			else
-				go(kHall, 39, kSouth);
+		} else if (id == (south ? 3 : 4) && !_held && _state.has(flag)) {
+			go(kHall, south ? 39 : 42, south ? kSouth : kNorth);
 		}
 		break;
 	}
