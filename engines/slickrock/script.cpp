@@ -132,7 +132,7 @@ uint32 Script::key(const Common::String &port, const Common::String &command) {
 
 // WORKAROUND: Repair only the affected Windows script rows. Cue keys and
 // command names are otherwise case and whitespace sensitive.
-static void fixHypermanCue(Common::String &line) {
+static void fixHypermanCue(Common::String &line, Common::Array<Common::String> &lines) {
 	if (line == "Tag \tfotest\tPort\t$state.variable\tCueI\t==\tVarI\tActivityID\tValL\t2") {
 		// The mine and Emma also reach StateID 40. Only the Terminiter
 		// mission should unlock the Terrarium instructions and Boxing.
@@ -144,6 +144,10 @@ static void fixHypermanCue(Common::String &line) {
 		line.erase(line.find("   "), 3);
 	} else if (line == "Tag \tsend\tPort\t$stage\tCuei\tenable refresh") {
 		line.setChar('I', line.find("Cuei") + 3);
+	} else if (line == "Tag \ttest\tPort\t$state.variable\tCueI\t==\tVarI\tToeNailState\tValL\t3" &&
+			   !lines.empty() && lines.back() == "Tag \ttest\tPort\t$state.variable\tCueI\t==\tVarI\tObjectSelected\tValL\t9") {
+		// The Bedroom PDA tests the spider twice, consuming both samples.
+		lines.back().replace(lines.back().size() - 1, 1, "10");
 	}
 }
 
@@ -154,7 +158,7 @@ Script::Script(uint16 scene, uint32 serial, Common::SeekableReadStream &stream, 
 		if (row.text.empty() || row.text[0] == '#')
 			continue;
 		if (!congo)
-			fixHypermanCue(row.text);
+			fixHypermanCue(row.text, _lines);
 		if (row.get("Tag ") == "in") {
 			const Common::String port = row.get("Port");
 			const Common::String command = row.get("CueI");
