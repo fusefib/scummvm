@@ -132,6 +132,8 @@ private:
 	void loadSet(uint16 id, uint16 scene);
 	Common::Point standinPosition(const Sprite &s) const;
 	Common::String address(uint16 id) const;
+	uint16 standinLayer(const Sprite *s) const;
+	bool selectStandin(Sprite *s);
 	uint32 standin(const Common::String &port, const Common::String &command, const Cue &cue);
 	uint32 dissolve(Sprite *s, uint16 id, const Cue &cue);
 	void advanceDissolves();

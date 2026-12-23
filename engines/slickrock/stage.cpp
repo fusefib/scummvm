@@ -257,7 +257,7 @@ void Stage::load(uint16 id, uint16 scene) {
 		if (_engine.isCongo()) {
 			s->pos = point(_srf.info(id, "Origin"), s->z);
 			if (_srf.number(id, "Visible"))
-				show(s, s->z);
+				selectStandin(s);
 		}
 	} else if (type == ".mouseregion") {
 		Region region;
@@ -273,11 +273,15 @@ void Stage::load(uint16 id, uint16 scene) {
 
 void Stage::unload(uint16 scene) {
 	if (scene == _scene) {
-		_animations.clear();
-		_dissolves.clear();
+		// In Congo the PDA and other scene groups outlive the room.
+		// Hyperman resets the whole set, including persistent root actors.
+		if (!_engine.isCongo()) {
+			_animations.clear();
+			_dissolves.clear();
+			_visible.clear();
+		}
 		_preloaded.clear();
-		_visible.clear();
-		_running = _cleared = _dirty = false;
+		_cleared = _dirty = false;
 		_scroll = _pan = _scene = 0;
 	}
 	for (uint i = _regions.size(); i > 0; --i) {
@@ -299,11 +303,15 @@ void Stage::unload(uint16 scene) {
 			stop(s);
 			delete s;
 			_sprites.remove_at(i - 1);
-		} else if (s->kind == kActor && !_scene) {
+		} else if (s->kind == kActor && !_scene && !_engine.isCongo()) {
 			s->extension = 0;
 			s->image.reset();
+		} else if (s->extension && _srf.child(scene, s->name) == s->extension) {
+			s->extension = 0;
 		}
 	}
+	if (!_scene && _animations.empty())
+		_running = false;
 }
 
 Common::Point Stage::standinPosition(const Sprite &s) const {
@@ -326,6 +334,32 @@ Common::String Stage::address(uint16 id) const {
 		result += Common::String::format(i ? ".%d" : "%d", (int)_engine.value(name));
 	}
 	return result.empty() ? "0" : result;
+}
+
+uint16 Stage::standinLayer(const Sprite *s) const {
+	const Common::String key = address(s->id);
+	for (uint16 id = _srf.first(s->id); id; id = _srf.next(id)) {
+		if (_srf.type(id) == ".standin.layer" && _srf.info(id, "address", _srf.name(id)) == key)
+			return id;
+	}
+	return 0;
+}
+
+bool Stage::selectStandin(Sprite *s) {
+	const uint16 id = standinLayer(s);
+	if (!id)
+		return false;
+	if (s->selected != id) {
+		ImagePtr image = readImage(id);
+		if (!image)
+			return false;
+		s->image = image;
+		s->selected = id;
+		loadPalette(s->id);
+	}
+	s->pos = standinPosition(*s);
+	show(s, s->z);
+	return true;
 }
 
 uint Stage::randomIndex(uint limit) {
@@ -446,24 +480,13 @@ uint32 Stage::standin(const Common::String &port, const Common::String &command,
 		int z = s->z;
 		s->pos = point(cue.get("OrgX"), z);
 		show(s, z);
-	} else if (command == "dissolve" && (cue.number("Flag") & 1)) {
-		return dissolve(s, 0, cue);
-	} else if (command == "refresh" || command == "dissolve") {
-		const Common::String key = address(s->id);
-		for (uint16 id = _srf.first(s->id); id; id = _srf.next(id)) {
-			if (_srf.type(id) != ".standin.layer" || _srf.info(id, "address", _srf.name(id)) != key)
-				continue;
-			if (command == "dissolve")
-				return dissolve(s, id, cue);
-			if (s->selected != id) {
-				s->image = readImage(id);
-				s->selected = id;
-				loadPalette(s->id);
-			}
-			s->pos = standinPosition(*s);
-			show(s, s->z);
-			break;
-		}
+	} else if (command == "dissolve" && !_engine.isCongo()) {
+		if (cue.number("Flag") & 1)
+			return dissolve(s, 0, cue);
+		const uint16 id = standinLayer(s);
+		return id ? dissolve(s, id, cue) : 0;
+	} else if (command == "refresh") {
+		selectStandin(s);
 	} else {
 		warning("Unsupported SlickRock stand-in command '%s'", command.c_str());
 	}
