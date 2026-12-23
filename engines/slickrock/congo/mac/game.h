@@ -69,6 +69,7 @@ private:
 	bool _dirty, _busy;
 	uint32 _pauseStart, _pausedTime;
 	int _hover;
+	byte _menuClips[3], _menuLeft;
 	uint32 _clacker;
 	uint32 _helpMinute;
 	int _clue;
@@ -79,7 +80,7 @@ private:
 	uint32 _chargeTime;
 
 	enum Message {
-		kNone, kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
+		kNone, kIntro, kMenu, kMenuIdle, kShowButton, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
 		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
 		kLava, kBats, kCloseGate, kGuardReturns, kGreyArrives, kGreyLeaves,
 		kShowChoice, kRateChoice, kNextChoice,
@@ -187,6 +188,7 @@ private:
 	void cursor(int id, int frame = 0);
 	bool firstRun();
 	void menuHover(int id);
+	void menuIdle();
 	void menuClick(int id);
 	void startSprite(const Common::String &file, int x, int y, const char *folder = "SMKSPRIT", Message end = kNone);
 	void stopSprite();

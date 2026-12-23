@@ -215,6 +215,11 @@ void Game::enter(int view) {
 	else
 		palette(view);
 	if (view == 6004) {
+		for (int id = 6010; id <= 6015; ++id)
+			if (id != 6013)
+				_room.show(id, false);
+		_menuLeft = 0;
+		after(20000, kMenuIdle);
 		_sound.music("TITLE.MID");
 		cursor(500);
 	}

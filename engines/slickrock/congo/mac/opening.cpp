@@ -92,25 +92,54 @@ bool Game::firstRun() {
 }
 
 void Game::menuHover(int id) {
+	if (_sprite.isVideoLoaded())
+		return;
 	_hover = id;
-	stopSprite();
+	Item *button = _room.find(id, Item::kProp);
+	if (!button || (button->flags & Item::kVisible))
+		return;
+
 	switch (id) {
 	case 6010:
-		startSprite("START.SMK", 113, 61);
+		startSprite("START.SMK", 113, 61, "SMKSPRIT", kShowButton);
 		break;
 	case 6011:
-		startSprite("GOTO.SMK", 115, 307);
+		startSprite("GOTO.SMK", 115, 307, "SMKSPRIT", kShowButton);
 		break;
 	case 6012:
-		startSprite("QUIT.SMK", 108, 184);
+		startSprite("QUIT.SMK", 108, 184, "SMKSPRIT", kShowButton);
 		break;
 	case 6014:
-		startSprite("HOWTO.SMK", 418, 290);
+		startSprite("HOWTO.SMK", 418, 290, "SMKSPRIT", kShowButton);
 		break;
 	case 6015:
-		startSprite("CREDITS.SMK", 488, 139);
+		startSprite("CREDITS.SMK", 488, 139, "SMKSPRIT", kShowButton);
 		break;
 	}
+}
+
+void Game::menuIdle() {
+	static const struct {
+		const char *file;
+		int x, y;
+	} clips[] = {
+		{"SPLBIRD1.SMK", 150, 47},
+		{"SPLBIRD2.SMK", 258, 15},
+		{"SPLLIZRD.SMK", 567, 95}
+	};
+	if (!_sprite.isVideoLoaded()) {
+		// cMenuScrn draws all three sprites before reshuffling.
+		if (!_menuLeft) {
+			_menuLeft = ARRAYSIZE(clips);
+			for (int i = 0; i < _menuLeft; ++i)
+				_menuClips[i] = i;
+		}
+		const int pick = _random.getRandomNumber(_menuLeft - 1);
+		const int index = _menuClips[pick];
+		_menuClips[pick] = _menuClips[--_menuLeft];
+		startSprite(clips[index].file, clips[index].x, clips[index].y);
+	}
+	after(1000 * _random.getRandomNumberRng(15, 30), kMenuIdle);
 }
 
 void Game::menuClick(int id) {
@@ -145,6 +174,13 @@ void Game::openingMessage(Message msg) {
 		break;
 	case kMenu:
 		_pending = 6004;
+		break;
+	case kMenuIdle:
+		menuIdle();
+		break;
+	case kShowButton:
+		_room.show(_hover, true);
+		_dirty = true;
 		break;
 	case kNewGame:
 		_sound.music("");
