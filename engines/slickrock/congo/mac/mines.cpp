@@ -188,11 +188,26 @@ void Game::loadMines() {
 		_room.show(3, !_state.has(5103));
 		_room.show(4, _state.has(5103));
 		break;
+	case 3151:
+		if (!_state.has(5094))
+			_sound.play(10166);
+		_room.show(0, true, _state.has(5107) ? 1 : 0);
+		break;
 	case 3154:
 		_room.show(3, !_state.has(5105));
 		break;
 	case 3159:
 		_state.set(5050);
+		// In 43 north the unlit passage triggers Grey on entry.
+		// Solving the grid opens the door only after its movie ends.
+		if (!_state.has(5094)) {
+			_state.set(5009);
+			_sound.play(10211, Sound::kVoice);
+			_soundEnd = kGreyDeath;
+		} else if (_state.has(5108) && !_state.has(5107)) {
+			mineSprite(0x3f0e);
+			_state.set(5107);
+		}
 		_room.show(3, !_state.has(5107));
 		_room.show(1, _state.has(5107));
 		_room.show(2, _state.has(5107));
@@ -760,12 +775,9 @@ bool Game::mines(int id) {
 		}
 		break;
 	case 3159:
-		if (id == 3 && _held == kGreyHand) {
-			if (_state.has(5094))
-				go(kHall, 44, kNorth);
-			else
-				checkpoint();
-		} else if (id == 1 && _state.has(5107))
+		if (id == 3 && _held == kGreyHand)
+			go(kHall, 44, kNorth);
+		else if (id == 1 && _state.has(5107))
 			return false;
 		break;
 	case 3166:
@@ -910,7 +922,9 @@ void Game::mineMessage(Message msg) {
 		after(300, kGreyDeath);
 		break;
 	case kGreyDeath:
-		if (_view == 3122)
+		if (_view == 3159)
+			mineSprite(0x3f0e, 1);
+		else if (_view == 3122)
 			mineSprite(0x4b68, 2);
 		else if (_view != 3115)
 			mineSprite(0x6b6c);

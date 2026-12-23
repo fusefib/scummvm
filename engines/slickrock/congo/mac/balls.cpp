@@ -112,7 +112,7 @@ void Game::ballStopped() {
 	_dirty = true;
 	static const byte goal[] = {38, 35, 37, 36, 0, 36, 37, 36, 38};
 	if (!memcmp(_balls, goal, sizeof(goal))) {
-		_state.set(5107);
+		_state.set(5108);
 		go(kHall, 43, kNorth);
 	}
 }
