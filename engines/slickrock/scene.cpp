@@ -89,7 +89,7 @@ void SlickRockEngine::enter(uint16 id, const Common::String &group) {
 void SlickRockEngine::leave(uint index) {
 	const uint16 id = _scenes[index].id;
 	if (_movieScene == id) {
-		if (_congo && !_spriteMovie && _movieEnd)
+		if (_congo && _movieEnd)
 			post(*_movieEnd);
 		closeMovie();
 	}

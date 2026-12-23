@@ -53,10 +53,11 @@ void SlickRockEngine::closeMovie() {
 	_movieScene = 0;
 	if (!_movie)
 		return;
+	const bool notify = _congo && (!_spriteMovie || _movie->isPlaying());
 	delete _movie;
 	_movie = nullptr;
 	_scaledFrame.clear();
-	if (_congo) {
+	if (notify) {
 		setMovieValue("SegueIndex", _spriteMovie ? -1 : _branch.segueIndex());
 		setMovieValue("SmkPlay", 0);
 		if (!_spriteMovie)
@@ -249,9 +250,19 @@ bool SlickRockEngine::updateMovie() {
 	}
 	if (!terminal && !_movie->endOfVideo())
 		return due;
-	if (_movieEnd)
+	if (_movieEnd) {
 		post(*_movieEnd);
-	closeMovie();
+		_movieEnd.reset();
+	}
+	if (_spriteMovie) {
+		// Sprite completion detaches animation. The caller transfers the
+		// last pose to a stand-in before explicitly closing the decoder.
+		_movie->stop();
+		setMovieValue("SegueIndex", -1);
+		setMovieValue("SmkPlay", 0);
+	} else {
+		closeMovie();
+	}
 	return true;
 }
 
