@@ -75,7 +75,8 @@ bool SlickRockEngine::hasFeature(EngineFeature feature) const {
 }
 
 uint32 SlickRockEngine::now() const {
-	return _system->getMillis() - _pausedTime;
+	// Saves taken inside the menu need the time left when it opened.
+	return (isPaused() ? _pauseStart : _system->getMillis()) - _pausedTime;
 }
 
 void SlickRockEngine::pauseEngineIntern(bool pause) {
