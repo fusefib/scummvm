@@ -134,7 +134,25 @@ Common::Error SlickRockEngine::run() {
 
 bool SlickRockEngine::poll() {
 	Common::Event event;
-	if (!_eventMan->pollEvent(event)) {
+	bool received = _eventMan->pollEvent(event);
+	if (!_congo && received && event.type == Common::EVENT_MOUSEMOVE) {
+		// Hyperman only samples the position on motion. Keep the last
+		// position before a button press, including over the PDA movie.
+		// Congo sends script events when entering and leaving regions.
+		Common::Point pos;
+		do {
+			pos = event.mouse;
+			received = _eventMan->pollEvent(event);
+		} while (received && event.type == Common::EVENT_MOUSEMOVE);
+		_mousePending = false;
+		if (!windowActive() || !_window.contains(pos))
+			_stage.mouse(pos, false);
+		// The Win16 pointer moved independently of RKSTAGE. A still
+		// scene can go seconds without another paint.
+		if (!_stage.pointerHidden())
+			_system->updateScreen();
+	}
+	if (!received) {
 		// RKDIRECT 1:36da coalesces requests to recheck a stationary
 		// pointer. A region can change again before this move arrives.
 		if (!_mousePending)
