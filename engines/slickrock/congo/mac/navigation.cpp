@@ -78,6 +78,21 @@ void Game::go(int area, int room, int dir) {
 	const int view = viewFor(next);
 	if (!view)
 		return;
+	// gCleanUpInventItemsBetweenAreas lists obsolete items for each
+	// departing area. A checkpoint in the same area retains the slots.
+	if (_state.place.area != area) {
+		static const uint16 lists[] = {0xce76, 0xce54, 0, 0xce48, 0xce36};
+		const int offset = lists[_state.place.area];
+		if (offset) {
+			for (int i = 0; i < 22; ++i) {
+				const int item = READ_BE_UINT16(_res.data(offset + i * 2));
+				if (!item)
+					break;
+				_state.remove(item);
+			}
+		}
+		_held = 0;
+	}
 	if (area == kZinj && _state.place.area == kZinj && room != _state.place.room)
 		moveAmy(_state.place.room, room);
 	if (_view == 2051 && view != 2051)
@@ -115,6 +130,7 @@ void Game::loadRoom() {
 		break;
 	case kEnd:
 		palette(p.room <= 5 ? 5000 : 5600);
+		loadEnd();
 		break;
 	}
 	cursor(500);
@@ -123,7 +139,7 @@ void Game::loadRoom() {
 void Game::action(int id) {
 	const Location &p = _state.place;
 	if ((p.area == kJungle && jungle(id)) || (p.area == kZinj && zinj(id)) ||
-			(p.area == kHall && mines(id))) {
+			(p.area == kHall && mines(id)) || (p.area == kEnd && endgame(id))) {
 		_held = 0;
 		_dirty = true;
 		return;

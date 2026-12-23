@@ -18,6 +18,7 @@ MODULE_OBJS = \
 	congo/mac/saveload.o \
 	congo/mac/screen.o \
 	congo/mac/sound.o \
+	congo/mac/volcano.o \
 	congo/mac/zinj.o \
 	metaengine.o \
 	congo/midi.o \

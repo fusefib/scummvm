@@ -93,8 +93,11 @@ void Game::tickAnimation() {
 		return;
 	if (++_animation->frame == (int)_animation->steps.size()) {
 		--_animation->frame;
+		if (_finish == kLavaDone)
+			_animation->show(false);
+		else
+			post(_finish);
 		_animation = nullptr;
-		post(_finish);
 	} else {
 		const int sound = _animation->steps[_animation->frame].sound;
 		if (sound)
@@ -138,7 +141,7 @@ Common::Error Game::run() {
 		_posting ^= 1;
 		while (!messages.empty() && !shouldQuit())
 			handle(messages.pop());
-		if (_dirty)
+		if (_dirty && !_pending)
 			draw();
 		_system->delayMillis(5);
 	}
@@ -213,7 +216,7 @@ void Game::draw() {
 }
 
 void Game::input(const Common::Event &event) {
-	if (_pending || _busy || _animation)
+	if (_pending || _busy || (_animation && _finish != kLavaDone))
 		return;
 	if (playing()) {
 		playInput(event);

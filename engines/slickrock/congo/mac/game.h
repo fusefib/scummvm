@@ -98,7 +98,8 @@ private:
 
 	enum Message {
 		kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
-		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kBallStopped
+		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kBallStopped,
+		kLava, kLavaDone
 	};
 	Common::Queue<Message> _posts[2];
 	int _posting;
@@ -145,6 +146,9 @@ private:
 	void drawBalls();
 	void rollBall(Common::Point pos);
 	void ballStopped();
+	void loadEnd();
+	void lava();
+	bool endgame(int id);
 	void drawInventory();
 	void playInput(const Common::Event &event);
 	void inventoryClick(int slot);

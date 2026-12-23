@@ -135,6 +135,11 @@ void Game::menuClick(int id) {
 
 void Game::handle(Message msg) {
 	switch (msg) {
+	case kLava:
+		lava();
+		break;
+	case kLavaDone:
+		break;
 	case kBallStopped:
 		ballStopped();
 		break;
