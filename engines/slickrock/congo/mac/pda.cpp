@@ -48,6 +48,12 @@ void Game::transmit(int number) {
 	Screen pda;
 	if (!pda.add(_res, 4300))
 		return;
+	// A transmission may also be started from the open PDA. Keep the
+	// chip animation on that screen until the entire call finishes.
+	const bool wasBusy = _busy;
+	if (!wasBusy)
+		stopSprite();
+	_busy = true;
 	const int old = _palette;
 	palette(4300);
 	_sound.play(10236);
@@ -83,6 +89,7 @@ void Game::transmit(int number) {
 		_state.set(5015);
 		break;
 	}
+	_busy = wasBusy;
 	palette(old);
 	_dirty = true;
 }
@@ -235,11 +242,6 @@ void Game::openPda() {
 		return;
 	const int old = _palette;
 	const uint32 start = now();
-	for (int i = 4318; i <= 4327; ++i) {
-		Item *button = pda.find(i);
-		if (button && _state.photos[i - 4318])
-			button->flags |= Item::kClick;
-	}
 	int mode = 4311;
 	int layer = mapLayer(_state.place);
 	int picture = -1;
