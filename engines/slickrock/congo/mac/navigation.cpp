@@ -176,6 +176,7 @@ void Game::loadRoom() {
 	case kZinj:
 		palette(p.room == 12 || p.room == 18 || p.room == 19 || p.room >= 22 ? 2001 : 2002);
 		loadZinj();
+		zinjEncounter();
 		if (_view == 2290) {
 			movie("SMKSPRIT", "Z29NOPEN.SMK", kPlayThrough, 257, 111);
 			if (!_state.has(2053)) {

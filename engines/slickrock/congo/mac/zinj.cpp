@@ -82,6 +82,33 @@ void Game::moveAmy(int from, int to) {
 	}
 }
 
+void Game::zinjEncounter() {
+	// CODE 5 chains the shots on sprite completion. Only a room entry
+	// starts an encounter, never a refresh after an inventory change.
+	if (_view == 2020 && !_state.has(2007)) {
+		movie("SMKSPRIT", "Z02N2A00.SMK", kPlayThrough, 192, 198);
+		_sound.play(10476, Sound::kVoice);
+		_state.set(2007);
+	} else if (_view == 2190 && _state.has(2007) && !_state.has(2027)) {
+		movie("SMKSPRIT", "Z19N2A10.SMK", kPlayThrough, 0, 195);
+		movie("SMKSPRIT", "Z19N2A20.SMK", kPlayThrough, 171, 176);
+		for (int i = 0; i < 2; ++i) {
+			movie("SMKSPRIT", "Z19N2B00.SMK", kPlayThrough, 171, 179);
+			_sound.play(10493 + i, Sound::kVoice);
+			for (int j = 0; j < 3 - i; ++j)
+				movie("SMKSPRIT", "Z19N2C00.SMK", kPlayThrough, 215, 187);
+		}
+		movie("SMKSPRIT", "Z19N2D10.SMK", kPlayThrough, 142, 144);
+		movie("SMKSPRIT", "Z19N2D20.SMK", kPlayThrough, 0, 188);
+		_state.set(2027);
+	} else if (_view == 2053 && _state.has(1) && _state.has(5035) && _state.amy == 5) {
+		// If chased back into camp Amy retreats again. Jack has already
+		// used the sap and cannot start the chase a second time.
+		movie("SMKSPRIT", "Z05W2H00.SMK", kPlayThrough, 0, 86);
+		_state.amy = 2;
+	}
+}
+
 void Game::loadZinj() {
 	const int room = _state.place.room;
 	if (room == 29)

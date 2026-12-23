@@ -135,6 +135,7 @@ private:
 	void spearTrap();
 	void changeItem(int oldItem, int newItem);
 	void loadZinj();
+	void zinjEncounter();
 	void gasPuff();
 	void moveAmy(int from, int to);
 	bool zinj(int id);
