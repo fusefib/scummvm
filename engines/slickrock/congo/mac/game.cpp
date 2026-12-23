@@ -150,10 +150,10 @@ Common::Error Game::run() {
 		_transitions = ConfMan.getBool("slickrock_transitions");
 	initGraphics(640, 480);
 	_canvas.create(640, 480, Graphics::PixelFormat::createFormatCLUT8());
-	cursor(500);
 	if (!firstRun())
 		return Common::kNoError;
 
+	cursor(500);
 	post(kIntro);
 	while (!shouldQuit()) {
 		Common::Event event;

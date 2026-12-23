@@ -25,6 +25,7 @@
 #include "common/macresman.h"
 #include "common/ptr.h"
 #include "common/system.h"
+#include "graphics/cursorman.h"
 #include "graphics/font.h"
 #include "graphics/fontman.h"
 
@@ -53,14 +54,19 @@ bool Game::firstRun() {
 	enter(6001);
 	palette(6200);
 	_room.show(6202, true);
+	// cIntrScrn uses the system arrow. Use white ink here for better
+	// contrast against the dark blue license background.
+	const byte ink = 254;
+	CursorMan.setDefaultArrowCursor();
+	CursorMan.showMouse(true);
 	while (!shouldQuit()) {
 		if (_dirty) {
 			_room.draw(_canvas);
 			for (int i = 0; i < rows && i + top < (int)lines.size(); ++i)
-				font->drawString(&_canvas, lines[i + top], 20, 32 + i * height, 600, 255);
+				font->drawString(&_canvas, lines[i + top], 20, 32 + i * height, 600, ink);
 			const int y = 432 - button->getFontHeight() / 2;
-			button->drawString(&_canvas, "NO", 183, y, 75, 255, Graphics::kTextAlignCenter);
-			button->drawString(&_canvas, "YES", 374, y, 75, 255, Graphics::kTextAlignCenter);
+			button->drawString(&_canvas, "NO", 183, y, 75, ink, Graphics::kTextAlignCenter);
+			button->drawString(&_canvas, "YES", 374, y, 75, ink, Graphics::kTextAlignCenter);
 			_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, 640, 480);
 			_system->updateScreen();
 			_dirty = false;
