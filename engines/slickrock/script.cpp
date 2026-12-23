@@ -148,6 +148,10 @@ static void fixHypermanCue(Common::String &line, Common::Array<Common::String> &
 			   !lines.empty() && lines.back() == "Tag \ttest\tPort\t$state.variable\tCueI\t==\tVarI\tObjectSelected\tValL\t9") {
 		// The Bedroom PDA tests the spider twice, consuming both samples.
 		lines.back().replace(lines.back().size() - 1, 1, "10");
+	} else if (line == "Tag \tpost\tPort\t$play\tCueI\tsegue\tScnI\tWood1" && !lines.empty() &&
+			   lines.back() == "Tag \ttest\tPort\t$state.variable\tCueI\t>=\tVarI\tDeforestation\tValL\t4") {
+		// The PDA should return to the same forest as the movie that opened it.
+		line.setChar('2', line.size() - 1);
 	}
 }
 
