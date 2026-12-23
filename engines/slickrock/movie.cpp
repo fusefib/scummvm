@@ -23,7 +23,6 @@
 
 #include "common/events.h"
 #include "common/system.h"
-#include "common/textconsole.h"
 #include "graphics/blit.h"
 #include "graphics/paletteman.h"
 #include "graphics/surface.h"
@@ -194,6 +193,35 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 	return 0;
 }
 
+bool SlickRockEngine::drawMovie(const Graphics::Surface &frame) {
+	if (!frame.getPixels() || frame.format.bytesPerPixel != 1 || frame.w <= 0 || frame.h <= 0)
+		return false;
+	if (_spriteMovie) {
+		_stage.blitSprite(frame, _window.origin());
+		return true;
+	}
+
+	if (_movie->hasDirtyPalette())
+		_system->getPaletteManager()->setPalette(_movie->getPalette(), 0, 256);
+	const int w = _window.width(), h = _window.height();
+	const byte *pixels = (const byte *)frame.getPixels();
+	int pitch = frame.pitch;
+	// Hyperman's child window clips padded AVI frames. Congo stretches
+	// the entire decoded source into the requested area.
+	if (_congo && (frame.w != w || frame.h != h)) {
+		_scaledFrame.resize(w * h);
+		if (!Graphics::scaleBlit(_scaledFrame.begin(), pixels, w, pitch, w, h, frame.w, frame.h, frame.format))
+			return false;
+		pixels = _scaledFrame.begin();
+		pitch = w;
+	} else if (frame.w < w || frame.h < h) {
+		return false;
+	}
+	_system->copyRectToScreen(pixels, pitch, _window.left, _window.top, w, h);
+	_system->updateScreen();
+	return true;
+}
+
 bool SlickRockEngine::updateMovie() {
 	if (!movieActive())
 		return false;
@@ -211,6 +239,10 @@ bool SlickRockEngine::updateMovie() {
 				frame = _movie->decodeNextFrame();
 			} else if ((uint)target < _movie->getFrameCount()) {
 				frame = static_cast<Video::SmackerDecoder *>(_movie)->forceSeekToFrame(target);
+				if (!frame) {
+					_failure = Common::kReadingFailed;
+					return true;
+				}
 			} else {
 				_failure = Common::kReadingFailed;
 				return true;
@@ -222,30 +254,9 @@ bool SlickRockEngine::updateMovie() {
 		} else {
 			frame = _movie->decodeNextFrame();
 		}
-		if (frame && frame->format.bytesPerPixel == 1) {
-			if (_spriteMovie) {
-				_stage.blitSprite(*frame, _window.origin());
-			} else {
-				if (_movie->hasDirtyPalette())
-					_system->getPaletteManager()->setPalette(_movie->getPalette(), 0, 256);
-				const int w = _window.width(), h = _window.height();
-				const byte *pixels = (const byte *)frame->getPixels();
-				int pitch = frame->pitch;
-				// Hyperman's child window clips padded AVI frames. Congo
-				// stretches the entire decoded source into the requested area.
-				if (_congo && (frame->w != w || frame->h != h)) {
-					_scaledFrame.resize(w * h);
-					Graphics::scaleBlit(_scaledFrame.begin(), pixels, w, pitch, w, h,
-					                    frame->w, frame->h, frame->format);
-					pixels = _scaledFrame.begin();
-					pitch = w;
-				} else if (frame->w < w || frame->h < h) {
-					_failure = Common::kReadingFailed;
-					return true;
-				}
-				_system->copyRectToScreen(pixels, pitch, _window.left, _window.top, w, h);
-				_system->updateScreen();
-			}
+		if (frame && !drawMovie(*frame)) {
+			_failure = Common::kReadingFailed;
+			return true;
 		}
 	}
 	if (!terminal && !_movie->endOfVideo())

@@ -38,6 +38,10 @@
 #include "slickrock/stage.h"
 #include "slickrock/state.h"
 
+namespace Graphics {
+struct Surface;
+}
+
 namespace Video {
 class VideoDecoder;
 }
@@ -111,6 +115,7 @@ private:
 	uint32 desk(const Common::String &command, const Cue &cue);
 	uint32 movie(const Common::String &command, const Cue &cue, bool sprite);
 	bool updateMovie();
+	bool drawMovie(const Graphics::Surface &frame);
 	void closeMovie();
 	void setMovieValue(const char *name, int value);
 	void showMovieRegion(bool show);

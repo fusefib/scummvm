@@ -111,8 +111,9 @@ Common::Error SlickRockEngine::run() {
 	while (!shouldQuit() && _failure.getCode() == Common::kNoError) {
 		// The Windows loop gives the producer one turn between messages.
 		// A mouse cue can stop a wave before its completion is delivered.
-		const bool busy = !_panelPause.isActive() && (poll() || _state.tick(now()) || _stage.tick(now()) ||
-			_sound.tick() || (_congo && _midi.tick()) || updateMovie());
+		const bool suspendStage = _congo && _movie && !_spriteMovie;
+		const bool busy = !_panelPause.isActive() && (poll() || _state.tick(now()) ||
+			(!suspendStage && _stage.tick(now())) || _sound.tick() || (_congo && _midi.tick()) || updateMovie());
 		if (!_posts.empty() && !shouldQuit()) {
 			Cue cue = _posts.pop();
 			dispatch(cue);
