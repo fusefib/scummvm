@@ -23,7 +23,9 @@
 
 #include "common/archive.h"
 #include "common/config-manager.h"
+#include "common/endian.h"
 #include "common/events.h"
+#include "common/file.h"
 #include "common/fs.h"
 #include "common/system.h"
 #include "common/textconsole.h"
@@ -32,6 +34,27 @@
 #include "video/video_decoder.h"
 
 namespace SlickRock {
+
+// The activity tables are ordinary data in NE segments, not resources.
+bool readModuleData(const char *fileName, uint segment, uint offset, byte *dst, uint length) {
+	Common::File file;
+	if (!file.open(Common::Path(fileName)) || file.readUint16BE() != 0x4d5a || !file.seek(0x3c))
+		return false;
+	const uint32 header = file.readUint32LE();
+	byte ne[0x34];
+	if (!file.seek(header) || file.read(ne, sizeof(ne)) != sizeof(ne) || READ_BE_UINT16(ne) != 0x4e45)
+		return false;
+	const uint shift = READ_LE_UINT16(ne + 0x32);
+	if (!segment || segment > READ_LE_UINT16(ne + 0x1c) || shift > 16)
+		return false;
+	if (!file.seek((int64)header + READ_LE_UINT16(ne + 0x22) + (segment - 1) * 8))
+		return false;
+	const int64 base = (int64)file.readUint16LE() << shift;
+	const uint size = file.readUint16LE();
+	if (!base || offset > size || length > size - offset || base + size > file.size())
+		return false;
+	return file.seek(base + offset) && file.read(dst, length) == length && !file.err();
+}
 
 SlickRockEngine::SlickRockEngine(OSystem *system, bool congo)
 	: Engine(system), _congo(congo), _pauseStart(0), _pausedTime(0),
@@ -162,6 +185,8 @@ uint32 SlickRockEngine::dispatch(Cue &cue) {
 		return movie(command, cue, port == "$smksprite");
 	if (port == "$play")
 		return play(command, cue);
+	if (!_congo && port == "$mine")
+		return _mine.handle(*this, command);
 	if (port == "$director" && command == "terminate") {
 		quitGame();
 		return 0;

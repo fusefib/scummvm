@@ -4,6 +4,7 @@ MODULE_OBJS = \
 	actor.o \
 	metaengine.o \
 	congo/midi.o \
+	hyperman/mine.o \
 	movie.o \
 	scene.o \
 	script.o \

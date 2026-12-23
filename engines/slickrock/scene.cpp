@@ -49,6 +49,11 @@ void SlickRockEngine::enter(uint16 id, const Common::String &group) {
 			_sound.load(node, id);
 		} else if (_congo && type == ".audio.midi") {
 			_midi.load(node, id);
+		} else if (!_congo && type == ".mine") {
+			if (!_mine.load(*this, node, id)) {
+				_failure = Common::Error(Common::kReadingFailed, "RKMINE.ROC");
+				return;
+			}
 		} else if (type == ".scene.set" || type == ".actor" || type == ".standin" ||
 		           type == ".pointer" || type == ".stage" || type == ".mouseregion") {
 			_stage.load(node, id);
@@ -82,6 +87,7 @@ void SlickRockEngine::leave(uint index) {
 		closeMovie();
 	_scenes[index].script.reset();
 	_stage.unload(id);
+	_mine.unload(id);
 	if (_congo)
 		_midi.unload(id);
 	_sound.unload(id);

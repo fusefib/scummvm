@@ -28,6 +28,7 @@
 #include "common/rect.h"
 #include "engines/engine.h"
 #include "slickrock/congo/midi.h"
+#include "slickrock/hyperman/mine.h"
 #include "slickrock/script.h"
 #include "slickrock/sound.h"
 #include "slickrock/srf.h"
@@ -40,6 +41,8 @@ class VideoDecoder;
 
 namespace SlickRock {
 
+bool readModuleData(const char *fileName, uint segment, uint offset, byte *dst, uint length);
+
 class SlickRockEngine : public Engine {
 public:
 	SlickRockEngine(OSystem *system, bool congo);
@@ -50,6 +53,7 @@ public:
 	void syncSoundSettings() override;
 
 	Srf &srf() { return _srf; }
+	Mine &mine() { return _mine; }
 	bool isCongo() const { return _congo; }
 	uint32 now() const;
 	int32 value(const Common::String &name) const { return _state.value(name); }
@@ -72,6 +76,7 @@ private:
 	Stage _stage;
 	Sound _sound;
 	Midi _midi;
+	Mine _mine;
 	Common::Array<Scene> _scenes;
 	Common::Queue<Cue> _posts;
 	uint32 _serial;

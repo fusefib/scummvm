@@ -29,6 +29,7 @@
 #include "graphics/surface.h"
 #include "graphics/wincursor.h"
 
+#include "slickrock/hyperman/mine.h"
 #include "slickrock/script.h"
 #include "slickrock/slickrock.h"
 #include "slickrock/srf.h"
@@ -534,7 +535,14 @@ void Stage::paint() {
 		return;
 	memset(_screen.data(), 0, _screen.size());
 	const Sprite *backdrop = find(kBackdrop, "backdrop");
-	for (uint i = 0; !_cleared && i < _visible.size(); ++i) {
+	bool beam = _engine.mine().depth() != 0x7fff;
+	for (uint i = 0; !_cleared && i <= _visible.size(); ++i) {
+		if (beam && (i == _visible.size() || _visible[i]->z >= _engine.mine().depth())) {
+			_engine.mine().draw(_engine, _screen.data(), _width, _height);
+			beam = false;
+		}
+		if (i == _visible.size())
+			break;
 		const Sprite &s = *_visible[i];
 		if (!s.render || !s.image)
 			continue;
