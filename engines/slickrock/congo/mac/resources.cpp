@@ -65,6 +65,18 @@ uint16 Resources::spriteSound(const Common::String &name) {
 	return _files[22].getResID(MKTAG('s', 'n', 'd', ' '), name);
 }
 
+// The room records hold 8.3 names inline. Other tables point to
+// names in the same DATA block using offsets relative to A5.
+Common::String movieName(const byte *field) {
+	const char *name = (const char *)field;
+	return Common::String(name, Common::strnlen(name, 12));
+}
+
+Common::String Resources::lookupMovie(uint offset) const {
+	const uint32 pos = READ_BE_UINT32(data(offset));
+	return pos && pos < 0x10000 ? movieName(data(pos)) : Common::String();
+}
+
 // The third block of DATA 0 in version 1.0 holds the room and movie
 // tables. Offsets in those tables are relative to the A5 data area.
 bool Resources::readTables(Common::SeekableReadStream &stream) {

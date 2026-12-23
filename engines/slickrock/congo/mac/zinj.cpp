@@ -313,15 +313,12 @@ void Game::gunMessage(Message msg) {
 	if (msg == kRaiseGun) {
 		for (int i = 0; i < 3; ++i)
 			_room.show(READ_BE_UINT16(info + 2 * i), false);
-		const Common::String rise((const char *)info + 12, 14);
-		startSprite(rise.c_str(), x, y, "SMKSPRIT", kGunRaised);
+		startSprite(movieName(info + 12), x, y, "SMKSPRIT", kGunRaised);
 	} else if (_state.has(READ_BE_UINT16(info + 10))) {
-		const Common::String lower((const char *)info + 40, 14);
-		movie("SMKSPRIT", lower.c_str(), kPlayThrough, x, y);
+		movie("SMKSPRIT", movieName(info + 40), kPlayThrough, x, y);
 		loadZinj();
 	} else {
-		const Common::String fire((const char *)info + 26, 14);
-		movie("SMKSPRIT", fire.c_str(), kPlayThrough, x, y);
+		movie("SMKSPRIT", movieName(info + 26), kPlayThrough, x, y);
 		unloadGun(info);
 		die();
 	}

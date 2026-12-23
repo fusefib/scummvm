@@ -89,12 +89,10 @@ void Game::land(int area, int room, int dir) {
 
 void Game::river(int beach) {
 	static const int start[] = {1, 351, 531, 638};
-	const byte *raft = _res.data(0xadd6 + 4 * beach);
-	const uint32 offset = READ_BE_UINT32(raft);
-	if (offset >= 0x10000)
+	const Common::String clip = _res.lookupMovie(0xadd6 + 4 * beach);
+	if (clip.empty())
 		return;
-	const Common::String clip((const char *)_res.data(offset), 12);
-	movie("SMKSPRIT", clip.c_str(), kPlayThrough);
+	movie("SMKSPRIT", clip, kPlayThrough);
 	_room.clear();
 	_room.add(_res, 1111);
 	draw();
@@ -153,10 +151,9 @@ bool Game::jungle(int id) {
 		static const int pictures[] = {1006, 1104, 1304, 1404};
 		if (id == 23 && _held == kRaft) {
 			const byte *pos = _res.data(0xad82 + beach * 4);
-			const uint32 offset = READ_BE_UINT32(_res.data(0xad92 + beach * 4));
-			if (offset < 0x10000) {
-				const Common::String clip((const char *)_res.data(offset), 12);
-				movie("SMKSPRIT", clip.c_str(), kPlayThrough, READ_BE_INT16(pos), READ_BE_INT16(pos + 2));
+			const Common::String clip = _res.lookupMovie(0xad92 + beach * 4);
+			if (!clip.empty()) {
+				movie("SMKSPRIT", clip, kPlayThrough, READ_BE_INT16(pos), READ_BE_INT16(pos + 2));
 			}
 			_room.show(pictures[beach], true);
 			_held = 0;

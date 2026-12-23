@@ -255,7 +255,7 @@ void Game::hallTransition(const byte *dest) {
 	// mPickTransition selects the second half by the state of the
 	// destination. The two paths past the geyser share the approach.
 	const Location &p = _state.place;
-	Common::String first((const char *)dest + 6, 14);
+	Common::String first = movieName(dest + 6);
 	const char *second = nullptr;
 	if (p.room == 18 && p.dir == kNorth)
 		second = _state.has(5126) ? "KM2018B2.SMK" : "KM2018B1.SMK";
@@ -277,8 +277,8 @@ void Game::hallTransition(const byte *dest) {
 	else if (p.room == 43 && p.dir == kNorth && _state.has(5107))
 		first = "KM4143B.SMK";
 
-	if (first.c_str()[0] && !first.hasPrefix("KMXXXX"))
-		movie("MINES", first.c_str(), kPlayThrough, 0, 28, 640, 340);
+	if (!first.empty() && !first.hasPrefix("KMXXXX"))
+		movie("MINES", first, kPlayThrough, 0, 28, 640, 340);
 	if (second)
 		movie("MINES", second, kPlayThrough, 0, 28, 640, 340);
 }
@@ -286,13 +286,13 @@ void Game::hallTransition(const byte *dest) {
 // Great Hall sprite records are a filename and a signed origin.
 void Game::mineSprite(int offset, int index, Message end) {
 	const byte *record = _res.data(offset + index * 20);
-	const Common::String name((const char *)record, 12);
+	const Common::String name = movieName(record);
 	const int x = READ_BE_INT16(record + 16);
 	const int y = READ_BE_INT16(record + 18);
 	if (end == kNone)
-		movie("SMKSPRIT", name.c_str(), kPlayThrough, x, y);
+		movie("SMKSPRIT", name, kPlayThrough, x, y);
 	else
-		startSprite(name.c_str(), x, y, "SMKSPRIT", end);
+		startSprite(name, x, y, "SMKSPRIT", end);
 }
 
 void Game::cageAmy() {

@@ -24,6 +24,7 @@
 
 #include "common/array.h"
 #include "common/macresman.h"
+#include "common/str.h"
 
 namespace SlickRock {
 namespace CongoMac {
@@ -34,12 +35,15 @@ public:
 	Common::SeekableReadStream *get(uint32 type, uint16 id);
 	uint16 spriteSound(const Common::String &name);
 	const byte *data(uint offset) const { return &_data[offset]; }
+	Common::String lookupMovie(uint offset) const;
 
 private:
 	Common::MacResManager _files[24];
 	Common::Array<byte> _data;
 	bool readTables(Common::SeekableReadStream &stream);
 };
+
+Common::String movieName(const byte *field);
 
 } // End of namespace CongoMac
 } // End of namespace SlickRock

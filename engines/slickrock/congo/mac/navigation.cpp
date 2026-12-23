@@ -253,12 +253,8 @@ void Game::forward() {
 		dir = READ_BE_INT16(row + 4);
 		const int index = READ_BE_INT16(row + 6);
 		folder = p.area == kJungle ? "JUNGLE" : "VOLCANO";
-		if (index >= 0 && index < 7) {
-			const uint pos = p.area == kJungle ? 0xb1d2 + index * 4 : 0x3ad0 + index * 6;
-			const uint32 offset = READ_BE_UINT32(_res.data(pos));
-			if (offset > 0 && offset < 0x10000)
-				clip = Common::String((const char *)_res.data(offset), 13);
-		}
+		if (index >= 0 && index < 7)
+			clip = _res.lookupMovie(p.area == kJungle ? 0xb1d2 + index * 4 : 0x3ad0 + index * 6);
 		break;
 	}
 	case kZinj:
@@ -267,7 +263,7 @@ void Game::forward() {
 		room = READ_BE_INT16(row + 6);
 		dir = READ_BE_INT16(row + 8);
 		folder = "ZINJ";
-		clip = Common::String((const char *)row + 10, 14);
+		clip = movieName(row + 10);
 		if (_view == 2193 && !_state.has(2043))
 			clip = "Z1918NCL.SMK";
 		if (_view == 2181 && !_state.has(2045))
@@ -283,15 +279,15 @@ void Game::forward() {
 		room = READ_BE_INT16(row + 6);
 		// cMaze::ChangeRoom plays the old view's "from" clip before
 		// the new view's "to" clip. The entrance has only one clip.
-		clip = Common::String((const char *)row + 22, 14);
+		clip = movieName(row + 22);
 		if (room == 100) {
-			movie("MINES", clip.c_str(), kPlayThrough, 0, 28, 640, 340);
+			movie("MINES", clip, kPlayThrough, 0, 28, 640, 340);
 			movie("MINES", "KMZDIE1.SMK", kPlayThrough, 0, 12, 640, 344);
 			die();
 			return;
 		}
 		if (room == 101) {
-			movie("MINES", clip.c_str(), kPlayThrough, 0, 28, 640, 340);
+			movie("MINES", clip, kPlayThrough, 0, 28, 640, 340);
 			movie("MINES", "KM1316B.SMK", kPlayThrough, 0, 28, 640, 340);
 			_state.set(5045);
 			go(kHall, 16, kNorth);
@@ -321,16 +317,14 @@ void Game::forward() {
 		hallTransition(dest);
 		return;
 	}
-	if (clip.c_str()[0])
-		movie(folder, clip.c_str(), p.area == kZinj || p.area == kJungle ? kAllowSkip : kPlayThrough, 0, 28, 640, 340);
+	if (!clip.empty())
+		movie(folder, clip, p.area == kZinj || p.area == kJungle ? kAllowSkip : kPlayThrough, 0, 28, 640, 340);
 	if (p.area == kZinj && p.room == 11 && room == 19)
 		movie(folder, "Z1119B.SMK", kAllowSkip);
 	if (p.area == kZinj && p.room == 19 && room == 11)
 		movie(folder, "Z1911B.SMK", kAllowSkip);
-	if (p.area == kMaze && !(room == 22 && dir == kSouth)) {
-		const Common::String arrival((const char *)dest + 8, 14);
-		movie(folder, arrival.c_str(), kPlayThrough, 0, 28, 640, 340);
-	}
+	if (p.area == kMaze && !(room == 22 && dir == kSouth))
+		movie(folder, movieName(dest + 8), kPlayThrough, 0, 28, 640, 340);
 }
 
 } // End of namespace CongoMac

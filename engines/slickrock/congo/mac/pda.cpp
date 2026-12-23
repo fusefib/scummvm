@@ -502,11 +502,9 @@ void Game::openPda() {
 		} else if (id == 4313) {
 			map.clear();
 			layer = mapLayer(_state.place);
-			const uint32 offset = READ_BE_UINT32(_res.data(0xcf50 + layer * 4));
-			if (offset && offset < 0x10000) {
-				const Common::String clip((const char *)_res.data(offset), 12);
-				movie("PDA", clip.c_str(), kAllowSkip, 32, 72);
-			}
+			const Common::String clip = _res.lookupMovie(0xcf50 + layer * 4);
+			if (!clip.empty())
+				movie("PDA", clip, kAllowSkip, 32, 72);
 		} else if (id == 4314) {
 			_state.set(5012, !_state.has(5012));
 			if (_state.has(5012)) {

@@ -56,14 +56,12 @@ void Game::lava() {
 		after(4000, kLava);
 	} else {
 		// CODE 7 uses the preceding rock if the third entry is empty.
-		const byte *rock = _res.data(0x31d8 + (row * 3 + choice) * 12);
-		if (!READ_BE_UINT32(rock))
+		uint rock = 0x31d8 + (row * 3 + choice) * 12;
+		if (!READ_BE_UINT32(_res.data(rock)))
 			rock -= 12;
-		const uint32 offset = READ_BE_UINT32(rock);
-		if (offset && offset < 0x10000) {
-			const Common::String name((const char *)_res.data(offset), 12);
-			startSprite(name, READ_BE_INT16(rock + 4), READ_BE_INT16(rock + 6));
-		}
+		const Common::String name = _res.lookupMovie(rock);
+		if (!name.empty())
+			startSprite(name, READ_BE_INT16(_res.data(rock + 4)), READ_BE_INT16(_res.data(rock + 6)));
 		after(2000, kLava);
 	}
 }
@@ -86,9 +84,8 @@ bool Game::endgame(int id) {
 			forward();
 		} else {
 			const int index = (room - 1) * 4 + id - 5001;
-			const uint32 offset = READ_BE_UINT32(_res.data(0x3a2a + index * 4));
-			if (offset && offset < 0x10000) {
-				const Common::String clip((const char *)_res.data(offset), 12);
+			const Common::String clip = _res.lookupMovie(0x3a2a + index * 4);
+			if (!clip.empty()) {
 				movie("VOLCANO", clip, kPlayThrough);
 				movie("GLOBAL", "KGDEATH.SMK", kAllowSkip);
 				checkpoint();
