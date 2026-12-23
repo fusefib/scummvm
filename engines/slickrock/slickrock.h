@@ -1,0 +1,98 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef SLICKROCK_SLICKROCK_H
+#define SLICKROCK_SLICKROCK_H
+
+#include "common/array.h"
+#include "common/ptr.h"
+#include "common/queue.h"
+#include "common/rect.h"
+#include "engines/engine.h"
+#include "slickrock/script.h"
+#include "slickrock/sound.h"
+#include "slickrock/srf.h"
+#include "slickrock/stage.h"
+#include "slickrock/state.h"
+
+namespace Video {
+class VideoDecoder;
+}
+
+namespace SlickRock {
+
+class SlickRockEngine : public Engine {
+public:
+	SlickRockEngine(OSystem *system, bool congo);
+	~SlickRockEngine() override;
+	Common::Error run() override;
+	bool hasFeature(EngineFeature feature) const override;
+	void pauseEngineIntern(bool pause) override;
+
+	Srf &srf() { return _srf; }
+	bool isCongo() const { return _congo; }
+	uint32 now() const;
+	int32 value(const Common::String &name) const { return _state.value(name); }
+	bool movieActive() const;
+	uint32 send(Cue &cue);
+	void post(const Cue &cue);
+
+private:
+	struct Scene {
+		Scene() : id(0) {}
+		uint16 id;
+		Common::String group;
+		Common::SharedPtr<Script> script;
+	};
+
+	const bool _congo;
+	uint32 _pauseStart, _pausedTime;
+	Srf _srf;
+	State _state;
+	Stage _stage;
+	Sound _sound;
+	Common::Array<Scene> _scenes;
+	Common::Queue<Cue> _posts;
+	uint32 _serial;
+	uint _depth;
+	bool _changing;
+	Common::Error _failure;
+
+	Video::VideoDecoder *_movie;
+	Common::Rect _window;
+	Common::SharedPtr<Cue> _movieEnd;
+	uint16 _movieScene;
+	bool _spriteMovie;
+	Common::Array<byte> _scaledFrame;
+
+	bool poll();
+	uint32 dispatch(Cue &cue);
+	void enter(uint16 id, const Common::String &group);
+	void leave(uint index);
+	uint32 play(const Common::String &command, const Cue &cue);
+	uint32 movie(const Common::String &command, const Cue &cue, bool sprite);
+	bool updateMovie();
+	void closeMovie();
+};
+
+} // End of namespace SlickRock
+
+#endif // SLICKROCK_SLICKROCK_H

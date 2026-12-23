@@ -1,0 +1,174 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "slickrock/slickrock.h"
+
+#include "common/archive.h"
+#include "common/config-manager.h"
+#include "common/events.h"
+#include "common/fs.h"
+#include "common/system.h"
+#include "common/textconsole.h"
+#include "engines/util.h"
+#include "graphics/cursorman.h"
+#include "video/video_decoder.h"
+
+namespace SlickRock {
+
+SlickRockEngine::SlickRockEngine(OSystem *system, bool congo)
+	: Engine(system), _congo(congo), _pauseStart(0), _pausedTime(0),
+	  _state(*this), _stage(*this), _sound(*this), _serial(0), _depth(0),
+	  _changing(false), _failure(Common::kNoError), _movie(nullptr), _movieScene(0), _spriteMovie(false) {
+}
+
+SlickRockEngine::~SlickRockEngine() {
+	delete _movie;
+}
+
+bool SlickRockEngine::hasFeature(EngineFeature feature) const {
+	return feature == kSupportsReturnToLauncher;
+}
+
+uint32 SlickRockEngine::now() const {
+	return _system->getMillis() - _pausedTime;
+}
+
+void SlickRockEngine::pauseEngineIntern(bool pause) {
+	Engine::pauseEngineIntern(pause);
+	if (pause)
+		_pauseStart = _system->getMillis();
+	else
+		_pausedTime += _system->getMillis() - _pauseStart;
+	if (_movie)
+		_movie->pauseVideo(pause);
+}
+
+Common::Error SlickRockEngine::run() {
+	if (!_srf.open(Common::Path(_congo ? "CONGO.SRF" : "HM0509A.SRF"), _congo))
+		return Common::kNoGameDataFoundError;
+
+	const Common::FSNode folder(ConfMan.getPath("path"));
+	SearchMan.addSubDirectoryMatching(folder, "MOVIES", 0, _congo ? 3 : 1);
+	initGraphics(_congo ? 640 : 512, _congo ? 480 : 384);
+	CursorMan.showMouse(true);
+	enter(1, Common::String());
+
+	while (!shouldQuit() && _failure.getCode() == Common::kNoError) {
+		// The Windows loop gives the producer one turn between messages.
+		// A mouse cue can stop a wave before its completion is delivered.
+		const bool busy = poll() || _state.tick(now()) || _stage.tick(now()) ||
+		                  _sound.tick() || updateMovie();
+		if (!_posts.empty() && !shouldQuit()) {
+			Cue cue = _posts.pop();
+			dispatch(cue);
+		} else if (!busy) {
+			_system->delayMillis(5);
+		}
+	}
+	return _failure;
+}
+
+bool SlickRockEngine::poll() {
+	Common::Event event;
+	if (!_eventMan->pollEvent(event))
+		return false;
+
+	switch (event.type) {
+	case Common::EVENT_MOUSEMOVE:
+	case Common::EVENT_LBUTTONDOWN:
+	case Common::EVENT_RBUTTONDOWN:
+		if (_congo && event.type == Common::EVENT_RBUTTONDOWN)
+			break;
+		if (!movieActive() || _spriteMovie || !_window.contains(event.mouse))
+			_stage.mouse(event.mouse, event.type != Common::EVENT_MOUSEMOVE);
+		break;
+	case Common::EVENT_KEYDOWN:
+		if (_congo && (event.kbd.keycode == Common::KEYCODE_ESCAPE || event.kbd.keycode == Common::KEYCODE_F1)) {
+			Cue key("KeyPress", event.kbd.keycode == Common::KEYCODE_ESCAPE ? "ESC" : "F1");
+			send(key);
+		}
+		break;
+	default:
+		break;
+	}
+	return true;
+}
+
+uint32 SlickRockEngine::send(Cue &cue) {
+	if (_congo)
+		cue.expand(_state);
+	return dispatch(cue);
+}
+
+void SlickRockEngine::post(const Cue &cue) {
+	Cue queued(cue);
+	if (_congo)
+		queued.expand(_state);
+	_posts.push(queued);
+}
+
+uint32 SlickRockEngine::dispatch(Cue &cue) {
+	if (_depth >= 64) {
+		_failure = Common::Error(Common::kReadingFailed, "Recursive SlickRock script");
+		return 0;
+	}
+
+	Common::String port = cue.get("Port");
+	const Common::String command = cue.get("CueI");
+	if (command.empty())
+		return 0x12;
+
+	// An absent port is resolved against the modules' default ports.
+	// The Woods scripts use "POrt", so animate reaches the Stage here.
+	if (port.empty() && command == "animate")
+		port = "$stage";
+	if (port == "$state" || port == "$state.variable" || port == "$state.timer")
+		return _state.handle(port, command, cue);
+	if (port == "$stage" || port.hasPrefix("$stage."))
+		return _stage.handle(port, command, cue);
+	if (port == "$audio" || port == "$audio.wave")
+		return _sound.handle(port, command, cue);
+	if (port == "$digvideo" || port == "$smkvideo" || port == "$smksprite")
+		return movie(command, cue, port == "$smksprite");
+	if (port == "$play")
+		return play(command, cue);
+	if (port == "$director" && command == "terminate") {
+		quitGame();
+		return 0;
+	}
+	if (port.hasPrefix("$")) {
+		warning("SlickRock: Unhandled %s / %s in %s", port.c_str(), command.c_str(), _srf.name(cue.scene).c_str());
+		return 0;
+	}
+
+	const uint32 key = Script::key(port, command);
+	++_depth;
+	for (uint i = 0; i < _scenes.size(); ++i) {
+		// A synchronous send may unload the calling scene.
+		Common::SharedPtr<Script> script = _scenes[i].script;
+		if (script && (!cue.target || cue.target == script->_serial))
+			script->receive(*this, key);
+	}
+	--_depth;
+	return 0;
+}
+
+} // End of namespace SlickRock
