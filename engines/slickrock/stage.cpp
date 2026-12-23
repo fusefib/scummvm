@@ -594,9 +594,15 @@ uint32 Stage::handle(const Common::String &port, const Common::String &command, 
 	} else if (command == "enable refresh") {
 		startTimer();
 	} else if (command == "refresh") {
+		const bool immediate = (cue.number("Flag") & 2) != 0;
+		// Congo primes an unfade with an immediate refresh. A normal
+		// refresh must take the new palette even without an unfade,
+		// as on the raft crossing from M40N to M42N.
+		if (!immediate)
+			_faded = false;
 		_cleared = false;
 		_dirty = true;
-		if (!_running || (cue.number("Flag") & 2))
+		if (!_running || immediate)
 			refresh();
 	} else {
 		warning("Unsupported SlickRock stage command '%s'", command.c_str());
