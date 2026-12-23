@@ -165,6 +165,14 @@ uint32 Stage::startScore(Sprite *actor, uint16 score, const Cue &cue, bool point
 	}
 	a.step = last.origin() - first.origin();
 	bool mirrored = (flags & 2) != 0;
+	if (mirrored && !a.moving) {
+		// Emma grows in the Bedroom without a DstX. RKSTAGE 10:0377
+		// uses the score's own displacement as the requested move
+		// before compensating for the reflected frame positions.
+		a.target = a.start + a.step;
+		a.targetZ = a.startZ;
+		a.moving = true;
+	}
 	const Common::String arc = cue.get("ArcX");
 	a.curved = a.moving && !arc.empty();
 	if (a.curved) {
