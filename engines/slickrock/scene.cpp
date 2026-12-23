@@ -71,7 +71,8 @@ void SlickRockEngine::enter(uint16 id, const Common::String &group) {
 		}
 		Common::SharedPtr<Script> loaded(new Script(id, ++_serial, *stream, _congo));
 		_scenes[slot].script = loaded;
-		loaded->onLoad(*this);
+		// All onload blocks have the empty port and cue, in script order.
+		loaded->receive(*this, Script::key("", ""));
 	}
 
 	// Hyperman's begin/end scene notifications have no script listeners.

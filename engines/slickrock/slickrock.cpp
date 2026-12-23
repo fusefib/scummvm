@@ -135,8 +135,7 @@ Common::Error SlickRockEngine::run() {
 				   _sound.tick() || (_congo && _midi.tick()) || updateMovie(false);
 		}
 		if (!_posts.empty() && !shouldQuit()) {
-			Cue cue = _posts.pop();
-			dispatch(cue);
+			dispatch(_posts.pop());
 		} else if (!busy) {
 			_system->delayMillis(5);
 		}
@@ -228,10 +227,9 @@ uint32 SlickRockEngine::send(Cue &cue) {
 }
 
 void SlickRockEngine::post(const Cue &cue) {
-	Cue queued(cue);
+	_posts.push(cue);
 	if (_congo)
-		queued.expand(_state);
-	_posts.push(queued);
+		_posts.back().expand(_state);
 }
 
 uint32 SlickRockEngine::dispatch(const Cue &cue) {

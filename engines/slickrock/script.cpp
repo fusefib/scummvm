@@ -188,13 +188,15 @@ Script::Script(uint16 scene, uint32 serial, Common::SeekableReadStream &stream, 
 			fixCongoCue(row.text);
 		else
 			fixHypermanCue(row.text, _lines);
-		if (row.get("Tag ") == "in") {
+		const Common::String tag = row.get("Tag ");
+		if (tag == "in" || tag == "onload") {
 			const Common::String port = row.get("Port");
 			const Common::String command = row.get("CueI");
-			if (!port.empty() && !command.empty()) {
+			if ((tag == "in" && !port.empty() && !command.empty()) ||
+				(tag == "onload" && port.empty() && command.empty())) {
 				Handler handler;
 				handler.key = key(port, command);
-				handler.line = _lines.size();
+				handler.line = _lines.size() + 1;
 				_handlers.push_back(handler);
 			}
 		}
@@ -202,23 +204,14 @@ Script::Script(uint16 scene, uint32 serial, Common::SeekableReadStream &stream, 
 	}
 }
 
-void Script::onLoad(SlickRockEngine &engine) const {
-	Cue row;
-	for (uint i = 0; i < _lines.size();) {
-		row.text = _lines[i++];
-		if (row.get("Tag ") == "onload" && row.get("Port").empty() && row.get("CueI").empty())
-			i = execute(engine, i);
-	}
-}
-
 void Script::receive(SlickRockEngine &engine, uint32 id) const {
 	// Several handlers with the same key can run, each with its own tests.
 	for (uint i = 0; i < _handlers.size(); ++i)
 		if (_handlers[i].key == id)
-			execute(engine, _handlers[i].line + 1);
+			execute(engine, _handlers[i].line);
 }
 
-uint Script::execute(SlickRockEngine &engine, uint line) const {
+void Script::execute(SlickRockEngine &engine, uint line) const {
 	Common::SharedPtr<Cue> pending;
 	while (line < _lines.size()) {
 		Cue cue;
@@ -258,7 +251,6 @@ uint Script::execute(SlickRockEngine &engine, uint line) const {
 				engine.post(cue);
 		}
 	}
-	return line;
 }
 
 } // End of namespace SlickRock

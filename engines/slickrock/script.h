@@ -52,7 +52,6 @@ struct Cue {
 class Script {
 public:
 	Script(uint16 scene, uint32 serial, Common::SeekableReadStream &stream, bool congo);
-	void onLoad(SlickRockEngine &engine) const;
 	void receive(SlickRockEngine &engine, uint32 key) const;
 	static uint32 key(const Common::String &port, const Common::String &command);
 
@@ -67,7 +66,7 @@ private:
 	Common::Array<Common::String> _lines;
 	Common::Array<Handler> _handlers;
 
-	uint execute(SlickRockEngine &engine, uint line) const;
+	void execute(SlickRockEngine &engine, uint line) const;
 };
 
 } // End of namespace SlickRock
