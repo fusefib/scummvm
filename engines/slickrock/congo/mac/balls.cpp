@@ -35,21 +35,18 @@ void Game::setupBalls() {
 	memcpy(_balls, start, sizeof(start));
 	_room.add(_res, 3200);
 	_room.add(_res, 3201);
-	_rolling = 0;
 }
 
 void Game::drawBalls() {
+	const Item *actor = _animation;
 	for (int i = 0; i < 9; ++i) {
-		if (!_balls[i] || (_rolling && i == _to))
+		if (!_balls[i] || (actor && i == _to))
 			continue;
 		Item *ball = _room.find(MIN<int>(_balls[i], 39));
 		if (ball && ball->picture())
 			ball->picture()->draw(_canvas, cell(i));
 	}
-	if (_rolling && _animation) {
-		const Item *actor = _room.find(_rolling);
-		if (!actor || actor->frame < 0 || actor->steps.empty())
-			return;
+	if (actor && actor->frame >= 0) {
 		const int step = _balls[_to] == 39 || _balls[_to] == 40 || _balls[_to] == 36 ?
 			actor->frame : (int)actor->steps.size() - 1 - actor->frame;
 		const uint image = actor->steps[step].image;
@@ -99,16 +96,15 @@ void Game::rollBall(Common::Point pos) {
 		{15, 14, 20, 21}, {14, 15, 21, 20},
 		{13, 12, 18, 19}, {11, 10, 16, 17}
 	};
-	_rolling = rolls[(face >= 39 ? next : face) - 35][direction];
+	const int rolling = rolls[(face >= 39 ? next : face) - 35][direction];
 	_balls[_from] = 0;
 	_balls[_to] = next;
 	_sound.play(10169 + direction);
-	animate(_rolling, kBallStopped);
-	_room.show(_rolling, false);
+	animate(rolling, kBallStopped);
+	_room.show(rolling, false);
 }
 
 void Game::ballStopped() {
-	_rolling = 0;
 	_dirty = true;
 	static const byte goal[] = {38, 35, 37, 36, 0, 36, 37, 36, 38};
 	if (!memcmp(_balls, goal, sizeof(goal))) {

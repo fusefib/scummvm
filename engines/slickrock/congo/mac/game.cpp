@@ -37,7 +37,7 @@ Game::Game(OSystem *system) : Engine(system), _sound(_res, _mixer), _random("Con
 		_held(0), _dragging(false), _transitions(true), _view(0), _pending(0),
 		_palette(-1), _cursor(-1), _dirty(true), _busy(false), _pauseStart(0), _pausedTime(0), _lastRefresh(0),
 		_hover(0), _clacker(0), _gong(), _helpMinute(0), _clue(0), _case(), _flight(), _chargeTime(0), _posting(0),
-		_alarm(kNone), _soundEnd(kNone), _deadline(0), _animation(nullptr), _frameTime(0), _interval(0), _finish(kNone),
+		_alarm(kNone), _soundEnd(kNone), _deadline(0), _animation(nullptr), _finish(kNone),
 		_spriteFrame(nullptr), _spriteEnd(kNone) {
 	memset(_colors, 0, sizeof(_colors));
 	memset(&_state, 0, sizeof(_state));
@@ -101,12 +101,11 @@ void Game::animate(int id, Message finish) {
 	_animation->show(true);
 	_animation->frame = -1;
 	_finish = finish;
-	_interval = _animation->period;
-	_frameTime = now();
+	_animation->nextFrame = now();
 }
 
 void Game::tickAnimation() {
-	if (!_animation || (int32)(now() - _frameTime) < 0)
+	if (!_animation || (int32)(now() - _animation->nextFrame) < 0)
 		return;
 	_dirty = true;
 	if (++_animation->frame == (int)_animation->steps.size()) {
@@ -121,7 +120,7 @@ void Game::tickAnimation() {
 	const int sound = _animation->steps[_animation->frame].sound;
 	if (sound)
 		_sound.play(sound);
-	_frameTime = now() + _interval;
+	_animation->nextFrame = now() + _animation->period;
 }
 
 bool Game::cycle(Screen &screen) {

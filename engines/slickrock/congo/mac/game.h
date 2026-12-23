@@ -77,7 +77,7 @@ private:
 	uint32 _helpMinute;
 	int _clue;
 	byte _balls[9];
-	int _rolling, _from, _to;
+	int _from, _to;
 	Analyzer _case;
 	Flight _flight;
 	uint32 _chargeTime;
@@ -101,7 +101,6 @@ private:
 	Message _soundEnd;
 	uint32 _deadline;
 	Item *_animation;
-	uint32 _frameTime, _interval;
 	Message _finish;
 
 	Video::SmackerDecoder _sprite;
