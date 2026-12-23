@@ -52,6 +52,9 @@ const byte *Game::record(const Location &place) const {
 	const int first = tables[place.area].first;
 	if (place.room < first || place.room > tables[place.area].last)
 		return nullptr;
+	// The Zinj table numbers two unused locations with no windows.
+	if (place.area == kZinj && (place.room == 20 || place.room == 28))
+		return nullptr;
 	const int index = (place.room - first) * 4 + place.dir;
 	return _res.data(tables[place.area].offset + tables[place.area].stride * index);
 }

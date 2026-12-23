@@ -92,9 +92,14 @@ Common::Error Game::loadGameStream(Common::SeekableReadStream *stream) {
 void Game::checkpoint(const State *saved) {
 	// CODE 1, GoBackToMarkerRoom. A load replaces the inventory.
 	// JackDies returns the carried item to its existing slot instead.
-	if (saved)
+	if (saved) {
 		_state = *saved;
+		// Apply the departure rules to the saved location before moving
+		// to its marker. The current window belongs to the discarded game.
+		_view = viewFor(_state.place);
+	}
 	_deadline = 0;
+	_sample = 0;
 	_chargeTime = 0;
 	_animation = nullptr;
 	stopSprite();
@@ -114,6 +119,7 @@ void Game::checkpoint(const State *saved) {
 		}
 		break;
 	case kZinj:
+		_state.set(2013, false);
 		room = room == 12 || room == 18 || room == 19 || room >= 22 ? 19 : 1;
 		break;
 	case kMaze:
