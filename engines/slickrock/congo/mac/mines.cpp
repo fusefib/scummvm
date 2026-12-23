@@ -1,0 +1,470 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "slickrock/congo/mac/game.h"
+
+namespace SlickRock {
+namespace CongoMac {
+
+void Game::loadMines() {
+	const int room = _state.place.room;
+	if (room >= 28 && room <= 30) {
+		byte &way = _state.traps[room - 28];
+		if (!way)
+			way = 1 + _random.getRandomNumber(2);
+	}
+	if (room >= 35 && room <= 40)
+		_sound.music("MDOCK.MID");
+	else if (room >= 45 && room <= 46)
+		_sound.music("MGEODE.MID");
+	else if (room == 44)
+		_sound.music("MPUZZLE.MID");
+	else if (_state.has(5060))
+		_sound.music("MGONG.MID");
+	else
+		_sound.music(room < 22 || room == 31 ? "MBASIC.MID" : "MWONDER.MID");
+
+	switch (_view) {
+	case 3055:
+		_room.show(1, !_state.has(5098));
+		break;
+	case 3056:
+		_room.show(1, false);
+		_room.show(3, true);
+		break;
+	case 3059:
+		_room.show(1, _state.has(5126));
+		_room.show(3, !_state.has(5126), _state.has(5123) ? 1 : 0);
+		break;
+	case 3061:
+		_room.show(4, true, _state.has(5126) ? 1 : 0);
+		_room.show(5, true, _state.has(5123) ? 1 : 0);
+		_room.show(6, true, _state.has(5122) ? 1 : 0);
+		break;
+	case 3065:
+	case 3066:
+		_room.show(4, true, _state.has(_view == 3065 ? 5096 : 5095) ? 1 : 0);
+		break;
+	case 3068:
+	case 3072:
+		_room.show(6, _state.has(_view == 3068 ? 5120 : 5119));
+		break;
+	case 3075:
+		_room.show(4, _state.has(5056));
+		_room.show(2, !_state.has(5070));
+		_room.show(1, _state.has(5070));
+		break;
+	case 3085:
+		_room.show(6, _state.has(5075));
+		_room.show(3, !_state.has(5074));
+		_room.show(1, _state.has(5074));
+		break;
+	case 3086:
+		_room.show(4, _state.has(5076));
+		_room.show(3, _state.has(5076));
+		_room.show(5, _state.has(5076) && !_state.has(5079));
+		_room.show(6, _state.has(5076) && !_state.has(5079));
+		break;
+	case 3090:
+		_room.show(3, !_state.has(5079));
+		_room.show(4, !_state.has(5079));
+		break;
+	case 3096:
+		_room.show(3, !_state.has(5080));
+		_room.show(4, !_state.has(5081));
+		break;
+	case 3097:
+		_room.show(4, !_state.has(5077));
+		_room.show(1, _state.has(5077));
+		break;
+	case 3113:
+		_room.show(3, _state.has(5099), _state.has(5097) ? 1 : 0);
+		break;
+	case 3115:
+		_room.show(1, _state.has(5083));
+		_room.show(3, _state.has(5082) && !_state.has(5085));
+		break;
+	case 3117:
+		_room.show(3, true, _state.has(5121) ? 1 : 0);
+		break;
+	case 3120:
+		_room.show(3, !_state.has(5088));
+		_room.show(4, !_state.has(5087));
+		break;
+	case 3124:
+		_room.show(4, !_state.has(5083));
+		break;
+	case 3125:
+		_room.show(4, _state.has(5089) && !_state.has(5091));
+		break;
+	case 3126:
+		_room.show(4, _state.has(5092));
+		break;
+	case 3130:
+		_room.show(1, _state.has(5093));
+		_room.show(3, _state.has(5093));
+		break;
+	case 3136:
+		_room.show(4, _state.has(5101));
+		break;
+	case 3137:
+		_room.show(4, !_state.has(5100));
+		break;
+	case 3147:
+		_room.show(4, _state.has(5103));
+		break;
+	case 3154:
+		_room.show(3, !_state.has(5105));
+		break;
+	case 3159:
+		_room.show(3, !_state.has(5107));
+		_room.show(1, _state.has(5107));
+		_room.show(2, _state.has(5107));
+		break;
+	case 3171:
+		_room.show(3, _state.has(5108));
+		break;
+	case 3173:
+		if (_state.has(5043)) {
+			_state.set(5043, false);
+			movie("MINES", "KM46W1.SMK", 0, 28, 640, 340);
+			_state.give(kDiamond);
+			_state.set(5044);
+		}
+		_room.show(2, !_state.has(5044));
+		break;
+	}
+	_dirty = true;
+}
+
+void Game::tunnel(int tube) {
+	// Tube 5 follows the three mine switches. Tube 6 always uses
+	// the right tunnel, which has a second nonfatal exit.
+	int target = 50;
+	if (tube == 5) {
+		if (!_state.has(5095))
+			target = 31;
+		else if (_state.has(5096))
+			target = 17;
+		else if (_state.has(5097) && !_state.has(5055))
+			target = 33;
+		else
+			target = 34;
+	}
+	const Common::String name = target == 50 ? "MTR" : Common::String::format("MTL%d", target);
+	_sound.music("TUNNEL.MID");
+	movie("BRANCH", "M47GOG.SMK");
+	const int exit = movie("BRANCH", name + ".SMK", 124, 108, 400, 200, 1, (name + ".JMP").c_str());
+	if (exit == 0) {
+		const int facing = target == 17 || target == 50 ? kWest : target == 31 ? kNorth : kEast;
+		go(kHall, target == 50 ? 34 : target, facing);
+	} else if (target == 50 && exit == 2) {
+		go(kHall, 24, kWest);
+	} else {
+		movie("MINES", "PDEATH.SMK", 0, 0);
+		checkpoint();
+	}
+}
+
+void Game::mineSwitch(int id) {
+	if (_view == 3061) {
+		if (_state.has(5126))
+			return;
+		if (id == 7) {
+			_state.set(5122, !_state.has(5122));
+		} else if (id == 8 && !_state.has(5122)) {
+			_state.set(5123, !_state.has(5123));
+			_clacker = now();
+		} else if (id == 9 && _state.has(5122)) {
+			if (_state.has(5123) && (now() - _clacker) % 5000 >= 2000)
+				_state.set(5126);
+			else
+				_sound.play(10133);
+		}
+	} else if (_view == 3113 && !_state.has(5099)) {
+		if (_held == kFemur) {
+			_state.remove(kFemur);
+			_state.set(5099);
+		}
+	} else if (!_held) {
+		const int flag = _view == 3065 ? 5096 : _view == 3066 ? 5095 : 5097;
+		_state.set(flag, !_state.has(flag));
+	}
+}
+
+void Game::mineTrap(int id) {
+	const int room = _state.place.room;
+	const int choice = id - 1;
+	if (choice == _state.traps[room - 28]) {
+		movie("MINES", Common::String::format("KM%d%d.SMK", room, room == 30 ? 27 : room + 1));
+		go(kHall, room == 30 ? 27 : room + 1, kWest);
+	} else {
+		movie("MINES", Common::String::format("KM%dD%d.SMK", room, choice), 0, 12, 640, 344);
+		memset(_state.traps, 0, sizeof(_state.traps));
+		checkpoint();
+	}
+}
+
+bool Game::mines(int id) {
+	if (id < -1)
+		return false;
+	const int room = _state.place.room;
+	if (room >= 28 && room <= 30 && _state.place.dir == kWest && id >= 2 && id <= 4) {
+		mineTrap(id);
+		return true;
+	}
+	switch (_view) {
+	case 3055:
+		if (id == 1 && !_held) {
+			_state.give(kFemur);
+			_state.set(5098);
+		}
+		break;
+	case 3056:
+		if (id == 2 && !_held) {
+			movie("SMKSPRIT", "M17S2000.SMK");
+			_room.show(3, false);
+			_room.show(1, true);
+			return true;
+		}
+		return id != 1;
+	case 3059:
+		return !_state.has(5126);
+	case 3061:
+	case 3065:
+	case 3066:
+	case 3113:
+		if (id >= 4)
+			mineSwitch(id);
+		break;
+	case 3068:
+	case 3072: {
+		const int flag = _view == 3068 ? 5120 : 5119;
+		if (id == 1 || id == -1)
+			return !_state.has(flag);
+		if (_held == kGreyHand)
+			_state.set(flag, !_state.has(flag));
+		break;
+	}
+	case 3075:
+	case 3085: {
+		const bool gate = _view == 3075;
+		const int hung = gate ? 5056 : 5075;
+		const int open = gate ? 5070 : 5074;
+		if (id == 1)
+			return !_state.has(open);
+		if (id == (gate ? 4 : 6) && !_held && _state.has(hung)) {
+			_state.give(kPack);
+			_state.set(hung, false);
+		} else if (_held == kPack && (id == 3 || id == 5)) {
+			_state.remove(kPack);
+			_state.set(hung);
+		} else if (!_held && id == (gate ? 3 : 2)) {
+			_state.set(open, !_state.has(open));
+		}
+		break;
+	}
+	case 3086:
+		if (id == 2 && !_state.has(5077))
+			_state.set(5076);
+		else if (id == 3)
+			_state.set(5076, false);
+		else if ((id == 5 || id == 6) && !_state.has(5079)) {
+			_state.set(5079);
+			_state.give(kPack);
+		} else if (_state.has(5077)) {
+			forward();
+			return true;
+		}
+		break;
+	case 3095:
+		if (id == 4 && !_state.has(5079)) {
+			_state.set(5079);
+			_state.give(kRaft);
+		}
+		break;
+	case 3096:
+		if (id == 3 || id == 4) {
+			_state.set(id == 3 ? 5080 : 5081);
+			_state.give(id == 3 ? kGlasses : kLighter);
+		}
+		break;
+	case 3097:
+		if (id == 3)
+			_state.set(5077);
+		else if (id == 1)
+			return false;
+		break;
+	case 3115:
+		if (id == 2) {
+			const bool close = _state.has(5083);
+			movie("MINES", close ? "KM32CL.SMK" : "KM32OP.SMK");
+			_state.set(5083, !close);
+			if (close && _state.has(5060)) {
+				_state.set(5082);
+				_state.set(5060, false);
+			}
+		} else if (id == 3 && !_held) {
+			_state.set(5085);
+			_state.give(kGreyHand);
+		} else if (id == 1)
+			return false;
+		break;
+	case 3117:
+		if (id == 2)
+			_state.set(5121, !_state.has(5121));
+		break;
+	case 3120:
+		if (id == 3 || id == 4) {
+			_state.set(id == 3 ? 5088 : 5087);
+			_state.give(id == 3 ? kLaser : kCharge);
+		}
+		break;
+	case 3121:
+		if (id == 2 && _held == kCharge) {
+			_state.remove(kCharge);
+			_state.set(5055);
+			_state.set(5089);
+			movie("MINES", "KM33TRM.SMK");
+			movie("MINES", "KM3334.SMK");
+			go(kHall, 34, kEast);
+		}
+		break;
+	case 3122:
+		if (id == 3 && !_held) {
+			_state.set(5060);
+			movie("SMKSPRIT", "M34E2000.SMK");
+		}
+		break;
+	case 3123:
+		if (!_state.has(5082)) {
+			_state.set(5060);
+			_sound.music("MGONG.MID");
+			return true;
+		}
+		return false;
+	case 3124:
+		if (id == 2)
+			_state.set(5083, !_state.has(5083));
+		else if (id == 1 || id == -1)
+			return !_state.has(5083);
+		break;
+	case 3125:
+		if (id == 4 && !_held) {
+			_state.set(5091);
+			_state.give(kKey);
+		}
+		break;
+	case 3126:
+		if (id == 3 && _held == kRaft) {
+			_state.set(5092);
+			_state.remove(kRaft);
+		} else if (id == 4 && _state.has(5092)) {
+			go(kHall, 36, kNorth);
+		}
+		break;
+	case 3128:
+		if (_state.has(5092)) {
+			_state.set(5092, false);
+			_state.give(kRaft);
+		}
+		return false;
+	case 3130:
+		if (id == 2 && _held == kKey) {
+			_state.set(5093);
+			_state.remove(kKey);
+			movie("SMKSPRIT", "M36N2000.SMK");
+		} else if (id == 1 && _state.has(5093)) {
+			_state.give(kRaft);
+			return false;
+		}
+		break;
+	case 3134:
+		if (id == 1 || id == -1) {
+			if (_transitions)
+				movie("MINES", "KM3841A.SMK");
+			go(kHall, _state.has(5100) ? 41 : 40, kNorth);
+		}
+		break;
+	case 3135:
+		if (id == 3 && _held == kLighter) {
+			_state.set(5094);
+			_sound.play(10159);
+			movie("SMKSPRIT", "M38E2000.SMK");
+		}
+		break;
+	case 3136:
+	case 3147: {
+		const int flag = _view == 3136 ? 5101 : 5103;
+		if (id == 3 && _held == kRaft) {
+			_state.remove(kRaft);
+			_state.set(flag);
+		} else if (id == 4 && _state.has(flag)) {
+			_state.give(kRaft);
+			_state.set(flag, false);
+			if (_view == 3147)
+				go(kHall, 42, kNorth);
+			else
+				go(kHall, 39, kSouth);
+		}
+		break;
+	}
+	case 3137:
+		if (id == 4 && _held == kStalagmite) {
+			changeItem(kStalagmite, kStone);
+			_state.set(5100);
+			movie("MINES", "KM38W200.SMK");
+		}
+		break;
+	case 3154:
+		if (id == 2 && !_state.has(5105)) {
+			if (_state.has(5106)) {
+				_state.set(5105);
+				_state.give(kStalagmite);
+			} else {
+				_state.set(5106);
+				_sound.play(10158);
+			}
+		}
+		break;
+	case 3171:
+		if (!_state.has(5044)) {
+			_state.set(5043);
+			go(kHall, 46, kWest);
+			return true;
+		}
+		return false;
+	case 3175:
+		if (id == 5 || id == 6)
+			tunnel(id);
+		else
+			return false;
+		break;
+	default:
+		return false;
+	}
+	if (!_pending)
+		loadMines();
+	return true;
+}
+
+} // End of namespace CongoMac
+} // End of namespace SlickRock

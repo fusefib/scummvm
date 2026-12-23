@@ -42,7 +42,7 @@ int State::slot(int id) const {
 
 bool State::give(int id) {
 	const int freeSlot = slot(0);
-	if (id < kRaft || id > kPoisonGun || slot(id) >= 0 || freeSlot < 0)
+	if (id < kRaft || id > kGreyHand || slot(id) >= 0 || freeSlot < 0)
 		return false;
 	slots[freeSlot] = id;
 	return true;
@@ -62,7 +62,7 @@ void Game::drawInventory() {
 	_bar.draw(_canvas);
 	for (uint i = 0; i < ARRAYSIZE(_state.slots); ++i) {
 		const int id = _state.slots[i];
-		if (id < kRaft || id > kPoisonGun || id == _held)
+		if (id < kRaft || id > kGreyHand || id == _held)
 			continue;
 		Item &icon = _icons[id - kRaft];
 		if (icon.images.empty() && !icon.load(_res, id, id))
@@ -133,7 +133,7 @@ void Game::playInput(const Common::Event &event) {
 		}
 	} else {
 		Item *item = _room.hit(pt);
-		if (item)
+		if (item && item->id)
 			id = item->id;
 		else if (pt.y >= 48 && pt.y < 348) {
 			if (pt.x < 100)

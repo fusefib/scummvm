@@ -46,10 +46,14 @@ static bool syncState(Common::Serializer &s, State &state) {
 	if (state.amy > 17)
 		return false;
 	s.syncBytes(state.flags, sizeof(state.flags));
+	s.syncBytes(state.traps, sizeof(state.traps));
+	for (uint i = 0; i < ARRAYSIZE(state.traps); ++i)
+		if (state.traps[i] > 3)
+			return false;
 	for (uint i = 0; i < ARRAYSIZE(state.slots); ++i) {
 		uint16 &id = state.slots[i];
 		s.syncAsUint16LE(id);
-		if (id && (id < kRaft || id > kPoisonGun || state.slot(id) != (int)i))
+		if (id && (id < kRaft || id > kGreyHand || state.slot(id) != (int)i))
 			return false;
 	}
 	return !s.err();

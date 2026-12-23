@@ -24,6 +24,7 @@
 
 #include "common/events.h"
 #include "common/queue.h"
+#include "common/random.h"
 #include "engines/engine.h"
 #include "graphics/surface.h"
 #include "slickrock/congo/mac/resources.h"
@@ -41,7 +42,7 @@ enum InventoryID {
 	kMic, kMug, kStake, kRemote, kStone1, kStone2, kStone3, kStone4, kStone5, kStone6,
 	kBentStick, kHook, kRopeStick, kBeacon, kSap, kVisualizer, kRope, kID, kFemur,
 	kPack, kGlasses, kBrokenGlasses, kLighter, kKey, kKnife, kLaser, kLaserDiamond,
-	kLaserChip, kLaserReady, kStone, kDiamond, kCharge, kLoadedGun, kPoisonGun
+	kLaserChip, kLaserReady, kStone, kDiamond, kCharge, kLoadedGun, kPoisonGun, kStalagmite, kGreyHand
 };
 
 struct Location {
@@ -51,6 +52,7 @@ struct Location {
 struct State {
 	Location place;
 	uint16 amy;
+	byte traps[3];
 	uint16 slots[22];
 	byte flags[748];
 
@@ -77,6 +79,7 @@ public:
 private:
 	Resources _res;
 	Sound _sound;
+	Common::RandomSource _random;
 	Graphics::Surface _canvas;
 	Screen _room;
 	Screen _bar;
@@ -89,6 +92,7 @@ private:
 	bool _dirty, _busy;
 	uint32 _pauseStart, _pausedTime;
 	int _hover;
+	uint32 _clacker;
 
 	enum Message {
 		kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
@@ -130,6 +134,11 @@ private:
 	bool zinj(int id);
 	bool machineGun(int id);
 	void door(int id);
+	bool mines(int id);
+	void loadMines();
+	void tunnel(int tube);
+	void mineSwitch(int id);
+	void mineTrap(int id);
 	void drawInventory();
 	void playInput(const Common::Event &event);
 	void inventoryClick(int slot);

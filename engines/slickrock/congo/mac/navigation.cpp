@@ -107,9 +107,11 @@ void Game::loadRoom() {
 		break;
 	case kMaze:
 		palette(3001);
+		_sound.music("MMAZE.MID");
 		break;
 	case kHall:
 		palette(p.room < 35 || p.room == 47 ? 3050 : 3125);
+		loadMines();
 		break;
 	case kEnd:
 		palette(p.room <= 5 ? 5000 : 5600);
@@ -120,14 +122,15 @@ void Game::loadRoom() {
 
 void Game::action(int id) {
 	const Location &p = _state.place;
-	if ((p.area == kJungle && jungle(id)) || (p.area == kZinj && zinj(id))) {
+	if ((p.area == kJungle && jungle(id)) || (p.area == kZinj && zinj(id)) ||
+			(p.area == kHall && mines(id))) {
 		_held = 0;
 		_dirty = true;
 		return;
 	}
 	if (id == -2 || id == -3)
 		go(p.area, p.room, (p.dir + (id == -2 ? 3 : 1)) % 4);
-	else if (id == -1)
+	else if (id == -1 || (id == 1 && (p.area == kMaze || p.area == kHall)))
 		forward();
 }
 
@@ -187,6 +190,8 @@ void Game::forward() {
 		if (room == 101) {
 			movie("MINES", "KMFR02.SMK", 0, 28, 640, 340);
 			movie("MINES", "KM1316B.SMK", 0, 28, 640, 340);
+			_state.set(5045);
+			_state.give(kRaft);
 			go(kHall, 16, kNorth);
 			return;
 		}
@@ -210,7 +215,7 @@ void Game::forward() {
 	const byte *dest = record(_state.place);
 	if (p.area == kHall)
 		clip = Common::String((const char *)dest + 6, 14);
-	if (clip.c_str()[0])
+	if (clip.c_str()[0] && !clip.hasPrefix("KMTO  ") && !clip.hasPrefix("KMXXXX"))
 		movie(folder, clip.c_str(), 0, 28, 640, 340);
 	if (p.area == kZinj && p.room == 11 && room == 19)
 		movie(folder, "Z1119B.SMK");
