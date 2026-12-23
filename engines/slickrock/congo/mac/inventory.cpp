@@ -98,42 +98,41 @@ void Game::changeItem(int oldItem, int newItem) {
 	_dirty = true;
 }
 
+static int combine(int a, int b) {
+	static const struct {
+		uint16 first, second, result;
+	} pairs[] = {
+		{kRope, kBentStick, kHook},
+		{kRope, kStake, kRopeStick},
+		{kBlowgun, kDart, kLoadedGun},
+		{kBlowgun, kPoisonDart, kPoisonGun},
+		{kLaser, kChip, kLaserChip},
+		{kLaser, kDiamond, kLaserDiamond},
+		{kLaserDiamond, kChip, kLaserReady},
+		{kLaserChip, kDiamond, kLaserReady}
+	};
+	for (uint i = 0; i < ARRAYSIZE(pairs); ++i) {
+		if ((a == pairs[i].first && b == pairs[i].second) || (a == pairs[i].second && b == pairs[i].first))
+			return pairs[i].result;
+	}
+	return 0;
+}
+
 void Game::inventoryClick(int slot) {
 	const int id = _state.slots[slot];
-	int result = 0;
 	if (!_held) {
 		_held = id;
-	} else if ((_held == kRope && (id == kBentStick || id == kStake)) ||
-			(id == kRope && (_held == kBentStick || _held == kStake))) {
-		const int stake = id == kRope ? _held : id;
-		result = stake == kBentStick ? kHook : kRopeStick;
-	} else if ((_held == kBlowgun && (id == kDart || id == kPoisonDart)) ||
-			(id == kBlowgun && (_held == kDart || _held == kPoisonDart))) {
-		const int dart = id == kBlowgun ? _held : id;
-		result = dart == kDart ? kLoadedGun : kPoisonGun;
-	} else if ((_held == kChip || id == kChip) &&
-			(_held == kLaser || id == kLaser || _held == kLaserDiamond || id == kLaserDiamond)) {
-		const int weapon = _held == kChip ? id : _held;
-		result = weapon == kLaser ? kLaserChip : kLaserReady;
-	} else if ((_held == kDiamond || id == kDiamond) &&
-			(_held == kLaser || id == kLaser || _held == kLaserChip || id == kLaserChip)) {
-		const int weapon = _held == kDiamond ? id : _held;
-		result = weapon == kLaser ? kLaserDiamond : kLaserReady;
+		if (_held == kLaserDiamond || _held == kLaserReady)
+			_chargeTime = now() + 800;
 	} else {
 		const int old = _state.slot(_held);
 		if (old >= 0) {
-			_state.slots[old] = id;
-			_state.slots[slot] = _held;
+			const int result = combine(_held, id);
+			_state.slots[old] = result ? 0 : id;
+			_state.slots[slot] = result ? result : _held;
 		}
 		_held = 0;
 	}
-	if (result) {
-		_state.remove(_held);
-		_state.slots[slot] = result;
-		_held = 0;
-	}
-	if (_held == kLaserDiamond || _held == kLaserReady)
-		_chargeTime = now() + 800;
 	_dirty = true;
 }
 
