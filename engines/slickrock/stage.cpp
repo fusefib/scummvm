@@ -25,6 +25,7 @@
 #include "common/system.h"
 #include "common/textconsole.h"
 #include "common/util.h"
+#include "graphics/blit.h"
 #include "graphics/cursorman.h"
 #include "graphics/paletteman.h"
 #include "graphics/surface.h"
@@ -45,7 +46,6 @@ Stage::Stage(SlickRockEngine &engine)
 	  _scroll(0), _pan(0), _hideDepth(0), _running(false), _cleared(false), _dirty(false),
 	  _restoreColors(false), _faded(false),
 	  _lastTick(0), _random(1) {
-	_screen.resize(_width * _height);
 	memset(_palette, 0, sizeof(_palette));
 	memset(_palette + 255 * 3, 255, 3);
 	if (engine.isCongo())
@@ -674,7 +674,10 @@ void Stage::mouse(Common::Point pos, bool down) {
 void Stage::paint() {
 	if (_engine.isCongo() && _engine.windowActive())
 		return;
-	memset(_screen.data(), 0, _screen.size());
+	const Graphics::PixelFormat format = g_system->getScreenFormat();
+	const int pitch = _width * format.bytesPerPixel;
+	_screen.resize(pitch * _height);
+	memset(_screen.data(), 0, _width * _height);
 	const Sprite *backdrop = find(kBackdrop, "backdrop");
 	const int depth = _engine.isCongo() ? _engine.inventory().depth() : _engine.mine().depth();
 	bool overlay = depth != 0x7fff;
@@ -714,19 +717,24 @@ void Stage::paint() {
 			}
 		}
 	}
+	if (!format.isCLUT8()) {
+		// Expand the composed stage in place, after all mask operations.
+		uint32 colors[256];
+		Graphics::convertPaletteToMap(colors, _palette, 256, format);
+		Graphics::crossBlitMap(_screen.data(), _screen.data(), pitch, _width, _width, _height, format.bytesPerPixel, colors);
+	}
 	if (_engine.windowActive()) {
-		// The PDA buttons remain live around the AVI child window. Leave
-		// its pixels and the decoder's dither palette in place.
+		// Leave the AVI child window intact when a PDA button changes.
 		const Common::Rect &r = _engine.movieWindow();
-		const byte *top = _screen.data() + r.top * _width;
-		g_system->copyRectToScreen(_screen.data(), _width, 0, 0, _width, r.top);
-		g_system->copyRectToScreen(top, _width, 0, r.top, r.left, r.height());
-		g_system->copyRectToScreen(top + r.right, _width, r.right, r.top, _width - r.right, r.height());
-		g_system->copyRectToScreen(_screen.data() + r.bottom * _width, _width, 0, r.bottom, _width, _height - r.bottom);
+		const byte *top = _screen.data() + r.top * pitch;
+		g_system->copyRectToScreen(_screen.data(), pitch, 0, 0, _width, r.top);
+		g_system->copyRectToScreen(top, pitch, 0, r.top, r.left, r.height());
+		g_system->copyRectToScreen(top + r.right * format.bytesPerPixel, pitch, r.right, r.top, _width - r.right, r.height());
+		g_system->copyRectToScreen(_screen.data() + r.bottom * pitch, pitch, 0, r.bottom, _width, _height - r.bottom);
 	} else {
-		if (!_faded)
+		if (format.isCLUT8() && !_faded)
 			g_system->getPaletteManager()->setPalette(_palette, 0, 256);
-		g_system->copyRectToScreen(_screen.data(), _width, 0, 0, _width, _height);
+		g_system->copyRectToScreen(_screen.data(), pitch, 0, 0, _width, _height);
 	}
 	g_system->updateScreen();
 	_dirty = false;

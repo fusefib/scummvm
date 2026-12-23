@@ -27,11 +27,13 @@
 #include "common/events.h"
 #include "common/file.h"
 #include "common/fs.h"
+#include "common/list.h"
 #include "common/serializer.h"
 #include "common/system.h"
 #include "common/textconsole.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
+#include "graphics/pixelformat.h"
 #include "video/video_decoder.h"
 
 namespace SlickRock {
@@ -105,7 +107,19 @@ Common::Error SlickRockEngine::run() {
 	SearchMan.addSubDirectoryMatching(folder, "MOVIES", 0, _congo ? 3 : 1);
 	if (_congo)
 		SearchMan.addSubDirectoryMatching(folder, "MUSIC");
-	initGraphics(_congo ? 640 : 512, _congo ? 480 : 384);
+	// Hyperman's AVI window can play in high color even though the
+	// surrounding stage is indexed. Cinepak supports 16 and 32 bpp.
+	Graphics::PixelFormat format = Graphics::PixelFormat::createFormatCLUT8();
+	if (!_congo) {
+		const Common::List<Graphics::PixelFormat> formats = _system->getSupportedFormats();
+		for (Common::List<Graphics::PixelFormat>::const_iterator i = formats.begin(); i != formats.end(); ++i) {
+			if (i->bytesPerPixel == 2 || i->bytesPerPixel == 4) {
+				format = *i;
+				break;
+			}
+		}
+	}
+	initGraphics(_congo ? 640 : 512, _congo ? 480 : 384, &format);
 	CursorMan.showMouse(true);
 	if (_congo)
 		_inventory.init();

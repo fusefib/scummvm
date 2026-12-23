@@ -222,7 +222,7 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 		return 0x12;
 	_window = Common::Rect(x, y, x + w, y + h);
 
-	if (!_congo) {
+	if (!_congo && _system->getScreenFormat().isCLUT8()) {
 		// Keep the PDA bezel (11..30) and actor colors (214..245).
 		// Use a color cube in the remaining slots for Cinepak dithering.
 		byte palette[768];
@@ -257,14 +257,14 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 }
 
 bool SlickRockEngine::drawMovie(const Graphics::Surface &frame) {
-	if (!frame.getPixels() || frame.format.bytesPerPixel != 1 || frame.w <= 0 || frame.h <= 0)
+	if (!frame.getPixels() || frame.format != _system->getScreenFormat() || frame.w <= 0 || frame.h <= 0)
 		return false;
 	if (_spriteMovie) {
 		_stage.updateMovieSprite(frame);
 		return true;
 	}
 
-	if (_movie->hasDirtyPalette())
+	if (frame.format.isCLUT8() && _movie->hasDirtyPalette())
 		_system->getPaletteManager()->setPalette(_movie->getPalette(), 0, 256);
 	const int w = _window.width(), h = _window.height();
 	const byte *pixels = (const byte *)frame.getPixels();
