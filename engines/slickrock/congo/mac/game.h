@@ -184,6 +184,7 @@ private:
 	void inventoryClick(int slot);
 	int inventoryAt(Common::Point pos);
 	void openPda();
+	Common::Point mapPosition(int signal, int *layer = nullptr) const;
 	void drawMap(Screen &map, int layer);
 	void analyze(int index);
 	void playRecording();

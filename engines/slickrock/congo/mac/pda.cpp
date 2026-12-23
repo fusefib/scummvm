@@ -105,6 +105,43 @@ static int mapLayer(const Location &p) {
 	return p.area;
 }
 
+// The compass uses the full map coordinates. Each satellite photograph
+// shows a band of that coordinate space, spaced 1000 units apart.
+Common::Point Game::mapPosition(int signal, int *layer) const {
+	const Location &p = _state.place;
+	int area = mapLayer(p);
+	int room = p.room;
+	switch (signal) {
+	case 1:
+		if (_state.has(5015)) {
+			area = 4;
+			room = 8;
+		} else if (_state.has(5035)) {
+			area = 1;
+			room = _state.amy;
+		} else if (p.area != kZinj || !_state.has(2033)) {
+			area = 1;
+			room = 22;
+		}
+		break;
+	case 2:
+		area = _state.homingMap;
+		room = _state.homingRoom;
+		break;
+	case 3:
+		area = 3;
+		room = 33;
+		break;
+	}
+	if (layer)
+		*layer = area;
+	// Jack's maze rooms have a separate table on the first mine map.
+	if (!signal && p.area == kMaze)
+		area = 5;
+	const int index = (56 * area + room) * 2;
+	return Common::Point(READ_BE_UINT16(_res.data(0xdf98 + index)), READ_BE_UINT16(_res.data(0xdcf8 + index)));
+}
+
 static void nextTracker(State &state) {
 	int tracker = state.tracker;
 	for (int i = 0; i < 3; ++i) {
@@ -124,7 +161,6 @@ void Game::drawMap(Screen &map, int layer) {
 		if (photo)
 			photo->show(!layer || photo->load(_res, 4367 + layer, 0));
 	}
-	const Location &p = _state.place;
 	for (int i = 4349; i <= 4363; ++i)
 		map.show(i, false);
 	Item *ring = map.find(4366);
@@ -132,25 +168,20 @@ void Game::drawMap(Screen &map, int layer) {
 		ring->show(false);
 	// Jack, Amy, the player's homing signal and the expedition's laser.
 	// Targets outside the selected map have arrows at its top or bottom.
-	const bool beach = _state.has(5015);
-	const bool tagged = _state.has(5035);
-	const int beacon = tagged ? _state.amy : p.area == kZinj && _state.has(2033) ? p.room : 22;
-	const int areas[] = {mapLayer(p), beach ? 4 : 1, _state.homingMap, 3};
-	const int rooms[] = {p.room, beach ? 8 : beacon, _state.homingRoom, 33};
-	const bool active[] = {true, _state.has(5011) || beach, _state.has(5012), _state.has(5013)};
+	const bool active[] = {true, _state.has(5011) || _state.has(5015), _state.has(5012), _state.has(5013)};
 	for (int i = 0; i < 4; ++i) {
 		if (!active[i])
 			continue;
-		int id = i ? 4352 + 3 * i : 4349 + p.dir;
-		Common::Point pos;
-		if (areas[i] == layer) {
-			const int index = (56 * layer + rooms[i]) * 2;
-			pos.x = 32 + READ_BE_UINT16(_res.data(0xdf98 + index));
-			pos.y = READ_BE_UINT16(_res.data(0xdcf8 + index)) - 7928 + (layer + 1) * 1000;
+		int id = i ? 4352 + 3 * i : 4349 + _state.place.dir;
+		int area;
+		Common::Point pos = mapPosition(i, &area);
+		if (area == layer) {
+			pos.x += 32;
+			pos.y += (layer + 1) * 1000 - 7928;
 			if (pos.x == 32 || pos.y < 72 || pos.y >= 312)
 				continue;
 		} else {
-			const bool above = areas[i] > layer;
+			const bool above = area > layer;
 			id = (i ? id : 4352) + (above ? 1 : 2);
 			pos = Common::Point(i ? 200 : 93, above ? 76 : 300);
 		}

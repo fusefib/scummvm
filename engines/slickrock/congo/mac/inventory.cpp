@@ -50,7 +50,17 @@ bool Game::raftDeployed() {
 void Game::drawInventory() {
 	const bool pda = _state.has(1503);
 	_bar.show(4601, pda);
-	_bar.show(4602, pda, _state.place.dir * 2);
+	// cMiniPDA shows the heading on a sliding compass strip. Its arrow
+	// points to the selected tracker relative to that heading.
+	const int dir = _state.place.dir;
+	Item *strip = _bar.find(4607);
+	if (strip)
+		strip->pos.x = 482 - 20 * (dir == kWest ? -1 : dir);
+	const Common::Point delta = mapPosition(_state.tracker) - mapPosition(0);
+	const bool here = !delta.x && !delta.y;
+	const int bearing = here ? 0 : (int)(atan2((double)delta.x, (double)-delta.y) / M_PI_4 + 8.5);
+	_bar.show(4602, pda && !here, (bearing - dir * 2) & 7);
+	_bar.show(4603, pda && here);
 	_bar.show(4605, pda);
 	_bar.show(4606, pda);
 	_bar.show(4607, pda);
