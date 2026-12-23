@@ -61,7 +61,7 @@ void Game::controlPanel() {
 	bool changed = true;
 	while (!done && !shouldQuit()) {
 		if (changed) {
-			panel.show(115, true, _transitions ? 1 : 0);
+			panel.show(115, true, pressed == 115 ? 1 : _transitions ? 0 : 2);
 			for (int i = 0; i < 2; ++i) {
 				Item *bar = panel.find(116 + i);
 				if (bar)

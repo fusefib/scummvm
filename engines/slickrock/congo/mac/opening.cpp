@@ -43,11 +43,12 @@ bool Game::firstRun() {
 		if (text[i] == '\r')
 			text.setChar('\n', i);
 
-	const Graphics::Font *font = FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont);
+	const Graphics::Font *font = FontMan.getFontByUsage(Graphics::FontManager::kGUIFont);
+	const Graphics::Font *button = FontMan.getFontByUsage(Graphics::FontManager::kBigGUIFont);
 	Common::Array<Common::String> lines;
-	font->wordWrapText(text, 610, lines);
+	font->wordWrapText(text, 600, lines);
 	const int height = font->getFontHeight();
-	const int rows = 350 / height;
+	const int rows = 360 / height;
 	int top = 0;
 	enter(6001);
 	palette(6200);
@@ -56,9 +57,10 @@ bool Game::firstRun() {
 		if (_dirty) {
 			_room.draw(_canvas);
 			for (int i = 0; i < rows && i + top < (int)lines.size(); ++i)
-				font->drawString(&_canvas, lines[i + top], 15, 36 + i * height, 610, 254);
-			font->drawString(&_canvas, "NO", 183, 427, 75, 254, Graphics::kTextAlignCenter);
-			font->drawString(&_canvas, "YES", 374, 427, 75, 254, Graphics::kTextAlignCenter);
+				font->drawString(&_canvas, lines[i + top], 20, 32 + i * height, 600, 255);
+			const int y = 432 - button->getFontHeight() / 2;
+			button->drawString(&_canvas, "NO", 183, y, 75, 255, Graphics::kTextAlignCenter);
+			button->drawString(&_canvas, "YES", 374, y, 75, 255, Graphics::kTextAlignCenter);
 			_system->copyRectToScreen(_canvas.getPixels(), _canvas.pitch, 0, 0, 640, 480);
 			_system->updateScreen();
 			_dirty = false;
