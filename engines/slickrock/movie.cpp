@@ -1,0 +1,186 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "slickrock/slickrock.h"
+
+#include "common/system.h"
+#include "common/textconsole.h"
+#include "graphics/blit.h"
+#include "graphics/paletteman.h"
+#include "graphics/surface.h"
+#include "video/avi_decoder.h"
+#include "video/smk_decoder.h"
+
+namespace SlickRock {
+
+bool SlickRockEngine::movieActive() const {
+	return _movie && _movie->isPlaying();
+}
+
+void SlickRockEngine::closeMovie() {
+	_movieEnd.reset();
+	_movieScene = 0;
+	if (!_movie)
+		return;
+	delete _movie;
+	_movie = nullptr;
+	_scaledFrame.clear();
+	_stage.paint();
+}
+
+uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, bool sprite) {
+	if (command != "open") {
+		if (!_movie || _spriteMovie != sprite)
+			return 0xa4;
+		if (command == "play") {
+			// Next/Intro sends Play twice. Only replace the completion.
+			if (!_movie->isPlaying())
+				_movie->start();
+			_movieEnd = cue.ret;
+			return cue.ret ? 1 : 0;
+		}
+		if (command == "close" || command == "stop" || command == "discard") {
+			if (command == "stop" && _movieEnd)
+				post(*_movieEnd);
+			closeMovie();
+		} else if (command == "hold" || command == "release") {
+			_movie->pauseVideo(command == "hold");
+		}
+		return 0;
+	}
+
+	closeMovie();
+	const Common::String name = cue.get("ResI");
+	uint16 id = 0;
+	for (uint i = 0; i < _scenes.size(); ++i) {
+		const uint16 child = _srf.child(_scenes[i].id, name);
+		if (_srf.type(child) == (_congo ? ".smk" : "%avi")) {
+			id = child;
+			_movieScene = _scenes[i].id;
+			break;
+		}
+	}
+	if (!id)
+		return 0xa4;
+
+	Common::String file = _srf.info(id, _congo ? "PathName" : "AVI Path");
+	file.replace('\\', '/');
+	if (file.empty() || file.contains("..") || file.contains(':') || file[0] == '/')
+		return 0x12;
+
+	Common::ScopedPtr<Video::VideoDecoder> decoder;
+	if (_congo)
+		decoder.reset(new Video::SmackerDecoder());
+	else
+		decoder.reset(new Video::AVIDecoder());
+	decoder->setSoundType(Audio::Mixer::kSFXSoundType);
+	if (!decoder->loadFile(Common::Path(file))) {
+		_failure = Common::Error(Common::kReadingFailed, file);
+		return 0xa4;
+	}
+
+	int x = 0, y = 0, w = decoder->getWidth(), h = decoder->getHeight();
+	if (sprite || !cue.has("Rect")) {
+		sscanf(_srf.info(id, "origin").c_str(), "%d %d", &x, &y);
+	} else {
+		int r, b;
+		if (sscanf(cue.get("Rect").c_str(), "%d %d %d %d", &x, &y, &r, &b) != 4 ||
+		    x < 0 || y < 0 || r <= x || b <= y)
+			return 0x12;
+		w = r - x;
+		h = b - y;
+		if (_congo)
+			x = (x + 1) & ~3;
+	}
+	if (w <= 0 || h <= 0 || w > _system->getWidth() || h > _system->getHeight() ||
+	    (!sprite && (x < 0 || y < 0 || x > _system->getWidth() - w || y > _system->getHeight() - h)))
+		return 0x12;
+	_window = Common::Rect(x, y, x + w, y + h);
+
+	if (!_congo) {
+		// Keep the PDA bezel (11..30) and actor colors (214..245).
+		// Use a color cube in the remaining slots for Cinepak dithering.
+		byte palette[768];
+		memcpy(palette, _stage.palette(), sizeof(palette));
+		byte *rgb = palette + 31 * 3;
+		for (int r = 0; r < 6; ++r) {
+			for (int g = 0; g < 6; ++g) {
+				for (int b = 0; b < 5; ++b) {
+					*rgb++ = r * 255 / 5;
+					*rgb++ = g * 255 / 5;
+					*rgb++ = b * 255 / 4;
+				}
+			}
+		}
+		if (!decoder->setDitheringPalette(palette) || w > decoder->getWidth() || h > decoder->getHeight()) {
+			_failure = Common::Error(Common::kReadingFailed, file);
+			return 0xa4;
+		}
+		// The first decoded frame installs this palette after the scripted
+		// refresh has painted the surrounding PDA.
+	}
+
+	_spriteMovie = sprite;
+	_movie = decoder.release();
+	return 0;
+}
+
+bool SlickRockEngine::updateMovie() {
+	if (!movieActive())
+		return false;
+	const bool due = _movie->needsUpdate();
+	if (due) {
+		const Graphics::Surface *frame = _movie->decodeNextFrame();
+		if (frame && frame->format.bytesPerPixel == 1) {
+			if (_spriteMovie) {
+				_stage.blitSprite(*frame, _window.origin());
+			} else {
+				if (_movie->hasDirtyPalette())
+					_system->getPaletteManager()->setPalette(_movie->getPalette(), 0, 256);
+				const int w = _window.width(), h = _window.height();
+				const byte *pixels = (const byte *)frame->getPixels();
+				int pitch = frame->pitch;
+				// Hyperman's child window clips padded AVI frames. Congo
+				// stretches the entire decoded source into the requested area.
+				if (_congo && (frame->w != w || frame->h != h)) {
+					_scaledFrame.resize(w * h);
+					Graphics::scaleBlit(_scaledFrame.begin(), pixels, w, pitch, w, h,
+					                    frame->w, frame->h, frame->format);
+					pixels = _scaledFrame.begin();
+					pitch = w;
+				} else if (frame->w < w || frame->h < h) {
+					_failure = Common::kReadingFailed;
+					return true;
+				}
+				_system->copyRectToScreen(pixels, pitch, _window.left, _window.top, w, h);
+				_system->updateScreen();
+			}
+		}
+	}
+	if (!_movie->endOfVideo())
+		return due;
+	if (_movieEnd)
+		post(*_movieEnd);
+	closeMovie();
+	return true;
+}
+
+} // End of namespace SlickRock
