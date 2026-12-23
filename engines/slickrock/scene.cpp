@@ -48,7 +48,7 @@ void SlickRockEngine::enter(uint16 id, const Common::String &group) {
 		} else if (type == ".audio.wave" || type == "%wave") {
 			_sound.load(node, id);
 		} else if (_congo && type == ".audio.midi") {
-			_midi.load(node, id);
+			_midi.load(id);
 		} else if (_congo && type == ".inventory") {
 			if (!_inventory.load(node, id)) {
 				_failure = Common::Error(Common::kReadingFailed, _srf.name(node));

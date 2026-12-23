@@ -24,37 +24,33 @@
 
 #include "audio/midiplayer.h"
 #include "common/array.h"
-#include "common/ptr.h"
 #include "common/str.h"
 
 namespace SlickRock {
 
 class SlickRockEngine;
-struct Cue;
 
 class Midi : private Audio::MidiPlayer {
 public:
 	explicit Midi(SlickRockEngine &engine);
 	~Midi() override;
 
-	void load(uint16 id, uint16 scene);
+	void load(uint16 scene) { _scene = scene; }
 	void unload(uint16 scene);
-	uint32 handle(const Common::String &command, const Cue &cue);
+	void handle(const Common::String &command, const Common::String &name);
 	bool tick();
 	void setPaused(bool paused);
 	void syncVolume();
 
 private:
-	struct Track;
-	typedef Common::SharedPtr<Track> TrackPtr;
 	SlickRockEngine &_engine;
-	Common::Array<TrackPtr> _tracks;
-	TrackPtr _current, _pending;
+	Common::Array<byte> _data;
+	uint16 _scene, _current, _pending;
 	bool _paused, _fading;
 	uint32 _fadeStart;
 	int _volume;
 
-	bool start(const TrackPtr &track);
+	void start(uint16 id);
 	void fade();
 	void endOfTrack() override;
 };

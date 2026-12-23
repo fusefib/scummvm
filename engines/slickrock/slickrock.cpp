@@ -262,8 +262,10 @@ uint32 SlickRockEngine::dispatch(const Cue &cue) {
 		return _stage.handle(port, command, cue);
 	if (port == "$audio" || port == "$audio.wave")
 		return _sound.handle(port, command, cue);
-	if (_congo && port == "$audio.midi")
-		return _midi.handle(command, cue);
+	if (_congo && port == "$audio.midi") {
+		_midi.handle(command, cue.get("ResI"));
+		return 0;
+	}
 	if (port == "$digvideo" || port == "$smkvideo" || port == "$smksprite")
 		return movie(command, cue, port == "$smksprite");
 	if (port == "$play")

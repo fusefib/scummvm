@@ -24,19 +24,14 @@
 #include "audio/midiparser.h"
 #include "common/file.h"
 #include "common/mutex.h"
-#include "slickrock/script.h"
+#include "common/ptr.h"
 #include "slickrock/slickrock.h"
 #include "slickrock/srf.h"
 
 namespace SlickRock {
 
-struct Midi::Track {
-	uint16 id, scene;
-	Common::Array<byte> data;
-	Common::SharedPtr<Cue> ret;
-};
-
-Midi::Midi(SlickRockEngine &engine) : _engine(engine), _paused(false), _fading(false), _fadeStart(0), _volume(0) {
+Midi::Midi(SlickRockEngine &engine) : _engine(engine), _scene(0), _current(0), _pending(0),
+		_paused(false), _fading(false), _fadeStart(0), _volume(0) {
 }
 
 Midi::~Midi() {
@@ -45,25 +40,11 @@ Midi::~Midi() {
 	stop();
 }
 
-void Midi::load(uint16 id, uint16 scene) {
-	// RKAUDIO ignores fPreload for MIDI. Only PLAY reads the sequence.
-	if (!Common::File::exists(Common::Path(_engine.srf().info(id, "PathName"))))
-		return;
-	TrackPtr track(new Track());
-	track->id = id;
-	track->scene = scene;
-	_tracks.push_back(track);
-}
-
 void Midi::unload(uint16 scene) {
-	// Active playback holds its own reference until completion.
-	for (uint i = _tracks.size(); i > 0; --i) {
-		if (_tracks[i - 1]->scene != scene)
-			continue;
-		if (_pending == _tracks[i - 1])
-			_pending.reset();
-		_tracks.remove_at(i - 1);
-	}
+	// Both discs declare all music in GMIDI. On restore the old parser
+	// keeps playing, but even the same song is a new declaration.
+	if (_scene == scene)
+		_scene = _current = _pending = 0;
 }
 
 void Midi::syncVolume() {
@@ -81,11 +62,11 @@ void Midi::setPaused(bool paused) {
 	}
 }
 
-bool Midi::start(const TrackPtr &track) {
+void Midi::start(uint16 id) {
 	if (!_driver) {
 		createDriver();
 		if (_driver->open() != 0)
-			return false;
+			return;
 		if (_nativeMT32)
 			_driver->sendMT32Reset();
 		else
@@ -93,77 +74,58 @@ bool Midi::start(const TrackPtr &track) {
 		_driver->setTimerCallback(this, timerCallback);
 	}
 	if (!_driver->isOpen())
-		return false;
+		return;
 
 	// The .MID files referenced by the descriptors contain XMIDI.
-	Srf &srf = _engine.srf();
+	const Srf &srf = _engine.srf();
 	Common::ScopedPtr<MidiParser> parser(MidiParser::createParser_XMIDI());
-	if (track->data.empty()) {
-		Common::File file;
-		if (!file.open(Common::Path(srf.info(track->id, "PathName"))))
-			return false;
-		const int64 size = file.size();
-		if (size < 12 || size > 16 * 1024 * 1024 || parser->determineDataSize(&file) != size || !file.seek(0))
-			return false;
-		track->data.resize(size);
-		if (file.read(track->data.begin(), size) != size) {
-			track->data.clear();
-			return false;
-		}
-	}
-	if (!parser->loadMusic(track->data.begin(), track->data.size()))
-		return false;
+	Common::File file;
+	if (!file.open(Common::Path(srf.info(id, "PathName"))))
+		return;
+	const int64 size = file.size();
+	if (size < 12 || size > 16 * 1024 * 1024 || parser->determineDataSize(&file) != size || !file.seek(0))
+		return;
+	_data.resize(size);
+	if (file.read(_data.begin(), size) != size || !parser->loadMusic(_data.begin(), size))
+		return;
 	parser->setMidiDriver(this);
 	parser->setTimerRate(_driver->getBaseTempo());
-	parser->property(MidiParser::mpAutoLoop, srf.number(track->id, "fLoop"));
+	parser->property(MidiParser::mpAutoLoop, srf.number(id, "fLoop"));
 	syncVolume();
 
 	Common::StackLock lock(_mutex);
-	_current = track;
+	_current = id;
 	_parser = parser.release();
 	_isPlaying = true;
 	_paused = false;
-	return true;
 }
 
 void Midi::fade() {
-	if (_current && !_fading) {
+	if (_parser && !_fading) {
 		_fading = true;
 		_fadeStart = _engine.now();
 	}
 }
 
-uint32 Midi::handle(const Common::String &command, const Cue &cue) {
-	const Common::String name = cue.get("ResI");
+void Midi::handle(const Common::String &command, const Common::String &name) {
 	if (command == "play") {
-		if (name.empty())
-			return 0x12;
-		for (uint i = 0; i < _tracks.size(); ++i) {
-			const TrackPtr &track = _tracks[i];
-			if (!_engine.srf().name(track->id).equalsIgnoreCase(name))
-				continue;
-			if (!_current) {
-				if (!start(track))
-					return 0xaa;
-			} else if (track != _current) {
-				fade();
-				_pending = track;
-			} else if (_fading) {
-				return 0x1a;
-			}
-			track->ret = cue.ret;
-			return cue.ret ? 1 : 0;
-		}
-		return 0xaa;
-	}
-	if (command == "stop") {
-		if (name.empty() || (_current && _engine.srf().name(_current->id).equalsIgnoreCase(name)))
+		const Srf &srf = _engine.srf();
+		const uint16 id = srf.child(_scene, name);
+		if (id == _current || srf.type(id) != ".audio.midi" ||
+				!Common::File::exists(Common::Path(srf.info(id, "PathName"))))
+			return;
+		if (!_parser) {
+			start(id);
+		} else {
 			fade();
-	} else if (_current && !_fading && (command == "pause" || command == "resume")) {
+			_pending = id;
+		}
+	} else if (command == "stop") {
+		fade();
+	} else if (_parser && !_fading && (command == "pause" || command == "resume")) {
 		_paused = command == "pause";
 		setPaused(_paused);
 	}
-	return 0;
 }
 
 void Midi::endOfTrack() {
@@ -172,7 +134,7 @@ void Midi::endOfTrack() {
 }
 
 bool Midi::tick() {
-	if (!_current)
+	if (!_parser)
 		return false;
 	if (_fading) {
 		const uint32 elapsed = _engine.now() - _fadeStart;
@@ -187,14 +149,11 @@ bool Midi::tick() {
 	}
 
 	stop();
-	if (!_fading && _current->ret)
-		_engine.post(*_current->ret);
-	_current->ret.reset();
-	_current.reset();
+	_current = 0;
 	_fading = false;
 	if (_pending) {
 		start(_pending);
-		_pending.reset();
+		_pending = 0;
 	}
 	return true;
 }
