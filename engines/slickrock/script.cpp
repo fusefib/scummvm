@@ -165,6 +165,9 @@ static void fixCongoCue(Common::String &line) {
 		pos = line.find("MVpassedmaze\t");
 		if (pos != Common::String::npos)
 			line.setChar('M', pos + 8);
+	} else if (line.hasSuffix("\tVarI\tPDATracArea\tValZ\t$KarinLocArea")) {
+		// The mini PDA should use the same area as Karin's map blip.
+		line.replace(line.find("$KarinLocArea"), 13, "$GKarinArea");
 	} else if (line == "Tag \tsend\tPort    $stage.pointer  CueI    hide    Flag    1") {
 		// M32N uses spaces on the close path. ShowAirClosed still
 		// sends the matching show, just as ShowAirOpen does.
