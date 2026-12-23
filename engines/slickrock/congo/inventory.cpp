@@ -24,7 +24,6 @@
 #include "common/ptr.h"
 #include "common/stream.h"
 #include "common/util.h"
-#include "graphics/cursorman.h"
 #include "slickrock/script.h"
 #include "slickrock/slickrock.h"
 #include "slickrock/srf.h"
@@ -185,6 +184,8 @@ void Inventory::set(const char *name, const Common::String &text) {
 
 void Inventory::cursor(const char *layer) {
 	const uint16 source = _drag ? _drag : _pointer;
+	if (!source)
+		return;
 	const uint16 id = _srf.child(source, _srf.info(source, layer, "0"));
 	if (!id || id == _stage._cursor)
 		return;
@@ -197,17 +198,34 @@ void Inventory::cursor(const char *layer) {
 		const Common::Rect box = Stage::readRect(_srf.info(source, "Rectangle"));
 		hot = Common::Point(box.width() / 2, box.height() / 2);
 	}
-	CursorMan.disableCursorPalette(true);
-	CursorMan.replaceCursor(image->pixels.data(), r.width(), r.height(), hot.x, hot.y, 0);
+	_stage.showCursorImage(*image, hot);
 	_stage._cursor = id;
-	_stage._dirty = true;
 }
 
-void Inventory::setPointer(const Common::String &name) {
+uint32 Inventory::setPointer(const Cue &cue) {
+	if (_drag)
+		return 0x1a;
+	const Common::String name = cue.get("ResI");
 	const Stage::Sprite *sprite = _stage.find(Stage::kStandin, name);
-	_pointer = sprite ? sprite->id : 0;
-	if (!_drag)
+	if (sprite) {
+		_stage.stopPointer();
+		_pointer = sprite->id;
 		cursor("ForNoDrag");
+		return 0;
+	}
+
+	// RKSTAGE 3:2be4 tries a stand-in first, then an actor.score pair.
+	const size_t dot = name.find('.');
+	if (dot == Common::String::npos)
+		return 0xa6;
+	Stage::Sprite *actor = _stage.find(Stage::kActor, name.substr(0, dot));
+	const uint16 score = actor ? _srf.child(actor->id, name.substr(dot + 1)) : 0;
+	if (!score || _srf.type(score) != ".actor.score")
+		return 0xa1;
+	const uint32 status = _stage.startScore(actor, score, cue, true);
+	if (status <= 1)
+		_pointer = 0; // Hand feedback layers do not apply to an animated pointer.
+	return status;
 }
 
 void Inventory::flush() {
@@ -343,15 +361,6 @@ bool Inventory::mouse(Common::Point pos, bool down) {
 			continue;
 		const int events = _srf.number(s.id, "MouseEventMask");
 		if (events & filter) {
-			// A prepared first frame becomes a mouse target on its first tick.
-			bool ready = true;
-			for (uint j = 0; j < _stage._animations.size(); ++j) {
-				const Stage::Animation &animation = _stage._animations[j];
-				if (animation.actor == &s && animation.frame < 0)
-					ready = false;
-			}
-			if (!ready)
-				continue;
 			target = s.id;
 			mask = events;
 			break;

@@ -107,6 +107,7 @@ private:
 
 	SlickRockEngine &_engine;
 	Srf &_srf;
+	Sprite *_pointerActor;
 	Common::Array<Sprite *> _sprites, _visible;
 	Common::Array<Animation> _animations;
 	Common::Array<Dissolve> _dissolves;
@@ -137,11 +138,14 @@ private:
 	uint randomIndex(uint limit);
 	void startTimer();
 	void selectCursor(uint16 id);
+	void showCursorImage(const Image &image, Common::Point hotspot);
+	void stopPointer();
 	void refresh();
 
 	static Common::Rect readRect(const Common::String &text);
 	static Common::Point point(const Common::String &text, int &z);
 	uint32 animate(const Cue &cue, bool preload);
+	uint32 startScore(Sprite *actor, uint16 score, const Cue &cue, bool pointer);
 	bool loadFrames(Sprite *actor, uint16 score, Frames &frames);
 	void stop(Sprite *actor);
 	void advanceActors();

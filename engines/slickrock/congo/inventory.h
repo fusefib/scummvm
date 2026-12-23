@@ -42,7 +42,7 @@ public:
 	uint32 handle(const Common::String &port, const Common::String &command, const Cue &cue);
 
 	bool mouse(Common::Point pos, bool down);
-	void setPointer(const Common::String &name);
+	uint32 setPointer(const Cue &cue);
 	int depth() const { return _id ? _z : 0x7fff; }
 	void draw();
 

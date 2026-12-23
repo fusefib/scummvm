@@ -39,7 +39,7 @@
 namespace SlickRock {
 
 Stage::Stage(SlickRockEngine &engine)
-	: _engine(engine), _srf(engine.srf()), _cursor(0xffff), _scene(0), _hover(0),
+	: _engine(engine), _srf(engine.srf()), _pointerActor(nullptr), _cursor(0xffff), _scene(0), _hover(0),
 	  _width(engine.isCongo() ? 640 : 512), _height(engine.isCongo() ? 480 : 384),
 	  _scroll(0), _pan(0), _hideDepth(0), _running(false), _cleared(false), _dirty(false),
 	  _saved(false), _faded(false),
@@ -291,6 +291,10 @@ void Stage::unload(uint16 scene) {
 	for (uint i = _sprites.size(); i > 0; --i) {
 		Sprite *s = _sprites[i - 1];
 		if (s->scene == scene) {
+			if (s == _pointerActor)
+				stopPointer();
+			if (_hover == s->id)
+				_hover = 0;
 			hide(s);
 			stop(s);
 			delete s;
@@ -484,12 +488,12 @@ uint32 Stage::handle(const Common::String &port, const Common::String &command, 
 		return 0;
 	}
 	if (port == "$stage.pointer") {
+		if (command == "set")
+			return _engine.inventory().setPointer(cue);
 		if (command == "hide")
 			++_hideDepth;
 		else if (command == "show" && _hideDepth)
 			--_hideDepth;
-		else if (command == "set")
-			_engine.inventory().setPointer(cue.get("ResI"));
 		CursorMan.showMouse(!_hideDepth);
 		g_system->updateScreen();
 		return 0;
@@ -532,6 +536,12 @@ uint32 Stage::handle(const Common::String &port, const Common::String &command, 
 		warning("Unsupported SlickRock stage command '%s'", command.c_str());
 	}
 	return 0;
+}
+
+void Stage::showCursorImage(const Image &image, Common::Point hotspot) {
+	CursorMan.disableCursorPalette(true);
+	CursorMan.replaceCursor(image.pixels.data(), image.crop.width(), image.crop.height(), hotspot.x, hotspot.y, 0);
+	g_system->updateScreen();
 }
 
 void Stage::selectCursor(uint16 id) {

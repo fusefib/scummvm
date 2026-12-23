@@ -46,6 +46,14 @@ void Stage::stop(Sprite *actor) {
 	}
 }
 
+void Stage::stopPointer() {
+	if (_pointerActor) {
+		stop(_pointerActor);
+		_pointerActor->image.reset();
+		_pointerActor = nullptr;
+	}
+}
+
 bool Stage::loadFrames(Sprite *actor, uint16 score, Frames &frames) {
 	// Directory order is lexical (0, 1, 10, ...). Resolve decimal indices.
 	const int count = _srf.number(score, _engine.isCongo() ? "FrameCount" : "cFrames");
@@ -100,6 +108,12 @@ uint32 Stage::animate(const Cue &cue, bool preload) {
 			_preloaded[score].swap(frames);
 		return 0;
 	}
+	return startScore(actor, score, cue, false);
+}
+
+uint32 Stage::startScore(Sprite *actor, uint16 score, const Cue &cue, bool pointer) {
+	if (actor == _pointerActor)
+		return pointer ? 0 : 0x1a;
 	for (uint i = 0; i < _animations.size(); ++i) {
 		if (_animations[i].actor == actor)
 			return 0x1a;
@@ -172,8 +186,20 @@ uint32 Stage::animate(const Cue &cue, bool preload) {
 	actor->pos = a.start - first.origin();
 	actor->mirrored = mirrored;
 	actor->pointer = _srf.info(score, "Pointer", _srf.info(actor->id, "Pointer"));
-	actor->image = a.reverse ? ImagePtr() : a.frames.front();
-	show(actor, a.startZ);
+	if (pointer) {
+		// MoveTo anchors the first picture at the mouse. Subsequent
+		// frames keep their offsets relative to that picture.
+		stopPointer();
+		_pointerActor = actor;
+		_cursor = 0xffff;
+		actor->pos = Common::Point() - first.origin();
+		actor->image = a.frames.front();
+		showCursorImage(*actor->image, Common::Point());
+	} else {
+		// Congo's prepared first frame becomes hittable on the first tick.
+		actor->image = (a.reverse || _engine.isCongo()) ? ImagePtr() : a.frames.front();
+		show(actor, a.startZ);
+	}
 	loadPalette(_engine.isCongo() ? actor->id : score);
 	_animations.push_back(a);
 	startTimer();
@@ -241,8 +267,12 @@ void Stage::advanceActors() {
 			}
 		}
 
-		actor->image = a.frames[a.frame];
-		_dirty = true;
+		const ImagePtr &frame = a.frames[a.frame];
+		if (actor != _pointerActor)
+			_dirty = true;
+		else if (actor->image != frame)
+			showCursorImage(*frame, Common::Point() - actor->pos - frame->crop.origin());
+		actor->image = frame;
 		if (!a.loop && a.progress == a.length) {
 			actor->anchor = a.moving ? a.target : actor->pos + actor->image->crop.origin();
 			if (a.ret)
