@@ -86,28 +86,26 @@ void Game::river(int beach) {
 	if (offset >= 0x10000)
 		return;
 	const Common::String clip((const char *)_res.data(offset), 12);
-	movie("SMKSPRIT", clip.c_str());
+	movie("SMKSPRIT", clip.c_str(), kPlayThrough);
+	if (!_room.find(1111))
+		_room.add(_res, 1111);
+	_room.show(1111, true);
+	draw();
 	_sound.music("RIVER.MID");
 	if (!_state.has(1505)) {
 		_state.set(1505);
-		movie("BRANCH", "KJCURSOR.SMK", 124, 108);
+		movie("BRANCH", "KJCURSOR.SMK", kAllowSkip, 124, 108);
 	}
 	const Common::String table = Common::String::format("RIVER%d_1.JMP", beach + 1);
-	const int result = movie("BRANCH", "RIVER1_1.SMK", 124, 108, 400, 200, start[beach], table.c_str());
-	switch (result) {
-	case 2:
-		go(kJungle, 3, kSouth);
-		break;
-	case 3:
-		go(kJungle, 4, kEast);
-		break;
-	case 4:
-		go(kJungle, 5, kWest);
-		break;
-	default:
-		movie("JUNGLE", "KJDEATH.SMK", 0, 0);
-		checkpoint();
-		break;
+	const int result = movie("BRANCH", "RIVER1_1.SMK", kPlayThrough, 124, 108, 400, 200, start[beach], table.c_str());
+	if (result >= 2 && result <= 4) {
+		static const int directions[] = {kSouth, kEast, kWest};
+		go(kJungle, result + 1, directions[result - 2]);
+		movie("BRANCH", "KJGOGOFF.SMK", kPlayThrough);
+	} else {
+		// The river re-enters the departure beach after the death film.
+		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+		_pending = _view;
 	}
 }
 
@@ -120,7 +118,7 @@ bool Game::jungle(int id) {
 			_state.remove(kKnife);
 			_state.set(1501);
 			_sound.play(10111);
-			movie("SMKSPRIT", "KJ04W230.SMK");
+			movie("SMKSPRIT", "KJ04W230.SMK", kAllowSkip);
 			_sound.play(10455, Sound::kVoice);
 		} else if (id == 10007 && !_held) {
 			_state.give(kCamera);
@@ -146,7 +144,7 @@ bool Game::jungle(int id) {
 			const uint32 offset = READ_BE_UINT32(_res.data(0xad92 + beach * 4));
 			if (offset < 0x10000) {
 				const Common::String clip((const char *)_res.data(offset), 12);
-				movie("SMKSPRIT", clip.c_str(), READ_BE_INT16(pos), READ_BE_INT16(pos + 2));
+				movie("SMKSPRIT", clip.c_str(), kPlayThrough, READ_BE_INT16(pos), READ_BE_INT16(pos + 2));
 			}
 			_room.show(pictures[beach], true);
 			_room.show(23, false);
@@ -178,7 +176,7 @@ bool Game::jungle(int id) {
 			} else if (_held == kDart) {
 				_sound.play(10457, Sound::kVoice);
 			} else {
-				movie("JUNGLE", "KJ15DETH.SMK", 146, 55);
+				movie("JUNGLE", "KJ15DETH.SMK", kAllowSkip, 146, 55);
 				checkpoint();
 			}
 		} else if (id == 23 && _state.has(1510)) {
@@ -189,10 +187,10 @@ bool Game::jungle(int id) {
 		} else if (id == -1) {
 			if (_state.has(1511)) {
 				if (_transitions)
-					movie("JUNGLE", _state.has(1509) ? "KJ1516B.SMK" : "KJ1516A.SMK");
+					movie("JUNGLE", _state.has(1509) ? "KJ1516B.SMK" : "KJ1516A.SMK", kAllowSkip);
 				go(kJungle, 6, kEast);
 			} else {
-				movie("JUNGLE", "KJ15N200.SMK", 0, 12, 640, 344);
+				movie("JUNGLE", "KJ15N200.SMK", kAllowSkip, 0, 12, 640, 344);
 				go(kJungle, 3, kSouth);
 			}
 		}
@@ -231,10 +229,10 @@ bool Game::jungle(int id) {
 		} else if (id == -1) {
 			if (_state.has(1513)) {
 				if (_transitions)
-					movie("JUNGLE", "KJ18Z01.SMK", 0, 14, 640, 340);
+					movie("JUNGLE", "KJ18Z01.SMK", kAllowSkip, 0, 14, 640, 340);
 				go(kZinj, 1, kNorth);
 			} else {
-				movie("JUNGLE", "KJBFALL.SMK", 0, 28, 640, 340);
+				movie("JUNGLE", "KJBFALL.SMK", kPlayThrough, 0, 28, 640, 340);
 				checkpoint();
 			}
 		}
@@ -242,11 +240,11 @@ bool Game::jungle(int id) {
 	case 1602:
 		if (id == -1) {
 			if (_state.has(1509)) {
-				movie("SMKSPRIT", "JSPEAR2.SMK");
+				movie("SMKSPRIT", "JSPEAR2.SMK", kPlayThrough);
 				checkpoint();
 			} else {
 				if (_transitions)
-					movie("JUNGLE", "KJ1711.SMK");
+					movie("JUNGLE", "KJ1711.SMK", kAllowSkip);
 				go(kJungle, 4, kEast);
 			}
 		}

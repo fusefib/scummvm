@@ -277,15 +277,15 @@ void Game::handle(Message msg) {
 		mineMessage(msg);
 		break;
 	case kGasDeath:
-		movie("ZINJ", "Z06NDETH.SMK", 0, 14, 640, 344);
+		movie("ZINJ", "Z06NDETH.SMK", kAllowSkip, 0, 14, 640, 344);
 		checkpoint();
 		break;
 	case kAmyVisit:
 		_sound.play(10488, Sound::kVoice);
-		movie("SMKSPRIT", "Z08S2A00.SMK", 167, 234);
-		movie("SMKSPRIT", "Z08S2B00.SMK", 167, 234);
+		movie("SMKSPRIT", "Z08S2A00.SMK", kPlayThrough, 167, 234);
+		movie("SMKSPRIT", "Z08S2B00.SMK", kPlayThrough, 167, 234);
 		_sound.play(10489, Sound::kVoice);
-		movie("SMKSPRIT", "Z08S2C00.SMK", 0, 234);
+		movie("SMKSPRIT", "Z08S2C00.SMK", kPlayThrough, 0, 234);
 		_state.set(1, false);
 		_state.set(5035, false);
 		_state.set(2);
@@ -297,7 +297,7 @@ void Game::handle(Message msg) {
 		_dirty = true;
 		break;
 	case kBridgeDown:
-		movie("JUNGLE", "KJ17N200.SMK", 0, 12, 640, 344);
+		movie("JUNGLE", "KJ17N200.SMK", kAllowSkip, 0, 12, 640, 344);
 		_state.set(1513);
 		_room.show(1, false);
 		_room.show(2, true);

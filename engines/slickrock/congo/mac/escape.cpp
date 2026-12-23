@@ -78,12 +78,12 @@ void Game::analyzer(int id) {
 		_room.show(5810, false);
 		_room.show(5815, false);
 		if (_sample == kDiamond) {
-			movie("ENDGAME", "DIAMTEST.SMK");
+			movie("ENDGAME", "DIAMTEST.SMK", kPlayThrough);
 			_state.set(27);
 			_room.show(5818, true);
 			after(15000, kCloseCase);
 		} else if (!_state.has(27)) {
-			movie("ENDGAME", "ROCKTEST.SMK");
+			movie("ENDGAME", "ROCKTEST.SMK", kPlayThrough);
 			_room.show(5817, true);
 			after(500, kRejectStone);
 		}
@@ -123,7 +123,7 @@ void Game::shoot(int id) {
 	_sound.silence(Sound::kTarget);
 	_sound.play(10119);
 	if (_state.has(18)) {
-		movie("ENDGAME", "EBLOWUP2.SMK");
+		movie("ENDGAME", "EBLOWUP2.SMK", kPlayThrough);
 		after(3000, kRescue);
 	}
 	_dirty = true;
@@ -152,7 +152,7 @@ void Game::endMessage(Message msg) {
 			after(60000, kCaseWarning);
 			break;
 		}
-		movie("ENDGAME", _sample == kStone ? "ROCKCLOS.SMK" : "DIAMCLS.SMK");
+		movie("ENDGAME", _sample == kStone ? "ROCKCLOS.SMK" : "DIAMCLS.SMK", kPlayThrough);
 		if (_sample == kDiamond) {
 			_state.set(24);
 			transmit(16);
@@ -174,7 +174,7 @@ void Game::endMessage(Message msg) {
 		_room.show(5712, true);
 		if (_state.has(17)) {
 			_room.show(5712, false);
-			movie("ENDGAME", "EBLOWUP1.SMK");
+			movie("ENDGAME", "EBLOWUP1.SMK", kPlayThrough);
 			_sound.play(10423, Sound::kVoice);
 			after(15000, kEscapeDeath);
 		} else {
@@ -190,7 +190,7 @@ void Game::endMessage(Message msg) {
 		_state.set(27, false);
 		_sample = 0;
 		_sound.silence(Sound::kTarget);
-		movie("ENDGAME", "KEDEATH.SMK", 0, 0);
+		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
 		checkpoint();
 		break;
 	case kRescue:
@@ -202,7 +202,7 @@ void Game::endMessage(Message msg) {
 		break;
 	case kFinish:
 		_sound.music("");
-		movie("ENDGAME", "CREDITS.SMK", 172, 0);
+		movie("ENDGAME", "CREDITS.SMK", kAllowSkip, 172, 0);
 		post(kMenu);
 		break;
 	default:

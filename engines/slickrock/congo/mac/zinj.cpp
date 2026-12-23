@@ -222,10 +222,10 @@ bool Game::machineGun(int id) {
 			_state.remove(kClip);
 	} else if (_held == kRemote && _state.has(loaded) && !_state.has(armed)) {
 		_state.set(armed);
-		movie("SMKSPRIT", Common::String((const char *)info + 12, 14).c_str(), x, y);
+		movie("SMKSPRIT", Common::String((const char *)info + 12, 14).c_str(), kPlayThrough, x, y);
 	} else if (!_held && _state.has(loaded)) {
 		if (_state.has(armed))
-			movie("SMKSPRIT", Common::String((const char *)info + 40, 14).c_str(), x, y);
+			movie("SMKSPRIT", Common::String((const char *)info + 40, 14).c_str(), kPlayThrough, x, y);
 		_state.set(armed, false);
 		_state.set(loaded, false);
 		if (_state.slot(kClip) >= 0)
@@ -245,19 +245,19 @@ void Game::door(int id) {
 	const int index = id - 22901;
 	if (!_state.has(2047) || !_state.has(2051) ||
 			(previous[index] && !_state.has(previous[index]))) {
-		movie("SMKSPRIT", _state.has(2047) && _state.has(2051) ? "Z29DART.SMK" : "Z29N2A00.SMK");
+		movie("SMKSPRIT", _state.has(2047) && _state.has(2051) ? "Z29DART.SMK" : "Z29N2A00.SMK", kPlayThrough);
 		checkpoint();
 		return;
 	}
 	_state.remove(_held);
 	_state.set(2058 + index);
 	static const int positions[][2] = {{267, 122}, {267, 188}, {266, 251}, {330, 126}, {330, 190}, {329, 251}};
-	movie("SMKSPRIT", Common::String::format("Z29EYE%d.SMK", index), positions[index][0], positions[index][1]);
+	movie("SMKSPRIT", Common::String::format("Z29EYE%d.SMK", index), kPlayThrough, positions[index][0], positions[index][1]);
 	for (int i = 0; i < 6; ++i)
 		if (!_state.has(2058 + i))
 			return;
-	movie("ZINJ", "Z29N2800.SMK");
-	movie("ZINJ", "Z2900.SMK");
+	movie("ZINJ", "Z29N2800.SMK", kAllowSkip);
+	movie("ZINJ", "Z2900.SMK", kAllowSkip);
 	go(kMaze, 22, kNorth);
 }
 
@@ -287,7 +287,7 @@ bool Game::zinj(int id) {
 		if (id == 20501 && _held == kID) {
 			_state.remove(kID);
 			_state.set(2012);
-			movie("SMKSPRIT", "Z05E2200.SMK", 141, 170);
+			movie("SMKSPRIT", "Z05E2200.SMK", kPlayThrough, 141, 170);
 		} else if (id == 20502 && !_held) {
 			_state.set(2013);
 		} else if (id == 20503) {
@@ -303,7 +303,7 @@ bool Game::zinj(int id) {
 			_state.set(1);
 			_state.set(5035);
 			// The first retreat from camp places Amy in room two.
-			movie("SMKSPRIT", "Z05W2H00.SMK", 0, 86);
+			movie("SMKSPRIT", "Z05W2H00.SMK", kPlayThrough, 0, 86);
 			_state.amy = 2;
 			_sound.play(10482, Sound::kVoice);
 		}
@@ -319,14 +319,14 @@ bool Game::zinj(int id) {
 	case 2111:
 		if (id == 21151 && !_held) {
 			_state.set(2021);
-			movie("SMKSPRIT", "Z11E2000.SMK", 436, 183);
+			movie("SMKSPRIT", "Z11E2000.SMK", kPlayThrough, 436, 183);
 		}
 		break;
 	case 2122:
 		if (id == 21254 || id == -1) {
 			_state.set(2023, false);
 			if (_transitions)
-				movie("ZINJ", "Z1219.SMK");
+				movie("ZINJ", "Z1219.SMK", kAllowSkip);
 			go(kZinj, 19, kSouth);
 		} else if (!_held && id >= 21250 && id <= 21253) {
 			_state.set(2023, !_state.has(2023));
@@ -348,10 +348,10 @@ bool Game::zinj(int id) {
 		if (id == 21950 && _held == kHook) {
 			_state.remove(kHook);
 			_state.set(2028);
-			movie("ZINJ", "Z19SPNUP.SMK");
+			movie("ZINJ", "Z19SPNUP.SMK", kAllowSkip);
 		} else if ((id == 21951 || id == 21952) && !_held) {
 			if (_transitions)
-				movie("ZINJ", "Z1912.SMK");
+				movie("ZINJ", "Z1912.SMK", kAllowSkip);
 			go(kZinj, 12, kSouth);
 		} else if (id == -1)
 			return false;
@@ -359,7 +359,7 @@ bool Game::zinj(int id) {
 	case 2211:
 		if (id == 22101 && (_held == kStake || _held == kRopeStick)) {
 			changeItem(_held, _held == kStake ? kBentStick : kHook);
-			movie("SMKSPRIT", "Z21EQ100.SMK", 462, 315);
+			movie("SMKSPRIT", "Z21EQ100.SMK", kPlayThrough, 462, 315);
 		}
 		break;
 	case 2221:
@@ -372,7 +372,8 @@ bool Game::zinj(int id) {
 			const int room = _state.place.room;
 			_state.set((room == 22 ? 2030 : 2034) + (_held == kIdol ? 1 : 0));
 			_state.remove(_held);
-			movie("ZINJ", Common::String::format("Z%d%d%c.SMK", room, room + 2, _held == kIdol ? 'I' : 'M'));
+			movie("ZINJ", Common::String::format("Z%d%d%c.SMK", room, room + 2, _held == kIdol ? 'I' : 'M'), kPlayThrough,
+				0, 12, 640, 344);
 			go(kZinj, room + 2, kNorth);
 		} else if (id == -1)
 			return false;
@@ -385,7 +386,7 @@ bool Game::zinj(int id) {
 			if (!_state.has(2039) && !_state.has(2040))
 				return true;
 			if (!_state.has(2038)) {
-				movie("SMKSPRIT", "Z25N2300.SMK", 257, 103);
+				movie("SMKSPRIT", "Z25N2300.SMK", kPlayThrough, 257, 103);
 				_state.set(2038);
 			} else if (_state.give(kStone6)) {
 				_state.set(2005);
@@ -394,7 +395,7 @@ bool Game::zinj(int id) {
 			const bool idol = id % 100 == 53;
 			_state.give(idol ? kIdol : kMug);
 			_state.set((_view == 2240 ? 2030 : 2034) + (idol ? 1 : 0), false);
-			movie("ZINJ", _view == 2240 ? "Z2422.SMK" : "Z2523.SMK");
+			movie("ZINJ", _view == 2240 ? "Z2422.SMK" : "Z2523.SMK", kPlayThrough, 0, 12, 640, 344);
 			go(kZinj, _view == 2240 ? 22 : 23, kNorth);
 		}
 		break;

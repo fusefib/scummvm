@@ -31,7 +31,7 @@ void Game::loadEnd() {
 	if (room <= 4) {
 		_sound.music("MLAVA.MID");
 		if (!_state.has(30)) {
-			movie("VOLCANO", "KM4648B.SMK");
+			movie("VOLCANO", "KM4648B.SMK", kPlayThrough);
 			_state.set(30);
 		}
 		if (_state.place.dir == kNorth)
@@ -71,11 +71,11 @@ void Game::lava() {
 bool Game::endgame(int id) {
 	const int room = _state.place.room;
 	if (_view == 5603 && id == -1 && !_held) {
-		movie("ENDGAME", "EZOOM1.SMK", 0, 12, 640, 344);
+		movie("ENDGAME", "EZOOM1.SMK", kPlayThrough, 0, 12, 640, 344);
 		transmit(15);
-		movie("ENDGAME", "EZOOM2.SMK", 0, 12, 640, 344);
+		movie("ENDGAME", "EZOOM2.SMK", kPlayThrough, 0, 12, 640, 344);
 		_sound.sprite("CASEOPEN.SMK");
-		movie("ENDGAME", "CASEOPEN.SMK");
+		movie("ENDGAME", "CASEOPEN.SMK", kPlayThrough);
 		go(kEnd, 9, kWest);
 		return true;
 	}
@@ -89,7 +89,8 @@ bool Game::endgame(int id) {
 			const uint32 offset = READ_BE_UINT32(_res.data(0x3a2a + index * 4));
 			if (offset && offset < 0x10000) {
 				const Common::String clip((const char *)_res.data(offset), 12);
-				movie("VOLCANO", clip);
+				movie("VOLCANO", clip, kPlayThrough);
+				movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
 				checkpoint();
 			}
 		}
@@ -99,25 +100,26 @@ bool Game::endgame(int id) {
 		const bool back = _view == 5601;
 		const int raft = back ? 5655 : 5666;
 		if (id == 23 && _held == kRaft) {
-			movie("SMKSPRIT", back ? "KE01EINF.SMK" : "M52WINFL.SMK", back ? 373 : 0, 252);
+			movie("SMKSPRIT", back ? "KE01EINF.SMK" : "M52WINFL.SMK", kPlayThrough, back ? 373 : 0, 252);
 			_room.show(raft, true);
 			_room.show(23, false);
 			_room.show(24, true);
 			return true;
 		}
 		if ((id == 24 || id == raft) && !_held) {
-			movie("SMKSPRIT", back ? "KE01ERAF.SMK" : "KM52WRAF.SMK");
+			movie("SMKSPRIT", back ? "KE01ERAF.SMK" : "KM52WRAF.SMK", kPlayThrough);
 			_room.show(5556, true);
 			draw();
 			_sound.music("RIVER.MID");
 			if (back) {
-				movie("BRANCH", "MRIVER2.SMK", 124, 108);
+				movie("BRANCH", "MRIVER2.SMK", kPlayThrough, 124, 108);
 				go(kEnd, 5, kWest);
-			} else if (movie("BRANCH", "MRIVER1.SMK", 124, 108, 400, 200, 1, "MRIVER1.JMP") == 2) {
-				movie("BRANCH", "KJGOGOFF.SMK");
+			} else if (movie("BRANCH", "MRIVER1.SMK", kPlayThrough, 124, 108, 400, 200, 1, "MRIVER1.JMP") == 2) {
+				movie("BRANCH", "KJGOGOFF.SMK", kPlayThrough);
 				go(kEnd, 7, kEast);
 			} else {
-				checkpoint();
+				movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+				_pending = _view;
 			}
 			return true;
 		}

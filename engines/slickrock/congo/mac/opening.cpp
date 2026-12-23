@@ -138,9 +138,9 @@ void Game::openingMessage(Message msg) {
 	case kIntro:
 		enter(6001);
 		_canvas.fillRect(Common::Rect(640, 480), 255);
-		if (movie("BEGIN", "VCPLOGO.SMK", 0, 0) == 0 &&
-				movie("BEGIN", "ILLUMINA.SMK", 20, 90) == 0)
-			movie("BEGIN", "INTROMOV.SMK", 110, 50);
+		if (movie("BEGIN", "VCPLOGO.SMK", kAllowSkip, 0, 0) == 0 &&
+				movie("BEGIN", "ILLUMINA.SMK", kAllowSkip, 20, 90) == 0)
+			movie("BEGIN", "INTROMOV.SMK", kAllowSkip, 110, 50);
 		_pending = 6004;
 		break;
 	case kMenu:
@@ -150,17 +150,17 @@ void Game::openingMessage(Message msg) {
 		_sound.music("");
 		enter(6005);
 		draw();
-		movie("BEGIN", "IMOV1.SMK", 265, 80);
+		movie("BEGIN", "IMOV1.SMK", kAllowSkip, 265, 80);
 		_room.show(6005, false);
 		draw();
-		movie("BEGIN", "PARAGLID.SMK", 0, 28, 640, 340);
+		movie("BEGIN", "PARAGLID.SMK", kAllowSkip, 0, 28, 640, 340);
 		newGame();
 		break;
 	case kPromo:
 		_sound.music("");
 		enter(6008);
 		draw();
-		movie("BEGIN", "CNGOPRMO.SMK", 162, 116);
+		movie("BEGIN", "CNGOPRMO.SMK", kAllowSkip, 162, 116);
 		_pending = 6004;
 		break;
 	case kCredits:
@@ -176,7 +176,7 @@ void Game::openingMessage(Message msg) {
 	case kCreditMovie:
 		_room.show(6005, false);
 		draw();
-		movie("BEGIN", "CREDITS.SMK", 172, 0);
+		movie("BEGIN", "CREDITS.SMK", kAllowSkip, 172, 0);
 		_pending = 6004;
 		break;
 	default:

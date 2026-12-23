@@ -37,10 +37,10 @@ void Game::pdaMovie(int number) {
 		return;
 	palette(4800 + *_res.data(0xd19c + number));
 	const Common::String name = number == 1 ? "JACKNTRO.SMK" : Common::String::format("GMOV%02d.SMK", number);
-	movie("PDA", name, 32, 72);
+	movie("PDA", name, kAllowSkip, 32, 72);
 	if (number == 7) {
 		palette(4801);
-		movie("PDA", "GMOV08.SMK", 32, 72);
+		movie("PDA", "GMOV08.SMK", kAllowSkip, 32, 72);
 	}
 }
 
@@ -71,7 +71,7 @@ void Game::transmit(int number) {
 		_state.set(5036);
 		_sound.play(_state.has(5017) ? 10504 : 10505, Sound::kVoice);
 		if (_state.has(5017)) {
-			movie("SMKSPRIT", "CHIPFIZZ.SMK", 510, 130);
+			movie("SMKSPRIT", "CHIPFIZZ.SMK", kPlayThrough, 510, 130);
 			_state.set(5021);
 			_sound.play(10506, Sound::kVoice);
 		}
@@ -132,7 +132,7 @@ void Game::analyze(int index) {
 	uint16 &image = _state.photos[index];
 	switch (image) {
 	case 31200:
-		movie("PDA", "ANLZGREY.SMK", 32, 72);
+		movie("PDA", "ANLZGREY.SMK", kAllowSkip, 32, 72);
 		image = 31201;
 		_sound.play(10562, Sound::kVoice);
 		break;
@@ -176,13 +176,13 @@ void Game::contact() {
 	} else {
 		pdaMovie(1);
 		if (_state.has(5036) || _state.has(5019) || _state.place.area == kEnd) {
-			movie("PDA", "GHNOHST.SMK", 32, 72);
+			movie("PDA", "GHNOHST.SMK", kAllowSkip, 32, 72);
 		} else {
 			int hint;
 			do {
 				hint = _random.getRandomNumber(13);
 			} while (hint == 9);
-			movie("PDA", Common::String::format("GHMOV%02d.SMK", 20 + hint), 32, 72);
+			movie("PDA", Common::String::format("GHMOV%02d.SMK", 20 + hint), kAllowSkip, 32, 72);
 		}
 	}
 }
@@ -299,7 +299,7 @@ void Game::openPda() {
 			if (slot >= 0) {
 				const char *clip = itemHelp(_state.slots[slot]);
 				if (clip)
-					movie("PDA", clip, 32, 72);
+					movie("PDA", clip, kAllowSkip, 32, 72);
 				cursor(4247);
 			} else {
 				Item *region = help.hit(pt);
@@ -340,7 +340,7 @@ void Game::openPda() {
 			const uint32 offset = READ_BE_UINT32(_res.data(0xcf50 + layer * 4));
 			if (offset && offset < 0x10000) {
 				const Common::String clip((const char *)_res.data(offset), 12);
-				movie("PDA", clip.c_str(), 32, 72);
+				movie("PDA", clip.c_str(), kAllowSkip, 32, 72);
 			}
 		} else if (id == 4314 || id == 4315) {
 			mode = 4311;

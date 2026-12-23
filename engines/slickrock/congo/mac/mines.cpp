@@ -179,7 +179,7 @@ void Game::loadMines() {
 	case 3173:
 		if (_state.has(5043)) {
 			_state.set(5043, false);
-			movie("MINES", "KM46W1.SMK", 0, 28, 640, 340);
+			movie("MINES", "KM46W1.SMK", kAllowSkip, 0, 28, 640, 340);
 			_state.give(kDiamond);
 			_state.set(5044);
 		}
@@ -193,7 +193,7 @@ void Game::loadMines() {
 void Game::mineSprite(int offset, int index) {
 	const byte *record = _res.data(offset + index * 20);
 	const Common::String name((const char *)record, 12);
-	movie("SMKSPRIT", name.c_str(), READ_BE_INT16(record + 16), READ_BE_INT16(record + 18));
+	movie("SMKSPRIT", name.c_str(), kPlayThrough, READ_BE_INT16(record + 16), READ_BE_INT16(record + 18));
 }
 
 void Game::showClue(Message msg) {
@@ -233,15 +233,15 @@ void Game::tunnel(int tube) {
 	}
 	const Common::String name = target == 50 ? "MTR" : Common::String::format("MTL%d", target);
 	_sound.music("TUNNEL.MID");
-	movie("BRANCH", "M47GOG.SMK");
-	const int exit = movie("BRANCH", name + ".SMK", 124, 108, 400, 200, 1, (name + ".JMP").c_str());
+	movie("BRANCH", "M47GOG.SMK", kPlayThrough);
+	const int exit = movie("BRANCH", name + ".SMK", kPlayThrough, 124, 108, 400, 200, 1, (name + ".JMP").c_str());
 	if (exit == 0) {
 		const int facing = target == 17 || target == 50 ? kWest : target == 31 ? kNorth : kEast;
 		go(kHall, target == 50 ? 34 : target, facing);
 	} else if (target == 50 && exit == 2) {
 		go(kHall, 24, kWest);
 	} else {
-		movie("MINES", "PDEATH.SMK", 0, 12, 640, 344);
+		movie("MINES", "PDEATH.SMK", kPlayThrough, 0, 12, 640, 344);
 		checkpoint();
 	}
 }
@@ -333,11 +333,11 @@ void Game::mineTrap(int id) {
 	const int room = _state.place.room;
 	const int choice = id - 1;
 	if (choice == _state.traps[room - 28]) {
-		movie("MINES", Common::String::format("KM%d%d.SMK", room, room == 30 ? 27 : room + 1));
+		movie("MINES", Common::String::format("KM%d%d.SMK", room, room == 30 ? 27 : room + 1), kPlayThrough);
 		go(kHall, room == 30 ? 27 : room + 1, kWest);
 	} else {
-		movie("MINES", Common::String::format("KM%dD%d.SMK", room, choice), 0, 12, 640, 344);
-		movie("MINES", "PDEATH.SMK", 0, 12, 640, 344);
+		movie("MINES", Common::String::format("KM%dD%d.SMK", room, choice), kPlayThrough, 0, 12, 640, 344);
+		movie("MINES", "PDEATH.SMK", kPlayThrough, 0, 12, 640, 344);
 		_state.traps[room - 28] = 0;
 		checkpoint();
 	}
@@ -447,7 +447,7 @@ bool Game::mines(int id) {
 				_state.set(5084, false);
 				_room.show(4, false);
 			}
-			movie("MINES", caught ? "KM32N2CT.SMK" : close ? "KM32CL.SMK" : "KM32OP.SMK", 0, 10, 640, 344);
+			movie("MINES", caught ? "KM32N2CT.SMK" : close ? "KM32CL.SMK" : "KM32OP.SMK", kPlayThrough, 0, 10, 640, 344);
 			_state.set(5083, !close);
 			if (caught) {
 				_state.set(5082);
@@ -477,9 +477,9 @@ bool Game::mines(int id) {
 			_state.set(5055);
 			mineSprite(0x4684);
 			mineSprite(0x4684, 1);
-			movie("MINES", "KM33TRM.SMK");
+			movie("MINES", "KM33TRM.SMK", kPlayThrough);
 			transmit(13);
-			movie("MINES", "KM3334.SMK", 0, 12, 640, 344);
+			movie("MINES", "KM3334.SMK", kPlayThrough, 0, 12, 640, 344);
 			go(kHall, 34, kEast);
 		}
 		break;
@@ -532,7 +532,7 @@ bool Game::mines(int id) {
 		}
 		if (id == 1 || id == -1) {
 			if (_transitions)
-				movie("MINES", "KM3841A.SMK");
+				movie("MINES", "KM3841A.SMK", kPlayThrough);
 			go(kHall, _state.has(5100) ? 41 : 40, kNorth);
 		}
 		break;
@@ -563,7 +563,7 @@ bool Game::mines(int id) {
 		if (id == 4 && _held == kStalagmite) {
 			changeItem(kStalagmite, kStone);
 			_state.set(5100);
-			movie("MINES", "KM38W200.SMK", 256, 115);
+			movie("MINES", "KM38W200.SMK", kPlayThrough, 256, 115);
 		}
 		break;
 	case 3145:
@@ -632,7 +632,7 @@ void Game::mineMessage(Message msg) {
 	case kGreyArrives:
 		if (_state.has(5083)) {
 			_state.set(5084);
-			movie("SMKSPRIT", "M32N2A00.SMK", 146, 210);
+			movie("SMKSPRIT", "M32N2A00.SMK", kPlayThrough, 146, 210);
 			_room.show(4, true);
 			after(1700, kGreyLeaves);
 		}
@@ -640,7 +640,7 @@ void Game::mineMessage(Message msg) {
 	case kGreyLeaves:
 		_room.show(4, false);
 		_state.set(5084, false);
-		movie("SMKSPRIT", "M32N2BTT.SMK");
+		movie("SMKSPRIT", "M32N2BTT.SMK", kPlayThrough);
 		break;
 	case kBallStopped:
 		ballStopped();

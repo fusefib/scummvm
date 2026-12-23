@@ -135,7 +135,7 @@ void Game::loadRoom() {
 		palette(p.room == 12 || p.room == 18 || p.room == 19 || p.room >= 22 ? 2001 : 2002);
 		loadZinj();
 		if (_view == 2290) {
-			movie("SMKSPRIT", "Z29NOPEN.SMK", 257, 111);
+			movie("SMKSPRIT", "Z29NOPEN.SMK", kPlayThrough, 257, 111);
 			if (!_state.has(2053)) {
 				_state.set(2053);
 				transmit(7);
@@ -233,13 +233,13 @@ void Game::forward() {
 	case kMaze:
 		room = READ_BE_INT16(row + 6);
 		if (room == 100) {
-			movie("MINES", "KMZDIE1.SMK", 0, 12, 640, 344);
+			movie("MINES", "KMZDIE1.SMK", kPlayThrough, 0, 12, 640, 344);
 			checkpoint();
 			return;
 		}
 		if (room == 101) {
-			movie("MINES", "KMFR02.SMK", 0, 28, 640, 340);
-			movie("MINES", "KM1316B.SMK", 0, 28, 640, 340);
+			movie("MINES", "KMFR02.SMK", kPlayThrough, 0, 28, 640, 340);
+			movie("MINES", "KM1316B.SMK", kPlayThrough, 0, 28, 640, 340);
 			_state.set(5045);
 			go(kHall, 16, kNorth);
 			return;
@@ -250,7 +250,7 @@ void Game::forward() {
 		room = row[4];
 		dir = row[5];
 		if (room == 50) {
-			movie("MINES", "KM4648A.SMK", 0, 28, 640, 340);
+			movie("MINES", "KM4648A.SMK", kPlayThrough, 0, 28, 640, 340);
 			go(kEnd, 1, kNorth);
 			return;
 		}
@@ -265,15 +265,15 @@ void Game::forward() {
 	if (p.area == kHall)
 		clip = Common::String((const char *)dest + 6, 14);
 	if (clip.c_str()[0] && !clip.hasPrefix("KMTO  ") && !clip.hasPrefix("KMXXXX"))
-		movie(folder, clip.c_str(), 0, 28, 640, 340);
+		movie(folder, clip.c_str(), p.area == kZinj || p.area == kJungle ? kAllowSkip : kPlayThrough, 0, 28, 640, 340);
 	if (p.area == kZinj && p.room == 11 && room == 19)
-		movie(folder, "Z1119B.SMK");
+		movie(folder, "Z1119B.SMK", kAllowSkip);
 	if (p.area == kZinj && p.room == 19 && room == 11)
-		movie(folder, "Z1911B.SMK");
+		movie(folder, "Z1911B.SMK", kAllowSkip);
 	if (p.area == kMaze) {
 		const Common::String arrival((const char *)dest + 22, 14);
 		if (arrival.c_str()[0])
-			movie(folder, arrival.c_str(), 0, 28, 640, 340);
+			movie(folder, arrival.c_str(), kPlayThrough, 0, 28, 640, 340);
 	}
 }
 

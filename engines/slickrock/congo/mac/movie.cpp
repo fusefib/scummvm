@@ -70,7 +70,7 @@ void Game::tickSprite() {
 
 // PlaySmackMovie is synchronous. Smacker's frame numbers, including
 // the JMP destinations, start at one. Convert only at the decoder.
-int Game::movie(const char *folder, const Common::String &file, int x, int y, int w, int h,
+int Game::movie(const char *folder, const Common::String &file, MovieMode mode, int x, int y, int w, int h,
 				int start, const char *table) {
 	Video::SmackerDecoder video;
 	BranchTable jumps;
@@ -86,12 +86,20 @@ int Game::movie(const char *folder, const Common::String &file, int x, int y, in
 	if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > 640 || y + h > 480)
 		return -1;
 
+	const bool sprite = !strcmp(folder, "SMKSPRIT");
 	const bool wasBusy = _busy;
 	if (!wasBusy)
 		stopSprite();
 	_busy = true;
-	if (!strcmp(folder, "SMKSPRIT"))
+	Graphics::Surface background;
+	if (sprite) {
+		if (!wasBusy && playing() && !_pending)
+			draw();
+		Common::Rect rect(w, h);
+		rect.translate(x, y);
+		background.copyFrom(_canvas.getSubArea(rect));
 		_sound.sprite(file);
+	}
 	CursorMan.showMouse(false);
 	int result = -1;
 	int pointer = -1;
@@ -100,7 +108,7 @@ int Game::movie(const char *folder, const Common::String &file, int x, int y, in
 	while (!shouldQuit() && !video.endOfVideo()) {
 		Common::Event event;
 		if (_eventMan->pollEvent(event) && event.type == Common::EVENT_KEYDOWN &&
-				event.kbd.keycode == Common::KEYCODE_ESCAPE && !table)
+				event.kbd.keycode == Common::KEYCODE_ESCAPE && mode == kAllowSkip)
 			break;
 		if (!video.needsUpdate()) {
 			_system->delayMillis(5);
@@ -112,11 +120,16 @@ int Game::movie(const char *folder, const Common::String &file, int x, int y, in
 			video.decodeNextFrame() : video.forceSeekToFrame(frame - 1);
 		if (!pic || pic->format.bytesPerPixel != 1)
 			break;
-		if (video.hasDirtyPalette())
+		if (!sprite && video.hasDirtyPalette())
 			_system->getPaletteManager()->setPalette(video.getPalette(), 0, 256);
 		byte *dest = (byte *)_canvas.getBasePtr(x, y);
-		Graphics::scaleBlit(dest, (const byte *)pic->getPixels(), _canvas.pitch, pic->pitch,
-							w, h, pic->w, pic->h, pic->format);
+		if (sprite && w == pic->w && h == pic->h) {
+			_canvas.copyRectToSurface(background, x, y, Common::Rect(w, h));
+			_canvas.copyRectToSurfaceWithKey(*pic, x, y, Common::Rect(w, h), 0);
+		} else {
+			Graphics::scaleBlit(dest, (const byte *)pic->getPixels(), _canvas.pitch, pic->pitch,
+								w, h, pic->w, pic->h, pic->format);
+		}
 		_system->copyRectToScreen(dest, _canvas.pitch, x, y, w, h);
 		_system->updateScreen();
 
@@ -154,6 +167,11 @@ int Game::movie(const char *folder, const Common::String &file, int x, int y, in
 	}
 	if (!table && video.endOfVideo())
 		result = 0;
+	if (sprite) {
+		_canvas.copyRectToSurface(background, x, y, Common::Rect(w, h));
+		background.free();
+		_sound.silence(Sound::kSprite);
+	}
 	_busy = wasBusy;
 	palette(_palette);
 	cursor(500);
