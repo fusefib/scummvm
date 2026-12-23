@@ -597,7 +597,7 @@ void Stage::mouse(Common::Point pos, bool down) {
 }
 
 void Stage::paint() {
-	if (_engine.movieActive())
+	if (_engine.isCongo() && _engine.movieActive())
 		return;
 	memset(_screen.data(), 0, _screen.size());
 	const Sprite *backdrop = find(kBackdrop, "backdrop");
@@ -638,9 +638,20 @@ void Stage::paint() {
 			}
 		}
 	}
-	if (!_faded)
-		g_system->getPaletteManager()->setPalette(_palette, 0, 256);
-	g_system->copyRectToScreen(_screen.data(), _width, 0, 0, _width, _height);
+	if (_engine.movieActive()) {
+		// The PDA buttons remain live around the AVI child window. Leave
+		// its pixels and the decoder's dither palette in place.
+		const Common::Rect &r = _engine.movieWindow();
+		const byte *top = _screen.data() + r.top * _width;
+		g_system->copyRectToScreen(_screen.data(), _width, 0, 0, _width, r.top);
+		g_system->copyRectToScreen(top, _width, 0, r.top, r.left, r.height());
+		g_system->copyRectToScreen(top + r.right, _width, r.right, r.top, _width - r.right, r.height());
+		g_system->copyRectToScreen(_screen.data() + r.bottom * _width, _width, 0, r.bottom, _width, _height - r.bottom);
+	} else {
+		if (!_faded)
+			g_system->getPaletteManager()->setPalette(_palette, 0, 256);
+		g_system->copyRectToScreen(_screen.data(), _width, 0, 0, _width, _height);
+	}
 	g_system->updateScreen();
 	_dirty = false;
 }

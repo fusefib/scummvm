@@ -61,6 +61,7 @@ public:
 	uint32 now() const;
 	int32 value(const Common::String &name) const { return _state.value(name); }
 	bool movieActive() const;
+	const Common::Rect &movieWindow() const { return _window; }
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave) override;
 	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
 	uint32 send(Cue &cue);
