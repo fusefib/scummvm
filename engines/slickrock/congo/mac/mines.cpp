@@ -21,6 +21,8 @@
 
 #include "slickrock/congo/mac/game.h"
 
+#include "common/endian.h"
+
 namespace SlickRock {
 namespace CongoMac {
 
@@ -30,6 +32,10 @@ void Game::loadMines() {
 		byte &way = _state.traps[room - 28];
 		if (!way)
 			way = 1 + _random.getRandomNumber(2);
+		if (_state.place.dir == kSouth) {
+			_clue = _random.getRandomNumber(2);
+			after(200, kShowChoice);
+		}
 	}
 	if (room >= 35 && room <= 40)
 		_sound.music("MDOCK.MID");
@@ -47,6 +53,7 @@ void Game::loadMines() {
 		_room.show(1, !_state.has(5098));
 		break;
 	case 3056:
+	case 3110:
 		_room.show(1, false);
 		_room.show(3, true);
 		break;
@@ -182,6 +189,34 @@ void Game::loadMines() {
 	_dirty = true;
 }
 
+// Great Hall sprite records are a filename and a signed origin.
+void Game::mineSprite(int offset, int index) {
+	const byte *record = _res.data(offset + index * 20);
+	const Common::String name((const char *)record, 12);
+	movie("SMKSPRIT", name.c_str(), READ_BE_INT16(record + 16), READ_BE_INT16(record + 18));
+}
+
+void Game::showClue(Message msg) {
+	const int room = _state.place.room - 28;
+	if (room < 0 || room >= 3 || _state.place.dir != kSouth)
+		return;
+	// Each room's seven movies are idle, look, good, bad, one,
+	// two and three. Amy signs the number before judging it.
+	const int base = 0x5760 + room * 140;
+	if (msg == kNextChoice) {
+		_room.show(2, true);
+		_dirty = true;
+		_clue = (_clue + 1) % 3;
+		after(300, kShowChoice);
+		return;
+	}
+	const int index = msg == kShowChoice ? 4 + _clue : _state.traps[room] == _clue + 1 ? 2 : 3;
+	const byte *record = _res.data(base + index * 20);
+	_room.show(2, false);
+	startSprite(Common::String((const char *)record, 12), READ_BE_INT16(record + 16),
+		READ_BE_INT16(record + 18), "SMKSPRIT", msg == kShowChoice ? kRateChoice : kNextChoice);
+}
+
 void Game::tunnel(int tube) {
 	// Tube 5 follows the three mine switches. Tube 6 always uses
 	// the right tunnel, which has a second nonfatal exit.
@@ -206,23 +241,39 @@ void Game::tunnel(int tube) {
 	} else if (target == 50 && exit == 2) {
 		go(kHall, 24, kWest);
 	} else {
-		movie("MINES", "PDEATH.SMK", 0, 0);
+		movie("MINES", "PDEATH.SMK", 0, 12, 640, 344);
 		checkpoint();
 	}
 }
 
 void Game::mineGate(bool open) {
-	const bool west = _view == 3068;
-	const int flag = west ? 5120 : 5119;
+	if (_view == 3056 || _view == 3110) {
+		mineSprite(_view == 3056 ? 0x54f0 : 0x4936, open ? 0 : 1);
+		_room.show(1, open);
+		_room.show(3, !open);
+		if (open)
+			after(5000, kCloseGate);
+		return;
+	}
+	if (_view == 3117) {
+		mineSprite(0x489c, open ? 1 : 0);
+		_state.set(5121, open);
+		_room.show(3, true, open ? 1 : 0);
+		if (open)
+			after(4000, kCloseGate);
+		else
+			_deadline = 0;
+		return;
+	}
+	const bool first = _view == 3068;
+	const int flag = first ? 5120 : 5119;
 	if (_state.has(flag) == open)
 		return;
 	_state.set(flag, open);
-	const char *clip = west ? (open ? "M20S21LR.SMK" : "M20S21RL.SMK") :
-		(open ? "M21S20LR.SMK" : "M21S20RL.SMK");
-	movie("SMKSPRIT", clip, west ? 169 : 330, west ? 128 : 89);
+	mineSprite(first ? 0x52c0 : 0x5220, open ? 1 : 0);
 	_room.show(6, open);
 	if (open)
-		after(west ? 5000 : 4000, kCloseGate);
+		after(first ? 5000 : 4000, kCloseGate);
 	else
 		_deadline = 0;
 }
@@ -247,16 +298,16 @@ void Game::mineSwitch(int id) {
 		if (_state.has(5126) || _held)
 			return;
 		if (id == 7) {
-			movie("SMKSPRIT", _state.has(5122) ? "M18W22LR.SMK" : "M18W22RL.SMK", 106, 155);
+			mineSprite(0x5360, _state.has(5122) ? 1 : 0);
 			_state.set(5122, !_state.has(5122));
 		} else if (id == 8 && _state.has(5122)) {
-			movie("SMKSPRIT", _state.has(5123) ? "M18W21LR.SMK" : "M18W21RL.SMK", 199, 195);
+			mineSprite(0x5388, _state.has(5123) ? 1 : 0);
 			_state.set(5123, !_state.has(5123));
 			_state.set(5124, false);
 			_clacker = now() + 500;
 		} else if (id == 9 && !_state.has(5122)) {
 			const bool engage = _state.has(5124);
-			movie("SMKSPRIT", engage ? "M18W20LR.SMK" : "M18W20SC.SMK", 282, 143);
+			mineSprite(0x53b0, engage ? 0 : 1);
 			_state.set(5126, engage);
 			if (engage)
 				_state.set(5123, false);
@@ -271,6 +322,9 @@ void Game::mineSwitch(int id) {
 		}
 	} else if (!_held) {
 		const int flag = _view == 3065 ? 5096 : _view == 3066 ? 5095 : 5097;
+		const int switchIndex = (flag - 5095) * 2 + (_state.has(flag) ? 1 : 0);
+		mineSprite(0x5ab6, switchIndex);
+		mineSprite(0x5b2e, switchIndex);
 		_state.set(flag, !_state.has(flag));
 	}
 }
@@ -283,7 +337,8 @@ void Game::mineTrap(int id) {
 		go(kHall, room == 30 ? 27 : room + 1, kWest);
 	} else {
 		movie("MINES", Common::String::format("KM%dD%d.SMK", room, choice), 0, 12, 640, 344);
-		memset(_state.traps, 0, sizeof(_state.traps));
+		movie("MINES", "PDEATH.SMK", 0, 12, 640, 344);
+		_state.traps[room - 28] = 0;
 		checkpoint();
 	}
 }
@@ -304,10 +359,9 @@ bool Game::mines(int id) {
 		}
 		break;
 	case 3056:
-		if (id == 2 && !_held) {
-			movie("SMKSPRIT", "M17S2000.SMK", 228, 95);
-			_room.show(3, false);
-			_room.show(1, true);
+	case 3110:
+		if (id == (_view == 3056 ? 2 : 3) && !_held) {
+			mineGate(true);
 			return true;
 		}
 		return id != 1;
@@ -408,8 +462,8 @@ bool Game::mines(int id) {
 			return !_state.has(5083) || _state.has(5084);
 		break;
 	case 3117:
-		if (id == 2)
-			_state.set(5121, !_state.has(5121));
+		if (id == 2 && !_held)
+			mineGate(!_state.has(5121));
 		break;
 	case 3120:
 		if (id == 3 || id == 4) {
@@ -421,6 +475,8 @@ bool Game::mines(int id) {
 		if (id == 2 && _held == kCharge) {
 			_state.remove(kCharge);
 			_state.set(5055);
+			mineSprite(0x4684);
+			mineSprite(0x4684, 1);
 			movie("MINES", "KM33TRM.SMK");
 			transmit(13);
 			movie("MINES", "KM3334.SMK", 0, 12, 640, 344);
@@ -430,7 +486,7 @@ bool Game::mines(int id) {
 	case 3122:
 		if (id == 3 && !_held) {
 			_state.set(5060);
-			movie("SMKSPRIT", "M34E2000.SMK", 221, 90);
+			mineSprite(0x4b68);
 		}
 		break;
 	case 3124:
@@ -463,7 +519,7 @@ bool Game::mines(int id) {
 		if (id == 2 && _held == kKey) {
 			_state.set(5093);
 			_state.remove(kKey);
-			movie("SMKSPRIT", "M36N2000.SMK", 216, 44);
+			mineSprite(0x450e);
 		} else if (id == 1 && _state.has(5093)) {
 			_state.give(kRaft);
 			return false;
@@ -484,7 +540,7 @@ bool Game::mines(int id) {
 		if (id == 3 && _held == kLighter) {
 			_state.set(5094);
 			_sound.play(10159);
-			movie("SMKSPRIT", "M38E2000.SMK", 205, 228);
+			mineSprite(0x4474);
 		}
 		break;
 	case 3136:

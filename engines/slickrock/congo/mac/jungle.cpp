@@ -178,7 +178,7 @@ bool Game::jungle(int id) {
 			} else if (_held == kDart) {
 				_sound.play(10457, Sound::kVoice);
 			} else {
-				movie("JUNGLE", "KJ15DETH.SMK");
+				movie("JUNGLE", "KJ15DETH.SMK", 146, 55);
 				checkpoint();
 			}
 		} else if (id == 23 && _state.has(1510)) {
@@ -192,7 +192,7 @@ bool Game::jungle(int id) {
 					movie("JUNGLE", _state.has(1509) ? "KJ1516B.SMK" : "KJ1516A.SMK");
 				go(kJungle, 6, kEast);
 			} else {
-				movie("JUNGLE", "KJ15N200.SMK", 0, 28, 640, 340);
+				movie("JUNGLE", "KJ15N200.SMK", 0, 12, 640, 344);
 				go(kJungle, 3, kSouth);
 			}
 		}

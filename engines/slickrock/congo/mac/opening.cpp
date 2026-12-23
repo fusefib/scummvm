@@ -146,6 +146,11 @@ void Game::handle(Message msg) {
 	case kCloseGate:
 		mineGate(false);
 		break;
+	case kShowChoice:
+	case kRateChoice:
+	case kNextChoice:
+		showClue(msg);
+		break;
 	case kGreyArrives:
 		if (_state.has(5083)) {
 			_state.set(5084);

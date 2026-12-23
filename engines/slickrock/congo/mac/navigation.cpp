@@ -232,7 +232,7 @@ void Game::forward() {
 	case kMaze:
 		room = READ_BE_INT16(row + 6);
 		if (room == 100) {
-			movie("MINES", "KMZDIE1.SMK", 0, 28, 640, 340);
+			movie("MINES", "KMZDIE1.SMK", 0, 12, 640, 344);
 			checkpoint();
 			return;
 		}

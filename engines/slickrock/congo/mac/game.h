@@ -100,6 +100,7 @@ private:
 	uint32 _pauseStart, _pausedTime;
 	int _hover;
 	uint32 _clacker;
+	int _clue;
 	byte _balls[9];
 	int _rolling, _from, _to;
 	int _sample;
@@ -108,7 +109,7 @@ private:
 	enum Message {
 		kNone, kIntro, kMenu, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
 		kBridgeExpires, kBridgeDown, kDartFalls, kGasDeath, kAmyVisit, kBallStopped,
-		kLava, kBats, kCloseGate, kGreyArrives, kGreyLeaves,
+		kLava, kBats, kCloseGate, kGreyArrives, kGreyLeaves, kShowChoice, kRateChoice, kNextChoice,
 		kCaseWarning, kCaseExpired, kCloseCase, kRejectStone,
 		kChopper, kChopperNear, kChopperFar, kEscapeDeath, kRescue, kAmyRuns, kFinish
 	};
@@ -155,6 +156,8 @@ private:
 	void mineSwitch(int id);
 	void tickClacker();
 	void mineGate(bool open);
+	void showClue(Message msg);
+	void mineSprite(int offset, int index = 0);
 	void mineTrap(int id);
 	void setupBalls();
 	void drawBalls();
