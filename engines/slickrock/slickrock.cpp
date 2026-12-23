@@ -186,6 +186,11 @@ bool SlickRockEngine::poll() {
 		if (event.type == Common::EVENT_MOUSEMOVE)
 			_mousePending = false;
 		if (_congo && windowActive() && event.type == Common::EVENT_MOUSEMOVE) {
+			// SMKVIDEO 4:1622 clips steering to the movie window.
+			if (_branch.interactive() && !_window.contains(event.mouse)) {
+				_window.constrain(event.mouse.x, event.mouse.y, 1, 1);
+				_system->warpMouse(event.mouse.x, event.mouse.y);
+			}
 			_branch.mouse(_movie->getCurFrame() + 1, event.mouse.x - _window.left, _window.width());
 			if (CursorMan.isVisible())
 				_system->updateScreen();
