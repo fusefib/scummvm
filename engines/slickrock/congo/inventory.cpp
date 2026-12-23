@@ -247,6 +247,10 @@ void Inventory::startDrag(const Common::String &name) {
 	if (_drag)
 		flush();
 	set("_drag_name", _srf.name(_drag));
+	// RKDIRECT 1:3404 rechecks the target even if a right-click
+	// swaps the held item without moving the mouse.
+	_stage._hover = 0;
+	_engine.nudgeMouse();
 }
 
 uint32 Inventory::handle(const Common::String &port, const Common::String &command, const Cue &cue) {
@@ -333,10 +337,8 @@ void Inventory::drop(uint16 target, Common::Point pos) {
 		cursor("ForFailDrop");
 	if (_drag && (_srf.number(_drag, "MouseEventMask") & (hit ? 0x100000 : 0x200000)))
 		send(_srf.name(_drag), hit ? "drop hit" : "drop miss");
-	if (_drag && (_response & 0x100)) {
+	if (_drag && (_response & 0x100))
 		startDrag(Common::String());
-		_engine.nudgeMouse();
-	}
 }
 
 bool Inventory::mouse(Common::Point pos, bool down) {
@@ -364,12 +366,12 @@ bool Inventory::mouse(Common::Point pos, bool down) {
 
 	if (!down) {
 		const bool inventory = target && target == _id;
-		if (_drag)
-			cursor(mask & 0x80 ? "ForCanDrop" : "ForNoDrag");
-		else if (inventory)
+		// RKDIRECT 1:0cd7 highlights drag sources and drop targets.
+		// A mouse-down or hover subscription alone leaves the hand plain.
+		if (!_drag && inventory)
 			cursor(occupant(slotAt(pos)) ? "ForCanDrag" : "ForNoDrag");
 		else
-			cursor(mask && mask != 0x2000 ? "ForCanDrop" : "ForNoDrag");
+			cursor(mask & 0x80 ? "ForCanDrop" : "ForNoDrag");
 		if (target != _stage._hover) {
 			const uint16 previous = _stage._hover;
 			_stage._hover = target;
