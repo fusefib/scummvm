@@ -28,6 +28,7 @@
 #include "common/rect.h"
 #include "engines/engine.h"
 #include "slickrock/hyperman/balloon.h"
+#include "slickrock/congo/branch.h"
 #include "slickrock/congo/inventory.h"
 #include "slickrock/congo/midi.h"
 #include "slickrock/hyperman/mine.h"
@@ -98,6 +99,8 @@ private:
 	Common::SharedPtr<Cue> _movieEnd;
 	uint16 _movieScene;
 	bool _spriteMovie;
+	Branch _branch;
+	int _firstFrame;
 	Common::Array<byte> _scaledFrame;
 
 	bool poll();

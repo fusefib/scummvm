@@ -21,6 +21,7 @@
 
 #include "slickrock/slickrock.h"
 
+#include "common/events.h"
 #include "common/system.h"
 #include "common/textconsole.h"
 #include "graphics/blit.h"
@@ -56,7 +57,7 @@ void SlickRockEngine::closeMovie() {
 	_movie = nullptr;
 	_scaledFrame.clear();
 	if (_congo) {
-		setMovieValue("SegueIndex", -1);
+		setMovieValue("SegueIndex", _spriteMovie ? -1 : _branch.segueIndex());
 		setMovieValue("SmkPlay", 0);
 		if (!_spriteMovie)
 			showMovieRegion(false);
@@ -89,8 +90,14 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 			return 0xa4;
 		if (command == "play") {
 			// Next/Intro sends Play twice. Only replace the completion.
-			if (!_movie->isPlaying())
+			if (!_movie->isPlaying()) {
+				_firstFrame = _congo && !sprite ? MAX<int>(cue.number("ValL"), 1) - 1 : 0;
+				if (_congo && !sprite) {
+					Cue pause("$audio.wave", "pause");
+					send(pause);
+				}
 				_movie->start();
+			}
 			_movieEnd = cue.ret;
 			return cue.ret ? 1 : 0;
 		}
@@ -129,7 +136,8 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 	else
 		decoder.reset(new Video::AVIDecoder());
 	decoder->setSoundType(Audio::Mixer::kSFXSoundType);
-	if (!decoder->loadFile(Common::Path(file))) {
+	const Common::Path path(file);
+	if (!decoder->loadFile(path) || (_congo && !sprite && !_branch.open(path, cue.get("ValZ")))) {
 		_failure = Common::Error(Common::kReadingFailed, file);
 		return 0xa4;
 	}
@@ -189,8 +197,30 @@ bool SlickRockEngine::updateMovie() {
 	if (!movieActive())
 		return false;
 	const bool due = _movie->needsUpdate();
+	bool terminal = false;
 	if (due) {
-		const Graphics::Surface *frame = _movie->decodeNextFrame();
+		const int next = _movie->getCurFrame() + 1;
+		const Graphics::Surface *frame = nullptr;
+		if (_congo && !_spriteMovie) {
+			const int x = _eventMan->getMousePos().x - _window.left;
+			const int target = _branch.next(next ? next : _firstFrame, x, _window.width());
+			if (target < 0) {
+				terminal = true;
+			} else if (target == next) {
+				frame = _movie->decodeNextFrame();
+			} else if ((uint)target < _movie->getFrameCount()) {
+				frame = static_cast<Video::SmackerDecoder *>(_movie)->forceSeekToFrame(target);
+			} else {
+				_failure = Common::kReadingFailed;
+				return true;
+			}
+			if (!next && frame) {
+				Cue resume("$audio.wave", "resume");
+				send(resume);
+			}
+		} else {
+			frame = _movie->decodeNextFrame();
+		}
 		if (frame && frame->format.bytesPerPixel == 1) {
 			if (_spriteMovie) {
 				_stage.blitSprite(*frame, _window.origin());
@@ -217,7 +247,7 @@ bool SlickRockEngine::updateMovie() {
 			}
 		}
 	}
-	if (!_movie->endOfVideo())
+	if (!terminal && !_movie->endOfVideo())
 		return due;
 	if (_movieEnd)
 		post(*_movieEnd);

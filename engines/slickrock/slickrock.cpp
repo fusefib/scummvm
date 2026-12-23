@@ -60,7 +60,8 @@ SlickRockEngine::SlickRockEngine(OSystem *system, bool congo)
 	: Engine(system), _congo(congo), _pauseStart(0), _pausedTime(0),
 	  _state(*this), _stage(*this), _inventory(*this, _stage), _sound(*this), _midi(*this),
 	  _serial(0), _depth(0),
-	  _changing(false), _failure(Common::kNoError), _movie(nullptr), _movieScene(0), _spriteMovie(false) {
+	  _changing(false), _failure(Common::kNoError), _movie(nullptr), _movieScene(0),
+	  _spriteMovie(false), _firstFrame(0) {
 }
 
 SlickRockEngine::~SlickRockEngine() {
