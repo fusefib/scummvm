@@ -1011,6 +1011,8 @@ bool SurfaceSdlGraphicsManager::loadGFXMode() {
 
 	if (_displayDisabled) {
 		_hwScreen = g_eventRec.getSurface(_videoMode.hardwareWidth, _videoMode.hardwareHeight);
+		// Headless recording has no SDL window to supply the overlay bounds.
+		notifyResize(_videoMode.hardwareWidth, _videoMode.hardwareHeight);
 	} else
 #endif
 	{
