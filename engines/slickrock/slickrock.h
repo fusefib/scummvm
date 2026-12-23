@@ -63,6 +63,7 @@ public:
 	Mine &mine() { return _mine; }
 	Inventory &inventory() { return _inventory; }
 	bool isCongo() const { return _congo; }
+	uint32 scriptSerial() const { return _serial; }
 	uint32 now() const;
 	int32 value(const Common::String &name) const { return _state.value(name); }
 	bool movieActive() const;

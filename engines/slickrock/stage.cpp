@@ -665,6 +665,11 @@ void Stage::mouse(Common::Point pos, bool down) {
 		if (down) {
 			Cue press(s->name, "mouse down");
 			press.scene = _scene;
+			// WORKAROUND: A second Title press can be queued behind the
+			// segue. Both screens call their background "backdrop", so
+			// delivering it to the new script skips the narration.
+			if (!_engine.isCongo())
+				press.target = _engine.scriptSerial();
 			_engine.post(press);
 		}
 		return;
