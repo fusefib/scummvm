@@ -20,7 +20,6 @@
  */
 
 
-#include "common/textconsole.h"
 #include "common/util.h"
 
 #include "slickrock/script.h"
@@ -141,7 +140,19 @@ uint32 Stage::animate(const Cue &cue, bool preload) {
 	}
 	a.step = last.origin() - first.origin();
 	bool mirrored = (flags & 2) != 0;
-	if (a.moving) {
+	const Common::String arc = cue.get("ArcX");
+	a.curved = a.moving && !arc.empty();
+	if (a.curved) {
+		// RKSTAGE 13:0070 uses ArcX as the separation, height and
+		// horizontal offset of the two control points.
+		int offset = 0;
+		const Common::Point span = point(arc, offset);
+		a.control1 = a.start;
+		a.control1.x += (a.target.x - a.start.x - span.x) / 2 + offset;
+		a.control1.y += span.y;
+		a.control2 = a.control1 + Common::Point(span.x, 0);
+		a.length = 33;
+	} else if (a.moving) {
 		const Common::Point delta = a.target - a.start;
 		const bool horizontal = ABS(a.step.x) >= ABS(a.step.y);
 		const int extent = ABS(horizontal ? a.step.x : a.step.y);
@@ -157,9 +168,6 @@ uint32 Stage::animate(const Cue &cue, bool preload) {
 		a.residual.x = delta.x - repeats * a.step.x;
 		a.residual.y = delta.y - repeats * a.step.y;
 	}
-	if (!cue.get("ArcX").empty())
-		warning("SlickRock curved movement for '%s' is not implemented", name.c_str());
-
 	actor->anchor = a.start;
 	actor->pos = a.start - first.origin();
 	actor->mirrored = mirrored;
@@ -173,6 +181,13 @@ uint32 Stage::animate(const Cue &cue, bool preload) {
 		_running = true;
 	}
 	return a.ret ? 1 : 0;
+}
+
+// RKSTAGE 13:0600 samples the cubic at t = 0..1 in steps of 1/32 and
+// truncates both coordinates. The denominator is an exact power of two.
+static int arcCoordinate(int p0, int p1, int p2, int p3, int t) {
+	const int u = 32 - t;
+	return (u * u * u * p0 + 3 * t * u * (u * p1 + t * p2) + t * t * t * p3) / 32768;
 }
 
 void Stage::advanceActors() {
@@ -204,7 +219,16 @@ void Stage::advanceActors() {
 				a.frame = a.reverse ? count : -1;
 			}
 			a.frame += a.reverse ? -1 : 1;
-			if (a.moving) {
+			if (a.curved) {
+				if (a.progress == a.length || count == 1)
+					a.frame = 0;
+				else if (a.frame == count || a.frame < 0)
+					a.frame = a.reverse ? count - 2 : 1;
+				const int t = a.progress - 1;
+				const int x = arcCoordinate(a.start.x, a.control1.x, a.control2.x, a.target.x, t);
+				const int y = arcCoordinate(a.start.y, a.control1.y, a.control2.y, a.target.y, t);
+				actor->pos = Common::Point(x, y) - a.frames[a.frame]->crop.origin();
+			} else if (a.moving) {
 				if (count > 1 && (a.frame == count || a.frame < 0)) {
 					a.frame = a.reverse ? count - 2 : 1;
 					a.start += a.step;

@@ -82,9 +82,10 @@ private:
 		Frames frames;
 		Common::SharedPtr<Cue> ret;
 		Common::Point start, target, step, residual;
+		Common::Point control1, control2;
 		int startZ, targetZ;
 		int frame, progress, length, throttle, delay;
-		bool reverse, random, loop, moving;
+		bool reverse, random, loop, moving, curved;
 	};
 
 	struct Region {
