@@ -148,6 +148,12 @@ void Game::loadMines() {
 		_room.show(3, !_state.has(5088));
 		_room.show(4, !_state.has(5087));
 		break;
+	case 3122:
+		if (_state.has(5089)) {
+			_state.set(5089, false);
+			_sound.play(10415, Sound::kVoice);
+		}
+		break;
 	case 3124:
 		_room.show(1, _state.has(5083));
 		_room.show(4, !_state.has(5083));
@@ -670,6 +676,7 @@ bool Game::mines(int id) {
 			_room.show(3, true);
 			movie("MINES", "KM33TRM.SMK", kPlayThrough);
 			transmit(13);
+			_state.set(5089);
 			movie("MINES", "KM3334.SMK", kPlayThrough, 0, 12, 640, 344);
 			go(kHall, 34, kEast);
 		}
@@ -915,6 +922,7 @@ void Game::mineMessage(Message msg) {
 		break;
 	case kGreyCharge:
 		mineSprite(0x4b68, 1);
+		_room.show(4, false);
 		after(1000, kGreyDeath);
 		break;
 	case kGreySwipe:
