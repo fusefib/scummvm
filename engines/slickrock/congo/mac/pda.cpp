@@ -246,6 +246,23 @@ static const char *itemHelp(int id) {
 	}
 }
 
+// cPDA::ButtonGroup disables the selected heading and the controls
+// of the other groups. The removable chip is always accessible.
+static void selectGroup(Screen &pda, int mode) {
+	static const int groups[][2] = {{4311, 4315}, {4317, 4328}, {4330, 4334}, {4336, 4337}};
+	for (uint i = 0; i < ARRAYSIZE(groups); ++i) {
+		const int heading = groups[i][0];
+		for (int id = heading; id <= groups[i][1]; ++id) {
+			Item *button = pda.find(id);
+			if (!button || id == 4331)
+				continue;
+			const bool enabled = (mode == heading) != (id == heading);
+			button->frame = enabled ? 0 : 2;
+			button->flags = (button->flags & ~Item::kClick) | (enabled ? Item::kClick : 0);
+		}
+	}
+}
+
 void Game::openPda() {
 	if (gunRising() || _state.has(5008) || _state.has(5020))
 		return;
@@ -255,6 +272,10 @@ void Game::openPda() {
 	const int old = _palette;
 	const uint32 start = now();
 	int mode = 4311;
+	selectGroup(pda, mode);
+	Item *wave = pda.find(4338);
+	if (wave)
+		wave->show(false);
 	int layer = mapLayer(_state.place);
 	int picture = -1;
 	int page = 0;
@@ -266,6 +287,12 @@ void Game::openPda() {
 		_sprite.pauseVideo(true);
 	_sound.play(10236);
 	while (!shouldQuit() && !_pending) {
+		if (wave && (wave->flags & Item::kVisible) && !_sound.playing(Sound::kEffect)) {
+			wave->show(false);
+			changed = true;
+		}
+		if (cycle(pda))
+			changed = true;
 		if (mode == 4311 && cycle(map))
 			changed = true;
 		if (changed) {
@@ -343,15 +370,14 @@ void Game::openPda() {
 		_sound.play(10238);
 		if (id == 4311 || id == 4317 || id == 4330 || id == 4334 || id == 4336) {
 			mode = id;
+			selectGroup(pda, mode == 4334 ? 4330 : mode);
 			file = 0;
 		} else if (id == 4312) {
-			mode = 4311;
 			if (_state.has(5016))
 				_state.set(5014, !_state.has(5014));
 			else
 				_sound.play(10581, Sound::kVoice);
 		} else if (id == 4313) {
-			mode = 4311;
 			layer = mapLayer(_state.place);
 			const uint32 offset = READ_BE_UINT32(_res.data(0xcf50 + layer * 4));
 			if (offset && offset < 0x10000) {
@@ -359,10 +385,8 @@ void Game::openPda() {
 				movie("PDA", clip.c_str(), kAllowSkip, 32, 72);
 			}
 		} else if (id == 4314 || id == 4315) {
-			mode = 4311;
 			layer = _state.has(5035) && layer != 1 ? 1 : mapLayer(_state.place);
 		} else if (id >= 4318 && id <= 4327) {
-			mode = 4317;
 			picture = id - 4318;
 		} else if (id == 4328) {
 			analyze(picture);
@@ -387,7 +411,10 @@ void Game::openPda() {
 			repeatCall();
 		} else if (id == 4337) {
 			playRecording();
-			break;
+			if (wave && _state.recording) {
+				wave->cycleMethod = 5;
+				wave->show(true);
+			}
 		} else if (id >= 4402 && id <= 4405) {
 			static const int pages[] = {4409, 4407, 4406, 4408};
 			file = pages[id - 4402];
