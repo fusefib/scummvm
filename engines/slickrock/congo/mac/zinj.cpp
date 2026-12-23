@@ -49,12 +49,12 @@ static const Pickup pickups[] = {
 	{2291, 22957, 2064, kID}
 };
 
-static int gunIndex(int view) {
+const byte *Game::gunInfo() const {
 	static const int stations[] = {2183, 2191, 2223, 2263, 2270};
 	for (uint i = 0; i < ARRAYSIZE(stations); ++i)
-		if (stations[i] == view)
-			return i;
-	return -1;
+		if (stations[i] == _view)
+			return _res.data(0xa83c + 58 * i);
+	return nullptr;
 }
 
 void Game::moveAmy(int from, int to) {
@@ -254,9 +254,8 @@ void Game::loadZinj() {
 		}
 		break;
 	}
-	const int gun = gunIndex(_view);
-	if (gun >= 0) {
-		const byte *info = _res.data(0xa83c + 58 * gun);
+	const byte *info = gunInfo();
+	if (info) {
 		const bool loaded = _state.has(READ_BE_UINT16(info + 8));
 		_room.show(READ_BE_UINT16(info), true);
 		_room.show(READ_BE_UINT16(info + 2), loaded);
@@ -300,11 +299,8 @@ void Game::unloadGun(const byte *info) {
 }
 
 void Game::gunMessage(Message msg) {
-	const int index = gunIndex(_view);
-	if (index < 0)
-		return;
-	const byte *info = _res.data(0xa83c + 58 * index);
-	if (!_state.has(READ_BE_UINT16(info + 8)))
+	const byte *info = gunInfo();
+	if (!info || !_state.has(READ_BE_UINT16(info + 8)))
 		return;
 	const int x = READ_BE_UINT16(info + 54);
 	const int y = READ_BE_UINT16(info + 56);
@@ -325,11 +321,8 @@ void Game::gunMessage(Message msg) {
 }
 
 bool Game::machineGun(int id) {
-	const int index = gunIndex(_view);
-	if (index < 0)
-		return false;
-	const byte *info = _res.data(0xa83c + 58 * index);
-	if (id != READ_BE_UINT16(info + 6))
+	const byte *info = gunInfo();
+	if (!info || id != READ_BE_UINT16(info + 6))
 		return false;
 	const int loaded = READ_BE_UINT16(info + 8);
 	const int safe = READ_BE_UINT16(info + 10);

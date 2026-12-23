@@ -144,6 +144,7 @@ private:
 	void gasPuff();
 	void moveAmy(int from, int to);
 	bool zinj(int id);
+	const byte *gunInfo() const;
 	bool machineGun(int id);
 	void gunMessage(Message msg);
 	void unloadGun(const byte *info);
