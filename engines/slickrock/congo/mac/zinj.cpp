@@ -516,7 +516,8 @@ bool Game::zinj(int id) {
 				_state.set(2005);
 		} else if (!_held && (id % 100 == 53 || id % 100 == 54)) {
 			const bool idol = id % 100 == 53;
-			_state.give(idol ? kIdol : kMug);
+			if (!pickUp(idol ? kIdol : kMug))
+				return true;
 			_state.set((_view == 2240 ? 2030 : 2034) + (idol ? 1 : 0), false);
 			movie("ZINJ", _view == 2240 ? "Z2422.SMK" : "Z2523.SMK", kPlayThrough, 0, 12, 640, 344);
 			go(kZinj, _view == 2240 ? 22 : 23, kNorth);
@@ -526,9 +527,8 @@ bool Game::zinj(int id) {
 		if (id == 22555 && !_state.has(2039) && !_state.has(2040) && (_held == kMug || _held == kIdol)) {
 			_state.set(_held == kIdol ? 2039 : 2040);
 			_state.remove(_held);
-		} else if (!_held && (id == 22556 || id == 22557)) {
+		} else if ((id == 22556 || id == 22557) && pickUp(id == 22556 ? kIdol : kMug)) {
 			_state.set(id == 22556 ? 2039 : 2040, false);
-			_state.give(id == 22556 ? kIdol : kMug);
 		}
 		break;
 	case 2273:

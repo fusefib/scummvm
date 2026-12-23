@@ -202,7 +202,7 @@ void Game::loadRoom() {
 			transmit(14);
 		break;
 	}
-	cursor(500);
+	cursor(_held ? _held + 50 : 500);
 }
 
 void Game::action(int id) {

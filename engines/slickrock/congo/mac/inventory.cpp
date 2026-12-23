@@ -77,42 +77,47 @@ bool Game::pickUp(int id) {
 }
 
 void Game::changeItem(int oldItem, int newItem) {
-	_state.remove(oldItem);
-	_state.give(newItem);
-	_held = 0;
+	const int slot = _state.slot(oldItem);
+	if (slot < 0)
+		return;
+	_state.slots[slot] = newItem;
+	if (_held == oldItem)
+		_held = newItem;
 	_dirty = true;
 }
 
 void Game::inventoryClick(int slot) {
 	const int id = _state.slots[slot];
+	int result = 0;
 	if (!_held) {
 		_held = id;
 	} else if ((_held == kRope && (id == kBentStick || id == kStake)) ||
 			(id == kRope && (_held == kBentStick || _held == kStake))) {
 		const int stake = id == kRope ? _held : id;
-		_state.remove(stake);
-		changeItem(kRope, stake == kBentStick ? kHook : kRopeStick);
+		result = stake == kBentStick ? kHook : kRopeStick;
 	} else if ((_held == kBlowgun && (id == kDart || id == kPoisonDart)) ||
 			(id == kBlowgun && (_held == kDart || _held == kPoisonDart))) {
 		const int dart = id == kBlowgun ? _held : id;
-		_state.remove(dart);
-		changeItem(kBlowgun, dart == kDart ? kLoadedGun : kPoisonGun);
+		result = dart == kDart ? kLoadedGun : kPoisonGun;
 	} else if ((_held == kChip || id == kChip) &&
 			(_held == kLaser || id == kLaser || _held == kLaserDiamond || id == kLaserDiamond)) {
 		const int weapon = _held == kChip ? id : _held;
-		_state.remove(kChip);
-		changeItem(weapon, weapon == kLaser ? kLaserChip : kLaserReady);
+		result = weapon == kLaser ? kLaserChip : kLaserReady;
 	} else if ((_held == kDiamond || id == kDiamond) &&
 			(_held == kLaser || id == kLaser || _held == kLaserChip || id == kLaserChip)) {
 		const int weapon = _held == kDiamond ? id : _held;
-		_state.remove(kDiamond);
-		changeItem(weapon, weapon == kLaser ? kLaserDiamond : kLaserReady);
+		result = weapon == kLaser ? kLaserDiamond : kLaserReady;
 	} else {
 		const int old = _state.slot(_held);
 		if (old >= 0) {
 			_state.slots[old] = id;
 			_state.slots[slot] = _held;
 		}
+		_held = 0;
+	}
+	if (result) {
+		_state.remove(_held);
+		_state.slots[slot] = result;
 		_held = 0;
 	}
 	if (_held == kLaserDiamond || _held == kLaserReady)

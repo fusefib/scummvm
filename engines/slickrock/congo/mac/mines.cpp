@@ -506,10 +506,8 @@ bool Game::mines(int id) {
 	}
 	switch (_view) {
 	case 3055:
-		if (id == 1 && !_held) {
-			_state.give(kFemur);
+		if (id == 1 && pickUp(kFemur))
 			_state.set(5098);
-		}
 		break;
 	case 3056:
 	case 3110:
@@ -542,7 +540,7 @@ bool Game::mines(int id) {
 		const int hung = gate ? 5069 : 5075;
 		if (id == 1)
 			return false;
-		if (id == (gate ? 4 : 6) && !_held && _state.has(hung) && _state.give(kPack)) {
+		if (id == (gate ? 4 : 6) && _state.has(hung) && pickUp(kPack)) {
 			_state.set(hung, false);
 		} else if (_held == kPack && id == (gate ? 3 : 5)) {
 			_state.remove(kPack);
@@ -590,7 +588,7 @@ bool Game::mines(int id) {
 			_room.show(6, zoom && !_state.has(5079));
 			_dirty = true;
 			return true;
-		} else if (id == 5 && !_held && _state.give(kPack)) {
+		} else if (id == 5 && pickUp(kPack)) {
 			_state.set(5076);
 			_room.show(5, false);
 			_sound.play(10412, Sound::kVoice);
@@ -623,7 +621,7 @@ bool Game::mines(int id) {
 			const bool close = _state.has(5083);
 			movie("MINES", close ? "KM32CL.SMK" : "KM32OP.SMK", kPlayThrough, 0, 10, 640, 344);
 			_state.set(5083, !close);
-		} else if (id == 3 && !_held && _state.give(kGreyHand)) {
+		} else if (id == 3 && pickUp(kGreyHand)) {
 			_state.set(5082, false);
 			_state.set(5085);
 			_sound.play(10465, Sound::kVoice);

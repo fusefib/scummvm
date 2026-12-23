@@ -179,7 +179,6 @@ void Game::useGadget() {
 		_state.recording = microphone();
 		_sound.play(_state.recording);
 	}
-	_held = 0;
 }
 
 } // End of namespace CongoMac
