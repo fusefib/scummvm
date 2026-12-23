@@ -21,6 +21,7 @@
 
 #include "slickrock/stage.h"
 
+#include "common/events.h"
 #include "common/stream.h"
 #include "common/system.h"
 #include "common/textconsole.h"
@@ -647,6 +648,13 @@ void Stage::selectCursor(uint16 id) {
 }
 
 void Stage::mouse(Common::Point pos, bool down) {
+	if (_engine.windowActive() && _engine.movieWindow().contains(pos)) {
+		// The AVI child window covers the stage. Drop the PDA button hand
+		// when the pointer enters the film.
+		if (!_engine.isCongo() && !_hideDepth)
+			selectCursor(0);
+		return;
+	}
 	_mouse = pos;
 	if (_hideDepth)
 		return;
@@ -786,8 +794,9 @@ bool Stage::refresh() {
 	}
 	if (!_dirty)
 		return false;
+	// RKSTAGE 4:1bdd samples the cursor again after moving the scene.
 	if (!_engine.isCongo())
-		mouse(_mouse, false);
+		mouse(_engine.getEventManager()->getMousePos(), false);
 	paint();
 	return true;
 }

@@ -159,8 +159,7 @@ bool SlickRockEngine::poll() {
 			received = _eventMan->pollEvent(event);
 		} while (received && event.type == Common::EVENT_MOUSEMOVE);
 		_mousePending = false;
-		if (!windowActive() || !_window.contains(pos))
-			_stage.mouse(pos, false);
+		_stage.mouse(pos, false);
 		// The Win16 pointer moved independently of RKSTAGE. A still
 		// scene can go seconds without another paint.
 		if (!_stage.pointerHidden())
@@ -201,8 +200,7 @@ bool SlickRockEngine::poll() {
 				post(Cue("RightMouseButton", "press"));
 			break;
 		}
-		if (!windowActive() || !_window.contains(event.mouse))
-			_stage.mouse(event.mouse, event.type != Common::EVENT_MOUSEMOVE);
+		_stage.mouse(event.mouse, event.type != Common::EVENT_MOUSEMOVE);
 		if (event.type == Common::EVENT_MOUSEMOVE && !_stage.pointerHidden())
 			_system->updateScreen();
 		break;
