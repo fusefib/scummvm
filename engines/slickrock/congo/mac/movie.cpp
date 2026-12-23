@@ -134,7 +134,7 @@ int Game::movie(const char *folder, const Common::String &file, MovieMode mode, 
 		if (!pic || pic->format.bytesPerPixel != 1)
 			break;
 		if (!sprite && video.hasDirtyPalette()) {
-			_system->getPaletteManager()->setPalette(video.getPalette(), 0, 256);
+			applyPalette(video.getPalette());
 			// A seek can leave the masked corners of the lens at index 0.
 			if (table)
 				_system->getPaletteManager()->setPalette(_colors + 255 * 3, 0, 1);

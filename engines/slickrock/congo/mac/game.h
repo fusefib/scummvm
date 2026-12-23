@@ -208,6 +208,7 @@ private:
 	void input(const Common::Event &event);
 	void draw();
 	void palette(int id);
+	void applyPalette(const byte *colors);
 	void cursor(int id, int frame = 0);
 	bool firstRun();
 	void menuHover(int id);

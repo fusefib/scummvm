@@ -27,6 +27,7 @@
 #include "common/system.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
+#include "graphics/macgamma.h"
 #include "graphics/paletteman.h"
 
 namespace SlickRock {
@@ -218,7 +219,16 @@ Common::Error Game::run() {
 void Game::palette(int id) {
 	if (_palette != id && readPalette(_res, id, _colors))
 		_palette = id;
-	_system->getPaletteManager()->setPalette(_colors, 0, 256);
+	applyPalette(_colors);
+}
+
+void Game::applyPalette(const byte *colors) {
+	// The Mac display driver applied the same gamma curve to room
+	// and movie palettes. Keep the original values for later restores.
+	byte corrected[768];
+	for (uint i = 0; i < ARRAYSIZE(corrected); ++i)
+		corrected[i] = Graphics::macGammaCorrectionLookUp[colors[i]];
+	_system->getPaletteManager()->setPalette(corrected, 0, 256);
 }
 
 void Game::cursor(int id, int frame) {
