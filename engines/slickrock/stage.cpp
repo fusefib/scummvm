@@ -1,0 +1,614 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+
+#include "common/stream.h"
+#include "common/system.h"
+#include "common/textconsole.h"
+#include "common/util.h"
+#include "graphics/cursorman.h"
+#include "graphics/paletteman.h"
+#include "graphics/surface.h"
+#include "graphics/wincursor.h"
+
+#include "slickrock/script.h"
+#include "slickrock/slickrock.h"
+#include "slickrock/srf.h"
+#include "slickrock/stage.h"
+
+namespace SlickRock {
+
+Stage::Stage(SlickRockEngine &engine)
+	: _engine(engine), _srf(engine.srf()), _cursor(0xffff), _scene(0), _hover(0),
+	  _width(engine.isCongo() ? 640 : 512), _height(engine.isCongo() ? 480 : 384),
+	  _scroll(0), _pan(0), _hideDepth(0), _running(false), _cleared(false), _dirty(false),
+	  _saved(false), _faded(false),
+	  _lastTick(0), _random(1) {
+	_screen.resize(_width * _height);
+	memset(_palette, 0, sizeof(_palette));
+	memset(_palette + 255 * 3, 255, 3);
+}
+
+Stage::~Stage() {
+	for (uint i = 0; i < _sprites.size(); ++i)
+		delete _sprites[i];
+}
+
+Stage::Sprite::Sprite(Kind kind_, uint16 id_, uint16 scene_)
+	: kind(kind_), id(id_), scene(scene_), extension(0), selected(0), z(0),
+	  render(true), mask(false), mirrored(false) {
+}
+
+byte Stage::Sprite::pixel(int x, int y) const {
+	if (!image)
+		return 0;
+	const int w = image->crop.width();
+	x -= pos.x + image->crop.left;
+	y -= pos.y + image->crop.top;
+	// Hyperman 10:2505 reflects the hit coordinate about the exclusive
+	// right edge before applying the ordinary half-open bitmap test.
+	if (mirrored)
+		x = w - x;
+	if (x < 0 || y < 0 || x >= w || y >= image->crop.height())
+		return 0;
+	return image->pixels[y * w + x];
+}
+
+static Common::Rect readRect(const Common::String &text) {
+	int l, t, r, b;
+	if (sscanf(text.c_str(), "%d %d %d %d", &l, &t, &r, &b) != 4 ||
+	    l < -32768 || t < -32768 || r <= l || b <= t || r > 32767 || b > 32767 ||
+	    r - l > 32767 || b - t > 32767)
+		return Common::Rect();
+	return Common::Rect(l, t, r, b);
+}
+
+void Stage::loadPalette(uint16 id) {
+	const int first = _srf.number(id, "ClrFirst");
+	const int count = _srf.number(id, "ClrCount");
+	if (first < 0 || first >= 256 || count <= 0 || count > 256 - first)
+		return;
+
+	// Each Hyperman palette reserves a band of the same indexed screen.
+	Common::ScopedPtr<Common::SeekableReadStream> in(_srf.stream(_srf.child(id, "palette")));
+	byte colors[1024];
+	if (!in || !in->seek(first * 4) || in->read(colors, count * 4) != (uint)count * 4)
+		return;
+	for (int i = 0; i < count; ++i) {
+		byte *rgb = _palette + (first + i) * 3;
+		rgb[0] = colors[4 * i + 2];
+		rgb[1] = colors[4 * i + 1];
+		rgb[2] = colors[4 * i];
+	}
+}
+
+uint32 Stage::paletteCommand(const Common::String &command, const Cue &cue) {
+	if (command == "is saved")
+		return _saved ? 0x10000 : 0;
+	if (command == "fade save")
+		_saved = true;
+	else if (command == "fade restore")
+		_saved = false;
+	else if (command == "fade" || command == "unfade") {
+		// During a scene change the old picture remains on screen while the
+		// next set installs its colors. Keep the two ends of the fade separate.
+		_faded = command == "fade";
+		byte colors[768], display[768];
+		if (_faded)
+			g_system->getPaletteManager()->grabPalette(colors, 0, 256);
+		else
+			memcpy(colors, _palette, sizeof(colors));
+		const int steps = CLIP<int>(cue.number("DurL", 1000) / 10, 2, 32767);
+		const uint32 start = _engine.now();
+		for (int step = 0; step < steps; ++step) {
+			const int level = _faded ? steps - step - 1 : step;
+			for (int j = 3; j < 255 * 3; ++j)
+				display[j] = (level * colors[j] + (steps - 1) / 2) / (steps - 1);
+			const uint32 elapsed = _engine.now() - start;
+			const uint32 due = (step + 1) * 10;
+			if (elapsed < due)
+				g_system->delayMillis(due - elapsed);
+			g_system->getPaletteManager()->setPalette(display + 3, 1, 254);
+			g_system->updateScreen();
+		}
+	}
+	return 0;
+}
+
+Stage::ImagePtr Stage::readImage(uint16 id) {
+	const Common::Rect crop = readRect(_srf.info(id, "CropRect"));
+	const bool mask = _srf.number(id, "IsMask") != 0;
+	const int w = crop.width(), h = crop.height();
+	const int pitch = mask ? (w + 31) / 32 * 4 : (w + 3) & ~3;
+	Common::ScopedPtr<Common::SeekableReadStream> in(_srf.stream(_srf.child(id, "dibits")));
+	if (!in || !w || !h || in->size() != pitch * h) {
+		warning("Invalid SlickRock image %u", id);
+		return ImagePtr();
+	}
+
+	ImagePtr image(new Image());
+	image->crop = crop;
+	image->pixels.resize(w * h);
+	Common::Array<byte> row;
+	row.resize(pitch);
+	for (int y = h - 1; y >= 0; --y) {
+		if (in->read(row.data(), pitch) != (uint)pitch)
+			return ImagePtr();
+		byte *dst = &image->pixels[y * w];
+		if (mask) {
+			// A clear bit exposes the backdrop and receives mouse presses.
+			for (int x = 0; x < w; ++x)
+				dst[x] = !(row[x / 8] & (0x80 >> (x % 8)));
+		} else {
+			memcpy(dst, row.data(), w);
+		}
+	}
+	return image;
+}
+
+Stage::Sprite *Stage::find(Kind kind, const Common::String &name) const {
+	for (uint i = 0; i < _sprites.size(); ++i) {
+		Sprite *s = _sprites[i];
+		if (s->kind == kind && s->name.equalsIgnoreCase(name))
+			return s;
+	}
+	return nullptr;
+}
+
+Stage::Sprite *Stage::add(Kind kind, uint16 id, uint16 scene) {
+	Sprite *s = new Sprite(kind, id, scene);
+	s->name = kind == kBackdrop ? "backdrop" : _srf.name(id);
+	s->pointer = _srf.info(id, "Pointer");
+	s->z = _srf.number(id, "Z");
+	_sprites.push_back(s);
+	return s;
+}
+
+void Stage::hide(Sprite *sprite) {
+	for (uint i = 0; i < _visible.size(); ++i) {
+		if (_visible[i] == sprite) {
+			_visible.remove_at(i);
+			_dirty = true;
+			break;
+		}
+	}
+}
+
+void Stage::show(Sprite *sprite, int z) {
+	_dirty = true;
+	uint i = 0;
+	for (; i < _visible.size(); ++i) {
+		if (_visible[i] == sprite) {
+			if (sprite->z == z)
+				return;
+			_visible.remove_at(i);
+			break;
+		}
+	}
+	// New entries go before older ones of equal depth. Hit testing walks
+	// this same list backwards, including the invisible control masks.
+	sprite->z = z;
+	i = 0;
+	while (i < _visible.size() && _visible[i]->z < z)
+		++i;
+	_visible.insert_at(i, sprite);
+}
+
+void Stage::loadSet(uint16 id, uint16 scene) {
+	// A secondary Congo group can declare another set while the foreground
+	// set is still attached. RKSTAGE declines that second load.
+	if (_scene)
+		return;
+	_scene = scene;
+	loadPalette(id);
+	const uint start = _sprites.size();
+	for (uint16 child = _srf.first(id); child; child = _srf.next(child)) {
+		const Common::String type = _srf.type(child);
+		if (type != ".scene.set.backdrop" && type != ".scene.set.layer")
+			continue;
+		Sprite *s = add(type == ".scene.set.backdrop" ? kBackdrop : kLayer, child, scene);
+		s->render = _srf.number(child, "Render", 1) != 0;
+		s->mask = _srf.number(child, "IsMask") != 0;
+		s->image = readImage(child);
+	}
+	for (uint i = _sprites.size(); i > start; --i) {
+		Sprite *s = _sprites[i - 1];
+		if (_srf.number(s->id, "Visible", 1))
+			show(s, s->z);
+	}
+	if (!_engine.isCongo())
+		selectCursor(0);
+}
+
+void Stage::load(uint16 id, uint16 scene) {
+	const Common::String type = _srf.type(id);
+	if (type == ".scene.set") {
+		loadSet(id, scene);
+	} else if (type == ".actor") {
+		// Local scores can extend a persistent actor, as in the Laboratory.
+		Sprite *actor = find(kActor, _srf.name(id));
+		if (actor)
+			actor->extension = id;
+		else
+			add(kActor, id, scene);
+	} else if (type == ".standin") {
+		Sprite *s = add(kStandin, id, scene);
+		s->viewport = readRect(_srf.info(id, "Viewport"));
+		if (_engine.isCongo()) {
+			s->pos = point(_srf.info(id, "Origin"), s->z);
+			if (_srf.number(id, "Visible"))
+				show(s, s->z);
+		}
+	} else if (type == ".mouseregion") {
+		Region region;
+		region.id = id;
+		region.scene = scene;
+		region.bounds = readRect(_srf.info(id, "Rectangle"));
+		region.mask = _srf.number(id, "MouseEventMask");
+		region.z = _srf.number(id, "Z", 10);
+		region.hidden = !_srf.number(id, "Visible", 1);
+		_regions.push_back(region);
+	}
+}
+
+void Stage::unload(uint16 scene) {
+	if (scene == _scene) {
+		_animations.clear();
+		_preloaded.clear();
+		_visible.clear();
+		_running = _cleared = _dirty = false;
+		_scroll = _pan = _scene = 0;
+	}
+	for (uint i = _regions.size(); i > 0; --i) {
+		const Region &region = _regions[i - 1];
+		if (region.scene == scene) {
+			if (region.id == _hover)
+				_hover = 0;
+			_regions.remove_at(i - 1);
+		}
+	}
+	for (uint i = _sprites.size(); i > 0; --i) {
+		Sprite *s = _sprites[i - 1];
+		if (s->scene == scene) {
+			hide(s);
+			stop(s);
+			delete s;
+			_sprites.remove_at(i - 1);
+		} else if (s->kind == kActor && !_scene) {
+			s->extension = 0;
+			s->image.reset();
+		}
+	}
+}
+
+Common::String Stage::address(uint16 id) const {
+	Common::String result;
+	for (int i = 0; ; ++i) {
+		Common::String name = _srf.info(id, Common::String::format("Variable.%d", i));
+		if (name.empty())
+			break;
+		result += Common::String::format(i ? ".%d" : "%d", (int)_engine.value(name));
+	}
+	return result.empty() ? "0" : result;
+}
+
+uint32 Stage::standin(const Common::String &port, const Common::String &command, const Cue &cue) {
+	Sprite *s = find(kStandin, cue.get("StaI", cue.get("ResI")));
+	if (!s)
+		return 0xa6;
+	if (port == "$stage.standin.layer") {
+		// The Microscope script queries a newly selected address before it
+		// refreshes the picture. Hidden addresses are independent of display.
+		Common::String key = cue.get("ValZ");
+		if (key.empty())
+			key = address(s->id);
+		for (uint i = 0; i < s->hidden.size(); ++i) {
+			if (s->hidden[i] == key) {
+				if (command == "show")
+					s->hidden.remove_at(i);
+				return command == "invisible?" ? 0x10000 : 0;
+			}
+		}
+		if (command == "hide")
+			s->hidden.push_back(key);
+	} else if (command == "hide") {
+		hide(s);
+	} else if (command == "show") {
+		hide(s);
+		show(s, s->z);
+	} else if (command == "move") {
+		int z = s->z;
+		s->pos = point(cue.get("OrgX"), z);
+		show(s, z);
+	} else if (command == "refresh") {
+		const Common::String key = address(s->id);
+		for (uint16 id = _srf.first(s->id); id; id = _srf.next(id)) {
+			if (_srf.type(id) != ".standin.layer" || _srf.info(id, "address", _srf.name(id)) != key)
+				continue;
+			if (s->selected != id) {
+				s->image = readImage(id);
+				s->selected = id;
+				loadPalette(s->id);
+			}
+			const Common::String x = _srf.info(s->id, "Position.x");
+			const Common::String y = _srf.info(s->id, "Position.y");
+			if (!x.empty())
+				s->pos.x = _engine.value(x);
+			if (!y.empty())
+				s->pos.y = _engine.value(y);
+			show(s, s->z);
+			break;
+		}
+	} else {
+		warning("Unsupported SlickRock stand-in command '%s'", command.c_str());
+	}
+	return 0;
+}
+
+uint32 Stage::handle(const Common::String &port, const Common::String &command, const Cue &cue) {
+	if (port == "$stage.palette")
+		return paletteCommand(command, cue);
+	if (port == "$stage.mouseregion") {
+		const Common::String name = cue.get("ResI");
+		for (uint i = 0; i < _regions.size(); ++i) {
+			Region &region = _regions[i];
+			if (!_srf.name(region.id).equalsIgnoreCase(name))
+				continue;
+			if (command == "show" || command == "hide")
+				region.hidden = command == "hide";
+			else if (command == "is visible")
+				return region.hidden ? 0 : 0x10000;
+			break;
+		}
+		return 0;
+	}
+	if (port == "$stage.pointer") {
+		if (command == "hide")
+			++_hideDepth;
+		else if (command == "show" && _hideDepth)
+			--_hideDepth;
+		else if (command == "set")
+			setPointer(cue.get("ResI"));
+		CursorMan.showMouse(!_hideDepth);
+		g_system->updateScreen();
+		return 0;
+	}
+	if (port == "$stage.standin" || port == "$stage.standin.layer")
+		return standin(port, command, cue);
+	if (command == "animate" || command == "preload")
+		return animate(cue, command == "preload");
+	if (port == "$stage.actor") {
+		Sprite *s = find(kActor, cue.get("ActI"));
+		if (s && command == "stop")
+			stop(s);
+		else if (s && command == "hide")
+			hide(s);
+	} else if (port == "$stage.layer" || command == "show layer" || command == "hide layer") {
+		Sprite *s = find(kLayer, cue.get("LayI"));
+		if (s) {
+			if (command == "show" || command == "show layer")
+				show(s, s->z);
+			else
+				hide(s);
+		}
+	} else if (command == "pan" || command == "move") {
+		int z = 0;
+		_pan = point(cue.get("OrgX"), z).x;
+		if (command == "move")
+			_scroll = _pan;
+		_dirty = true;
+	} else if (command == "clear") {
+		_cleared = true;
+		paint();
+	} else if (command == "refresh" || command == "enable refresh") {
+		_cleared = false;
+		_dirty = true;
+		if (!_running || (cue.number("Flag") & 2))
+			refresh();
+	} else {
+		warning("Unsupported SlickRock stage command '%s'", command.c_str());
+	}
+	return 0;
+}
+
+void Stage::selectCursor(uint16 id) {
+	if (id == _cursor)
+		return;
+	Common::ScopedPtr<Graphics::Cursor> cursor;
+	if (id) {
+		Common::ScopedPtr<Common::SeekableReadStream> in(_srf.stream(_srf.child(id, "pointer")));
+		if (in && in->size() == 326 && in->readUint16LE() == 0 &&
+		    in->readUint16LE() == 2 && in->readUint16LE() == 1) {
+			in->skip(4);
+			uint16 x = in->readUint16LE();
+			uint16 y = in->readUint16LE();
+			uint32 size = in->readUint32LE();
+			uint32 offset = in->readUint32LE();
+			// All six supplied CURs are monochrome 32x32, with one XOR
+			// and one AND plane. Validate both before entering the reader.
+			if (offset == 22 && size == 304 && in->readUint32LE() == 40 &&
+			    in->readUint32LE() == 32 && in->readUint32LE() == 64 &&
+			    in->readUint16LE() == 1 && in->readUint16LE() == 1 &&
+			    in->seek(offset + 32) && in->readUint32LE() <= 2 && in->seek(offset))
+				cursor.reset(Graphics::loadWindowsCursorFromDIB(*in, x, y));
+		}
+	}
+	if (!cursor)
+		cursor.reset(Graphics::makeDefaultWinCursor());
+	CursorMan.replaceCursor(cursor.get());
+	CursorMan.showMouse(true);
+	g_system->updateScreen();
+	_cursor = id;
+}
+
+void Stage::setPointer(const Common::String &name) {
+	Sprite *s = find(kStandin, name);
+	if (!s)
+		return;
+	uint16 id = _srf.child(s->id, _srf.info(s->id, "ForNoDrag", "0"));
+	if (!id || id == _cursor)
+		return;
+	ImagePtr image = readImage(id);
+	if (!image)
+		return;
+	const Common::Rect &r = image->crop;
+	CursorMan.disableCursorPalette(true);
+	CursorMan.replaceCursor(image->pixels.data(), r.width(), r.height(), -r.left, -r.top, 0);
+	_cursor = id;
+}
+
+bool Stage::regionMouse(Common::Point pos, bool down) {
+	// Congo's Director selects by subscription before Stage image hits.
+	// A normal press can deliver a drop even with no drag source.
+	const int filter = down ? 0x12083 : 0x20013f82;
+	const Region *best = nullptr;
+	for (uint i = 0; i < _regions.size(); ++i) {
+		const Region &r = _regions[i];
+		if (!r.hidden && (r.mask & filter) && r.bounds.contains(pos) && (!best || r.z > best->z))
+			best = &r;
+	}
+	const uint16 target = best ? best->id : 0;
+	const int mask = best ? best->mask : 0;
+	if (down && target) {
+		if (mask & 0x82) {
+			Cue press(_srf.name(target), (mask & 2) ? "mouse down" : "drop");
+			_engine.send(press);
+		}
+	} else if (!down && _hover != target) {
+		const uint16 previous = _hover;
+		_hover = target;
+		if (previous && (_srf.number(previous, "MouseEventMask") & 0x200)) {
+			Cue leave(_srf.name(previous), "mouse leave");
+			_engine.send(leave);
+		}
+		if (_hover == target && (mask & 0x100)) {
+			Cue enter(_srf.name(target), "mouse enter");
+			_engine.send(enter);
+		}
+	}
+	return target != 0;
+}
+
+void Stage::mouse(Common::Point pos, bool down) {
+	_mouse = pos;
+	if (_hideDepth || (_engine.isCongo() && regionMouse(pos, down)))
+		return;
+	pos.x += _scroll;
+	for (uint i = _visible.size(); i > 0; --i) {
+		const Sprite *s = _visible[i - 1];
+		if (!s->pixel(pos.x, pos.y))
+			continue;
+		if (!_engine.isCongo())
+			selectCursor(s->pointer.empty() ? 0 : _srf.child(1, s->pointer));
+		if (down) {
+			Cue press(s->name, "mouse down");
+			press.scene = _scene;
+			_engine.post(press);
+		}
+		return;
+	}
+	if (!_engine.isCongo())
+		selectCursor(0);
+}
+
+void Stage::paint() {
+	if (_engine.movieActive())
+		return;
+	memset(_screen.data(), 0, _screen.size());
+	const Sprite *backdrop = find(kBackdrop, "backdrop");
+	for (uint i = 0; !_cleared && i < _visible.size(); ++i) {
+		const Sprite &s = *_visible[i];
+		if (!s.render || !s.image)
+			continue;
+
+		Common::Rect bounds = s.image->crop;
+		bounds.translate(s.pos.x, s.pos.y);
+		Common::Rect clip = bounds;
+		clip.clip(Common::Rect(_scroll, 0, _scroll + _width, _height));
+		if (!s.viewport.isEmpty())
+			clip.clip(s.viewport);
+		if (clip.isEmpty())
+			continue;
+		for (int y = clip.top; y < clip.bottom; ++y) {
+			const byte *src = &s.image->pixels[(y - bounds.top) * bounds.width()];
+			byte *dst = &_screen[y * _width + clip.left - _scroll];
+			for (int x = clip.left; x < clip.right; ++x, ++dst) {
+				byte color = src[s.mirrored ? bounds.right - x - 1 : x - bounds.left];
+				if (color)
+					*dst = s.mask && backdrop ? backdrop->pixel(x, y) : color;
+			}
+		}
+	}
+	if (!_faded)
+		g_system->getPaletteManager()->setPalette(_palette, 0, 256);
+	g_system->copyRectToScreen(_screen.data(), _width, 0, 0, _width, _height);
+	g_system->updateScreen();
+	_dirty = false;
+}
+
+void Stage::blitSprite(const Graphics::Surface &frame, Common::Point pos) {
+	Common::Rect clip(frame.w, frame.h);
+	clip.translate(pos.x, pos.y);
+	clip.clip(_width, _height);
+	if (frame.format.bytesPerPixel != 1 || clip.isEmpty())
+		return;
+
+	// Preserve the background under transparent pixels between SMK frames.
+	Common::Array<byte> image;
+	image.resize(clip.width() * clip.height());
+	for (int y = clip.top; y < clip.bottom; ++y) {
+		const byte *src = (const byte *)frame.getBasePtr(clip.left - pos.x, y - pos.y);
+		const byte *bg = &_screen[y * _width + clip.left];
+		byte *dst = &image[(y - clip.top) * clip.width()];
+		for (int x = 0; x < clip.width(); ++x)
+			dst[x] = src[x] ? src[x] : bg[x];
+	}
+	g_system->copyRectToScreen(image.data(), clip.width(), clip.left, clip.top, clip.width(), clip.height());
+	g_system->updateScreen();
+}
+
+void Stage::refresh() {
+	if (_cleared)
+		return;
+	advanceActors();
+	if (_scroll != _pan) {
+		_scroll += CLIP(_pan - _scroll, -32, 32);
+		_dirty = true;
+	}
+	if (_dirty) {
+		if (!_engine.isCongo())
+			mouse(_mouse, false);
+		paint();
+	}
+}
+
+bool Stage::tick(uint32 now) {
+	// RKSTAGE allows only one outstanding refresh message.
+	const uint period = _engine.isCongo() ? 100 : 83;
+	const uint32 elapsed = now - _lastTick;
+	if (!_running || elapsed < period)
+		return false;
+	_lastTick = now - elapsed % period;
+	refresh();
+	return true;
+}
+
+} // namespace SlickRock
