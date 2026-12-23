@@ -105,6 +105,17 @@ static int mapLayer(const Location &p) {
 	return p.area;
 }
 
+static void nextTracker(State &state) {
+	int tracker = state.tracker;
+	for (int i = 0; i < 3; ++i) {
+		tracker = tracker <= 1 ? 3 : tracker - 1;
+		if (state.has(5010 + tracker)) {
+			state.tracker = tracker;
+			return;
+		}
+	}
+}
+
 void Game::drawMap(Screen &map, int layer) {
 	if (!map.find(4349)) {
 		map.add(_res, 4349);
@@ -126,7 +137,7 @@ void Game::drawMap(Screen &map, int layer) {
 	const int beacon = tagged ? _state.amy : p.area == kZinj && _state.has(2033) ? p.room : 22;
 	const int areas[] = {mapLayer(p), beach ? 4 : 1, _state.homingMap, 3};
 	const int rooms[] = {p.room, beach ? 8 : beacon, _state.homingRoom, 33};
-	const bool active[] = {true, (_state.has(5011) && !_state.has(2)) || beach, _state.has(5012), _state.has(5013)};
+	const bool active[] = {true, _state.has(5011) || beach, _state.has(5012), _state.has(5013)};
 	for (int i = 0; i < 4; ++i) {
 		if (!active[i])
 			continue;
@@ -298,6 +309,13 @@ void Game::openPda() {
 	const uint32 start = now();
 	int mode = 4311;
 	selectGroup(pda, mode);
+	// cSatMapGrp::Blips retires Amy's beacon on the first map update
+	// after she leaves. The beach signal appears separately.
+	if (_state.has(2) && _state.has(5011) && !_state.has(5015)) {
+		_state.set(5011, false);
+		if (_state.tracker == 1)
+			_state.tracker = 0;
+	}
 	Item *wave = pda.find(4338);
 	if (wave)
 		wave->show(false);
@@ -418,16 +436,14 @@ void Game::openPda() {
 			}
 		} else if (id == 4314) {
 			_state.set(5012, !_state.has(5012));
-			_state.homingMap = mapLayer(_state.place);
-			_state.homingRoom = _state.place.room;
-			if (!_state.has(5012) && _state.tracker == 2)
-				_state.tracker = 1;
-		} else if (id == 4315) {
-			for (int i = 0; i < 3; ++i) {
-				_state.tracker = _state.tracker <= 1 ? 3 : _state.tracker - 1;
-				if (_state.has(5010 + _state.tracker))
-					break;
+			if (_state.has(5012)) {
+				_state.homingMap = mapLayer(_state.place);
+				_state.homingRoom = _state.place.room;
+			} else if (_state.tracker == 2) {
+				nextTracker(_state);
 			}
+		} else if (id == 4315) {
+			nextTracker(_state);
 		} else if (id >= 4318 && id <= 4327) {
 			picture = id - 4318;
 		} else if (id == 4328) {
