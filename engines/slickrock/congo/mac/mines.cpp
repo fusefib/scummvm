@@ -608,15 +608,12 @@ bool Game::mines(int id) {
 		}
 		break;
 	case 3095:
-		if (id == 4 && !_held && _state.give(kRaft)) {
+		if (id == 4 && pickUp(kRaft))
 			_state.set(5079);
-		}
 		break;
 	case 3096:
-		if (id == 3 || id == 4) {
+		if ((id == 3 || id == 4) && pickUp(id == 3 ? kGlasses : kLighter))
 			_state.set(id == 3 ? 5080 : 5081);
-			_state.give(id == 3 ? kGlasses : kLighter);
-		}
 		break;
 	case 3097:
 		if (id == 3)
@@ -641,10 +638,8 @@ bool Game::mines(int id) {
 			mineGate(!_state.has(5121));
 		break;
 	case 3120:
-		if (id == 3 || id == 4) {
+		if ((id == 3 || id == 4) && pickUp(id == 3 ? kLaser : kCharge))
 			_state.set(id == 3 ? 5088 : 5087);
-			_state.give(id == 3 ? kLaser : kCharge);
-		}
 		break;
 	case 3121:
 		if (id == 2 && _held == kCharge) {
@@ -678,10 +673,8 @@ bool Game::mines(int id) {
 			return !_state.has(5083);
 		break;
 	case 3125:
-		if (id == 4 && !_held) {
+		if (id == 4 && pickUp(kKey))
 			_state.set(5091);
-			_state.give(kKey);
-		}
 		break;
 	case 3126:
 		if (id == 3 && _held == kRaft) {
@@ -752,10 +745,10 @@ bool Game::mines(int id) {
 		}
 		break;
 	case 3154:
-		if (id == 2 && !_state.has(5105)) {
+		if (id == 2 && !_held && !_state.has(5105)) {
 			if (_state.has(5106)) {
-				_state.set(5105);
-				_state.give(kStalagmite);
+				if (pickUp(kStalagmite))
+					_state.set(5105);
 			} else {
 				_state.set(5106);
 				_sound.play(10158);

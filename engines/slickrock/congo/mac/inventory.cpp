@@ -148,8 +148,8 @@ void Game::playInput(const Common::Event &event) {
 		}
 		return;
 	}
-	if (_view == 3163) {
-		if (down)
+	if (_view == 3163 && pt.y < 368) {
+		if (down && !_held)
 			rollBall(pt);
 		return;
 	}
