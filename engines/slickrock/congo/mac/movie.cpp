@@ -86,10 +86,17 @@ int Game::movie(const char *folder, const Common::String &file, MovieMode mode, 
 		w = video.getWidth();
 	if (!h)
 		h = video.getHeight();
+	const bool sprite = mode == kOverlay || !strcmp(folder, "SMKSPRIT");
+	const bool direct = !sprite && w == video.getWidth() && h == video.getHeight();
+	// Both Mac death routines play the 480-line skull at the usual
+	// stage origin (0, 28). Clip the bottom without scaling the film.
+	if (direct && y + h > 480)
+		h = 480 - y;
 	if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > 640 || y + h > 480)
 		return -1;
+	if (direct && h < video.getHeight())
+		_system->fillScreen(255);
 
-	const bool sprite = mode == kOverlay || !strcmp(folder, "SMKSPRIT");
 	const bool wasBusy = _busy;
 	if (!wasBusy)
 		stopSprite();
@@ -133,7 +140,9 @@ int Game::movie(const char *folder, const Common::String &file, MovieMode mode, 
 				_system->getPaletteManager()->setPalette(_colors + 255 * 3, 0, 1);
 		}
 		byte *dest = (byte *)_canvas.getBasePtr(x, y);
-		if (sprite && w == pic->w && h == pic->h) {
+		if (direct) {
+			_canvas.copyRectToSurface(pic->getPixels(), pic->pitch, x, y, w, h);
+		} else if (sprite && w == pic->w && h == pic->h) {
 			_canvas.copyRectToSurface(background, x, y, Common::Rect(w, h));
 			_canvas.copyRectToSurfaceWithKey(*pic, x, y, Common::Rect(w, h), 0);
 		} else {

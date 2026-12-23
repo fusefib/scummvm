@@ -90,7 +90,7 @@ bool Game::endgame(int id) {
 			if (offset && offset < 0x10000) {
 				const Common::String clip((const char *)_res.data(offset), 12);
 				movie("VOLCANO", clip, kPlayThrough);
-				movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+				movie("GLOBAL", "KGDEATH.SMK", kAllowSkip);
 				checkpoint();
 			}
 		}
@@ -119,7 +119,7 @@ bool Game::endgame(int id) {
 			} else if (movie("BRANCH", "MRIVER1.SMK", kPlayThrough, 124, 108, 400, 200, 1, "MRIVER1.JMP") == 2) {
 				land(kEnd, 7, kEast);
 			} else {
-				movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+				movie("GLOBAL", "KGDEATH.SMK", kAllowSkip);
 				_pending = _view;
 			}
 			return true;

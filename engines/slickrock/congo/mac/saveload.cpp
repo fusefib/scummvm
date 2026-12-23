@@ -56,7 +56,7 @@ void Game::die(int restore) {
 	// JackDies plays the skull even after a room-specific death clip.
 	// The analyzer and helicopter restore the stone before ShowPointer
 	// returns the carried item to the first free slot.
-	movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+	movie("GLOBAL", "KGDEATH.SMK", kAllowSkip);
 	if (_held)
 		_state.remove(_held);
 	if (restore)

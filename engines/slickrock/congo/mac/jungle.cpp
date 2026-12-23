@@ -110,14 +110,14 @@ void Game::river(int beach) {
 		land(kJungle, result + 1, directions[result - 2]);
 	} else {
 		// The river re-enters the departure beach after the death film.
-		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+		movie("GLOBAL", "KGDEATH.SMK", kAllowSkip);
 		_pending = _view;
 	}
 }
 
 void Game::spearTrap() {
 	movie("SMKSPRIT", "JSPEAR2.SMK", kPlayThrough);
-	movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+	movie("GLOBAL", "KGDEATH.SMK", kAllowSkip);
 	_state.set(1513, false);
 	_state.give(kIdol);
 	go(kJungle, 3, kSouth);
@@ -201,7 +201,7 @@ bool Game::jungle(int id) {
 				go(kJungle, 6, kEast);
 			} else {
 				movie("JUNGLE", "KJ15N200.SMK", kAllowSkip, 0, 12, 640, 344);
-				movie("GLOBAL", "KGDEATH.SMK", kAllowSkip, 0, 0);
+				movie("GLOBAL", "KGDEATH.SMK", kAllowSkip);
 				go(kJungle, 3, kSouth);
 			}
 		}
