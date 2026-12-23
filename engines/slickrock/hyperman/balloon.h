@@ -32,6 +32,8 @@ class Balloon {
 public:
 	Balloon();
 	bool handle(SlickRockEngine &engine, const Common::String &command);
+	double gas() const { return _gas; }
+	void setGas(double gas) { _gas = gas; }
 
 private:
 	int16 _wind[6][8];

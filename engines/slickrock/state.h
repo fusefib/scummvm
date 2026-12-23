@@ -26,6 +26,10 @@
 #include "common/ptr.h"
 #include "common/str.h"
 
+namespace Common {
+class Serializer;
+}
+
 namespace SlickRock {
 
 class SlickRockEngine;
@@ -38,6 +42,7 @@ public:
 	void unload(uint16 scene);
 	uint32 handle(const Common::String &port, const Common::String &command, Cue &cue);
 	bool tick(uint32 now);
+	bool syncDesk(Common::Serializer &s);
 
 	int32 value(const Common::String &name) const;
 	Common::String fetch(const Common::String &name) const;

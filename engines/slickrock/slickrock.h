@@ -61,6 +61,8 @@ public:
 	uint32 now() const;
 	int32 value(const Common::String &name) const { return _state.value(name); }
 	bool movieActive() const;
+	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave) override;
+	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
 	uint32 send(Cue &cue);
 	void post(const Cue &cue);
 
@@ -101,6 +103,7 @@ private:
 	void enter(uint16 id, const Common::String &group);
 	void leave(uint index);
 	uint32 play(const Common::String &command, const Cue &cue);
+	uint32 desk(const Common::String &command, const Cue &cue);
 	uint32 movie(const Common::String &command, const Cue &cue, bool sprite);
 	bool updateMovie();
 	void closeMovie();

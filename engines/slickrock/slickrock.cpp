@@ -204,6 +204,8 @@ uint32 SlickRockEngine::dispatch(Cue &cue) {
 		quitGame();
 		return 0;
 	}
+	if (!_congo && port == "$director")
+		return desk(command, cue);
 	if (port.hasPrefix("$")) {
 		warning("SlickRock: Unhandled %s / %s in %s", port.c_str(), command.c_str(), _srf.name(cue.scene).c_str());
 		return 0;
