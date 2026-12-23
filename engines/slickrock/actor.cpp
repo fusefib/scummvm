@@ -151,18 +151,21 @@ uint32 Stage::startScore(Sprite *actor, uint16 score, const Cue &cue, bool point
 	a.startZ = -1;
 	a.start = point(cue.get("OrgX"), a.startZ);
 	if (a.startZ == -1) {
-		a.start = actor->anchor;
-		a.startZ = actor->z;
+		// Congo supplies OrgX for the map markers and sliding stones.
+		// RKSTAGE 3:2910 uses the score only when Z is unspecified.
+		if (_engine.isCongo()) {
+			a.startZ = _srf.number(score, "Z");
+			a.start = point(_srf.info(score, "Origin"), a.startZ) + a.frames.front()->crop.origin();
+		} else {
+			a.start = actor->anchor;
+			a.startZ = actor->z;
+		}
 	}
 	a.targetZ = -1;
 	a.target = point(cue.get("DstX"), a.targetZ);
 	a.moving = a.targetZ != -1;
 	const Common::Rect &first = a.frames[a.reverse ? count - 1 : 0]->crop;
 	const Common::Rect &last = a.frames[a.reverse ? 0 : count - 1]->crop;
-	if (_engine.isCongo()) {
-		a.startZ = _srf.number(score, "Z");
-		a.start = point(_srf.info(score, "Origin"), a.startZ) + first.origin();
-	}
 	a.step = last.origin() - first.origin();
 	bool mirrored = (flags & 2) != 0;
 	if (mirrored && !a.moving) {
