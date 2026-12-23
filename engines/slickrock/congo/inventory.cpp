@@ -357,10 +357,10 @@ bool Inventory::mouse(Common::Point pos, bool down) {
 	}
 	for (uint i = _stage._visible.size(); i > 0; --i) {
 		const Stage::Sprite &s = *_stage._visible[i - 1];
-		if ((target && s.z <= z) || s.kind != Stage::kActor || !s.pixel(pos.x, pos.y))
+		if ((target && s.z <= z) || (s.kind != Stage::kActor && s.kind != Stage::kStandin))
 			continue;
 		const int events = _srf.number(s.id, "MouseEventMask");
-		if (events & filter) {
+		if ((events & filter) && s.pixel(pos.x, pos.y)) {
 			target = s.id;
 			mask = events;
 			break;
