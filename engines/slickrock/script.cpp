@@ -155,13 +155,32 @@ static void fixHypermanCue(Common::String &line, Common::Array<Common::String> &
 	}
 }
 
+static void fixCongoCue(Common::String &line) {
+	// WORKAROUND: Both discs misspell these case-sensitive PDA clue
+	// variables. PZVARS and MGVARS declare ZKarenSOS and MVpassedMaze.
+	if (line.hasPrefix("Tag \ttest\tSkip\t0 ") && line.contains("\tPort\t$state.variable\tVarI\t")) {
+		size_t pos = line.find("ZKarenS0S\t");
+		if (pos != Common::String::npos)
+			line.setChar('O', pos + 7);
+		pos = line.find("MVpassedmaze\t");
+		if (pos != Common::String::npos)
+			line.setChar('M', pos + 8);
+	} else if (line == "Tag \tsend\tPort    $stage.pointer  CueI    hide    Flag    1") {
+		// M32N uses spaces on the close path. ShowAirClosed still
+		// sends the matching show, just as ShowAirOpen does.
+		line = "Tag \tsend\tPort\t$stage.pointer\tCueI\thide\tFlag\t1";
+	}
+}
+
 Script::Script(uint16 scene, uint32 serial, Common::SeekableReadStream &stream, bool congo) : _scene(scene), _serial(serial) {
 	while (!stream.eos() && !stream.err()) {
 		Cue row;
 		row.text = stream.readLine();
 		if (row.text.empty() || row.text[0] == '#')
 			continue;
-		if (!congo)
+		if (congo)
+			fixCongoCue(row.text);
+		else
 			fixHypermanCue(row.text, _lines);
 		if (row.get("Tag ") == "in") {
 			const Common::String port = row.get("Port");
