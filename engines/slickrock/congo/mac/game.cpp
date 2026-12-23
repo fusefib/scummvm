@@ -341,6 +341,9 @@ void Game::handle(Message msg) {
 	case kGunRaised:
 		gunMessage(msg);
 		break;
+	case kCamp:
+		camp();
+		break;
 	case kAmyVisit:
 		_sound.play(10488, Sound::kVoice);
 		movie("SMKSPRIT", "Z08S2A00.SMK", kPlayThrough, 167, 234);

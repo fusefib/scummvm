@@ -71,7 +71,7 @@ private:
 	uint32 _pauseStart, _pausedTime;
 	int _hover;
 	byte _menuClips[3], _menuLeft;
-	byte _gasStep;
+	byte _gasStep, _campStep;
 	uint32 _clacker;
 	Gong _gong;
 	uint32 _helpMinute;
@@ -85,7 +85,7 @@ private:
 	enum Message {
 		kNone, kIntro, kMenu, kMenuIdle, kShowButton, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
 		kBridgeWarning, kBridgeExpires, kBridgeDown, kDartFalls, kGasPuff,
-		kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
+		kCamp, kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
 		kLava, kBats, kCloseGate,
 		kGreyArrives, kGreyAtDoor, kGreyLeaves, kGreyCharge, kGreySwipe, kGreyDeath,
 		kGuardReturns, kGuardPace, kGuardPoised, kGuardRest, kGuardGesture, kGuardRoar,
@@ -136,6 +136,7 @@ private:
 	void changeItem(int oldItem, int newItem);
 	void loadZinj();
 	void zinjEncounter();
+	void camp();
 	void gasPuff();
 	void moveAmy(int from, int to);
 	bool zinj(int id);

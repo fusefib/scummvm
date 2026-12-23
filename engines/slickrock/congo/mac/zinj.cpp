@@ -101,12 +101,43 @@ void Game::zinjEncounter() {
 		movie("SMKSPRIT", "Z19N2D10.SMK", kPlayThrough, 142, 144);
 		movie("SMKSPRIT", "Z19N2D20.SMK", kPlayThrough, 0, 188);
 		_state.set(2027);
+	} else if (_view == 2053 && _state.has(2027) && !_state.has(5035) && !_state.has(2)) {
+		_campStep = 0;
+		camp();
 	} else if (_view == 2053 && _state.has(1) && _state.has(5035) && _state.amy == 5) {
 		// If chased back into camp Amy retreats again. Jack has already
 		// used the sap and cannot start the chase a second time.
 		movie("SMKSPRIT", "Z05W2H00.SMK", kPlayThrough, 0, 86);
 		_state.amy = 2;
 	}
+}
+
+void Game::camp() {
+	// Jack can attach the tracker during the visit. On later visits
+	// Amy takes the shorter route out of camp.
+	static const struct {
+		const char *file;
+		int x, y, voice;
+	} shots[] = {
+		{"Z05W2AB0.SMK", 242, 128, 0}, {"Z05W2C00.SMK", 265, 121, 0},
+		{"Z05W2D00.SMK", 268, 114, 10480}, {"Z05W2E00.SMK", 267, 120, 0},
+		{"Z05W2F00.SMK", 185, 115, 0}, {"Z05W2C00.SMK", 265, 121, 10481},
+		{"Z05W2G10.SMK", 178, 118, 0}, {"Z05W2G20.SMK", 0, 81, 0},
+		{"Z05W2H10.SMK", 253, 118, 0}, {"Z05W2H20.SMK", 0, 97, 0}
+	};
+	if (_campStep == 2 && _state.has(1))
+		_campStep = 8;
+	if ((_campStep == 8 && !_state.has(1)) || _campStep == ARRAYSIZE(shots)) {
+		_room.show(20504, false);
+		_state.set(2016);
+		_state.set(1);
+		return;
+	}
+	_room.show(20504, _campStep < (_state.has(1) ? 9 : 7));
+	if (shots[_campStep].voice)
+		_sound.play(shots[_campStep].voice, Sound::kVoice);
+	startSprite(shots[_campStep].file, shots[_campStep].x, shots[_campStep].y, "SMKSPRIT", kCamp);
+	++_campStep;
 }
 
 void Game::loadZinj() {
@@ -149,7 +180,8 @@ void Game::loadZinj() {
 		break;
 	}
 	case 2053:
-		_room.show(20570, !_state.has(1) && !_state.has(2));
+		_room.show(20504, false);
+		_room.show(20570, false);
 		_room.show(20571, false);
 		break;
 	case 2060:
@@ -386,7 +418,10 @@ bool Game::zinj(int id) {
 		}
 		break;
 	case 2053:
-		if (id == 20504 && _held == kSap) {
+		if (id == 20504 && _held == kBeacon) {
+			_sound.play(10479, Sound::kVoice);
+		} else if (id == 20504 && _held == kSap) {
+			_room.show(20504, false);
 			_state.remove(kSap);
 			_state.set(1);
 			_state.set(5035);
@@ -395,7 +430,7 @@ bool Game::zinj(int id) {
 			_state.amy = 2;
 			_sound.play(10482, Sound::kVoice);
 		}
-		break;
+		return true;
 	case 2060:
 		if (id == 20600 && _held == kRaft) {
 			_state.remove(kRaft);
