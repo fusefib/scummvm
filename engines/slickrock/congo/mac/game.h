@@ -86,7 +86,7 @@ private:
 		kNone, kIntro, kMenu, kMenuIdle, kShowButton, kNewGame, kPromo, kCredits, kNextCredit, kCreditMovie,
 		kBridgeWarning, kBridgeExpires, kBridgeDown, kDartFalls, kGasPuff,
 		kCamp, kAmyVisit, kRaiseGun, kGunRaised, kBallStopped,
-		kLava, kBats, kCloseGate,
+		kLava, kBats, kDockKey, kDockOpen, kFire, kCloseGate,
 		kGreyArrives, kGreyAtDoor, kGreyLeaves, kGreyCharge, kGreySwipe, kGreyDeath,
 		kGuardReturns, kGuardPace, kGuardPoised, kGuardRest, kGuardGesture, kGuardRoar,
 		kAmyIdle, kAmyRest, kAmyReply,

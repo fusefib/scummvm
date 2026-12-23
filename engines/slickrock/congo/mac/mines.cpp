@@ -165,6 +165,9 @@ void Game::loadMines() {
 		_room.show(2, !_state.has(5093));
 		_room.show(3, false);
 		break;
+	case 3135:
+		mineMessage(kFire);
+		break;
 	case 3136:
 		_room.show(3, !_state.has(5101));
 		_room.show(4, _state.has(5101));
@@ -701,20 +704,20 @@ bool Game::mines(int id) {
 	}
 	case 3130:
 		if (id == 2 && _held == kKey) {
-			_state.set(5093);
 			_state.remove(kKey);
-			mineSprite(0x450e);
+			_state.set(5009);
+			_room.show(3, true);
+			_sound.play(10156);
+			_soundEnd = kDockKey;
+			return true;
 		} else if (id == 1 && _state.has(5093)) {
 			return false;
 		}
 		break;
 	case 3135:
-		if (id == 3 && _held == kLighter) {
+		if (id == 3 && _held == kLighter)
 			_state.set(5094);
-			_sound.play(10159);
-			mineSprite(0x4474);
-		}
-		break;
+		return true;
 	case 3136:
 	case 3147: {
 		const int flag = _view == 3136 ? 5101 : 5103;
@@ -795,6 +798,32 @@ bool Game::mines(int id) {
 
 void Game::mineMessage(Message msg) {
 	switch (msg) {
+	case kDockKey:
+		mineSprite(0x450e);
+		_room.show(0, true, 1);
+		_room.show(2, false);
+		_room.show(3, false);
+		_sound.play(10440, Sound::kVoice);
+		_soundEnd = kDockOpen;
+		_dirty = true;
+		break;
+	case kDockOpen:
+		_state.set(5093);
+		_state.set(5009, false);
+		_room.show(1, true);
+		break;
+	case kFire: {
+		// The lamp and its hotspot share an ID. Switch the backdrop
+		// and palette at the end of the current flame clip.
+		const bool lit = _state.has(5094);
+		Item *back = _room.find(3, Item::kPicture);
+		if (back)
+			back->show(lit);
+		if (lit && _palette != 3135)
+			palette(3135);
+		mineSprite(0x4474, lit ? 1 : 0, kFire);
+		break;
+	}
 	case kBats:
 		_room.show(3, true);
 		_room.show(4, true);

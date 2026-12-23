@@ -176,7 +176,8 @@ Common::Error Game::run() {
 			tickCase();
 		else if (_view == 5703)
 			tickFlight();
-		if (_soundEnd != kNone && !_sound.playing(_soundEnd == kResolveShot ? Sound::kEffect : Sound::kVoice)) {
+		const bool effect = _soundEnd == kResolveShot || _soundEnd == kDockKey;
+		if (_soundEnd != kNone && !_sound.playing(effect ? Sound::kEffect : Sound::kVoice)) {
 			post(_soundEnd);
 			_soundEnd = kNone;
 		}
@@ -325,6 +326,9 @@ void Game::handle(Message msg) {
 		lava();
 		break;
 	case kBats:
+	case kDockKey:
+	case kDockOpen:
+	case kFire:
 	case kCloseGate:
 	case kGuardReturns:
 	case kGuardPace:
