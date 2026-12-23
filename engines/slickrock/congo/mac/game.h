@@ -63,6 +63,7 @@ private:
 	State _state;
 	Item _icons[kGreyHand - kRaft + 1];
 	int _held;
+	bool _dragging;
 	bool _transitions;
 	int _view, _pending, _palette, _cursor;
 	byte _colors[768];
@@ -173,9 +174,11 @@ private:
 	void drawLaser();
 	void eject(int id);
 	void drawInventory();
+	bool raftDeployed();
+	bool pickUp(int id);
 	void playInput(const Common::Event &event);
 	void inventoryClick(int slot);
-	int inventoryAt(Common::Point pos) const;
+	int inventoryAt(Common::Point pos);
 	void openPda();
 	void drawMap(Screen &map, int layer);
 	void analyze(int index);

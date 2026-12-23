@@ -39,7 +39,8 @@ enum InventoryID {
 	kMic, kMug, kStake, kRemote, kStone1, kStone2, kStone3, kStone4, kStone5, kStone6,
 	kBentStick, kHook, kRopeStick, kBeacon, kSap, kVisualizer, kRope, kID, kFemur,
 	kPack, kGlasses, kBrokenGlasses, kLighter, kKey, kKnife, kLaser, kLaserDiamond,
-	kLaserChip, kLaserReady, kStone, kDiamond, kCharge, kLoadedGun, kPoisonGun, kStalagmite, kGreyHand
+	kLaserChip, kLaserReady, kStone, kDiamond, kCharge, kLoadedGun, kPoisonGun, kStalagmite, kGreyHand,
+	kPda = 4201 // Cursor 4251. The PDA never occupies an inventory slot.
 };
 
 struct Location {

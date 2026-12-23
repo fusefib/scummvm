@@ -33,7 +33,7 @@ namespace SlickRock {
 namespace CongoMac {
 
 Game::Game(OSystem *system) : Engine(system), _sound(_res, _mixer), _random("Congo"), _visImage(0),
-		_held(0), _transitions(true), _view(0), _pending(0),
+		_held(0), _dragging(false), _transitions(true), _view(0), _pending(0),
 		_palette(-1), _cursor(-1), _dirty(true), _busy(false), _pauseStart(0), _pausedTime(0),
 		_hover(0), _clacker(0), _gong(), _helpMinute(0), _clue(0), _case(), _flight(), _chargeTime(0), _posting(0),
 		_alarm(kNone), _soundEnd(kNone), _deadline(0), _animation(nullptr), _frameTime(0), _interval(0), _finish(kNone),

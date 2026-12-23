@@ -147,7 +147,6 @@ void Game::loadRoom() {
 		_bar.add(_res, 4600);
 		_bar.show(666, false);
 	}
-	_bar.show(4602, true, p.dir * 2);
 	_sound.ambient(waterSound(p));
 	// The mine room constructors turn rectangle 1 into a forward
 	// control, even where IWIG only marks the rectangle visible.
@@ -215,9 +214,11 @@ void Game::action(int id) {
 		shoot(id);
 		return;
 	}
+	const int carried = _held;
 	if ((p.area == kJungle && jungle(id)) || (p.area == kZinj && zinj(id)) ||
 			(p.area == kHall && mines(id)) || (p.area == kEnd && endgame(id))) {
-		_held = 0;
+		if (carried && _state.slot(carried) < 0 && _held == carried)
+			_held = 0;
 		_dirty = true;
 		return;
 	}

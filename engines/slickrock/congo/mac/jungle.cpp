@@ -43,7 +43,7 @@ void Game::loadJungle() {
 		_room.show(10001, open);
 		_room.show(10002, open && !_state.has(1502));
 		_room.show(10007, open && !_state.has(1502));
-		_room.show(10004, _state.has(1502) && !_state.has(1503));
+		_room.show(10004, _state.has(1502) && !_state.has(1503) && _held != kPda);
 		_room.show(10005, _state.has(1502) && !_state.has(1503));
 		_room.show(10003, _state.has(1503) && !_state.has(1504));
 		_room.show(10006, _state.has(1503) && !_state.has(1504));
@@ -129,15 +129,11 @@ bool Game::jungle(int id) {
 			_sound.play(10111);
 			movie("SMKSPRIT", "KJ04W230.SMK", kAllowSkip);
 			_sound.play(10455, Sound::kVoice);
-		} else if (id == 10007 && !_held) {
-			_state.give(kCamera);
+		} else if (id == 10007 && pickUp(kCamera)) {
 			_state.set(1502);
 		} else if (id == 10005 && !_held) {
-			_state.set(1503);
-			_state.set(5027);
-			transmit(2);
-		} else if (id == 10006 && !_held) {
-			_state.give(kRaft);
+			_held = kPda;
+		} else if (id == 10006 && pickUp(kRaft)) {
 			_state.set(1504);
 		}
 		loadJungle();
@@ -156,6 +152,7 @@ bool Game::jungle(int id) {
 				movie("SMKSPRIT", clip.c_str(), kPlayThrough, READ_BE_INT16(pos), READ_BE_INT16(pos + 2));
 			}
 			_room.show(pictures[beach], true);
+			_held = 0;
 			_room.show(23, false);
 			_room.show(24, true);
 		} else if ((id == 24 || id == pictures[beach]) && !_held) {
@@ -164,8 +161,7 @@ bool Game::jungle(int id) {
 		return true;
 	}
 	case 1201:
-		if (id == 1223 && !_held) {
-			_state.give(kDart);
+		if (id == 1223 && pickUp(kDart)) {
 			_state.set(1506);
 			_sound.play(10456, Sound::kVoice);
 			loadJungle();
@@ -187,8 +183,7 @@ bool Game::jungle(int id) {
 			} else if (_held == kDart) {
 				_sound.play(10457, Sound::kVoice);
 			}
-		} else if (id == 23 && _state.has(1510)) {
-			_state.give(kDart);
+		} else if (id == 23 && _state.has(1510) && pickUp(kDart)) {
 			_state.set(1510, false);
 			_room.show(25, false);
 			loadJungle();
@@ -205,16 +200,14 @@ bool Game::jungle(int id) {
 		}
 		return true;
 	case 1501:
-		if (id == 1511 && !_held) {
-			_state.give(kIdol);
+		if (id == 1511 && pickUp(kIdol)) {
 			_state.set(1509);
 			_sound.play(10459, Sound::kVoice);
 			loadJungle();
 		}
 		return true;
 	case 1601:
-		if (id == 1630 && !_held) {
-			_state.give(kBlowgun);
+		if (id == 1630 && pickUp(kBlowgun)) {
 			_state.set(1512);
 			_sound.play(10461, Sound::kVoice);
 			loadJungle();

@@ -28,14 +28,30 @@ static Common::Point slotOrigin(int slot) {
 	return Common::Point(10 + slot % 11 * 45, slot < 11 ? 384 : 430);
 }
 
-int Game::inventoryAt(Common::Point pos) const {
-	for (uint i = 0; i < ARRAYSIZE(_state.slots); ++i)
-		if (Common::Rect(39, 39).contains(pos - slotOrigin(i)))
-			return i;
+int Game::inventoryAt(Common::Point pos) {
+	for (uint i = 0; i < ARRAYSIZE(_state.slots); ++i) {
+		if (!Common::Rect(39, 39).contains(pos - slotOrigin(i)))
+			continue;
+		if (_state.slots[i] == kRaft && raftDeployed())
+			return -1;
+		return i;
+	}
 	return -1;
 }
 
+// Turning away from an inflated raft returns it to its original slot.
+bool Game::raftDeployed() {
+	const Item *raft = _state.place.area == kJungle ? _room.find(24, Item::kHotRect) : nullptr;
+	return raft && (raft->flags & Item::kVisible);
+}
+
 void Game::drawInventory() {
+	const bool pda = _state.has(1503);
+	_bar.show(4601, pda);
+	_bar.show(4602, pda, _state.place.dir * 2);
+	_bar.show(4605, pda);
+	_bar.show(4606, pda);
+	_bar.show(4607, pda);
 	_bar.draw(_canvas);
 	if (holdingLaser())
 		drawLaser();
@@ -43,12 +59,21 @@ void Game::drawInventory() {
 		const int id = _state.slots[i];
 		if (id < kRaft || id > kGreyHand || id == _held)
 			continue;
+		if (id == kRaft && raftDeployed())
+			continue;
 		Item &icon = _icons[id - kRaft];
 		if (icon.images.empty() && !icon.load(_res, id, id))
 			continue;
 		if (icon.picture())
 			icon.picture()->draw(_canvas, slotOrigin(i));
 	}
+}
+
+bool Game::pickUp(int id) {
+	if (_held || !_state.give(id))
+		return false;
+	_held = id;
+	return true;
 }
 
 void Game::changeItem(int oldItem, int newItem) {
@@ -96,15 +121,28 @@ void Game::inventoryClick(int slot) {
 }
 
 void Game::playInput(const Common::Event &event) {
-	if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE) {
+	if (_held != kPda && event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE) {
 		controlPanel();
 		return;
 	}
 	const bool down = event.type == Common::EVENT_LBUTTONDOWN;
-	if (!down && event.type != Common::EVENT_MOUSEMOVE && event.type != Common::EVENT_LBUTTONUP)
+	const bool drop = event.type == Common::EVENT_LBUTTONUP && _dragging && _held;
+	if (down || event.type == Common::EVENT_LBUTTONUP)
+		_dragging = false;
+	if (!down && event.type != Common::EVENT_MOUSEMOVE && !drop)
 		return;
 	const Common::Point pt = event.mouse;
 	_mouse = pt;
+	if (_held == kPda) {
+		if (down && pt.y >= 368) {
+			_held = 0;
+			_state.set(1503);
+			_state.set(5027);
+			transmit(2);
+			loadJungle();
+		}
+		return;
+	}
 	if (_view == 3163) {
 		if (down)
 			rollBall(pt);
@@ -132,8 +170,10 @@ void Game::playInput(const Common::Event &event) {
 		}
 		const int i = inventoryAt(pt);
 		if (i >= 0) {
-			if (down || (event.type == Common::EVENT_LBUTTONUP && _held && _state.slots[i] != _held))
+			if (down || (drop && _state.slots[i] != _held)) {
 				inventoryClick(i);
+				_dragging = down && _held;
+			}
 			id = _state.slots[i];
 		}
 	} else {
@@ -158,10 +198,10 @@ void Game::playInput(const Common::Event &event) {
 			_sound.play(10034 + id - 5710, Sound::kTarget, true);
 	}
 	if (_held == kCamera || _held == kMic || _held == kVisualizer) {
-		if (pt.y >= 28 && pt.y < 368 && (down || event.type == Common::EVENT_LBUTTONUP))
+		if (pt.y >= 28 && pt.y < 368 && (down || drop))
 			useGadget();
 		_dirty = true;
-	} else if (pt.y < 368 && (down || (event.type == Common::EVENT_LBUTTONUP && _held)))
+	} else if (pt.y < 368 && (down || drop))
 		action(id);
 	if (_held)
 		cursor(_held + 50, id ? 1 : 0);

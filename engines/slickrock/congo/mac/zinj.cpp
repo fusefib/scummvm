@@ -337,7 +337,7 @@ bool Game::zinj(int id) {
 			continue;
 		if (id == 20552 && !_state.has(2010))
 			_state.set(2010);
-		else if (_state.give(p.item))
+		else if (pickUp(p.item))
 			_state.set(p.flag);
 		loadZinj();
 		return true;
