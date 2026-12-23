@@ -58,7 +58,8 @@ bool readModuleData(const char *fileName, uint segment, uint offset, byte *dst, 
 
 SlickRockEngine::SlickRockEngine(OSystem *system, bool congo)
 	: Engine(system), _congo(congo), _pauseStart(0), _pausedTime(0),
-	  _state(*this), _stage(*this), _sound(*this), _midi(*this), _serial(0), _depth(0),
+	  _state(*this), _stage(*this), _inventory(*this, _stage), _sound(*this), _midi(*this),
+	  _serial(0), _depth(0),
 	  _changing(false), _failure(Common::kNoError), _movie(nullptr), _movieScene(0), _spriteMovie(false) {
 }
 
@@ -102,6 +103,8 @@ Common::Error SlickRockEngine::run() {
 		SearchMan.addSubDirectoryMatching(folder, "MUSIC");
 	initGraphics(_congo ? 640 : 512, _congo ? 480 : 384);
 	CursorMan.showMouse(true);
+	if (_congo)
+		_inventory.init();
 	enter(1, Common::String());
 
 	while (!shouldQuit() && _failure.getCode() == Common::kNoError) {
@@ -128,8 +131,11 @@ bool SlickRockEngine::poll() {
 	case Common::EVENT_MOUSEMOVE:
 	case Common::EVENT_LBUTTONDOWN:
 	case Common::EVENT_RBUTTONDOWN:
-		if (_congo && event.type == Common::EVENT_RBUTTONDOWN)
+		if (_congo && event.type == Common::EVENT_RBUTTONDOWN) {
+			Cue press("RightMouseButton", "press");
+			send(press);
 			break;
+		}
 		if (!movieActive() || _spriteMovie || !_window.contains(event.mouse))
 			_stage.mouse(event.mouse, event.type != Common::EVENT_MOUSEMOVE);
 		break;
@@ -185,6 +191,8 @@ uint32 SlickRockEngine::dispatch(Cue &cue) {
 		return movie(command, cue, port == "$smksprite");
 	if (port == "$play")
 		return play(command, cue);
+	if (_congo && (port == "$inventory" || port == "$director.mouse"))
+		return _inventory.handle(port, command, cue);
 	if (!_congo && port == "$mine")
 		return _mine.handle(*this, command);
 	if (!_congo && port == "$balloon") {

@@ -54,6 +54,8 @@ public:
 	const byte *palette() const { return _palette; }
 
 private:
+	friend class Inventory;
+
 	struct Image {
 		Common::Rect crop;
 		Common::Array<byte> pixels;
@@ -122,10 +124,9 @@ private:
 	Common::String address(uint16 id) const;
 	uint32 standin(const Common::String &port, const Common::String &command, const Cue &cue);
 	void selectCursor(uint16 id);
-	bool regionMouse(Common::Point pos, bool down);
-	void setPointer(const Common::String &name);
 	void refresh();
 
+	static Common::Rect readRect(const Common::String &text);
 	static Common::Point point(const Common::String &text, int &z);
 	uint32 animate(const Cue &cue, bool preload);
 	bool loadFrames(Sprite *actor, uint16 score, Frames &frames);

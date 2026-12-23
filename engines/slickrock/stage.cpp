@@ -29,6 +29,7 @@
 #include "graphics/surface.h"
 #include "graphics/wincursor.h"
 
+#include "slickrock/congo/inventory.h"
 #include "slickrock/hyperman/mine.h"
 #include "slickrock/script.h"
 #include "slickrock/slickrock.h"
@@ -73,7 +74,7 @@ byte Stage::Sprite::pixel(int x, int y) const {
 	return image->pixels[y * w + x];
 }
 
-static Common::Rect readRect(const Common::String &text) {
+Common::Rect Stage::readRect(const Common::String &text) {
 	int l, t, r, b;
 	if (sscanf(text.c_str(), "%d %d %d %d", &l, &t, &r, &b) != 4 ||
 	    l < -32768 || t < -32768 || r <= l || b <= t || r > 32767 || b > 32767 ||
@@ -393,7 +394,7 @@ uint32 Stage::handle(const Common::String &port, const Common::String &command, 
 		else if (command == "show" && _hideDepth)
 			--_hideDepth;
 		else if (command == "set")
-			setPointer(cue.get("ResI"));
+			_engine.inventory().setPointer(cue.get("ResI"));
 		CursorMan.showMouse(!_hideDepth);
 		g_system->updateScreen();
 		return 0;
@@ -466,57 +467,9 @@ void Stage::selectCursor(uint16 id) {
 	_cursor = id;
 }
 
-void Stage::setPointer(const Common::String &name) {
-	Sprite *s = find(kStandin, name);
-	if (!s)
-		return;
-	uint16 id = _srf.child(s->id, _srf.info(s->id, "ForNoDrag", "0"));
-	if (!id || id == _cursor)
-		return;
-	ImagePtr image = readImage(id);
-	if (!image)
-		return;
-	const Common::Rect &r = image->crop;
-	CursorMan.disableCursorPalette(true);
-	CursorMan.replaceCursor(image->pixels.data(), r.width(), r.height(), -r.left, -r.top, 0);
-	_cursor = id;
-}
-
-bool Stage::regionMouse(Common::Point pos, bool down) {
-	// Congo's Director selects by subscription before Stage image hits.
-	// A normal press can deliver a drop even with no drag source.
-	const int filter = down ? 0x12083 : 0x20013f82;
-	const Region *best = nullptr;
-	for (uint i = 0; i < _regions.size(); ++i) {
-		const Region &r = _regions[i];
-		if (!r.hidden && (r.mask & filter) && r.bounds.contains(pos) && (!best || r.z > best->z))
-			best = &r;
-	}
-	const uint16 target = best ? best->id : 0;
-	const int mask = best ? best->mask : 0;
-	if (down && target) {
-		if (mask & 0x82) {
-			Cue press(_srf.name(target), (mask & 2) ? "mouse down" : "drop");
-			_engine.send(press);
-		}
-	} else if (!down && _hover != target) {
-		const uint16 previous = _hover;
-		_hover = target;
-		if (previous && (_srf.number(previous, "MouseEventMask") & 0x200)) {
-			Cue leave(_srf.name(previous), "mouse leave");
-			_engine.send(leave);
-		}
-		if (_hover == target && (mask & 0x100)) {
-			Cue enter(_srf.name(target), "mouse enter");
-			_engine.send(enter);
-		}
-	}
-	return target != 0;
-}
-
 void Stage::mouse(Common::Point pos, bool down) {
 	_mouse = pos;
-	if (_hideDepth || (_engine.isCongo() && regionMouse(pos, down)))
+	if (_hideDepth || (_engine.isCongo() && _engine.inventory().mouse(pos, down)))
 		return;
 	pos.x += _scroll;
 	for (uint i = _visible.size(); i > 0; --i) {
@@ -541,11 +494,15 @@ void Stage::paint() {
 		return;
 	memset(_screen.data(), 0, _screen.size());
 	const Sprite *backdrop = find(kBackdrop, "backdrop");
-	bool beam = _engine.mine().depth() != 0x7fff;
+	const int depth = _engine.isCongo() ? _engine.inventory().depth() : _engine.mine().depth();
+	bool overlay = depth != 0x7fff;
 	for (uint i = 0; !_cleared && i <= _visible.size(); ++i) {
-		if (beam && (i == _visible.size() || _visible[i]->z >= _engine.mine().depth())) {
-			_engine.mine().draw(_engine, _screen.data(), _width, _height);
-			beam = false;
+		if (overlay && (i == _visible.size() || _visible[i]->z >= depth)) {
+			if (_engine.isCongo())
+				_engine.inventory().draw();
+			else
+				_engine.mine().draw(_engine, _screen.data(), _width, _height);
+			overlay = false;
 		}
 		if (i == _visible.size())
 			break;

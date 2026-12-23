@@ -3,6 +3,7 @@ MODULE := engines/slickrock
 MODULE_OBJS = \
 	actor.o \
 	hyperman/balloon.o \
+	congo/inventory.o \
 	metaengine.o \
 	congo/midi.o \
 	hyperman/mine.o \

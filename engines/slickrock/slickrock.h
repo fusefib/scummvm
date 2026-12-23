@@ -28,6 +28,7 @@
 #include "common/rect.h"
 #include "engines/engine.h"
 #include "slickrock/hyperman/balloon.h"
+#include "slickrock/congo/inventory.h"
 #include "slickrock/congo/midi.h"
 #include "slickrock/hyperman/mine.h"
 #include "slickrock/script.h"
@@ -55,6 +56,7 @@ public:
 
 	Srf &srf() { return _srf; }
 	Mine &mine() { return _mine; }
+	Inventory &inventory() { return _inventory; }
 	bool isCongo() const { return _congo; }
 	uint32 now() const;
 	int32 value(const Common::String &name) const { return _state.value(name); }
@@ -75,6 +77,7 @@ private:
 	Srf _srf;
 	State _state;
 	Stage _stage;
+	Inventory _inventory;
 	Sound _sound;
 	Midi _midi;
 	Mine _mine;
