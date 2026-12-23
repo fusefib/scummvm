@@ -87,6 +87,7 @@ private:
 
 	Variable *lookup(const Common::String &name) const;
 	void declare(const Common::String &name, const Cue &cue);
+	void randomize(Variable &v);
 	int32 draw(int32 first, int32 last);
 	void shuffle(Variable &v, int32 first, int32 last);
 	uint32 timer(const Common::String &command, const Cue &cue);

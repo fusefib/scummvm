@@ -97,13 +97,18 @@ void State::load(uint16 id, uint16 scene) {
 	}
 	if (srf.number(id, "IsRandom") > 0) {
 		v.isRandom = true;
-		v.current.number = draw(v.minimum, v.maximum);
-		// WORKAROUND: A maximum CRT draw can select sample 8. The Bedroom
-		// has no clue or successful Hypersize handler beyond sample 7.
-		if (!_engine.isCongo() && name == "CorrectSampleID")
-			v.current.number = MIN(v.current.number, v.maximum);
+		randomize(v);
 		_seed = (uint16)_engine.now();
 	}
+}
+
+void State::randomize(Variable &v) {
+	v.current.number = draw(v.minimum, v.maximum);
+	// WORKAROUND: The highest CRT roll can select an unsolvable Bedroom
+	// sample or stop the Boxing Ring's Flyer chain. Only limit scalar
+	// choices. The activity shuffle has a valid fourth slot.
+	if (!_engine.isCongo())
+		v.current.number = MIN(v.current.number, v.maximum);
 }
 
 int32 State::draw(int32 first, int32 last) {
@@ -185,7 +190,7 @@ void State::declare(const Common::String &name, const Cue &cue) {
 	v.reflect = (flags & 2) != 0;
 	v.wrap = (flags & 16) != 0;
 	if (v.isRandom)
-		v.current.number = draw(v.minimum, v.maximum);
+		randomize(v);
 	if (flags & 8)
 		shuffle(v, 0, (uint32)v.maximum - v.minimum);
 }
@@ -320,7 +325,7 @@ uint32 State::handle(const Common::String &port, const Common::String &command, 
 		v->maximum = operand;
 		n = MIN(n, operand);
 	} else if (v->isRandom) {
-		n = draw(v->minimum, v->maximum);
+		randomize(*v);
 	} else if (step || command == "+" || command == "-") {
 		v->step(command == "dec" || command == "-" ? 0U - operand : operand);
 	} else if (_engine.isCongo() && (command == "*" || command == "/" || command == "%")) {
