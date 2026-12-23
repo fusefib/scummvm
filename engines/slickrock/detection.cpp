@@ -59,6 +59,16 @@ static const ADGameDescription descriptions[] = {
 		ADGF_UNSTABLE,
 		GUIO1(GUIO_GAMEOPTIONS2),
 	},
+	{
+		"congo",
+		nullptr,
+		AD_ENTRY2s("OpeningReses", "f77c87349c5ac06ccc44feb5029b6001", 5543114,
+				   "JungleReses", "ccad673fa6402fd272cd06dd2ec679fa", 8769804),
+		Common::EN_ANY,
+		Common::kPlatformMacintosh,
+		ADGF_MACRESFORK | ADGF_UNSTABLE,
+		GUIO1(GUIO_GAMEOPTIONS2),
+	},
 	AD_TABLE_END_MARKER,
 };
 
