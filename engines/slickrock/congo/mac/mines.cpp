@@ -594,6 +594,8 @@ bool Game::mines(int id) {
 		}
 		return true;
 	case 3086:
+		if (_held)
+			return true;
 		if (id == 2 || id == 3) {
 			const bool zoom = id == 2;
 			_room.show(4, zoom);

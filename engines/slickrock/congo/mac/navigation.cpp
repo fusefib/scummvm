@@ -216,6 +216,9 @@ void Game::action(int id) {
 		shoot(id);
 		return;
 	}
+	const bool ahead = id == -1 || (id == 1 && (p.area == kMaze || p.area == kHall));
+	if (_held && (ahead || id == -2 || id == -3))
+		return;
 	const int carried = _held;
 	if ((p.area == kJungle && jungle(id)) || (p.area == kZinj && zinj(id)) ||
 			(p.area == kHall && mines(id)) || (p.area == kEnd && endgame(id))) {
@@ -226,7 +229,7 @@ void Game::action(int id) {
 	}
 	if (id == -2 || id == -3)
 		go(p.area, p.room, (p.dir + (id == -2 ? 3 : 1)) % 4);
-	else if (id == -1 || (id == 1 && (p.area == kMaze || p.area == kHall)))
+	else if (ahead)
 		forward();
 }
 
