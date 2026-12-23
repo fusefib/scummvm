@@ -221,8 +221,7 @@ void Stage::loadSet(uint16 id, uint16 scene) {
 		selectCursor(0);
 }
 
-void Stage::load(uint16 id, uint16 scene) {
-	const Common::String type = _srf.type(id);
+void Stage::load(uint16 id, uint16 scene, const Common::String &type) {
 	if (type == ".scene.set") {
 		loadSet(id, scene);
 	} else if (type == ".palette") {

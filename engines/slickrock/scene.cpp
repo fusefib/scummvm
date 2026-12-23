@@ -22,7 +22,6 @@
 #include "slickrock/slickrock.h"
 
 #include "common/events.h"
-#include "common/system.h"
 
 namespace SlickRock {
 
@@ -59,9 +58,8 @@ void SlickRockEngine::enter(uint16 id, const Common::String &group) {
 				_failure = Common::Error(Common::kReadingFailed, "RKMINE.ROC");
 				return;
 			}
-		} else if (type == ".scene.set" || type == ".actor" || type == ".standin" ||
-				   type == ".pointer" || type == ".stage" || type == ".mouseregion" || type == ".palette") {
-			_stage.load(node, id);
+		} else {
+			_stage.load(node, id, type);
 		}
 	}
 
@@ -76,14 +74,10 @@ void SlickRockEngine::enter(uint16 id, const Common::String &group) {
 		loaded->onLoad(*this);
 	}
 
-	if (id != 1) {
+	// Hyperman's begin/end scene notifications have no script listeners.
+	// RKPLAY still drains mouse messages after the new script runs.
+	if (id != 1)
 		_eventMan->purgeMouseEvents();
-		if (!_congo) {
-			Cue begin("", "begin scene");
-			begin.text += "\tScnI\t" + _srf.name(id);
-			send(begin);
-		}
-	}
 }
 
 void SlickRockEngine::leave(uint index) {
@@ -109,11 +103,6 @@ void SlickRockEngine::leave(uint index) {
 	}
 	_sound.unload(id);
 	_state.unload(id);
-	if (!_congo) {
-		Cue end("", "end scene");
-		end.text += "\tScnI\t" + _srf.name(id);
-		send(end);
-	}
 	_scenes[index].id = 0;
 }
 

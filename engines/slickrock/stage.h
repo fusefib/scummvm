@@ -43,7 +43,7 @@ public:
 	explicit Stage(SlickRockEngine &engine);
 	~Stage();
 
-	void load(uint16 id, uint16 scene);
+	void load(uint16 id, uint16 scene, const Common::String &type);
 	void unload(uint16 scene);
 	uint32 handle(const Common::String &port, const Common::String &command, const Cue &cue);
 	bool tick(uint32 now);
