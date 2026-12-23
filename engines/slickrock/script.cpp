@@ -169,6 +169,17 @@ static void fixCongoCue(Common::String &line) {
 		// M32N uses spaces on the close path. ShowAirClosed still
 		// sends the matching show, just as ShowAirOpen does.
 		line = "Tag \tsend\tPort\t$stage.pointer\tCueI\thide\tFlag\t1";
+	} else if (line.hasSuffix("\tStaI\tCommChipSock")) {
+		// After the chip burns out, refresh the same three-state
+		// socket that accepted it in the first place.
+		line.insertString("PDAB", line.find("CommChipSock"));
+	} else if (line == "Tag \tsend\tPort\t$stage.standin\tCueI\thide\tStaI\tRammocom") {
+		// Reopening the ammo chest must uncover the clips again.
+		line = "Tag \tsend\tPort\t$stage.mouseregion\tCueI\thide\tResI\tRammocom";
+	} else if (line == "Tag \tsend\tPort\t$stage.mouseregion\tCueI\thide\tResI\tDigiCam") {
+		line = "Tag \tsend\tPort\t$stage.mouseregion\tCueI\thide\tResI\tMdigcam";
+	} else if (line.hasSuffix("\tStaI\tiiDockey")) {
+		line.deleteChar(line.find("iiDockey"));
 	}
 }
 
