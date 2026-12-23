@@ -106,8 +106,13 @@ static int mapLayer(const Location &p) {
 }
 
 void Game::drawMap(Screen &map, int layer) {
-	if (!map.find(4349))
+	if (!map.find(4349)) {
 		map.add(_res, 4349);
+		// The map group already contains the jungle photograph.
+		Item *photo = map.find(4364);
+		if (photo)
+			photo->show(!layer || photo->load(_res, 4367 + layer, 0));
+	}
 	const Location &p = _state.place;
 	for (int i = 4349; i <= 4363; ++i)
 		map.show(i, false);
@@ -148,9 +153,6 @@ void Game::drawMap(Screen &map, int layer) {
 			ring->show(true);
 		}
 	}
-	Item photo;
-	if (photo.load(_res, 4367 + layer, 0) && photo.picture())
-		photo.picture()->draw(_canvas, Common::Point(32, 72));
 	map.show(4365, _state.has(5014) && layer < 4, layer);
 	map.draw(_canvas);
 }
@@ -407,6 +409,7 @@ void Game::openPda() {
 			else
 				_sound.play(10581, Sound::kVoice);
 		} else if (id == 4313) {
+			map.clear();
 			layer = mapLayer(_state.place);
 			const uint32 offset = READ_BE_UINT32(_res.data(0xcf50 + layer * 4));
 			if (offset && offset < 0x10000) {
