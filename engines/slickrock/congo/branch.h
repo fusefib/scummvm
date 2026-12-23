@@ -33,6 +33,20 @@ struct WinCursorGroup;
 
 namespace SlickRock {
 
+struct BranchTable {
+	struct Choice {
+		int16 side, target;
+	};
+	struct Point {
+		int16 start, end, count, index;
+	};
+
+	Common::Array<Choice> choices;
+	Common::Array<Point> points;
+	bool read(const Common::Path &path, bool optional = false);
+	int find(int frame) const;
+};
+
 class Branch {
 public:
 	Branch() : _active(-1), _cursor(-1) {}
@@ -47,19 +61,9 @@ public:
 	int segueIndex() const;
 
 private:
-	struct Choice {
-		int16 side, target;
-	};
-	struct Point {
-		int16 start, end, count, index;
-	};
-
-	Common::Array<Choice> _choices;
-	Common::Array<Point> _points;
+	BranchTable _table;
 	Common::SharedPtr<Graphics::WinCursorGroup> _cursors[3];
 	int _active, _cursor;
-
-	void selectPoint(int frame);
 };
 
 } // End of namespace SlickRock

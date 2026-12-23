@@ -42,8 +42,6 @@ void Branch::close() {
 }
 
 bool Branch::open(const Common::Path &movie, const Common::String &overrideName) {
-	_choices.clear();
-	_points.clear();
 	_active = -1;
 
 	// Several river routes use the same SMK with different JMP tables.
@@ -59,41 +57,11 @@ bool Branch::open(const Common::Path &movie, const Common::String &overrideName)
 		path = movie.getParent().join(name);
 	}
 
-	Common::File file;
-	if (!file.open(path))
-		return name.empty();
-
-	const int count = file.readSint16LE();
-	if (count < 0 || 4 + 4 * count > file.size())
-		return false;
-	_choices.resize(count);
-	for (int i = 0; i < count; ++i) {
-		Choice &choice = _choices[i];
-		choice.side = file.readSint16LE();
-		choice.target = file.readSint16LE();
-		if (choice.target < 1)
-			return false;
-	}
-
-	const int points = file.readSint16LE();
-	if (points < 0 || 4 + 4 * count + 8 * points != file.size())
-		return false;
-	_points.resize(points);
-	for (int i = 0; i < points; ++i) {
-		Point &point = _points[i];
-		point.start = file.readSint16LE();
-		point.end = file.readSint16LE();
-		point.count = file.readSint16LE();
-		point.index = file.readSint16LE();
-		// The last word is a result on terminal rows and a choice offset otherwise.
-		if (point.count < 0 || (point.count && (point.index < 0 || point.index + point.count > count)))
-			return false;
-	}
-	if (file.err() || file.eos())
+	if (!_table.read(path, name.empty()))
 		return false;
 
 	// SMKVIDEO 4:0d21 loads the neutral, left and right cursors.
-	if (!_cursors[0]) {
+	if (!_table.points.empty() && !_cursors[0]) {
 		Common::ScopedPtr<Common::WinResources> resources(Common::WinResources::createFromEXE(Common::Path("SMKDATA.DLL")));
 		if (resources) {
 			for (int i = 0; i < 3; ++i)
@@ -103,26 +71,59 @@ bool Branch::open(const Common::Path &movie, const Common::String &overrideName)
 	return true;
 }
 
-void Branch::selectPoint(int frame) {
+bool BranchTable::read(const Common::Path &path, bool optional) {
+	choices.clear();
+	points.clear();
+	Common::File file;
+	if (!file.open(path))
+		return optional;
+
+	const int count = file.readSint16LE();
+	if (count < 0 || 4 + 4 * count > file.size())
+		return false;
+	choices.resize(count);
+	for (int i = 0; i < count; ++i) {
+		Choice &choice = choices[i];
+		choice.side = file.readSint16LE();
+		choice.target = file.readSint16LE();
+		if (choice.target < 1)
+			return false;
+	}
+
+	const int rows = file.readSint16LE();
+	if (rows < 0 || 4 + 4 * count + 8 * rows != file.size())
+		return false;
+	points.resize(rows);
+	for (int i = 0; i < rows; ++i) {
+		Point &point = points[i];
+		point.start = file.readSint16LE();
+		point.end = file.readSint16LE();
+		point.count = file.readSint16LE();
+		point.index = file.readSint16LE();
+		// The last word is a result on terminal rows and a choice offset otherwise.
+		if (point.count < 0 || (point.count && (point.index < 0 || point.index + point.count > count)))
+			return false;
+	}
+	return !file.err() && !file.eos();
+}
+
+int BranchTable::find(int frame) const {
 	// SMKVIDEO 4:0dbe uses the first qualifying row in file order.
 	// MTL33 contains an out-of-order duplicate at the end.
-	_active = -1;
-	for (uint i = 0; i < _points.size(); ++i) {
-		if (_points[i].end >= frame) {
-			_active = i;
-			break;
-		}
-	}
+	for (uint i = 0; i < points.size(); ++i)
+		if (points[i].end >= frame)
+			return i;
+	return -1;
 }
 
 int Branch::segueIndex() const {
-	return _active < 0 ? -1 : _points[_active].index;
+	return _active < 0 ? -1 : _table.points[_active].index;
 }
 
 void Branch::mouse(int frame, int mouseX, int width) {
 	if (_active < 0)
 		return;
-	const int start = _points[_active].start;
+	const int start = _table.points[_active].start;
 	const int side = start < 0 || frame < start ? 0 : (mouseX <= width / 2 ? 1 : 2);
 	if (side == _cursor || !_cursors[side] || _cursors[side]->cursors.empty())
 		return;
@@ -136,15 +137,15 @@ void Branch::mouse(int frame, int mouseX, int width) {
 }
 
 int Branch::next(int frame, int mouseX, int width) {
-	if (_points.empty())
+	if (_table.points.empty())
 		return frame;
 	if (_active < 0)
-		selectPoint(frame);
+		_active = _table.find(frame);
 	mouse(frame, mouseX, width);
-	if (_active < 0 || _points[_active].end != frame)
+	if (_active < 0 || _table.points[_active].end != frame)
 		return frame;
 
-	const Point &point = _points[_active];
+	const BranchTable::Point &point = _table.points[_active];
 	if (!point.count)
 		return -1;
 
@@ -152,16 +153,16 @@ int Branch::next(int frame, int mouseX, int width) {
 	// of -1 takes the first choice unconditionally, including back jumps.
 	const int side = mouseX <= width / 2 ? 1 : 2;
 	for (int i = 0; i < point.count; ++i) {
-		const Choice &choice = _choices[point.index + i];
+		const BranchTable::Choice &choice = _table.choices[point.index + i];
 		if (point.start == -1 || choice.side == side) {
 			// SMKVIDEO selects the next row with the original target,
 			// but SmackGoto converts that one-based target before decoding.
-			selectPoint(choice.target);
+			_active = _table.find(choice.target);
 			mouse(choice.target, mouseX, width);
 			return choice.target - 1;
 		}
 	}
-	selectPoint(frame + 1);
+	_active = _table.find(frame + 1);
 	mouse(frame + 1, mouseX, width);
 	return frame;
 }
