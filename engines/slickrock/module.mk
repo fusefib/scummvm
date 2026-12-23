@@ -9,6 +9,7 @@ MODULE_OBJS = \
 	congo/midi.o \
 	hyperman/mine.o \
 	movie.o \
+	congo/palette.o \
 	hyperman/saveload.o \
 	scene.o \
 	script.o \

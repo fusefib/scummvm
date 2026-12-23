@@ -60,7 +60,7 @@ void SlickRockEngine::enter(uint16 id, const Common::String &group) {
 				return;
 			}
 		} else if (type == ".scene.set" || type == ".actor" || type == ".standin" ||
-				   type == ".pointer" || type == ".stage" || type == ".mouseregion") {
+				   type == ".pointer" || type == ".stage" || type == ".mouseregion" || type == ".palette") {
 			_stage.load(node, id);
 		}
 	}

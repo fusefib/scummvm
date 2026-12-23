@@ -219,7 +219,8 @@ uint32 Stage::startScore(Sprite *actor, uint16 score, const Cue &cue, bool point
 		actor->image = (a.reverse || _engine.isCongo()) ? ImagePtr() : a.frames.front();
 		show(actor, a.startZ);
 	}
-	loadPalette(_engine.isCongo() ? actor->id : score);
+	if (!_engine.isCongo())
+		loadPalette(score);
 	_animations.push_back(a);
 	startTimer();
 	return a.ret ? 1 : 0;

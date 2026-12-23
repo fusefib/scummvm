@@ -43,11 +43,13 @@ Stage::Stage(SlickRockEngine &engine)
 	  _cursor(0xffff), _scene(0), _hover(0),
 	  _width(engine.isCongo() ? 640 : 512), _height(engine.isCongo() ? 480 : 384),
 	  _scroll(0), _pan(0), _hideDepth(0), _running(false), _cleared(false), _dirty(false),
-	  _saved(false), _faded(false),
+	  _restoreColors(false), _faded(false),
 	  _lastTick(0), _random(1) {
 	_screen.resize(_width * _height);
 	memset(_palette, 0, sizeof(_palette));
 	memset(_palette + 255 * 3, 255, 3);
+	if (engine.isCongo())
+		memset(_palette + 254 * 3, 255, 3);
 }
 
 Stage::~Stage() {
@@ -84,56 +86,30 @@ Common::Rect Stage::readRect(const Common::String &text) {
 	return Common::Rect(l, t, r, b);
 }
 
-void Stage::loadPalette(uint16 id) {
+void Stage::loadPalette(uint16 id, uint16 scene) {
 	const int first = _srf.number(id, "ClrFirst");
 	const int count = _srf.number(id, "ClrCount");
 	if (first < 0 || first >= 256 || count <= 0 || count > 256 - first)
 		return;
 
-	// Each Hyperman palette reserves a band of the same indexed screen.
+	// A Congo declaration can share a page without providing colors.
+	PalettePage *page = _engine.isCongo() ? &acquirePalette(id, scene) : nullptr;
 	Common::ScopedPtr<Common::SeekableReadStream> in(_srf.stream(_srf.child(id, "palette")));
 	byte colors[1024];
 	if (!in || !in->seek(first * 4) || in->read(colors, count * 4) != (uint)count * 4)
 		return;
 	for (int i = 0; i < count; ++i) {
-		byte *rgb = _palette + (first + i) * 3;
+		byte *rgb = (page ? page->colors : _palette) + (first + i) * 3;
+		// RKSTAGE 2:2bb1 preserves occupied slots on a shared page.
+		// The German scanner reserves 2..68 before Stcroom loads.
+		if (page && (rgb[0] || rgb[1] || rgb[2]))
+			continue;
 		rgb[0] = colors[4 * i + 2];
 		rgb[1] = colors[4 * i + 1];
 		rgb[2] = colors[4 * i];
 	}
-}
-
-uint32 Stage::paletteCommand(const Common::String &command, const Cue &cue) {
-	if (command == "is saved")
-		return _saved ? 0x10000 : 0;
-	if (command == "fade save")
-		_saved = true;
-	else if (command == "fade restore")
-		_saved = false;
-	else if (command == "fade" || command == "unfade") {
-		// During a scene change the old picture remains on screen while the
-		// next set installs its colors. Keep the two ends of the fade separate.
-		_faded = command == "fade";
-		byte colors[768], display[768];
-		if (_faded)
-			g_system->getPaletteManager()->grabPalette(colors, 0, 256);
-		else
-			memcpy(colors, _palette, sizeof(colors));
-		const int steps = CLIP<int>(cue.number("DurL", 1000) / 10, 2, 32767);
-		const uint32 start = _engine.now();
-		for (int step = 0; step < steps; ++step) {
-			const int level = _faded ? steps - step - 1 : step;
-			for (int j = 3; j < 255 * 3; ++j)
-				display[j] = (level * colors[j] + (steps - 1) / 2) / (steps - 1);
-			const uint32 elapsed = _engine.now() - start;
-			const uint32 due = (step + 1) * 10;
-			if (elapsed < due)
-				g_system->delayMillis(due - elapsed);
-			g_system->getPaletteManager()->setPalette(display + 3, 1, 254);
-			g_system->updateScreen();
-		}
-	}
-	return 0;
+	if (page && page == &_pages.back())
+		memcpy(_palette, page->colors, sizeof(_palette));
 }
 
 Stage::ImagePtr Stage::readImage(uint16 id) {
@@ -221,7 +197,7 @@ void Stage::loadSet(uint16 id, uint16 scene) {
 	if (_scene)
 		return;
 	_scene = scene;
-	loadPalette(id);
+	loadPalette(id, scene);
 	const uint start = _sprites.size();
 	for (uint16 child = _srf.first(id); child; child = _srf.next(child)) {
 		const Common::String type = _srf.type(child);
@@ -245,7 +221,11 @@ void Stage::load(uint16 id, uint16 scene) {
 	const Common::String type = _srf.type(id);
 	if (type == ".scene.set") {
 		loadSet(id, scene);
+	} else if (type == ".palette") {
+		loadPalette(id, scene);
 	} else if (type == ".actor") {
+		if (_engine.isCongo())
+			loadPalette(id, scene);
 		// Local scores can extend a persistent actor, as in the Laboratory.
 		Sprite *actor = find(kActor, _srf.name(id));
 		if (actor)
@@ -256,6 +236,7 @@ void Stage::load(uint16 id, uint16 scene) {
 		Sprite *s = add(kStandin, id, scene);
 		s->viewport = readRect(_srf.info(id, "Viewport"));
 		if (_engine.isCongo()) {
+			loadPalette(id, scene);
 			s->pos = point(_srf.info(id, "Origin"), s->z);
 			if (_srf.number(id, "Visible"))
 				selectStandin(s);
@@ -276,6 +257,8 @@ void Stage::load(uint16 id, uint16 scene) {
 }
 
 void Stage::unload(uint16 scene) {
+	if (_engine.isCongo())
+		releasePalettes(scene);
 	if (scene == _scene) {
 		// In Congo the PDA and other scene groups outlive the room.
 		// Hyperman resets the whole set, including persistent root actors.
@@ -361,7 +344,8 @@ bool Stage::selectStandin(Sprite *s) {
 			return false;
 		s->image = image;
 		s->selected = id;
-		loadPalette(s->id);
+		if (!_engine.isCongo())
+			loadPalette(s->id);
 	}
 	// A refresh at the same position must not undo a hide. The Terrarium
 	// refreshes the hidden card while retaining the selected animal.
@@ -549,7 +533,7 @@ uint32 Stage::standin(const Common::String &port, const Common::String &command,
 }
 
 uint32 Stage::handle(const Common::String &port, const Common::String &command, const Cue &cue) {
-	if (port == "$stage.palette")
+	if (_engine.isCongo() && port == "$stage.palette")
 		return paletteCommand(command, cue);
 	if (port == "$stage.mouseregion") {
 		const Common::String name = cue.get("ResI");

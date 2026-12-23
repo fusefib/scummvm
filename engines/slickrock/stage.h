@@ -120,6 +120,12 @@ private:
 		int row;
 	};
 
+	struct PalettePage {
+		Common::String name;
+		Common::Array<uint16> scenes;
+		byte colors[768];
+	};
+
 	SlickRockEngine &_engine;
 	Srf &_srf;
 	Sprite *_pointerActor;
@@ -132,14 +138,18 @@ private:
 	Common::Array<Region> _regions;
 	Common::Array<byte> _screen;
 	byte _palette[768];
+	Common::Array<PalettePage> _pages;
+	Common::Array<byte> _savedColors;
 	Common::Point _mouse;
 	uint16 _cursor, _scene, _hover;
 	int _width, _height, _scroll, _pan;
 	uint _hideDepth;
-	bool _running, _cleared, _dirty, _saved, _faded;
+	bool _running, _cleared, _dirty, _restoreColors, _faded;
 	uint32 _lastTick, _random;
 
-	void loadPalette(uint16 id);
+	void loadPalette(uint16 id, uint16 scene = 0);
+	PalettePage &acquirePalette(uint16 id, uint16 scene);
+	void releasePalettes(uint16 scene);
 	uint32 paletteCommand(const Common::String &command, const Cue &cue);
 	ImagePtr readImage(uint16 id);
 	Sprite *add(Kind kind, uint16 id, uint16 scene);
