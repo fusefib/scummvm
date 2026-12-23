@@ -108,6 +108,8 @@ private:
 	uint32 movie(const Common::String &command, const Cue &cue, bool sprite);
 	bool updateMovie();
 	void closeMovie();
+	void setMovieValue(const char *name, int value);
+	void showMovieRegion(bool show);
 };
 
 } // End of namespace SlickRock

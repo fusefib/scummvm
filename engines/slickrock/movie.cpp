@@ -35,6 +35,18 @@ bool SlickRockEngine::movieActive() const {
 	return _movie && _movie->isPlaying();
 }
 
+void SlickRockEngine::setMovieValue(const char *name, int value) {
+	Cue set("$state.variable", "set");
+	set.text += Common::String::format("\tVarI\t%s\tValL\t%d", name, value);
+	send(set);
+}
+
+void SlickRockEngine::showMovieRegion(bool show) {
+	Cue region("$stage.mouseregion", show ? "show" : "hide");
+	region.text += "\tResI\tSuspendUser";
+	send(region);
+}
+
 void SlickRockEngine::closeMovie() {
 	_movieEnd.reset();
 	_movieScene = 0;
@@ -43,10 +55,26 @@ void SlickRockEngine::closeMovie() {
 	delete _movie;
 	_movie = nullptr;
 	_scaledFrame.clear();
+	if (_congo) {
+		setMovieValue("SegueIndex", -1);
+		setMovieValue("SmkPlay", 0);
+		if (!_spriteMovie)
+			showMovieRegion(false);
+	}
 	_stage.paint();
 }
 
 uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, bool sprite) {
+	if (_congo && command == "angle") {
+		// SMKVIDEO 5:080e adds half a degree before truncation even
+		// for negative bearings. Rect contains two points, not bounds.
+		int x, y, tx, ty;
+		int angle = 0;
+		if (sscanf(cue.get("Rect").c_str(), "%d %d %d %d", &x, &y, &tx, &ty) == 4 && (x != tx || y != ty))
+			angle = (int)(atan2((double)ty - y, (double)tx - x) * 57.2957795 + 0.5);
+		setMovieValue("Gangle", angle);
+		return 0;
+	}
 	if (command != "open") {
 		if (!_movie || _spriteMovie != sprite)
 			return 0xa4;
@@ -140,6 +168,11 @@ uint32 SlickRockEngine::movie(const Common::String &command, const Cue &cue, boo
 
 	_spriteMovie = sprite;
 	_movie = decoder.release();
+	if (_congo) {
+		setMovieValue("SmkPlay", sprite ? 1 : 2);
+		if (!sprite)
+			showMovieRegion(true);
+	}
 	return 0;
 }
 
