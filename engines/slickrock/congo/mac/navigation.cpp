@@ -252,6 +252,8 @@ void Game::forward() {
 	case kHall:
 		room = row[4];
 		dir = row[5];
+		if (room == 41 && dir == kNorth && !_state.has(5100))
+			room = 40;
 		if (room == 50) {
 			movie("MINES", "KM4648A.SMK", kPlayThrough, 0, 28, 640, 340);
 			go(kEnd, 1, kNorth);
@@ -265,9 +267,11 @@ void Game::forward() {
 	if (!_pending || !_transitions)
 		return;
 	const byte *dest = record(_state.place);
-	if (p.area == kHall)
-		clip = Common::String((const char *)dest + 6, 14);
-	if (clip.c_str()[0] && !clip.hasPrefix("KMXXXX"))
+	if (p.area == kHall) {
+		hallTransition(dest);
+		return;
+	}
+	if (clip.c_str()[0])
 		movie(folder, clip.c_str(), p.area == kZinj || p.area == kJungle ? kAllowSkip : kPlayThrough, 0, 28, 640, 340);
 	if (p.area == kZinj && p.room == 11 && room == 19)
 		movie(folder, "Z1119B.SMK", kAllowSkip);

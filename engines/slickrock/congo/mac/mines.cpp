@@ -189,6 +189,36 @@ void Game::loadMines() {
 	_dirty = true;
 }
 
+void Game::hallTransition(const byte *dest) {
+	// mPickTransition selects the second half by the state of the
+	// destination. The two paths past the geyser share the approach.
+	const Location &p = _state.place;
+	Common::String first((const char *)dest + 6, 14);
+	const char *second = nullptr;
+	if (p.room == 18 && p.dir == kNorth)
+		second = _state.has(5126) ? "KM2018B2.SMK" : "KM2018B1.SMK";
+	else if (p.room == 20 && p.dir == kEast)
+		second = _state.has(5095) ? "KM1820B2.SMK" : "KM1820B1.SMK";
+	else if (p.room == 34 && p.dir == kSouth)
+		second = _state.has(5083) ? "KM3534B1.SMK" : "KM3534B2.SMK";
+	else if (p.room == 35 && p.dir == kNorth)
+		second = _state.has(5093) ? "KM3435B2.SMK" : "KM3435B.SMK";
+	else if (p.room == 38 && p.dir == kSouth)
+		second = "KM4038B.SMK";
+	else if (p.room == 40 && p.dir == kNorth) {
+		first = "KM3841A.SMK";
+		second = "KM3840B.SMK";
+	} else if (p.room == 41 && p.dir == kNorth)
+		second = _state.has(5107) ? "KM3841B2.SMK" : "KM3841B1.SMK";
+	else if (p.room == 43 && p.dir == kNorth && _state.has(5107))
+		first = "KM4143B.SMK";
+
+	if (first.c_str()[0] && !first.hasPrefix("KMXXXX"))
+		movie("MINES", first.c_str(), kPlayThrough, 0, 28, 640, 340);
+	if (second)
+		movie("MINES", second, kPlayThrough, 0, 28, 640, 340);
+}
+
 // Great Hall sprite records are a filename and a signed origin.
 void Game::mineSprite(int offset, int index) {
 	const byte *record = _res.data(offset + index * 20);
@@ -530,12 +560,7 @@ bool Game::mines(int id) {
 			_state.set(5101, false);
 			_state.give(kRaft);
 		}
-		if (id == 1 || id == -1) {
-			if (_transitions)
-				movie("MINES", "KM3841A.SMK", kPlayThrough);
-			go(kHall, _state.has(5100) ? 41 : 40, kNorth);
-		}
-		break;
+		return false;
 	case 3135:
 		if (id == 3 && _held == kLighter) {
 			_state.set(5094);

@@ -154,6 +154,7 @@ private:
 	void door(int id);
 	bool mines(int id);
 	void loadMines();
+	void hallTransition(const byte *dest);
 	void tunnel(int tube);
 	void mineSwitch(int id);
 	void tickClacker();
